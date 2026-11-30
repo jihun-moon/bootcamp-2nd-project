@@ -1,12 +1,8 @@
 // 첫 화면: 로그인했으면 "내 여행방", 첫 화면 휴대폰 장면 재생, 스크롤 등장
-var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
 
-// GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
-//                           "memberCount": 8, "surveyDone": 3, "host": true }]
-// api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 로그인 안 한 사람이 보는 게 정상이라 $.ajax 를 직접 쓴다
 // 로그인하고 첫 화면에 오면 방마다 "내가 아직 안 한 일"을 먼저 보여 주고, 누르면 그 일로 바로 간다.
-// 알림을 보내는 대신 들어온 김에 하게(지훈: "알림보다 로그인하면 하라고 안내")
+// 알림을 보내는 대신 들어온 김에 하게 한다
 var MY_TODO = {
   invite: { label: '친구 부르기', path: '' },
   survey: { label: '내 설문 (1분)', path: '/survey' },
@@ -26,6 +22,9 @@ function shortDday(startDate, endDate) {
 
 // 방 카드: 소개 페이지의 방 머리처럼 지역 사진 + D-day 알약, 아래 이름·지역·설문, 할 일 한 줄, 오른쪽 단추 하나.
 // 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게)
+// GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
+//                           "memberCount": 8, "surveyDone": 3, "host": true }]
+// api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 로그인 안 한 사람이 보는 게 정상이라 $.ajax 를 직접 쓴다
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
     if (!trips.length) return;
@@ -137,27 +136,6 @@ async function readOneByOne(el, steps) {
   }
 }
 
-// 공감 숫자(76·74·82%)는 화면에 들어올 때 0부터 0.9초 동안 올라간다. 한 번만
-function countStats() {
-  var nums = document.querySelectorAll('[data-count-to]');
-  var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) {
-      if (!e.isIntersecting) return;
-      observer.unobserve(e.target);
-      var el = e.target, to = Number(el.dataset.countTo), start = performance.now();
-      var step = function (now) {
-        var t = Math.min(1, (now - start) / 900);
-        el.textContent = Math.round(to * (1 - Math.pow(1 - t, 3)));
-        if (t < 1) requestAnimationFrame(step);
-      };
-      requestAnimationFrame(step);
-      // 뒤쪽 탭처럼 그리기가 멈춘 곳에서도 0 으로 남지 않게 끝 값을 박아 둔다
-      setTimeout(function () { el.textContent = to; }, 1000);
-    });
-  }, { threshold: 0.6 });
-  nums.forEach(function (el) { el.textContent = '0'; observer.observe(el); });
-}
-
 // 첫 화면 영수증: 화면에 반쯤 들어오면 그때 프린터에서 뽑힌다(미리 뽑혀 있으면 연출을 못 본다). 한 번만
 function printOnScroll() {
   var r = document.getElementById('home-receipt');
@@ -187,25 +165,37 @@ function revealOnScroll() {
   });
 }
 
-// 이렇게 굴러가요: 화면 가운데를 지나는 단락의 실제 화면을 오른쪽 휴대폰에 띄우고, 누르는 곳에 동그라미를 옮긴다(PC 만, 휴대폰은 단락마다 그림이 있다)
-function tourScroll() {
+// PC 둘러보기: 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀌고, 누르는 곳에 동그라미를 옮긴다.
+// 화면에 보이는 동안은 5초마다 다음 단계로 넘어가고, 한 번이라도 누르면 멈춘다(읽는 중에 바뀌지 않게)
+var TOUR_AUTO_MS = 5000;
+function tourPicker() {
   var stage = document.querySelector('.tour-stage .device-view');
-  if (!stage || !('IntersectionObserver' in window)) return;
+  if (!stage) return;
   var ring = stage.querySelector('.tap-ring');
-  var steps = document.querySelectorAll('.tour-step');
-  var show = function (step) {
-    steps.forEach(function (s) { s.classList.toggle('on', s === step); });
+  var steps = Array.from(document.querySelectorAll('.tour-step'));
+  var current = 0, picked = false, visible = false;
+  var show = function (i) {
+    current = i;
+    var step = steps[i];
+    steps.forEach(function (s) { s.classList.toggle('on', s === step); s.setAttribute('aria-current', s === step ? 'step' : 'false'); });
     stage.querySelectorAll('.tour-shot').forEach(function (img) { img.classList.toggle('on', img.dataset.shot === step.dataset.shot); });
     ring.style.setProperty('--x', step.style.getPropertyValue('--x'));
     ring.style.setProperty('--y', step.style.getPropertyValue('--y'));
     // 새 장면마다 동그라미를 처음부터 다시 퍼지게
     ring.style.animation = 'none'; void ring.offsetWidth; ring.style.animation = '';
   };
-  var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) { if (e.isIntersecting) show(e.target); });
-  }, { rootMargin: '-45% 0px -45% 0px' });
-  steps.forEach(function (s) { observer.observe(s); });
-  show(steps[0]);
+  steps.forEach(function (s, i) {
+    s.tabIndex = 0;
+    s.addEventListener('click', function () { picked = true; show(i); });
+    s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picked = true; show(i); } });
+  });
+  show(0);
+  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.5 }).observe(stage);
+  setInterval(function () {
+    if (picked || !visible || window.innerWidth < 960) return;
+    show((current + 1) % steps.length);
+  }, TOUR_AUTO_MS);
 }
 
 // 휴대폰 둘러보기: 옆으로 넘기는 카드 열 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
@@ -235,7 +225,7 @@ function tourSwipe() {
     requestAnimationFrame(function () { ticking = false; update(); });
   }, { passive: true });
   $(nav).on('click', '[data-tour-go]', function () {
-    list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: reduceMotion ? 'auto' : 'smooth' });
+    list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
   });
   window.addEventListener('resize', update);
   update();
@@ -246,10 +236,10 @@ function tourSwipe() {
 function lazyVideos() {
   var videos = document.querySelectorAll('video[data-src]');
   if (!videos.length) return;
-  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var load = function (v) { if (!v.src) { v.src = v.dataset.src; v.load(); } };
-  if (reduce || !('IntersectionObserver' in window)) {
-    videos.forEach(function (v) { v.controls = true; v.addEventListener('play', function () { load(v); }, { once: true }); v.preload = 'none'; v.src = v.dataset.src; });
+  if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
+    // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
+    videos.forEach(function (v) { v.controls = true; v.preload = 'none'; v.src = v.dataset.src; });
     return;
   }
   var observer = new IntersectionObserver(function (entries) {
@@ -291,9 +281,12 @@ function stickyAfterHero() {
   // 첫 화면 단추나 마지막 권유 단추가 보이는 동안은 숨는다. 같은 단추가 한 화면에 두 개 보이지 않게
   var showing = new Set();
   sticky.classList.add('waiting');
+  document.body.classList.add('cta-in-view');
   var observer = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) { if (e.isIntersecting) showing.add(e.target); else showing.delete(e.target); });
     sticky.classList.toggle('waiting', showing.size > 0);
+    // PC 는 아래 붙는 단추 대신 머리 단추를 쓰니 같은 규칙으로 머리 단추를 숨긴다(style.css 의 cta-in-view)
+    document.body.classList.toggle('cta-in-view', showing.size > 0);
   });
   observer.observe(heroCta);
   var endCta = document.querySelector('.cta .btn.primary');
@@ -407,15 +400,14 @@ $(function () {
   stickyAfterHero();
   rotateHero();
   lazyVideos();
-  tourScroll(); // 움직임 줄이기여도 화면은 바뀌어야 한다(바꾸는 것은 내용, 움직임은 CSS 가 끈다)
+  tourPicker();
   tourSwipe();
-  if (reduceMotion || !('IntersectionObserver' in window)) return;
+  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
   var phone = document.querySelector('.phone');
   if (phone) {
     playPhone(phone);
     tiltPhone(phone);
   }
   revealOnScroll();
-  countStats();
   printOnScroll();
 });

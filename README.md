@@ -19,7 +19,7 @@
 | 차 나누기 | 운전하는 사람마다 차 하나, 안 고르면 저절로 나뉜다. 차마다 태우는 곳·시간, 기차로 따로 가면 "따로 가요". 기름값은 그 차에 탄 사람끼리 |
 | 영수증·정산 | 1인 얼마 영수증 그림, 다녀와서 누가 누구에게 얼마(나눌 사람 고르기, 보냈어요·받았어요). 정산 글 끝 링크는 로그인 없이 금액만 보는 화면(`/s/코드`) |
 | 2탄 방 | 같은 사람·같은 규칙으로 다음 여행 방을 한 번에 |
-| 소개 페이지 | 첫 화면 휴대폰은 겨울 펜션 계획으로 시끄러운 단톡방, 바로 아래 실제 앱을 24초 동안 눌러 가는 영상, 실제 화면 열 장(스크롤하면 바뀜), 카톡 투표 VS TripMate. 첫 문구는 새로고침마다 바뀐다. PC·휴대폰 웹앱(홈 화면에 추가) |
+| 소개 페이지 | 첫 화면 휴대폰은 겨울 펜션 계획으로 시끄러운 단톡방, 바로 아래 실제 앱을 24초 동안 눌러 가는 영상, 실제 화면 열 장(PC 는 단계를 누르면 바뀜, 휴대폰은 옆으로 넘김), 카톡 투표 VS TripMate, 다른 앱 비교는 자주 묻는 것에 접어 둠. 첫 문구는 새로고침마다 바뀐다. PC·휴대폰 웹앱(홈 화면에 추가) |
 
 카톡은 투표와 1/N 을 한다. TripMate 는 왜 그 사람이 그 역할인지, 우리 규칙대로 누가 누구에게 얼마인지를 보여 준다.
 
@@ -110,14 +110,16 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 
 ```
 src/main/java/com/tripmate/
-  user/      로그인·손님 참여·로그인 기억하기      박재현
-  trip/      여행방·초대·날짜·규칙·2탄·뽑기·SSE  박재현
-  survey/    설문                                  문지훈
-  role/      역할 추천·보드·교통비                 문지훈
-  stay/      숙소·투표                             김현수
-  shopping/  장보기·챙겨 갈 것                     문지훈
-  settle/    다녀와서 정산                         문지훈
+  controller/  service/  repository/  entity/   안은 기능 폴더로 한 번 더
+      user/  trip/        박재현   로그인·손님 참여, 여행방·초대·날짜·규칙·2탄·SSE
+      survey/  role/      문지훈   설문, 역할 추천·보드·차·교통비
+      shopping/  settle/  문지훈   장보기, 다녀와서 정산
+      stay/               김현수   숙소·투표
+  dto/         기능마다 XxxDto 하나(record)
+  component/   바깥 부르기·권한 확인·SSE 부품
+  config/      보안·RestTemplate·409 처리(GlobalExceptionHandler)
 src/main/resources/
+  application.yaml  설정(비밀값은 secrets.properties·환경변수)
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
   static/      js/(화면마다 하나 + common.js), css/style.css
 docs/          설계 문서, 각자 발표 정리(parts/)

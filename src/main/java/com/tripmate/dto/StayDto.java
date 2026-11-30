@@ -1,6 +1,7 @@
 package com.tripmate.dto;
 
 import com.tripmate.entity.stay.Amenity;
+import com.tripmate.entity.stay.Stay;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -54,5 +55,10 @@ public final class StayDto {
 
     public record StayView(Long id, String title, String url, String imageUrl, Integer price, Set<Amenity> amenities,
                            List<Long> voterIds) {
+
+        public static StayView of(Stay stay, List<Long> voterIds) {
+            return new StayView(stay.getId(), stay.getTitle(), stay.getUrl(), stay.getImageUrl(), stay.getPrice(),
+                    Set.copyOf(stay.getAmenities()), voterIds);
+        }
     }
 }

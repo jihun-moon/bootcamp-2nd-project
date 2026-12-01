@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -77,8 +78,8 @@ class NextTripTest {
         var next = nextOf("재현", 201);
         var minjiInNext = JSON.readTree(mvc.perform(get("/api/trips/" + next).session(TestLogin.as(mvc, "민지")))
                 .andReturn().getResponse().getContentAsString()).get("meId").asLong();
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/trips/" + next + "/members/" + minjiInNext)
-                .session(TestLogin.as(mvc, "재현"))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/trips/" + next + "/members/" + minjiInNext).session(TestLogin.as(mvc, "재현")))
+                .andExpect(status().isNoContent());
         nextOf("민지", 403);
         mvc.perform(get("/api/trips/" + next).session(TestLogin.as(mvc, "민지"))).andExpect(status().isNotFound());
     }

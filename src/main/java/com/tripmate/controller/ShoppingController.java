@@ -29,7 +29,8 @@ public class ShoppingController {
 
     // PUT: /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   방장만
     @PutMapping("/plan")
-    public ResponseEntity<ShoppingDto.Board> plan(@PathVariable Long tripId, @Valid @RequestBody ShoppingDto.PlanRequest req) {
+    public ResponseEntity<ShoppingDto.Board> plan(@PathVariable Long tripId,
+            @Valid @RequestBody ShoppingDto.PlanRequest req) {
         tripAccess.host(tripId);
         return ResponseEntity.ok(shoppingService.savePlan(tripId, req));
     }
@@ -38,7 +39,7 @@ public class ShoppingController {
     // 둘이 같은 줄을 거의 동시에 누르면 (trip, item) 유일 제약에 걸려 늦은 쪽은 409(GlobalExceptionHandler)
     @PutMapping("/items/{item}")
     public ResponseEntity<ShoppingDto.Board> claim(@PathVariable Long tripId, @PathVariable ShoppingItem item,
-                                                   @Valid @RequestBody ShoppingDto.ClaimRequest req) {
+            @Valid @RequestBody ShoppingDto.ClaimRequest req) {
         var me = tripAccess.me(tripId);
         return ResponseEntity.ok(shoppingService.claim(tripId, item, me, req));
     }

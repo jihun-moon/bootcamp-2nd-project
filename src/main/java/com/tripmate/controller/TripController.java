@@ -29,8 +29,8 @@ public class TripController {
     private final CurrentUser currentUser;
     private final GuestService guestService;
 
-    public TripController(TripService tripService, TripEvents tripEvents, TripAccess tripAccess, CurrentUser currentUser,
-                          GuestService guestService) {
+    public TripController(TripService tripService, TripEvents tripEvents, TripAccess tripAccess,
+                          CurrentUser currentUser, GuestService guestService) {
         this.tripService = tripService;
         this.tripEvents = tripEvents;
         this.tripAccess = tripAccess;
@@ -73,14 +73,15 @@ public class TripController {
     // PUT: /api/trips/1/members/2/drinks  { "drinks": false }   본인이나 방장(못 오는 사람 대신 끄기)
     @PutMapping("/trips/{tripId}/members/{memberId}/drinks")
     public ResponseEntity<TripDto.Response> drinks(@PathVariable Long tripId, @PathVariable Long memberId,
-                                                   @RequestBody TripDto.DrinksRequest req) {
+            @RequestBody TripDto.DrinksRequest req) {
         var me = tripAccess.selfOrHost(tripId, memberId);
         return ResponseEntity.ok(tripService.setDrinks(tripId, memberId, req.drinks(), me));
     }
 
     // PUT: /api/trips/1  { "title": "강릉 우정 여행", "destination": "강릉" }   방장만
     @PutMapping("/trips/{tripId}")
-    public ResponseEntity<TripDto.Response> rename(@PathVariable Long tripId, @Valid @RequestBody TripDto.RenameRequest req) {
+    public ResponseEntity<TripDto.Response> rename(@PathVariable Long tripId,
+            @Valid @RequestBody TripDto.RenameRequest req) {
         var host = tripAccess.host(tripId);
         return ResponseEntity.ok(tripService.rename(tripId, host, req));
     }
@@ -95,14 +96,16 @@ public class TripController {
 
     // PUT: /api/trips/1/host  { "memberId": 3 }   방장만
     @PutMapping("/trips/{tripId}/host")
-    public ResponseEntity<TripDto.Response> handOver(@PathVariable Long tripId, @Valid @RequestBody TripDto.HostRequest req) {
+    public ResponseEntity<TripDto.Response> handOver(@PathVariable Long tripId,
+            @Valid @RequestBody TripDto.HostRequest req) {
         var host = tripAccess.host(tripId);
         return ResponseEntity.ok(tripService.handOver(tripId, host, req.memberId()));
     }
 
     // POST: /api/trips/1/room-draw  { "rooms": 2 }   방 사람 누구나(몇 번째로 누가 뽑았는지 남는다)
     @PostMapping("/trips/{tripId}/room-draw")
-    public ResponseEntity<TripDto.Response> drawRooms(@PathVariable Long tripId, @Valid @RequestBody TripDto.DrawRequest req) {
+    public ResponseEntity<TripDto.Response> drawRooms(@PathVariable Long tripId,
+            @Valid @RequestBody TripDto.DrawRequest req) {
         var me = tripAccess.me(tripId);
         return ResponseEntity.ok(tripService.drawRooms(tripId, me, req.rooms()));
     }
@@ -124,14 +127,15 @@ public class TripController {
     // PUT: /api/trips/1/members/2/dates  { "dates": ["2027-01-15", "2027-01-16"] }   본인 것만
     @PutMapping("/trips/{tripId}/members/{memberId}/dates")
     public ResponseEntity<TripDto.DatesBoard> saveDates(@PathVariable Long tripId, @PathVariable Long memberId,
-                                                        @Valid @RequestBody TripDto.DatesRequest req) {
+            @Valid @RequestBody TripDto.DatesRequest req) {
         tripAccess.self(tripId, memberId);
         return ResponseEntity.ok(tripService.saveDates(tripId, memberId, req));
     }
 
     // PUT: /api/trips/1/period  { "startDate": "2027-01-15", "endDate": "2027-01-17" }   방장만
     @PutMapping("/trips/{tripId}/period")
-    public ResponseEntity<TripDto.Response> setPeriod(@PathVariable Long tripId, @Valid @RequestBody TripDto.PeriodRequest req) {
+    public ResponseEntity<TripDto.Response> setPeriod(@PathVariable Long tripId,
+            @Valid @RequestBody TripDto.PeriodRequest req) {
         var host = tripAccess.host(tripId);
         return ResponseEntity.ok(tripService.setPeriod(tripId, host, req));
     }
@@ -142,7 +146,7 @@ public class TripController {
         return ResponseEntity.ok(tripService.myTrips(currentUser.get()));
     }
 
-    // POST: /api/trips  { "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17" }
+    // POST: /api/trips  { "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15", ... }
     @PostMapping("/trips")
     public ResponseEntity<TripDto.Response> createTrip(@Valid @RequestBody TripDto.CreateRequest req) {
         return ResponseEntity.status(HttpStatus.CREATED).body(tripService.create(currentUser.get(), req));
@@ -151,8 +155,8 @@ public class TripController {
     // POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }   로그인 없이 이름만(docs/조사/19).
     // 손님 계정을 만들어 이 브라우저를 로그인시키고(기억 쿠키 포함) 방에 넣는다
     @PostMapping("/invites/{inviteCode}/guest")
-    public ResponseEntity<TripDto.Joined> joinAsGuest(@PathVariable String inviteCode, @Valid @RequestBody TripDto.GuestRequest req,
-                                                      HttpServletRequest request, HttpServletResponse response) {
+    public ResponseEntity<TripDto.Joined> joinAsGuest(@PathVariable String inviteCode,
+            @Valid @RequestBody TripDto.GuestRequest req, HttpServletRequest request, HttpServletResponse response) {
         tripService.checkGuestRoom(inviteCode);
         var user = guestService.signIn(req.name(), request, response);
         return ResponseEntity.ok(tripService.join(user, inviteCode));

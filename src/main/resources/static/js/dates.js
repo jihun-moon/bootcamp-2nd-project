@@ -4,14 +4,16 @@
 
 var HEAT_LEVELS = 4; // 많이 겹친 날일수록 진하게, 4단계
 
-function isoDate(d) {
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+function isoDate(date) {
+  var month = String(date.getMonth() + 1).padStart(2, '0');
+  var day = String(date.getDate()).padStart(2, '0');
+  return date.getFullYear() + '-' + month + '-' + day;
 }
 
-function addDays(key, n) {
-  var d = new Date(key + 'T00:00:00');
-  d.setDate(d.getDate() + n);
-  return isoDate(d);
+function addDays(key, days) {
+  var date = new Date(key + 'T00:00:00');
+  date.setDate(date.getDate() + days);
+  return isoDate(date);
 }
 
 // 한 달 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수
@@ -22,23 +24,23 @@ function availabilityCalendar(el, opts) {
   var todayKey = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 
   function draw() {
-    var y = shown.getFullYear();
-    var m = shown.getMonth();
+    var year = shown.getFullYear();
+    var month = shown.getMonth();
     el.empty().addClass('cal');
     $('<div class="cal-head">').appendTo(el).append(
       $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
-        .prop('disabled', y === now.getFullYear() && m === now.getMonth())
-        .click(function () { shown = new Date(y, m - 1, 1); draw(); }),
-      $('<span class="strong">').text(y + '년 ' + (m + 1) + '월'),
+        .prop('disabled', year === now.getFullYear() && month === now.getMonth())
+        .click(function () { shown = new Date(year, month - 1, 1); draw(); }),
+      $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'),
       $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
-        .click(function () { shown = new Date(y, m + 1, 1); draw(); }));
+        .click(function () { shown = new Date(year, month + 1, 1); draw(); }));
 
     var grid = $('<div class="cal-grid">').appendTo(el);
     WEEKDAYS.forEach(function (w) { $('<span class="cal-week">').text(w).appendTo(grid); });
-    var blanks = new Date(y, m, 1).getDay();
+    var blanks = new Date(year, month, 1).getDay();
     for (var i = 0; i < blanks; i++) $('<span>').appendTo(grid);
-    var lastDay = new Date(y, m + 1, 0).getDate();
-    for (var d = 1; d <= lastDay; d++) grid.append(calendarDay(new Date(y, m, d), opts, todayKey));
+    var lastDay = new Date(year, month + 1, 0).getDate();
+    for (var day = 1; day <= lastDay; day++) grid.append(calendarDay(new Date(year, month, day), opts, todayKey));
   }
 
   draw();
@@ -86,14 +88,15 @@ function bestWindows(board, members, limit, nights) {
 
   // 같은 시작일의 짧은 창은 긴 창에 묻히니 날이 겹치지 않게 고른다
   var picked = [];
-  found.forEach(function (w) {
-    var overlaps = picked.some(function (p) { return w.start <= p.end && w.end >= p.start; });
-    if (picked.length < limit && !overlaps) picked.push(w);
+  found.forEach(function (candidate) {
+    var overlaps = picked.some(function (p) { return candidate.start <= p.end && candidate.end >= p.start; });
+    if (picked.length < limit && !overlaps) picked.push(candidate);
   });
 
   // 고른 박 수 창은 사람이 조금 적어도 꼭 하나 보인다. 사람 수로만 고르면 "2박"을 눌렀는데 1박 후보만 떠서
   // 겹치는 2박 창이 통째로 빠진다
-  if (!picked.some(function (w) { return w.nights === nights; })) {
+  var hasWanted = picked.some(function (w) { return w.nights === nights; });
+  if (!hasWanted) {
     var sameLength = found.find(function (w) { return w.nights === nights; });
     if (sameLength) {
       if (picked.length >= limit) picked.pop();

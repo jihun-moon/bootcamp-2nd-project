@@ -35,24 +35,24 @@ function destination() {
 // 숙소 앱처럼 출발·도착은 동그라미, 그 사이는 띠로 이어 며칠짜리 일정이 한 줄로 보이게
 function renderCalendar() {
   var cal = $('#cal').empty();
-  var y = shown.getFullYear(), m = shown.getMonth();
+  var year = shown.getFullYear(), month = shown.getMonth();
   var now = today();
   var head = $('<div class="cal-head">');
   var prev = $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
-    .prop('disabled', y === now.getFullYear() && m === now.getMonth())
-    .click(function () { shown = new Date(y, m - 1, 1); renderCalendar(); });
+    .prop('disabled', year === now.getFullYear() && month === now.getMonth())
+    .click(function () { shown = new Date(year, month - 1, 1); renderCalendar(); });
   var next = $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
-    .click(function () { shown = new Date(y, m + 1, 1); renderCalendar(); });
-  head.append(prev, $('<span class="strong">').text(y + '년 ' + (m + 1) + '월'), next).appendTo(cal);
+    .click(function () { shown = new Date(year, month + 1, 1); renderCalendar(); });
+  head.append(prev, $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'), next).appendTo(cal);
 
   var grid = $('<div class="cal-grid">').appendTo(cal);
   WEEKDAYS.forEach(function (w) { $('<span class="cal-week">').text(w).appendTo(grid); });
-  for (var i = 0; i < new Date(y, m, 1).getDay(); i++) $('<span>').appendTo(grid);
+  for (var i = 0; i < new Date(year, month, 1).getDay(); i++) $('<span>').appendTo(grid);
 
-  var days = new Date(y, m + 1, 0).getDate();
+  var days = new Date(year, month + 1, 0).getDate();
   var todayIso = isoDate(now);
-  for (var d = 1; d <= days; d++) {
-    grid.append(dayCell(new Date(y, m, d), todayIso));
+  for (var day = 1; day <= days; day++) {
+    grid.append(dayCell(new Date(year, month, day), todayIso));
   }
 }
 
@@ -96,13 +96,13 @@ function applyDates() {
 var FRIDAY = 5;
 function renderQuickDates() {
   var box = $('#quick-dates').empty();
-  var t = today();
-  var friday = new Date(t.getFullYear(), t.getMonth(), t.getDate() + ((FRIDAY - t.getDay() + 7) % 7));
-  if (t.getDay() === 6 || t.getDay() === 0) friday = t;
-  [['이번 주말', 0], ['다음 주말', 7]].forEach(function (q) {
-    var start = new Date(friday.getFullYear(), friday.getMonth(), friday.getDate() + q[1]);
+  var now = today();
+  var friday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((FRIDAY - now.getDay() + 7) % 7));
+  if (now.getDay() === 6 || now.getDay() === 0) friday = now;
+  [['이번 주말', 0], ['다음 주말', 7]].forEach(function (choice) {
+    var start = new Date(friday.getFullYear(), friday.getMonth(), friday.getDate() + choice[1]);
     var sunday = new Date(start.getFullYear(), start.getMonth(), start.getDate() + ((7 - start.getDay()) % 7));
-    $('<button type="button" class="toggle">').text(q[0]).click(function () {
+    $('<button type="button" class="toggle">').text(choice[0]).click(function () {
       picked = { start: isoDate(start), end: isoDate(sunday) };
       shown = new Date(start.getFullYear(), start.getMonth(), 1);
       applyDates();
@@ -166,7 +166,8 @@ function clearDraft() {
   try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* 막힌 창이면 처음부터 맡겨 둔 것이 없다 */ }
 }
 
-// POST: /api/trips  { "title": "강릉 2박 3일", "destination": "강릉", "startDate": "2027-01-15", "endDate": "2027-01-17" }  -> { "id": 1, ... }
+// POST: /api/trips  { "title": "강릉 2박 3일", "destination": "강릉", "startDate": "2027-01-15", "endDate": "2027-01-17" }
+// -> { "id": 1, ... }
 function create(form) {
   saveDraft(form);
   $('#btn-create').prop('disabled', true).text('만드는 중…');
@@ -207,7 +208,9 @@ $(function () {
   renderQuickDates();
   // 로그인 안 했으면 단추 아래 한 줄(누르면 카카오로 간다는 걸 미리). api() 는 401 이면 바로 로그인으로 보내서 $.ajax 로 직접 묻는다
   // GET: /api/me  -> 401 이면 로그인 전
-  $.ajax({ url: '/api/me', type: 'GET' }).fail(function (xhr) { if (xhr.status === 401) $('#host-login-note').prop('hidden', false); });
+  $.ajax({ url: '/api/me', type: 'GET' }).fail(function (xhr) {
+    if (xhr.status === 401) $('#host-login-note').prop('hidden', false);
+  });
   $('#destination').on('input', suggestTitle);
   $('#trip-form').submit(function (e) {
     e.preventDefault();

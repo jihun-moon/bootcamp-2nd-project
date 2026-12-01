@@ -99,23 +99,23 @@ function daysFromToday(date) {
 var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 function formatPeriod(start, end) {
   if (!start) return '날짜 미정';
-  var a = new Date(start + 'T00:00:00');
-  var text = (a.getMonth() + 1) + '월 ' + a.getDate() + '일(' + WEEKDAYS[a.getDay()] + ')';
+  var startDay = new Date(start + 'T00:00:00');
+  var text = (startDay.getMonth() + 1) + '월 ' + startDay.getDate() + '일(' + WEEKDAYS[startDay.getDay()] + ')';
   if (!end || end === start) return text + ' 당일';
-  var b = new Date(end + 'T00:00:00');
+  var endDay = new Date(end + 'T00:00:00');
   var nights = nightsBetween(start, end);
-  var endMonth = b.getMonth() === a.getMonth() ? '' : (b.getMonth() + 1) + '월 ';
-  var endText = endMonth + b.getDate() + '일(' + WEEKDAYS[b.getDay()] + ')';
+  var endMonth = endDay.getMonth() === startDay.getMonth() ? '' : (endDay.getMonth() + 1) + '월 ';
+  var endText = endMonth + endDay.getDate() + '일(' + WEEKDAYS[endDay.getDay()] + ')';
   return text + ' ~ ' + endText + ' · ' + nights + '박 ' + (nights + 1) + '일';
 }
 
 // "08:30" -> "오전 8:30", "13:00" -> "오후 1시"
 function koreanTime(hhmm) {
   if (!hhmm) return '시간 미정';
-  var h = Number(hhmm.slice(0, 2));
-  var m = hhmm.slice(3, 5);
-  var label = (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12);
-  return m === '00' ? label + '시' : label + ':' + m;
+  var hour = Number(hhmm.slice(0, 2));
+  var minute = hhmm.slice(3, 5);
+  var label = (hour < 12 ? '오전 ' : '오후 ') + (hour % 12 || 12);
+  return minute === '00' ? label + '시' : label + ':' + minute;
 }
 
 // 모일 시간·장소 한 줄: "오전 8시 · 합정역 2번 출구". 둘 다 없으면 null
@@ -125,8 +125,8 @@ function meetText(meet) {
 }
 
 // 12000 -> "12,000원"
-function won(n) {
-  return n.toLocaleString('ko-KR') + '원';
+function won(amount) {
+  return amount.toLocaleString('ko-KR') + '원';
 }
 
 // 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
@@ -141,12 +141,12 @@ function shareImage(blob, fileName, text, savedMessage) {
   if (CAN_SHARE && navigator.canShare && navigator.canShare({ files: [file] })) {
     return navigator.share({ files: [file], text: text }).catch(function () { /* 공유 창을 닫은 것 */ });
   }
-  var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = fileName;
-  a.click();
+  var link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = fileName;
+  link.click();
   // 내려받기가 시작된 뒤에 그림 주소를 풀어 메모리를 돌려준다
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
   showToast(savedMessage);
 }
 
@@ -158,24 +158,28 @@ function renderNudge(box, trip, names, state, ask, path) {
   if (!names.length) return;
   box.append($('<span class="muted small">').text(names.join(', ') + ' 님이 아직 ' + state),
     $('<button type="button" class="btn small">').text('콕 찌르기').click(function () {
-      shareText('[' + trip.title + '] ' + names.join(', ') + ' 님 ' + ask + '\n' + location.origin + '/trips/' + trip.id + path,
+      var link = location.origin + '/trips/' + trip.id + path;
+      shareText('[' + trip.title + '] ' + names.join(', ') + ' 님 ' + ask + '\n' + link,
         '콕 찌를 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
     }));
 }
 
 // 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라(docs/조사/11) 출발 전에 정해 둔다
 var ROOM_RULES = [
-  { key: 'driverPaysFuel', title: '운전한 사람 기름값', options: [{ label: '같이 내요', value: true }, { label: '빼 줘요', value: false }] },
-  { key: 'refundNoShow', title: '전날 빠지면 예약금', options: [{ label: '돌려줘요', value: true }, { label: '안 돌려줘요', value: false }] },
-  { key: 'drinksSeparate', title: '술값', options: [{ label: '다 같이 나눠요', value: false }, { label: '마신 사람만', value: true }] }
+  { key: 'driverPaysFuel', title: '운전한 사람 기름값',
+    options: [{ label: '같이 내요', value: true }, { label: '빼 줘요', value: false }] },
+  { key: 'refundNoShow', title: '전날 빠지면 예약금',
+    options: [{ label: '돌려줘요', value: true }, { label: '안 돌려줘요', value: false }] },
+  { key: 'drinksSeparate', title: '술값',
+    options: [{ label: '다 같이 나눠요', value: false }, { label: '마신 사람만', value: true }] }
 ];
 
 // 정한 것만 "운전한 사람 기름값 빼 줘요 · 술값 마신 사람만" 한 줄로. 하나도 안 정했으면 빈 글
 function rulesText(rules) {
   return ROOM_RULES.filter(function (r) { return rules && rules[r.key] !== null && rules[r.key] !== undefined; })
-    .map(function (r) {
-      var picked = r.options.find(function (o) { return o.value === rules[r.key]; });
-      return r.title + ' ' + picked.label;
+    .map(function (rule) {
+      var picked = rule.options.find(function (o) { return o.value === rules[rule.key]; });
+      return rule.title + ' ' + picked.label;
     }).join(' · ');
 }
 
@@ -320,10 +324,10 @@ function withSubject(name) {
 // 같은 멤버로 다음 여행. 새 방(누가 먼저 만들었으면 그 방)으로 옮겨 가고, 옮겨 간 화면에서 한 줄로 알린다
 function startNextTrip(tripId, button) {
   $(button).prop('disabled', true);
-  return api('POST', '/api/trips/' + tripId + '/next').done(function (r) {
+  return api('POST', '/api/trips/' + tripId + '/next').done(function (res) {
     var message = '먼저 열린 2탄 방으로 왔어요.';
-    if (r.created) message = '2탄 방을 열었어요. ' + r.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
-    goWithToast('/trips/' + r.tripId, message);
+    if (res.created) message = '2탄 방을 열었어요. ' + res.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
+    goWithToast('/trips/' + res.tripId, message);
   }).fail(function () { $(button).prop('disabled', false); });
 }
 

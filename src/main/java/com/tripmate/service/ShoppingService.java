@@ -56,15 +56,24 @@ public class ShoppingService {
 
         var claims = claimRepository.findByTripId(tripId).stream()
                 .collect(Collectors.toMap(ShoppingClaim::getItem, Function.identity()));
-        var items = Arrays.stream(ShoppingItem.values()).filter(i -> i.needed(drinkers, nights)).map(i -> {
-            var c = claims.get(i);
-            return new ShoppingDto.Item(i, i.getLabel(), i.getGroup(), i.quantity(people, drinkers, nights, meatGrams),
-                    c == null ? null : c.getMember().getId(), c == null ? null : c.getMember().getName(),
-                    c == null ? null : c.getAmount(), i.isBring());
-        }).toList();
+        var items = Arrays.stream(ShoppingItem.values())
+                .filter(item -> item.needed(drinkers, nights))
+                .map(item -> itemOf(item, item.quantity(people, drinkers, nights, meatGrams), claims.get(item)))
+                .toList();
         var spent = claims.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum();
         var perPerson = people == 0 ? 0 : (int) (Math.ceil(spent / (double) people / WON_UNIT) * WON_UNIT);
         return new ShoppingDto.Board(people, nights, drinkers, meatGrams, items, spent, perPerson);
+    }
+
+    // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다
+    private static ShoppingDto.Item itemOf(ShoppingItem item, String quantity, ShoppingClaim claim) {
+        if (claim == null) {
+            return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
+                    null, null, null, item.isBring());
+        }
+        var buyer = claim.getMember();
+        return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
+                buyer.getId(), buyer.getName(), claim.getAmount(), item.isBring());
     }
 
     @Transactional

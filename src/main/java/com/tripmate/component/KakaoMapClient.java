@@ -22,8 +22,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public class KakaoMapClient {
 
     private static final String UNSET = "unset";
-    private static final String ADDRESS_URL = "https://dapi.kakao.com/v2/local/search/address.json?query={query}&size=1";
-    private static final String KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&size=1";
+    private static final String ADDRESS_URL =
+            "https://dapi.kakao.com/v2/local/search/address.json?query={query}&size=1";
+    private static final String KEYWORD_URL =
+            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&size=1";
     private static final String DIRECTIONS_URL =
             "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=true";
     // 동네 이름 기억 칸. 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
@@ -43,7 +45,8 @@ public class KakaoMapClient {
     record Places(List<Point> documents) {
     }
 
-    // { "routes": [ { "result_code": 0, "summary": { "distance": 62310, "duration": 4210, "fare": { "toll": 3200 } } } ] }
+    // { "routes": [ { "result_code": 0,
+    //   "summary": { "distance": 62310, "duration": 4210, "fare": { "toll": 3200 } } } ] }
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Directions(List<Route> routes) {
     }
@@ -105,7 +108,8 @@ public class KakaoMapClient {
         var headers = new HttpHeaders();
         headers.set(HttpHeaders.AUTHORIZATION, "KakaoAK " + restKey);
         try {
-            return Optional.ofNullable(restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), type, params).getBody());
+            var response = restTemplate.exchange(url, HttpMethod.GET, new HttpEntity<>(headers), type, params);
+            return Optional.ofNullable(response.getBody());
         } catch (RestClientException e) {
             return Optional.empty();
         }

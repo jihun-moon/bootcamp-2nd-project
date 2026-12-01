@@ -36,7 +36,7 @@ public class RoleController {
     // (version 이 다르면 RoleService 가, 저장하는 순간에 겹치면 GlobalExceptionHandler 가 준다)
     @PatchMapping("/assignments/{memberId}")
     public ResponseEntity<RoleDto.Board> move(@PathVariable Long tripId, @PathVariable Long memberId,
-                                              @RequestBody RoleDto.MoveRequest req) {
+            @RequestBody RoleDto.MoveRequest req) {
         tripAccess.me(tripId);
         return ResponseEntity.ok(roleService.move(tripId, memberId, req));
     }
@@ -44,7 +44,8 @@ public class RoleController {
     // POST: /api/trips/1/roles  { "title": "설거지", "required": false, "capacity": 2, "tasks": ["저녁 설거지"] }
     // 역할을 더하고 고치고 지우는 건 모두의 보드를 바꾸니 방장만 한다
     @PostMapping
-    public ResponseEntity<RoleDto.Board> addRole(@PathVariable Long tripId, @Valid @RequestBody RoleDto.SaveRequest req) {
+    public ResponseEntity<RoleDto.Board> addRole(@PathVariable Long tripId,
+            @Valid @RequestBody RoleDto.SaveRequest req) {
         tripAccess.host(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.addRole(tripId, req));
     }
@@ -52,7 +53,7 @@ public class RoleController {
     // PATCH: /api/trips/1/roles/4  본문은 POST 와 같다(바뀌지 않은 칸도 다 보낸다)
     @PatchMapping("/{roleId}")
     public ResponseEntity<RoleDto.Board> updateRole(@PathVariable Long tripId, @PathVariable Long roleId,
-                                                    @Valid @RequestBody RoleDto.SaveRequest req) {
+            @Valid @RequestBody RoleDto.SaveRequest req) {
         tripAccess.host(tripId);
         return ResponseEntity.ok(roleService.updateRole(tripId, roleId, req));
     }

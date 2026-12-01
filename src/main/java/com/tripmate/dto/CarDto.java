@@ -11,7 +11,8 @@ public final class CarDto {
     }
 
     // GET /api/trips/1/cars
-    // { "cars": [ { "driverId": 1, "driverName": "재현", "meetTime": "08:30", "meetPlace": "합정역 2번 출구", "riderIds": [3, 4] } ],
+    // { "cars": [ { "driverId": 1, "driverName": "재현", "meetTime": "08:30", "meetPlace": "합정역 2번 출구",
+    //               "riderIds": [3, 4] } ],
     //   "separateIds": [8] }   riderIds 는 운전자를 뺀 탄 사람, separateIds 는 따로 가는 사람
     public record Cars(List<Car> cars, List<Long> separateIds) {
     }

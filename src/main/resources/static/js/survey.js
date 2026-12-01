@@ -11,7 +11,8 @@ var QUESTIONS = [
   { key: 'activity', title: '여행 가서 더 끌리는 쪽은?', options: [
     { label: '숙소에서 쉬기', value: 'INDOOR' }, { label: '반반', value: 'BOTH' }, { label: '밖에서 놀기', value: 'OUTDOOR' }] },
   { key: 'planning', title: '일정은 어떻게 짜는 편?', options: [
-    { label: '분 단위로 계획', value: 'PLANNER' }, { label: '큰 틀만', value: 'OUTLINE' }, { label: '그때그때', value: 'SPONTANEOUS' }] },
+    { label: '분 단위로 계획', value: 'PLANNER' }, { label: '큰 틀만', value: 'OUTLINE' },
+    { label: '그때그때', value: 'SPONTANEOUS' }] },
   { key: 'hasCar', title: '차를 가져갈 수 있어요?', options: [
     { label: '가능', value: true }, { label: '어려워요', value: false }] },
   // 차 있는 사람만. 출발 동네는 길찾기 출발점, 따로 출발은 운전 점수(-2)에만 쓰여서 차 없는 사람에게는 묻지 않는다
@@ -22,7 +23,9 @@ var QUESTIONS = [
   { key: 'avoid', title: '이건 빼 주세요', type: 'avoid', note: '여러 개 골라도 돼요. 없으면 그냥 넘어가요.' }
 ];
 
-var CHORES = [{ label: '운전', value: 'DRIVING' }, { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' }];
+var CHORES = [
+  { label: '운전', value: 'DRIVING' }, { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' }
+];
 
 // Spring Amenity enum 과 같은 목록
 var AMENITIES = [
@@ -36,7 +39,11 @@ var AMENITIES = [
 var LEVEL_LOW = 1;
 var LEVEL_DEFAULT = 3;
 var LEVEL_MUST = 5;
-var LEVELS = [{ label: '없어도 돼', value: LEVEL_LOW }, { label: '상관없어', value: LEVEL_DEFAULT }, { label: '꼭 있어야 해', value: LEVEL_MUST }];
+var LEVELS = [
+  { label: '없어도 돼', value: LEVEL_LOW },
+  { label: '상관없어', value: LEVEL_DEFAULT },
+  { label: '꼭 있어야 해', value: LEVEL_MUST }
+];
 
 // 고른 것이 칠해지는 걸 잠깐 보여 주고 넘긴다(바로 넘기면 뭘 눌렀는지 못 본다)
 var PICK_SHOW_MS = 180;
@@ -72,9 +79,9 @@ function go(next) {
   var forward = next >= step;
   var moved = next !== step;
   step = next;
-  var q = QUESTIONS[step];
-  if (q && q.when && !q.when()) {
-    if (q.key === 'departure') { answers.departure = null; answers.separateDeparture = false; }
+  var question = QUESTIONS[step];
+  if (question && question.when && !question.when()) {
+    if (question.key === 'departure') { answers.departure = null; answers.separateDeparture = false; }
     go(forward ? step + 1 : step - 1);
     return;
   }
@@ -94,28 +101,29 @@ function go(next) {
     $('#p-count').text(counterText());
     renderPreferences();
   } else {
-    renderQuestion(q);
+    renderQuestion(question);
   }
 }
 
-function renderQuestion(q) {
+function renderQuestion(question) {
   $('#q-count').text(counterText());
-  $('#q-title').text(q.title);
-  $('#q-note').text(q.note || '').prop('hidden', !q.note);
+  $('#q-title').text(question.title);
+  $('#q-note').text(question.note || '').prop('hidden', !question.note);
   // 고르기 단추만 두 칸 격자. 달력·입력칸·여러 개 고르기는 한 줄로(격자에 넣으면 PC 에서 달력이 좁은 칸에 낀다)
-  var box = $('#q-options').empty().toggleClass('single', !!q.type);
-  if (q.type === 'dates') renderDates(box);
-  else if (q.type === 'departure') renderDeparture(box);
-  else if (q.type === 'avoid') renderAvoid(box);
-  else renderChoices(q, box);
+  var box = $('#q-options').empty().toggleClass('single', !!question.type);
+  if (question.type === 'dates') renderDates(box);
+  else if (question.type === 'departure') renderDeparture(box);
+  else if (question.type === 'avoid') renderAvoid(box);
+  else renderChoices(question, box);
 }
 
 // 하나 고르면 바로 다음 장
-function renderChoices(q, box) {
-  q.options.forEach(function (o) {
-    $('<button type="button" class="choice">').toggleClass('on', answers[q.key] === o.value).text(o.label).click(function () {
+function renderChoices(question, box) {
+  question.options.forEach(function (option) {
+    var chosen = answers[question.key] === option.value;
+    $('<button type="button" class="choice">').toggleClass('on', chosen).text(option.label).click(function () {
       if (box.hasClass('picking')) return; // 빠르게 두 번 눌러 한 장을 건너뛰지 않게
-      answers[q.key] = o.value;
+      answers[question.key] = option.value;
       box.addClass('picking');
       $(this).addClass('on').siblings().removeClass('on');
       setTimeout(function () { box.removeClass('picking'); go(step + 1); }, REDUCE_MOTION ? 0 : PICK_SHOW_MS);
@@ -127,9 +135,10 @@ function renderDeparture(box) {
   var field = $('<input type="text" maxlength="30" placeholder="예: 서울 마포구" enterkeyhint="next">')
     .val(answers.departure || '');
   var together = $('<div class="segmented" role="group" aria-label="출발">');
-  [{ label: '다 같이 출발', value: false }, { label: '따로 출발', value: true }].forEach(function (o) {
-    $('<button type="button">').text(o.label).attr('aria-pressed', answers.separateDeparture === o.value).click(function () {
-      answers.separateDeparture = o.value;
+  [{ label: '다 같이 출발', value: false }, { label: '따로 출발', value: true }].forEach(function (option) {
+    var pressed = answers.separateDeparture === option.value;
+    $('<button type="button">').text(option.label).attr('aria-pressed', pressed).click(function () {
+      answers.separateDeparture = option.value;
       together.children().attr('aria-pressed', false);
       $(this).attr('aria-pressed', true);
     }).appendTo(together);
@@ -173,11 +182,12 @@ function renderAvoid(box) {
   var refresh = function () {
     next.text(picked.length || mobility ? '다음' : '빼 줄 것 없어요');
   };
-  CHORES.forEach(function (c) {
-    $('<button type="button" class="toggle">').text(c.label).attr('aria-pressed', picked.indexOf(c.value) >= 0).click(function () {
-      var at = picked.indexOf(c.value);
+  CHORES.forEach(function (chore) {
+    var pressed = picked.indexOf(chore.value) >= 0;
+    $('<button type="button" class="toggle">').text(chore.label).attr('aria-pressed', pressed).click(function () {
+      var at = picked.indexOf(chore.value);
       if (at >= 0) picked.splice(at, 1);
-      else picked.push(c.value);
+      else picked.push(chore.value);
       $(this).attr('aria-pressed', at < 0);
       refresh();
     }).appendTo(chips);
@@ -214,16 +224,17 @@ function levelOf(score) {
 
 function renderPreferences() {
   var list = $('#preferences').empty();
-  AMENITIES.forEach(function (a) {
-    var group = $('<div class="segmented" role="group">').attr('aria-label', a.label);
-    LEVELS.forEach(function (l) {
-      $('<button type="button">').text(l.label).attr('aria-pressed', levelOf(preferences[a.key]) === l.value).click(function () {
-        preferences[a.key] = l.value;
+  AMENITIES.forEach(function (amenity) {
+    var group = $('<div class="segmented" role="group">').attr('aria-label', amenity.label);
+    LEVELS.forEach(function (level) {
+      var pressed = levelOf(preferences[amenity.key]) === level.value;
+      $('<button type="button">').text(level.label).attr('aria-pressed', pressed).click(function () {
+        preferences[amenity.key] = level.value;
         group.children().attr('aria-pressed', false);
         $(this).attr('aria-pressed', true);
       }).appendTo(group);
     });
-    $('<li class="pref">').append($('<span class="strong">').text(a.label), group).appendTo(list);
+    $('<li class="pref">').append($('<span class="strong">').text(amenity.label), group).appendTo(list);
   });
 }
 
@@ -243,19 +254,24 @@ function save() {
 // GET: /api/trips/1/members/2/survey  -> SurveyDto.Response (처음이면 404)
 // 다시 들어온 사람이 처음부터 다시 고르지 않게 지난 답을 채워 둔다
 function loadMine() {
-  return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(function (s) {
-    answers = { activity: s.activity, planning: s.planning, hasCar: s.hasCar, separateDeparture: !!s.separateDeparture,
-      departure: s.departure || null, mobilityLimited: !!s.mobilityLimited, avoid: s.avoid || [] };
-    $.extend(preferences, s.preferences);
+  return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(function (survey) {
+    answers = {
+      activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
+      separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
+      mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || []
+    };
+    $.extend(preferences, survey.preferences);
   });
 }
 
 // GET: /api/trips/1/dates  -> { "memberCount": 8, "responded": 5, "available": { "2027-01-15": [1, 2, 5] } }
 // 날짜가 없는 방은 지금까지 모인 되는 날을 먼저 읽어 둔다(내가 고른 날도 칠해 두려고)
 function loadDates() {
-  return api('GET', '/api/trips/' + tripId + '/dates').done(function (b) {
-    board = b;
-    Object.keys(b.available).forEach(function (k) { if (b.available[k].indexOf(me.id) >= 0) myDates.add(k); });
+  return api('GET', '/api/trips/' + tripId + '/dates').done(function (res) {
+    board = res;
+    Object.keys(res.available).forEach(function (date) {
+      if (res.available[date].indexOf(me.id) >= 0) myDates.add(date);
+    });
   });
 }
 
@@ -275,8 +291,8 @@ function showSaved() {
 $(function () {
   AMENITIES.forEach(function (a) { preferences[a.key] = LEVEL_DEFAULT; });
 
-  loadTrip(tripId).done(function (t) {
-    trip = t;
+  loadTrip(tripId).done(function (res) {
+    trip = res;
     me = trip.members.find(function (m) { return m.id === trip.meId; });
     if (trip.startDate) startSurvey();
     else loadDates().always(startSurvey);

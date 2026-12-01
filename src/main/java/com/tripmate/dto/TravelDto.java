@@ -18,11 +18,12 @@ public final class TravelDto {
     }
 
     // GET /api/trips/1/roles/travel
-    // { "message": null, "legs": [ { "name": "재현", "driver": true, "km": 62, "minutes": 70, "toll": 3200, "fuel": 8800 } ],
+    // { "message": null,
+    //   "legs": [ { "name": "재현", "driver": true, "km": 62, "minutes": 70, "toll": 3200, "fuel": 8800 } ],
     //   "perPerson": 6000, "perPassenger": 8000, "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
     // perPassenger 는 운전한 사람을 빼고 나눈 값. 커뮤니티에서 가장 자주 싸우는 게 "운전자도 기름값 내나"라서 두 값을 나란히 준다
     public record Summary(String message, List<Leg> legs, Integer perPerson, Integer perPassenger,
-                          int fuelPrice, String fuelSource, int kmPerLiter, List<String> tips) {
+            int fuelPrice, String fuelSource, int kmPerLiter, List<String> tips) {
 
         public static Summary unavailable(String message) {
             return new Summary(message, List.of(), null, null, 0, null, 0, List.of());
@@ -32,11 +33,12 @@ public final class TravelDto {
     // 편도 값. 길을 못 찾았으면 숫자 칸은 null 이고 note 에 까닭을 적는다.
     // 차를 나눴으면 그 차에 탄 사람(riderIds, 운전자 빼고)과 그 차 왕복을 탄 사람끼리 나눈 값(perRider: 운전자 포함, perPassenger: 운전자 빼고)
     public record Leg(Long memberId, String name, boolean driver,
-                      Integer km, Integer minutes, Integer toll, Integer fuel, String note,
-                      List<Long> riderIds, Integer perRider, Integer perPassenger) {
+            Integer km, Integer minutes, Integer toll, Integer fuel, String note,
+            List<Long> riderIds, Integer perRider, Integer perPassenger) {
 
         public static Leg missing(Car car, String note) {
-            return new Leg(car.memberId(), car.name(), car.driver(), null, null, null, null, note, List.of(), null, null);
+            return new Leg(car.memberId(), car.name(), car.driver(), null, null, null, null, note,
+                    List.of(), null, null);
         }
     }
 }

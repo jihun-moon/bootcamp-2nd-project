@@ -67,8 +67,10 @@ public class Trip {
 
     // 이름 칸을 넘으면 앞을 잘라 끝의 "n탄"을 남긴다
     public static String sequelOf(String title) {
-        var m = SEQUEL.matcher(title);
-        var next = m.matches() ? m.group(1) + " " + (Integer.parseInt(m.group(2)) + 1) + "탄" : title + " 2탄";
+        var matcher = SEQUEL.matcher(title);
+        var next = matcher.matches()
+                ? matcher.group(1) + " " + (Integer.parseInt(matcher.group(2)) + 1) + "탄"
+                : title + " 2탄";
         return next.length() <= MAX_TITLE ? next : next.substring(next.length() - MAX_TITLE);
     }
 
@@ -92,7 +94,8 @@ public class Trip {
         var wasHost = member.isHost();
         member.depart();
         var rest = getMembers();
-        if (wasHost && !rest.isEmpty()) rest.stream().filter(m -> !m.isGuest()).findFirst().orElse(rest.get(0)).makeHost();
+        if (!wasHost || rest.isEmpty()) return;
+        rest.stream().filter(m -> !m.isGuest()).findFirst().orElse(rest.get(0)).makeHost();
     }
 
     // 방 이름·지역 고치기(방장). 이름이 비면 그대로 둔다

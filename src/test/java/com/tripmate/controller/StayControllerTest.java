@@ -43,7 +43,8 @@ class StayControllerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        when(linkPreview.fetch(anyString())).thenReturn(new LinkPreview.Result("미리보기 제목", "https://img.example.com/a.jpg", "개별 바베큐가 있는 독채", 238640));
+        var preview = new LinkPreview.Result("미리보기 제목", "https://img.example.com/a.jpg", "개별 바베큐가 있는 독채", 238640);
+        when(linkPreview.fetch(anyString())).thenReturn(preview);
         minji = TestLogin.as(mvc, "민지");
         doyun = TestLogin.as(mvc, "도윤");
     }
@@ -59,8 +60,8 @@ class StayControllerTest {
     }
 
     private ResultActions vote(MockHttpSession session, int memberId, Long stayId) throws Exception {
-        return mvc.perform(put("/api/trips/1/votes/" + memberId).session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"stayId\": " + stayId + " }"));
+        return mvc.perform(put("/api/trips/1/votes/" + memberId).session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"stayId\": " + stayId + " }"));
     }
 
     @Test
@@ -112,12 +113,12 @@ class StayControllerTest {
 
     @Test
     void 한_사람_한_표이고_다시_던지면_옮겨진다() throws Exception {
-        var a = addStay("{ \"url\": \"https://stay.example.com/a\" }");
-        var b = addStay("{ \"url\": \"https://stay.example.com/b\" }");
+        var stayA = addStay("{ \"url\": \"https://stay.example.com/a\" }");
+        var stayB = addStay("{ \"url\": \"https://stay.example.com/b\" }");
 
-        vote(minji, 2, a).andExpect(status().isNoContent());
-        vote(doyun, 3, a).andExpect(status().isNoContent());
-        vote(minji, 2, b).andExpect(status().isNoContent());
+        vote(minji, 2, stayA).andExpect(status().isNoContent());
+        vote(doyun, 3, stayA).andExpect(status().isNoContent());
+        vote(minji, 2, stayB).andExpect(status().isNoContent());
 
         mvc.perform(get("/api/trips/1/stays").session(minji))
                 .andExpect(jsonPath("$.stays[0].voterIds", contains(3)))
@@ -130,8 +131,8 @@ class StayControllerTest {
 
     @Test
     void 남의_표는_던질_수_없다() throws Exception {
-        var a = addStay("{ \"url\": \"https://stay.example.com/a\" }");
-        vote(minji, 3, a).andExpect(status().isForbidden());
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/a\" }");
+        vote(minji, 3, stayId).andExpect(status().isForbidden());
     }
 
     @Test

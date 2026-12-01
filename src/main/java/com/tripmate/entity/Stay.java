@@ -42,7 +42,8 @@ public class Stay {
     protected Stay() {
     }
 
-    public Stay(Trip trip, Member addedBy, String title, String url, String imageUrl, Integer price, Set<Amenity> amenities) {
+    public Stay(Trip trip, Member addedBy, String title, String url, String imageUrl, Integer price,
+                Set<Amenity> amenities) {
         this.trip = trip;
         this.addedBy = addedBy;
         this.title = title;

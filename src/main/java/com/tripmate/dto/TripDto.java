@@ -25,7 +25,7 @@ public final class TripDto {
 
     // { "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17" }
     public record CreateRequest(@NotBlank @Size(max = 100) String title, @Size(max = 100) String destination,
-                                LocalDate startDate, LocalDate endDate) {
+            LocalDate startDate, LocalDate endDate) {
     }
 
     // PUT /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
@@ -40,8 +40,8 @@ public final class TripDto {
     // meId 는 요청한 사람의 이 방 참여자 id. 화면이 "나"를 고르는 단계 없이 바로 쓴다.
     // nextTripId 는 이 방에서 이어 만든 다음 여행 방(없으면 null). 개요가 "2탄 방이 열렸어요"를 띄운다
     public record Response(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
-                           String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
-                           Meet meet, RoomDraw roomDraw) {
+            String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
+            Meet meet, RoomDraw roomDraw) {
 
         public static Response of(Trip trip, Member me) {
             return of(trip, me, null);
@@ -49,9 +49,10 @@ public final class TripDto {
 
         public static Response of(Trip trip, Member me, Long nextTripId) {
             var members = trip.getMembers().stream().map(MemberResponse::from).toList();
-            return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(), trip.getEndDate(),
-                    trip.getInviteCode(), me.getId(), members, Rules.of(trip), nextTripId, new Meet(trip.getMeetTime(), trip.getMeetPlace()),
-                    RoomDraw.of(trip));
+            var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
+            return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
+                    trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.of(trip), nextTripId,
+                    meet, RoomDraw.of(trip));
         }
     }
 
@@ -63,7 +64,7 @@ public final class TripDto {
     // todo 는 이 방에서 "내가" 아직 안 한 일(급한 순서): invite(혼자 있는 방장) → survey → dates(방 날짜가 없고 내 되는 날도 없음).
     // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다
     public record Summary(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
-                          int memberCount, long surveyDone, boolean host, List<String> todo) {
+            int memberCount, long surveyDone, boolean host, List<String> todo) {
 
         public static Summary of(Trip trip, AppUser user) {
             var members = trip.getMembers();
@@ -75,8 +76,9 @@ public final class TripDto {
                 if (!me.isSurveyDone()) todo.add("survey");
                 else if (trip.getStartDate() == null && me.getAvailableDates().isEmpty()) todo.add("dates");
             }
-            return new Summary(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(), trip.getEndDate(),
-                    members.size(), members.stream().filter(Member::isSurveyDone).count(), host, todo);
+            var surveyDone = members.stream().filter(Member::isSurveyDone).count();
+            return new Summary(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
+                    trip.getEndDate(), members.size(), surveyDone, host, todo);
         }
     }
 
@@ -101,11 +103,12 @@ public final class TripDto {
     public record InvitePreview(String title, String description) {
     }
 
-    public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl, boolean drinks,
-                                 boolean guest) {
+    public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,
+            boolean drinks, boolean guest) {
 
-        static MemberResponse from(Member m) {
-            return new MemberResponse(m.getId(), m.getName(), m.isHost(), m.isSurveyDone(), m.getImageUrl(), m.drinks(), m.isGuest());
+        static MemberResponse from(Member member) {
+            return new MemberResponse(member.getId(), member.getName(), member.isHost(), member.isSurveyDone(),
+                    member.getImageUrl(), member.drinks(), member.isGuest());
         }
     }
 
@@ -132,7 +135,7 @@ public final class TripDto {
             if (trip.getRoomDraw() == null) return null;
             var names = trip.getMembers().stream().collect(Collectors.toMap(Member::getId, Member::getName));
             var rooms = Arrays.stream(trip.getRoomDraw().split("\\|"))
-                    .map(r -> Arrays.stream(r.split(",")).filter(s -> !s.isBlank()).map(Long::valueOf)
+                    .map(room -> Arrays.stream(room.split(",")).filter(id -> !id.isBlank()).map(Long::valueOf)
                             .filter(names::containsKey).map(names::get).toList())
                     .toList();
             return new RoomDraw(rooms, trip.getRoomDrawCount(), trip.getRoomDrawBy());

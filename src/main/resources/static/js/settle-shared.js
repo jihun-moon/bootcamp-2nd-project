@@ -14,7 +14,10 @@ function markMine(name) {
 function rowNames() {
   var names = [];
   $('.settle-row').each(function () {
-    [$(this).attr('data-from'), $(this).attr('data-to')].forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
+    var row = $(this);
+    [row.attr('data-from'), row.attr('data-to')].forEach(function (name) {
+      if (names.indexOf(name) < 0) names.push(name);
+    });
   });
   return names;
 }
@@ -30,9 +33,9 @@ $(function () {
   var names = rowNames();
   if (names.length < 2) return;
   var who = $('#who').prop('hidden', false).append($('<span class="muted small">').text('나는'));
-  names.forEach(function (n) {
-    $('<button type="button" class="toggle" aria-pressed="false">').text(n).click(function () {
-      var picked = $(this).attr('aria-pressed') === 'true' ? null : n;
+  names.forEach(function (name) {
+    $('<button type="button" class="toggle" aria-pressed="false">').text(name).click(function () {
+      var picked = $(this).attr('aria-pressed') === 'true' ? null : name;
       markMine(picked);
       rememberWho(picked);
     }).appendTo(who);

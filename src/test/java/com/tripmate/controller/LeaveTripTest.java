@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -49,12 +50,12 @@ class LeaveTripTest {
         return mvc.perform(delete("/api/trips/1/members/" + memberId).session(TestLogin.as(mvc, who)));
     }
 
-    private ResultActions send(MockHttpSession s, String method, String url, String body) throws Exception {
+    private ResultActions send(MockHttpSession session, String method, String url, String body) throws Exception {
         var req = switch (method) {
             case "POST" -> post(url);
             default -> put(url);
         };
-        return mvc.perform(req.session(s).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(req.session(session).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test
@@ -63,14 +64,18 @@ class LeaveTripTest {
         var stay = send(minji, "POST", "/api/trips/1/stays", "{ \"url\": \"https://stay.example.com/1\" }")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         var stayId = JSON.readTree(stay).get("id").asLong();
-        send(minji, "PUT", "/api/trips/1/votes/2", "{ \"stayId\": " + stayId + " }").andExpect(status().is2xxSuccessful());
+        send(minji, "PUT", "/api/trips/1/votes/2", "{ \"stayId\": " + stayId + " }")
+                .andExpect(status().is2xxSuccessful());
         // 소주는 "내가 살게"만(아직 안 삼), 맥주는 이미 사서 8,000 을 적었다
-        send(minji, "PUT", "/api/trips/1/shopping/items/SOJU", "{ \"amount\": null }").andExpect(status().is2xxSuccessful());
-        send(minji, "PUT", "/api/trips/1/shopping/items/BEER", "{ \"amount\": 8000 }").andExpect(status().is2xxSuccessful());
+        send(minji, "PUT", "/api/trips/1/shopping/items/SOJU", "{ \"amount\": null }")
+                .andExpect(status().is2xxSuccessful());
+        send(minji, "PUT", "/api/trips/1/shopping/items/BEER", "{ \"amount\": 8000 }")
+                .andExpect(status().is2xxSuccessful());
         send(minji, "PUT", "/api/trips/1/members/2/survey", """
                 { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
                   "departure": null, "mobilityLimited": false, "avoid": [] }""").andExpect(status().is2xxSuccessful());
-        mvc.perform(post("/api/trips/1/roles/recommend").session(TestLogin.as(mvc, "재현"))).andExpect(status().is2xxSuccessful());
+        mvc.perform(post("/api/trips/1/roles/recommend").session(TestLogin.as(mvc, "재현")))
+                .andExpect(status().is2xxSuccessful());
 
         leave("민지", 2).andExpect(status().isNoContent());
 
@@ -83,9 +88,9 @@ class LeaveTripTest {
                 .andExpect(jsonPath("$.stays[0].voterIds", hasSize(0)));
         mvc.perform(get("/api/trips/1/shopping").session(siwoo))
                 .andExpect(jsonPath("$.people").value(7))
-                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].buyerId").value(org.hamcrest.Matchers.contains((Object) null)))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].buyerId").value(contains((Object) null)))
                 // 이미 산 줄은 남는다. 그 돈은 정산에서 민지가 돌려받는다
-                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].buyerId").value(org.hamcrest.Matchers.contains(2)));
+                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].buyerId").value(contains(2)));
         // 나간 사람은 방을 못 본다
         mvc.perform(get("/api/trips/1").session(minji)).andExpect(status().isNotFound());
     }
@@ -102,7 +107,7 @@ class LeaveTripTest {
         // 나갈 때 설문 답이 지워졌으니 "설문 끝남"도 아니다(다시 받는다)
         mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "민지")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.members", hasSize(8)))
-                .andExpect(jsonPath("$.members[?(@.id == 2)].surveyDone").value(org.hamcrest.Matchers.contains(false)));
+                .andExpect(jsonPath("$.members[?(@.id == 2)].surveyDone").value(contains(false)));
     }
 
     @Test
@@ -123,9 +128,10 @@ class LeaveTripTest {
     @Test
     void 혼자_남은_방은_못_나간다() throws Exception {
         var alone = TestLogin.as(mvc, "혼자");
-        var trip = send(alone, "POST", "/api/trips", "{ \"title\": \"혼자 여행\" }").andReturn().getResponse().getContentAsString();
+        var trip = send(alone, "POST", "/api/trips", "{ \"title\": \"혼자 여행\" }")
+                .andReturn().getResponse().getContentAsString();
         var node = JSON.readTree(trip);
-        mvc.perform(delete("/api/trips/" + node.get("id").asLong() + "/members/" + node.get("meId").asLong()).session(alone))
-                .andExpect(status().isBadRequest());
+        var url = "/api/trips/" + node.get("id").asLong() + "/members/" + node.get("meId").asLong();
+        mvc.perform(delete(url).session(alone)).andExpect(status().isBadRequest());
     }
 }

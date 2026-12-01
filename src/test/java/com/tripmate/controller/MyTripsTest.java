@@ -57,7 +57,8 @@ class MyTripsTest {
         mvc.perform(get("/api/me/trips").session(solo))
                 .andExpect(jsonPath("$[0].todo[0]").value("invite"))
                 .andExpect(jsonPath("$[0].todo[1]").value("survey"));
-        mvc.perform(put("/api/trips/" + node.get("id").asLong() + "/members/" + node.get("meId").asLong() + "/survey").session(solo)
+        var surveyUrl = "/api/trips/" + node.get("id").asLong() + "/members/" + node.get("meId").asLong() + "/survey";
+        mvc.perform(put(surveyUrl).session(solo)
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
                           "departure": null, "mobilityLimited": false, "avoid": [] }"""));
@@ -73,7 +74,8 @@ class MyTripsTest {
 
     @Test
     void 초대_링크_미리보기에_방_이름이_들어간다() throws Exception {
-        var trips = mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현"))).andReturn().getResponse().getContentAsString();
+        var trips = mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현")))
+                .andReturn().getResponse().getContentAsString();
         var code = tools.jackson.databind.json.JsonMapper.builder().build().readTree(trips).get("inviteCode").asText();
 
         mvc.perform(get("/join/" + code))

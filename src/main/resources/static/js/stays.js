@@ -28,8 +28,8 @@ function isHttps(url) {
 }
 
 function nameOf(memberId) {
-  var m = trip.members.find(function (m) { return m.id === memberId; });
-  return m ? m.name : '';
+  var member = trip.members.find(function (m) { return m.id === memberId; });
+  return member ? member.name : '';
 }
 
 function renderPreferences() {
@@ -37,17 +37,17 @@ function renderPreferences() {
   $('#pref-note').prop('hidden', board.surveyed === 0)
     .text('설문 ' + board.surveyed + '명 · 막대는 평균, 세로선은 가장 낮게 준 사람의 점수(5점 만점)');
   var list = $('#pref-bars').empty();
-  board.amenities.forEach(function (a) {
-    var p = board.preferences[a.key];
-    if (!p) return;
+  board.amenities.forEach(function (amenity) {
+    var pref = board.preferences[amenity.key];
+    if (!pref) return;
     // 평균만 보면 4:4 로 갈린 조건이 무난해 보여서 최솟값으로 "의견 갈림"을 따로 보인다
-    var split = p.min <= SPLIT_SCORE;
+    var split = pref.min <= SPLIT_SCORE;
     var bar = $('<div class="bar">')
-      .append($('<div class="fill">').css('width', percentOf(p.avg)))
-      .append($('<div class="min-line">').css('left', percentOf(p.min)));
+      .append($('<div class="fill">').css('width', percentOf(pref.avg)))
+      .append($('<div class="min-line">').css('left', percentOf(pref.min)));
     $('<li class="pref-row">')
-      .append($('<span>').text(a.label), bar,
-        $('<span class="small">').toggleClass('error', split).text(split ? '의견 갈림' : p.avg.toFixed(1) + '점'))
+      .append($('<span>').text(amenity.label), bar,
+        $('<span class="small">').toggleClass('error', split).text(split ? '의견 갈림' : pref.avg.toFixed(1) + '점'))
       .appendTo(list);
   });
 }
@@ -70,8 +70,8 @@ function renderStays() {
 function notVotedNames(myVote) {
   if (board.stays.length < 2 || !myVote) return [];
   var voted = new Set();
-  board.stays.forEach(function (s) {
-    s.voterIds.forEach(function (id) { voted.add(id); });
+  board.stays.forEach(function (stay) {
+    stay.voterIds.forEach(function (id) { voted.add(id); });
   });
   return trip.members.filter(function (m) { return m.id !== trip.meId && !voted.has(m.id); })
     .map(function (m) { return m.name; });
@@ -80,11 +80,15 @@ function notVotedNames(myVote) {
 function stayCard(stay, rank, myVote) {
   var mine = myVote && myVote.id === stay.id;
   var card = $('<li class="box stay">').toggleClass('best', rank === 0 && board.surveyed > 0);
-  if (isHttps(stay.imageUrl)) card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
+  if (isHttps(stay.imageUrl)) {
+    card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
+  }
 
-  var title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url).text(stay.title + ' ↗');
+  var title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url)
+    .text(stay.title + ' ↗');
+  var rankText = (rank + 1) + '위 · ' + score(stay.amenities).toFixed(1) + '점';
   card.append($('<div class="between">').append(title,
-    board.surveyed > 0 ? $('<span class="rank">').text((rank + 1) + '위 · ' + score(stay.amenities).toFixed(1) + '점') : null));
+    board.surveyed > 0 ? $('<span class="rank">').text(rankText) : null));
 
   if (stay.price) card.append(priceLine(stay.price));
   card.append(amenityChips(stay));
@@ -102,17 +106,17 @@ function stayCard(stay, rank, myVote) {
 // 숙소에 있는 조건. 모두 꼭 원하는 조건이 이 숙소에 없으면 "없음"으로 따로 짚어 준다
 function amenityChips(stay) {
   var chips = $('<div class="row wrap">');
-  board.amenities.forEach(function (a) {
-    if (stay.amenities.indexOf(a.key) >= 0) chips.append($('<span class="chip on">').text(a.label));
+  board.amenities.forEach(function (amenity) {
+    if (stay.amenities.indexOf(amenity.key) >= 0) chips.append($('<span class="chip on">').text(amenity.label));
   });
   missingMust(stay).forEach(function (a) { chips.append($('<span class="chip warn">').text(a.label + ' 없음')); });
   return chips;
 }
 
 function missingMust(stay) {
-  return board.amenities.filter(function (a) {
-    var p = board.preferences[a.key];
-    return p && p.min >= MUST_SCORE && stay.amenities.indexOf(a.key) < 0;
+  return board.amenities.filter(function (amenity) {
+    var pref = board.preferences[amenity.key];
+    return pref && pref.min >= MUST_SCORE && stay.amenities.indexOf(amenity.key) < 0;
   });
 }
 
@@ -121,7 +125,10 @@ function priceLine(price) {
   var nights = stayNights();
   var people = trip.members.length;
   var line = $('<p class="price">').text('1박 ' + manWon(price) + ' ');
-  if (people > 1) line.append($('<small>').text(nights + '박 ' + people + '명이면 1인 약 ' + manWon(price * nights / people)));
+  if (people > 1) {
+    var each = nights + '박 ' + people + '명이면 1인 약 ' + manWon(price * nights / people);
+    line.append($('<small>').text(each));
+  }
   return line;
 }
 
@@ -139,8 +146,9 @@ function stayNights() {
 function renderForm() {
   var box = $('#stay-amenities');
   if (box.children().length) return; // 골라 둔 것이 다시 그릴 때 지워지지 않게 한 번만
-  board.amenities.forEach(function (a) {
-    $('<button type="button" class="toggle">').attr('data-key', a.key).attr('aria-pressed', false).text(a.label)
+  board.amenities.forEach(function (amenity) {
+    $('<button type="button" class="toggle">').attr('data-key', amenity.key).attr('aria-pressed', false)
+      .text(amenity.label)
       .click(function () { $(this).attr('aria-pressed', $(this).attr('aria-pressed') !== 'true'); })
       .appendTo(box);
   });
@@ -150,7 +158,8 @@ function pickedAmenities() {
   return $('#stay-amenities .toggle[aria-pressed="true"]').map(function () { return $(this).data('key'); }).get();
 }
 
-// POST: /api/trips/1/stays/preview  { "url": "https://..." 또는 앱 공유 글 } -> { "title", "imageUrl", "price", "amenities": ["DETACHED"] }
+// POST: /api/trips/1/stays/preview  { "url": "https://..." 또는 앱 공유 글 }
+// -> { "title", "imageUrl", "price", "amenities": ["DETACHED"] }
 // 링크를 붙여 넣으면 바로 읽어 이름·사진을 보이고, 소개 글에서 찾은 조건을 칠해 둔다. 사람이 이미 고친 칸은 건드리지 않는다
 function previewLink() {
   var url = $('#stay-url').val().trim();
@@ -159,25 +168,27 @@ function previewLink() {
   $('#stay-preview').prop('hidden', false);
   $('#preview-photo').prop('hidden', true);
   $('#preview-status').text('링크 읽는 중…');
-  api('POST', '/api/trips/' + tripId + '/stays/preview', { url: url }).done(function (p) {
+  api('POST', '/api/trips/' + tripId + '/stays/preview', { url: url }).done(function (preview) {
     if ($('#stay-url').val().trim() !== url) return; // 읽는 사이 다른 링크로 바꿨으면 버린다
-    if (isHttps(p.imageUrl)) $('#preview-photo').attr('src', p.imageUrl).prop('hidden', false);
-    if (p.title && !$('#stay-title').val()) $('#stay-title').val(p.title);
-    if (p.price && !$('#stay-price').val()) $('#stay-price').val(p.price);
-    p.amenities.forEach(function (key) { $('#stay-amenities .toggle[data-key="' + key + '"]').attr('aria-pressed', true); });
-    $('#preview-status').text(previewMessage(p));
+    if (isHttps(preview.imageUrl)) $('#preview-photo').attr('src', preview.imageUrl).prop('hidden', false);
+    if (preview.title && !$('#stay-title').val()) $('#stay-title').val(preview.title);
+    if (preview.price && !$('#stay-price').val()) $('#stay-price').val(preview.price);
+    preview.amenities.forEach(function (key) {
+      $('#stay-amenities .toggle[data-key="' + key + '"]').attr('aria-pressed', true);
+    });
+    $('#preview-status').text(previewMessage(preview));
   }).fail(function () {
     previewedUrl = null;
     $('#preview-status').text('링크를 읽지 못했어요. 그래도 올릴 수 있어요.');
   });
 }
 
-function previewMessage(p) {
+function previewMessage(preview) {
   var found = [];
-  if (p.price) found.push('오늘 1박 ' + p.price.toLocaleString('ko-KR') + '원');
-  if (p.amenities.length) found.push('조건 ' + p.amenities.length + '개');
+  if (preview.price) found.push('오늘 1박 ' + preview.price.toLocaleString('ko-KR') + '원');
+  if (preview.amenities.length) found.push('조건 ' + preview.amenities.length + '개');
   if (found.length) return '링크에서 찾아 채웠어요: ' + found.join(' · ') + '. 가격은 날짜마다 달라요. 틀리면 고쳐 주세요.';
-  if (p.title) return '이름과 사진을 가져왔어요. 있는 조건만 눌러 주세요.';
+  if (preview.title) return '이름과 사진을 가져왔어요. 있는 조건만 눌러 주세요.';
   return '이 사이트는 정보를 안 보여 줘요. 이름과 조건만 적어 주세요.';
 }
 
@@ -232,8 +243,8 @@ $(function () {
   $('#stay-url').on('paste', function () { setTimeout(previewLink, 0); })
     .on('input', function () { clearTimeout(typing); typing = setTimeout(previewLink, PREVIEW_WAIT_MS); });
 
-  loadTrip(tripId).done(function (t) {
-    trip = t;
+  loadTrip(tripId).done(function (res) {
+    trip = res;
     loadBoard();
     // 설문을 끝낸 사람이 생기면 그룹 취향이 바뀐다
     listen(tripId, function (what) {

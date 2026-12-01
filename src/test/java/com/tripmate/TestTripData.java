@@ -19,7 +19,8 @@ import java.util.List;
 public class TestTripData {
 
     @Bean
-    ApplicationRunner loadTestTrip(TripRepository tripRepository, RoleRepository roleRepository, AppUserRepository appUserRepository) {
+    ApplicationRunner loadTestTrip(TripRepository tripRepository, RoleRepository roleRepository,
+            AppUserRepository appUserRepository) {
         return args -> {
             if (tripRepository.count() > 0) return;
 

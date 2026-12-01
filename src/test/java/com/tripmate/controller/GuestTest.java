@@ -47,7 +47,8 @@ class GuestTest {
     AppUserRepository appUserRepository;
 
     private String inviteCode() throws Exception {
-        var body = mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현"))).andReturn().getResponse().getContentAsString();
+        var body = mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현")))
+                .andReturn().getResponse().getContentAsString();
         return JSON.readTree(body).get("inviteCode").asString();
     }
 
@@ -71,15 +72,16 @@ class GuestTest {
                 .andReturn().getResponse().getContentAsString());
         assertThat(trip.get("members").size()).isEqualTo(9);
         var meId = trip.get("meId").asLong();
-        mvc.perform(put("/api/trips/1/members/" + meId + "/survey").session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("""
+        mvc.perform(put("/api/trips/1/members/" + meId + "/survey").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content("""
                         { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
                           "departure": null, "mobilityLimited": false, "avoid": [] }""")).andExpect(status().isOk());
         mvc.perform(get("/api/me").session(session)).andExpect(jsonPath("$.guest").value(true));
 
         // 다른 방(재현이 새로 만든 방)은 모른다
         var other = JSON.readTree(mvc.perform(post("/api/trips").session(TestLogin.as(mvc, "재현"))
-                .contentType(MediaType.APPLICATION_JSON).content("{ \"title\": \"딴 방\" }")).andReturn().getResponse().getContentAsString());
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"title\": \"딴 방\" }"))
+                .andReturn().getResponse().getContentAsString());
         mvc.perform(get("/api/trips/" + other.get("id").asLong()).session(session)).andExpect(status().isNotFound());
     }
 
@@ -87,11 +89,12 @@ class GuestTest {
     void 손님은_방을_만들거나_방장이_될_수_없다() throws Exception {
         var result = guest(inviteCode(), "민재", freshIp());
         var session = (MockHttpSession) result.getRequest().getSession();
-        mvc.perform(post("/api/trips").session(session).contentType(MediaType.APPLICATION_JSON).content("{ \"title\": \"내 방\" }"))
+        mvc.perform(post("/api/trips").session(session)
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"title\": \"내 방\" }"))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/trips/1/next").session(session)).andExpect(status().isForbidden());
-        var guestId = JSON.readTree(mvc.perform(get("/api/trips/1").session(session)).andReturn().getResponse().getContentAsString())
-                .get("meId").asLong();
+        var trip = mvc.perform(get("/api/trips/1").session(session)).andReturn().getResponse().getContentAsString();
+        var guestId = JSON.readTree(trip).get("meId").asLong();
         mvc.perform(put("/api/trips/1/host").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"memberId\": " + guestId + " }")).andExpect(status().isBadRequest());
     }
@@ -123,7 +126,8 @@ class GuestTest {
         assertThat(guest(code, " ", freshIp()).getResponse().getStatus()).isEqualTo(400);
         assertThat(guest(code, "가".repeat(21), freshIp()).getResponse().getStatus()).isEqualTo(400);
         assertThat(guest("없는코드", "민재", freshIp()).getResponse().getStatus()).isEqualTo(404);
-        mvc.perform(post("/api/invites/" + code + "/guest").contentType(MediaType.APPLICATION_FORM_URLENCODED).param("name", "민재"))
+        mvc.perform(post("/api/invites/" + code + "/guest")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED).param("name", "민재"))
                 .andExpect(status().isUnsupportedMediaType());
     }
 
@@ -133,8 +137,9 @@ class GuestTest {
         var ip = freshIp();
         var first = inviteCode();
         for (var i = 0; i < 30; i++) assertThat(guest(first, "손님" + i, ip).getResponse().getStatus()).isEqualTo(200);
-        var body = mvc.perform(post("/api/trips").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"title\": \"둘째 방\" }")).andReturn().getResponse().getContentAsString();
+        var body = mvc.perform(post("/api/trips").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"title\": \"둘째 방\" }"))
+                .andReturn().getResponse().getContentAsString();
         var second = JSON.readTree(body).get("inviteCode").asString();
         for (var i = 30; i < 40; i++) assertThat(guest(second, "손님" + i, ip).getResponse().getStatus()).isEqualTo(200);
         assertThat(guest(second, "손님40", ip).getResponse().getStatus()).isEqualTo(429);
@@ -143,7 +148,9 @@ class GuestTest {
     @Test
     void 한_방_손님은_30명까지() throws Exception {
         var code = inviteCode();
-        for (var i = 0; i < 30; i++) assertThat(guest(code, "손님" + i, freshIp()).getResponse().getStatus()).isEqualTo(200);
+        for (var i = 0; i < 30; i++) {
+            assertThat(guest(code, "손님" + i, freshIp()).getResponse().getStatus()).isEqualTo(200);
+        }
         assertThat(guest(code, "서른한번째", freshIp()).getResponse().getStatus()).isEqualTo(429);
         mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현"))).andExpect(jsonPath("$.members", hasSize(38)));
     }

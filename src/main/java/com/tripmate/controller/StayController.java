@@ -27,16 +27,19 @@ public class StayController {
         return ResponseEntity.ok(stayService.board(tripId));
     }
 
-    // POST: /api/trips/1/stays  { "url": "https://example.com/stay/1", "title": "숲속 독채", "price": 238000, "amenities": ["DETACHED"] }
+    // POST: /api/trips/1/stays  { "url": "https://example.com/stay/1", "title": "숲속 독채", "price": 238000, ... }
     @PostMapping("/stays")
-    public ResponseEntity<StayDto.StayView> addStay(@PathVariable Long tripId, @Valid @RequestBody StayDto.CreateRequest req) {
+    public ResponseEntity<StayDto.StayView> addStay(@PathVariable Long tripId,
+            @Valid @RequestBody StayDto.CreateRequest req) {
         var member = tripAccess.me(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(stayService.add(tripId, member, req));
     }
 
-    // POST: /api/trips/1/stays/preview  { "url": "https://..." } 또는 { "url": "[카카오맵] 가평펜션 ... https://kko.to/x" }(공유 글 통째)
+    // POST: /api/trips/1/stays/preview  { "url": "https://..." }
+    // url 에 공유 글을 통째로 넣어도 된다: "[카카오맵] 가평펜션 ... https://kko.to/x"
     @PostMapping("/stays/preview")
-    public ResponseEntity<StayDto.Preview> preview(@PathVariable Long tripId, @Valid @RequestBody StayDto.PreviewRequest req) {
+    public ResponseEntity<StayDto.Preview> preview(@PathVariable Long tripId,
+            @Valid @RequestBody StayDto.PreviewRequest req) {
         tripAccess.me(tripId);
         return ResponseEntity.ok(stayService.preview(req));
     }
@@ -44,7 +47,7 @@ public class StayController {
     // PUT: /api/trips/1/votes/2  { "stayId": 3 }   본인 표만. 다시 보내면 표를 옮기고 null 이면 취소
     @PutMapping("/votes/{memberId}")
     public ResponseEntity<Void> vote(@PathVariable Long tripId, @PathVariable Long memberId,
-                                     @RequestBody StayDto.VoteRequest req) {
+            @RequestBody StayDto.VoteRequest req) {
         var member = tripAccess.self(tripId, memberId);
         stayService.vote(tripId, member, req);
         return ResponseEntity.noContent().build();

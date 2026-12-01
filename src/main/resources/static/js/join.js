@@ -21,7 +21,8 @@ function askName() {
 // POST: /api/invites/3f9a1c2b7d4e  -> { "tripId": 1 }
 function joinIfLoggedIn() {
   $.ajax({ url: '/api/me', type: 'GET' }).done(function () {
-    api('POST', '/api/invites/' + inviteCode).done(enterTrip).fail(function (xhr) { if (xhr.status === 404) wrongLink(); });
+    api('POST', '/api/invites/' + inviteCode).done(enterTrip)
+      .fail(function (xhr) { if (xhr.status === 404) wrongLink(); });
   }).fail(function (xhr) {
     if (xhr.status === 401) askName();
     else wrongLink();

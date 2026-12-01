@@ -21,13 +21,15 @@ import static org.hamcrest.Matchers.startsWith;
 class ExternalClientTest {
 
     private final RestTemplate restTemplate = new RestTemplate();
-    private final MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate).ignoreExpectOrder(true).build();
+    private final MockRestServiceServer server = MockRestServiceServer.bindTo(restTemplate)
+            .ignoreExpectOrder(true).build();
 
     @Test
     void 주소로_못_찾으면_장소_이름으로_찾는다() {
         server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/local/search/address.json")))
                 .andExpect(header("Authorization", "KakaoAK test-key"))
-                .andRespond(withSuccess("{ \"documents\": [], \"meta\": { \"total_count\": 0 } }", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{ \"documents\": [], \"meta\": { \"total_count\": 0 } }",
+                        MediaType.APPLICATION_JSON));
         server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/local/search/keyword.json")))
                 .andRespond(withSuccess("""
                         { "documents": [ { "place_name": "강남역 2호선", "x": "127.0276", "y": "37.4979" } ] }
@@ -58,9 +60,9 @@ class ExternalClientTest {
                 .andRespond(withSuccess("{ \"routes\": [ { \"result_code\": 104, \"result_msg\": \"너무 가까움\" } ] }",
                         MediaType.APPLICATION_JSON));
         var client = new KakaoMapClient(restTemplate, "test-key");
-        var a = new KakaoMapClient.Point(127.0, 37.5);
+        var point = new KakaoMapClient.Point(127.0, 37.5);
 
-        assertThat(client.drive(a, a)).isEmpty();
+        assertThat(client.drive(point, point)).isEmpty();
 
         // 키가 틀리면(401) 주소·장소 두 길 다 막힌다. 둘 다 빈 값으로 넘기고 예외를 밖으로 내지 않는다
         server.reset();

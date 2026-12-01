@@ -23,9 +23,9 @@ public final class StayDto {
     // { "url": "https://example.com/stay/1", "title": "숲속 독채", "amenities": ["DETACHED", "PRIVATE_BBQ"] }
     // title 을 비우면 링크의 og:title, 그것도 없으면 공유 글의 이름을 쓴다. 올린 사람은 로그인한 본인
     public record CreateRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url,
-                                @Size(max = 200) String title,
-                                @PositiveOrZero @Max(100_000_000) Integer price,
-                                Set<Amenity> amenities) {
+            @Size(max = 200) String title,
+            @PositiveOrZero @Max(100_000_000) Integer price,
+            Set<Amenity> amenities) {
     }
 
     // POST /api/trips/1/stays/preview  { "url": "https://..." }
@@ -43,7 +43,7 @@ public final class StayDto {
 
     // amenities 는 칸 순서와 한글 이름. 화면(stays.js)이 이름을 따로 들고 있지 않게 여기서 준다
     public record Board(List<AmenityView> amenities, Map<Amenity, Preference> preferences, int surveyed,
-                        List<StayView> stays) {
+            List<StayView> stays) {
     }
 
     public record AmenityView(Amenity key, String label) {
@@ -54,7 +54,7 @@ public final class StayDto {
     }
 
     public record StayView(Long id, String title, String url, String imageUrl, Integer price, Set<Amenity> amenities,
-                           List<Long> voterIds) {
+            List<Long> voterIds) {
 
         public static StayView of(Stay stay, List<Long> voterIds) {
             return new StayView(stay.getId(), stay.getTitle(), stay.getUrl(), stay.getImageUrl(), stay.getPrice(),

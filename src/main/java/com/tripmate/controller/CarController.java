@@ -30,7 +30,7 @@ public class CarController {
     // 내 자리는 내가 고르고, 못 고르는 사람 자리는 방장이 옮겨 준다
     @PutMapping("/rides/{memberId}")
     public ResponseEntity<CarDto.Cars> ride(@PathVariable Long tripId, @PathVariable Long memberId,
-                                            @RequestBody CarDto.RideRequest req) {
+            @RequestBody CarDto.RideRequest req) {
         tripAccess.selfOrHost(tripId, memberId);
         return ResponseEntity.ok(carService.ride(tripId, memberId, req.driverId()));
     }
@@ -39,7 +39,7 @@ public class CarController {
     // 태우는 곳은 그 차 운전자가 정하고, 운전자가 못 하면 방장이 정한다
     @PutMapping("/{driverId}/meet")
     public ResponseEntity<CarDto.Cars> meet(@PathVariable Long tripId, @PathVariable Long driverId,
-                                            @Valid @RequestBody CarDto.MeetRequest req) {
+            @Valid @RequestBody CarDto.MeetRequest req) {
         tripAccess.selfOrHost(tripId, driverId);
         return ResponseEntity.ok(carService.meet(tripId, driverId, req));
     }

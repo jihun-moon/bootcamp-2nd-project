@@ -59,9 +59,9 @@ public class StayService {
             IntSummaryStatistics stats = surveys.stream()
                     .map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull)
                     .collect(Collectors.summarizingInt(Integer::intValue));
-            if (stats.getCount() > 0) {
-                preferences.put(amenity, new StayDto.Preference(Math.round(stats.getAverage() * 10) / 10.0, stats.getMin()));
-            }
+            if (stats.getCount() == 0) continue;
+            var average = Math.round(stats.getAverage() * 10) / 10.0;
+            preferences.put(amenity, new StayDto.Preference(average, stats.getMin()));
         }
 
         var voters = voteRepository.findByStayTripId(tripId).stream().collect(Collectors.groupingBy(

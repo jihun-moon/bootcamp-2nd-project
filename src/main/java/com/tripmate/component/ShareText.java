@@ -20,17 +20,17 @@ public record ShareText(String url, String name) {
     private static final int MAX_NAME = 60;
 
     public static ShareText of(String pasted) {
-        var m = URL.matcher(pasted);
-        if (!m.find()) return new ShareText(pasted.strip(), null);
-        var url = m.group().replaceAll("[).,!]+$", "");
+        var link = URL.matcher(pasted);
+        if (!link.find()) return new ShareText(pasted.strip(), null);
+        var url = link.group().replaceAll("[).,!]+$", "");
         String name = null;
-        for (var line : pasted.replace(m.group(), "\n").split("\\R")) {
-            var s = APP_TAG.matcher(line.strip()).replaceFirst("").strip();
-            if (s.isEmpty() || ADDRESS.matcher(s).find() || PHONE.matcher(s).matches()
-                    || s.contains("확인해 보세요") || s.contains("Check out")) continue;
-            var address = ADDRESS_AFTER.matcher(s);
-            if (address.find()) s = s.substring(0, address.start());
-            name = s.length() > MAX_NAME ? s.substring(0, MAX_NAME) : s;
+        for (var line : pasted.replace(link.group(), "\n").split("\\R")) {
+            var text = APP_TAG.matcher(line.strip()).replaceFirst("").strip();
+            if (text.isEmpty() || ADDRESS.matcher(text).find() || PHONE.matcher(text).matches()
+                    || text.contains("확인해 보세요") || text.contains("Check out")) continue;
+            var address = ADDRESS_AFTER.matcher(text);
+            if (address.find()) text = text.substring(0, address.start());
+            name = text.length() > MAX_NAME ? text.substring(0, MAX_NAME) : text;
             break;
         }
         return new ShareText(url, name);

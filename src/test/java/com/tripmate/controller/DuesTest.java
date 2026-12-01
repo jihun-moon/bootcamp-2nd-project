@@ -36,7 +36,8 @@ class DuesTest {
     MockMvc mvc;
 
     private ResultActions setDues(String who, int amount, long collectorId) throws Exception {
-        return mvc.perform(put("/api/trips/1/dues").session(TestLogin.as(mvc, who)).contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(put("/api/trips/1/dues").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"amount\": " + amount + ", \"collectorId\": " + collectorId + " }"));
     }
 
@@ -74,37 +75,45 @@ class DuesTest {
 
     @Test
     void 다녀오면_남은_회비를_총무가_나눠_돌려준다() throws Exception {
-        mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"startDate\": \"" + LocalDate.now().minusDays(3) + "\", \"endDate\": \"" + LocalDate.now().minusDays(1) + "\" }"))
+        var period = "{ \"startDate\": \"" + LocalDate.now().minusDays(3)
+                + "\", \"endDate\": \"" + LocalDate.now().minusDays(1) + "\" }";
+        mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON).content(period))
                 .andExpect(status().isOk());
         setDues("재현", 100_000, 3).andExpect(status().isOk());
         long[] ids = {1, 2, 4, 5, 6, 7, 8};
         for (var id : ids) paid("도윤", id).andExpect(status().isOk());
-        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "도윤")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"kind\": \"STAY\", \"memo\": \"회비로 숙소\", \"amount\": 560000 }")).andExpect(status().isCreated());
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "도윤"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"STAY\", \"memo\": \"회비로 숙소\", \"amount\": 560000 }"))
+                .andExpect(status().isCreated());
 
-        var b = board();
-        assertThat(b.get("dues").get("pending").asBoolean()).isFalse();
-        assertThat(b.get("total").asInt()).isEqualTo(560_000);   // 회비는 쓴 돈이 아니다
-        var transfers = b.get("transfers");
+        var settlement = board();
+        assertThat(settlement.get("dues").get("pending").asBoolean()).isFalse();
+        assertThat(settlement.get("total").asInt()).isEqualTo(560_000);   // 회비는 쓴 돈이 아니다
+        var transfers = settlement.get("transfers");
         assertThat(transfers.size()).isEqualTo(7);
-        for (var t : transfers) {
-            assertThat(t.get("fromName").asString()).isEqualTo("도윤");
-            assertThat(t.get("amount").asInt()).isEqualTo(30_000);
+        for (var transfer : transfers) {
+            assertThat(transfer.get("fromName").asString()).isEqualTo("도윤");
+            assertThat(transfer.get("amount").asInt()).isEqualTo(30_000);
         }
-        assertThat(transfers.findValues("toName").stream().map(JsonNode::asString).toList()).containsExactlyInAnyOrder(OTHERS);
+        var receivers = transfers.findValues("toName").stream().map(JsonNode::asString).toList();
+        assertThat(receivers).containsExactlyInAnyOrder(OTHERS);
     }
 
     @Test
     void 총무가_나가면_회비_설정만_지우고_낸_돈은_정산에_남는다() throws Exception {
         setDues("재현", 100_000, 3).andExpect(status().isOk());
         paid("민지", 2).andExpect(status().isOk());
-        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤"))).andExpect(status().isNoContent());
-        var b = board();
-        assertThat(b.get("dues").isNull()).isTrue();
+        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isNoContent());
+        var settlement = board();
+        assertThat(settlement.get("dues").isNull()).isTrue();
         // 민지가 낸 100,000 은 나간 도윤이 돌려줄 돈으로 남는다
         var fromDoyun = 0;
-        for (var t : b.get("transfers")) if (t.get("fromName").asString().startsWith("도윤")) fromDoyun += t.get("amount").asInt();
+        for (var transfer : settlement.get("transfers")) {
+            if (transfer.get("fromName").asString().startsWith("도윤")) fromDoyun += transfer.get("amount").asInt();
+        }
         assertThat(fromDoyun).isEqualTo(100_000);
     }
 }

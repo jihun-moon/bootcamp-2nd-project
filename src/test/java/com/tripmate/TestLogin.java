@@ -21,12 +21,14 @@ public final class TestLogin {
 
     public static MockHttpSession as(MockMvc mvc, String name) throws Exception {
         var servletContext = mvc.perform(get("/api/auth/options")).andReturn().getRequest().getServletContext();
-        var users = WebApplicationContextUtils.getRequiredWebApplicationContext(servletContext).getBean(AppUserRepository.class);
+        var webContext = WebApplicationContextUtils.getRequiredWebApplicationContext(servletContext);
+        var users = webContext.getBean(AppUserRepository.class);
         var loginId = "test:" + name;
         users.findByLoginId(loginId).orElseGet(() -> users.save(new AppUser(loginId, name, null)));
 
         var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(new UsernamePasswordAuthenticationToken(loginId, null, AuthorityUtils.createAuthorityList("ROLE_USER")));
+        var roles = AuthorityUtils.createAuthorityList("ROLE_USER");
+        context.setAuthentication(new UsernamePasswordAuthenticationToken(loginId, null, roles));
         var session = new MockHttpSession();
         session.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY, context);
         return session;

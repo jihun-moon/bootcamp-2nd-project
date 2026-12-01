@@ -43,7 +43,8 @@ public class LinkPreview {
     private static final Pattern PRICE = Pattern.compile("\"(?:price|lowPrice)\"\\s*:\\s*\"?(\\d{4,9})(?:\\.\\d+)?\"?");
     private static final Pattern TITLE = Pattern.compile("<title[^>]*>([^<]{1,300})</title>", Pattern.CASE_INSENSITIVE);
     // 지도 앱 첫 화면 제목. 장소 페이지가 아니라 앱 껍데기를 읽은 것이라 이름으로 쓰지 않는다(공유 글의 이름이 대신 들어간다)
-    private static final Set<String> APP_TITLES = Set.of("네이버 지도", "NAVER Map", "네이버 플레이스", "카카오맵", "Kakao Map", "다음지도");
+    private static final Set<String> APP_TITLES =
+            Set.of("네이버 지도", "NAVER Map", "네이버 플레이스", "카카오맵", "Kakao Map", "다음지도");
     private static final Pattern KAKAO_ITEM = Pattern.compile("(?:^|&)itemId=(\\d{1,15})");
     // 메타 태그마다 정규식을 새로 만들면 숙소 하나에 수백 개가 생긴다. 쓰는 속성 셋만 미리 만들어 둔다
     private static final Map<String, Pattern> ATTRS = Map.of(
@@ -120,16 +121,16 @@ public class LinkPreview {
         if (!"http".equals(scheme) && !"https".equals(scheme)) throw new IllegalArgumentException("http(s) 만");
         if (uri.getHost() == null) throw new IllegalArgumentException("호스트 없음");
         // 내부 관리 포트(8080, 6379 등)를 두드리는 데 쓰이지 않게 웹 기본 포트만
-        if (uri.getPort() != -1 && uri.getPort() != 80 && uri.getPort() != 443) throw new IllegalArgumentException("포트");
+        var port = uri.getPort();
+        if (port != -1 && port != 80 && port != 443) throw new IllegalArgumentException("포트");
         for (var address : InetAddress.getAllByName(uri.getHost())) {
             var bytes = address.getAddress();
             var ipv6UniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
             // 100.64.0.0/10 공유 주소. 일부 클라우드는 여기에 메타데이터 서버를 둔다(100.100.100.200)
             var sharedAddress = bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
-            if (address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
-                    || address.isAnyLocalAddress() || address.isMulticastAddress() || ipv6UniqueLocal || sharedAddress) {
-                throw new IllegalArgumentException("내부 주소");
-            }
+            var local = address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
+                    || address.isAnyLocalAddress() || address.isMulticastAddress();
+            if (local || ipv6UniqueLocal || sharedAddress) throw new IllegalArgumentException("내부 주소");
         }
     }
 
@@ -144,13 +145,12 @@ public class LinkPreview {
             if (key == null || content == null) continue;
             if (title == null && key.equalsIgnoreCase("og:title")) title = content;
             if (image == null && key.equalsIgnoreCase("og:image")) image = content;
-            if (description == null && (key.equalsIgnoreCase("og:description") || key.equalsIgnoreCase("description"))) {
-                description = content;
-            }
+            var isDescription = key.equalsIgnoreCase("og:description") || key.equalsIgnoreCase("description");
+            if (description == null && isDescription) description = content;
         }
         if (title == null) {
-            var t = TITLE.matcher(html);
-            if (t.find()) title = t.group(1);
+            var titleTag = TITLE.matcher(html);
+            if (titleTag.find()) title = titleTag.group(1);
         }
         var name = shortTitle(clean(title));
         // 제목이 없거나 앱 이름뿐이면 사진도 앱 기본 그림(네이버 지도 og-map)이라 같이 버린다
@@ -179,31 +179,31 @@ public class LinkPreview {
     }
 
     private static String attr(String tag, String name) {
-        var m = ATTRS.get(name).matcher(tag);
-        if (!m.find()) return null;
-        return m.group(2) != null ? m.group(2) : m.group(3);
+        var matcher = ATTRS.get(name).matcher(tag);
+        if (!matcher.find()) return null;
+        return matcher.group(2) != null ? matcher.group(2) : matcher.group(3);
     }
 
     private static String clean(String text) {
         if (text == null) return null;
-        var s = text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
+        var cleaned = text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
                 .replace("&lt;", "<").replace("&gt;", ">").strip();
-        if (s.isEmpty()) return null;
-        return s.length() > MAX_TEXT ? s.substring(0, MAX_TEXT) : s;
+        if (cleaned.isEmpty()) return null;
+        return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) : cleaned;
     }
 
     // 예약 사이트 제목은 "가평 BROOK5(브룩5), 남이섬·가평읍, 가평 - 여기어때 특가" 꼴이다. 카드에는 숙소 이름만 있으면 된다.
     // 끝의 " - 사이트 이름"·" | 사이트 이름"을 떼고, 쉼표 뒤 지역 설명도 뗀다. 다 떼어 비면 원래 제목을 쓴다
     static String shortTitle(String title) {
         if (title == null) return null;
-        var s = title;
+        var name = title;
         for (var sep : new String[]{" - ", " | ", " : "}) {
-            var at = s.lastIndexOf(sep);
-            if (at > 0) s = s.substring(0, at);
+            var at = name.lastIndexOf(sep);
+            if (at > 0) name = name.substring(0, at);
         }
-        var comma = s.indexOf(", ");
-        if (comma > 0) s = s.substring(0, comma);
-        return s.isBlank() ? title : s.strip();
+        var comma = name.indexOf(", ");
+        if (comma > 0) name = name.substring(0, comma);
+        return name.isBlank() ? title : name.strip();
     }
 
     // 화면에 <img src> 로 넣으니 http(s) 만 남긴다. javascript:, data: 같은 것은 버린다

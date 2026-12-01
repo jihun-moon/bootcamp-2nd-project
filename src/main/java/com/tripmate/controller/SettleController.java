@@ -38,7 +38,8 @@ public class SettleController {
 
     // PUT: /api/trips/1/dues  { "amount": 100000, "collectorId": 3 }   방장이나 지금 총무
     @PutMapping("/dues")
-    public ResponseEntity<SettleDto.Board> setDues(@PathVariable Long tripId, @Valid @RequestBody SettleDto.DuesRequest req) {
+    public ResponseEntity<SettleDto.Board> setDues(@PathVariable Long tripId,
+            @Valid @RequestBody SettleDto.DuesRequest req) {
         var me = tripAccess.me(tripId);
         return ResponseEntity.ok(settleService.setDues(tripId, me, req));
     }
@@ -59,14 +60,16 @@ public class SettleController {
 
     // POST: /api/trips/1/expenses  { "kind": "FUEL", "memo": "주유 + 톨비", "amount": 64000 }   낸 사람은 본인
     @PostMapping("/expenses")
-    public ResponseEntity<SettleDto.Board> add(@PathVariable Long tripId, @Valid @RequestBody SettleDto.ExpenseRequest req) {
+    public ResponseEntity<SettleDto.Board> add(@PathVariable Long tripId,
+            @Valid @RequestBody SettleDto.ExpenseRequest req) {
         var me = tripAccess.me(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.add(tripId, me, req));
     }
 
     // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }   보냈어요/받았어요(보낸·받은 사람, 방장)
     @PostMapping("/payments")
-    public ResponseEntity<SettleDto.Board> markPaid(@PathVariable Long tripId, @Valid @RequestBody SettleDto.PaymentRequest req) {
+    public ResponseEntity<SettleDto.Board> markPaid(@PathVariable Long tripId,
+            @Valid @RequestBody SettleDto.PaymentRequest req) {
         var me = tripAccess.me(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.markPaid(tripId, me, req));
     }

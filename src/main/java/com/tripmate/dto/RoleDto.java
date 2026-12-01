@@ -22,8 +22,8 @@ public final class RoleDto {
     // { "title": "설거지", "required": false, "capacity": 2, "tasks": ["저녁 설거지", "분리수거"] }
     // 정원 8명·할 일 5개까지. 추천은 정원만큼 칸을 펼쳐 푸니 칸 수가 계산 시간을 정한다
     public record SaveRequest(@NotBlank @Size(max = 30) String title, boolean required,
-                              @Min(1) @Max(8) int capacity,
-                              @NotNull @Size(max = 5) List<@NotBlank @Size(max = 20) String> tasks) {
+            @Min(1) @Max(8) int capacity,
+            @NotNull @Size(max = 5) List<@NotBlank @Size(max = 20) String> tasks) {
     }
 
     // roles.js 가 roles 와 assignments 를 따로 받아 칸을 그린다. 미배정은 참여자 목록에서 뺀 나머지
@@ -37,15 +37,17 @@ public final class RoleDto {
 
     public record RoleView(Long id, String title, boolean required, int capacity, List<String> tasks) {
 
-        static RoleView from(Role r) {
-            return new RoleView(r.getId(), r.getTitle(), r.isRequired(), r.getCapacity(), List.copyOf(r.getTasks()));
+        static RoleView from(Role role) {
+            return new RoleView(role.getId(), role.getTitle(), role.isRequired(), role.getCapacity(),
+                    List.copyOf(role.getTasks()));
         }
     }
 
     public record AssignmentView(Long roleId, Long memberId, List<String> reasons, Long version) {
 
-        static AssignmentView from(Assignment a) {
-            return new AssignmentView(a.getRole().getId(), a.getMember().getId(), List.copyOf(a.getReasons()), a.getVersion());
+        static AssignmentView from(Assignment assignment) {
+            return new AssignmentView(assignment.getRole().getId(), assignment.getMember().getId(),
+                    List.copyOf(assignment.getReasons()), assignment.getVersion());
         }
     }
 }

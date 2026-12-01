@@ -38,7 +38,7 @@ public class TripEvents {
         owners.put(emitter, memberId);
         emitter.onCompletion(() -> { set.remove(emitter); owners.remove(emitter); });
         emitter.onTimeout(emitter::complete);
-        emitter.onError(e -> { set.remove(emitter); owners.remove(emitter); });
+        emitter.onError(error -> { set.remove(emitter); owners.remove(emitter); });
         // 첫 바이트를 바로 보내야 프록시가 응답 머리를 붙잡지 않고 넘긴다
         emitter.send(SseEmitter.event().comment("connected"));
         return emitter;

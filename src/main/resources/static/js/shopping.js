@@ -9,8 +9,8 @@ var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 function me() { return trip.members.find(function (m) { return m.id === trip.meId; }); }
 
 // 장보기 API 는 모두 바뀐 장보기 판을 돌려준다
-function applyBoard(b) {
-  board = b;
+function applyBoard(res) {
+  board = res;
   render();
 }
 
@@ -29,8 +29,10 @@ function render() {
       list.append($('<li class="shop-group">').text(item.group));
       lastGroup = item.group;
     }
-    var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId).toggleClass('mine', item.buyerId === trip.meId);
-    row.append($('<div>').append($('<span class="strong">').text(item.label), $('<b class="shop-qty">').text(item.quantity)));
+    var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
+      .toggleClass('mine', item.buyerId === trip.meId);
+    var name = $('<span class="strong">').text(item.label);
+    row.append($('<div>').append(name, $('<b class="shop-qty">').text(item.quantity)));
     row.append(claimPart(item));
     list.append(row);
   });
@@ -46,14 +48,16 @@ function renderPlan() {
   var stepper = function (label, value, unit, step, min, max, key) {
     var row = $('<div class="between">').append($('<span>').text(label));
     if (!host) return row.append($('<b>').text(value + unit));
-    var change = function (d) {
-      var next = Math.min(max, Math.max(min, value + d));
+    var change = function (delta) {
+      var next = Math.min(max, Math.max(min, value + delta));
       if (next !== value) changePlan(key, next);
     };
     return row.append($('<div class="stepper">').append(
-      $('<button type="button" class="btn">').text('−').attr('aria-label', label + ' 줄이기').click(function () { change(-step); }),
+      $('<button type="button" class="btn">').text('−').attr('aria-label', label + ' 줄이기')
+        .click(function () { change(-step); }),
       $('<b>').text(value + unit),
-      $('<button type="button" class="btn">').text('+').attr('aria-label', label + ' 늘리기').click(function () { change(step); })));
+      $('<button type="button" class="btn">').text('+').attr('aria-label', label + ' 늘리기')
+        .click(function () { change(step); })));
   };
   $('#shop-plan').empty().append(
     stepper('술 마시는 사람', board.drinkers, '명', 1, 0, board.people, 'drinkers'),
@@ -108,8 +112,8 @@ function itemUrl(item) {
 
 // PUT: /api/trips/1/shopping/items/PORK_BELLY  { "amount": null }   맡기. 남이 먼저 맡았으면 409
 function claim(item) {
-  api('PUT', itemUrl(item), { amount: null }).done(function (b) {
-    applyBoard(b);
+  api('PUT', itemUrl(item), { amount: null }).done(function (res) {
+    applyBoard(res);
     delight($('.shop-row.mine').filter(function () { return $(this).text().indexOf(item.label) >= 0; }));
   }).fail(function (xhr) {
     if (xhr.status === 409) {
@@ -121,8 +125,8 @@ function claim(item) {
 
 // PUT: /api/trips/1/shopping/items/PORK_BELLY  { "amount": 32000 }   산 뒤 쓴 돈(비우면 null)
 function saveAmount(item, amount) {
-  api('PUT', itemUrl(item), { amount: amount }).done(function (b) {
-    applyBoard(b);
+  api('PUT', itemUrl(item), { amount: amount }).done(function (res) {
+    applyBoard(res);
     showToast('적었어요.');
   });
 }
@@ -141,20 +145,23 @@ function shareList() {
 }
 
 // GET: /api/trips/1/shopping
-// -> { "people", "nights", "drinkers", "meatGrams", "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }],
-//      "spent", "perPerson" }
+// -> { "people", "nights", "drinkers", "meatGrams", "spent", "perPerson",
+//      "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }] }
 function load() {
   return api('GET', '/api/trips/' + tripId + '/shopping').done(applyBoard);
 }
 
 $(function () {
   $('#btn-shop-share').text(shareLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
-  loadTrip(tripId).done(function (t) {
-    trip = t;
+  loadTrip(tripId).done(function (res) {
+    trip = res;
     load();
     listen(tripId, function (what) {
-      if (what === 'members' || what === 'all' || what === 'trip') loadTrip(tripId).done(function (t) { trip = t; load(); });
-      else if (what === 'shopping') load();
+      if (what === 'members' || what === 'all' || what === 'trip') {
+        loadTrip(tripId).done(function (t) { trip = t; load(); });
+      } else if (what === 'shopping') {
+        load();
+      }
     });
   });
 });

@@ -200,8 +200,8 @@ public class RoleService {
         var table = new int[members.size()][slots.size()];
         for (var i = 0; i < members.size(); i++) {
             var survey = surveys.get(members.get(i).getId());
-            for (var r = 0; r < roles.size(); r++) {
-                scores[i][r] = RoleScorer.score(survey, roles.get(r).getKind());
+            for (var roleIndex = 0; roleIndex < roles.size(); roleIndex++) {
+                scores[i][roleIndex] = RoleScorer.score(survey, roles.get(roleIndex).getKind());
             }
             for (var j = 0; j < slots.size(); j++) {
                 var slot = slots.get(j);
@@ -217,8 +217,8 @@ public class RoleService {
         var created = new ArrayList<Assignment>();
         for (var i = 0; i < members.size(); i++) {
             if (picks[i] < 0) continue;   // 미배정
-            var r = slots.get(picks[i]).roleIndex();
-            created.add(new Assignment(members.get(i), roles.get(r), scores[i][r].reasons()));
+            var roleIndex = slots.get(picks[i]).roleIndex();
+            created.add(new Assignment(members.get(i), roles.get(roleIndex), scores[i][roleIndex].reasons()));
         }
         assignmentRepository.saveAll(created);
         events.publishEvent(new TripChanged(tripId, "roles"));
@@ -228,10 +228,10 @@ public class RoleService {
     // 역할마다 capacity 만큼 칸을 펼친다. 필수 역할은 첫 칸에만 보너스를 얹어 한 명은 먼저 차게 한다
     private static List<Slot> expandSlots(List<Role> roles) {
         var slots = new ArrayList<Slot>();
-        for (var r = 0; r < roles.size(); r++) {
-            var role = roles.get(r);
-            for (var k = 0; k < role.getCapacity(); k++) {
-                slots.add(new Slot(r, (role.isRequired() && k == 0) ? REQUIRED_BONUS : 0));
+        for (var roleIndex = 0; roleIndex < roles.size(); roleIndex++) {
+            var role = roles.get(roleIndex);
+            for (var seat = 0; seat < role.getCapacity(); seat++) {
+                slots.add(new Slot(roleIndex, (role.isRequired() && seat == 0) ? REQUIRED_BONUS : 0));
             }
         }
         return slots;

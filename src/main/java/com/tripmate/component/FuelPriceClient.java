@@ -42,7 +42,8 @@ public class FuelPriceClient {
     private final String key;
     private final int defaultPrice;
 
-    public FuelPriceClient(RestTemplate restTemplate, JsonMapper jsonMapper, @Value("${tripmate.opinet.key}") String key,
+    public FuelPriceClient(RestTemplate restTemplate, JsonMapper jsonMapper,
+                           @Value("${tripmate.opinet.key}") String key,
                            @Value("${tripmate.fuel.default-price}") int defaultPrice) {
         this.restTemplate = restTemplate;
         this.jsonMapper = jsonMapper;

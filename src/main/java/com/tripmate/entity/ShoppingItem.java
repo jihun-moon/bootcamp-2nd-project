@@ -74,8 +74,8 @@ public enum ShoppingItem {
         return !((this == RICE || this == RAMEN) && nights == 0);
     }
 
-    private static int ceil(double v) {
-        return (int) Math.ceil(v - ROUNDING_SLACK);
+    private static int ceil(double value) {
+        return (int) Math.ceil(value - ROUNDING_SLACK);
     }
 
     private static String kg(double grams) {

@@ -23,7 +23,7 @@ public class SurveyController {
     // 다시 하면 고쳐 쓰니 POST 대신 PUT. 처음이든 다시든 같은 요청이다. 남의 설문은 대신 쓸 수 없다
     @PutMapping
     public ResponseEntity<SurveyDto.Response> saveSurvey(@PathVariable Long tripId, @PathVariable Long memberId,
-                                                         @Valid @RequestBody SurveyDto.Request req) {
+            @Valid @RequestBody SurveyDto.Request req) {
         tripAccess.self(tripId, memberId);
         return ResponseEntity.ok(surveyService.save(tripId, memberId, req));
     }

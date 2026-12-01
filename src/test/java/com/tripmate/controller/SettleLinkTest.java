@@ -39,8 +39,10 @@ class SettleLinkTest {
     }
 
     private void stay() throws Exception {
-        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"kind\": \"STAY\", \"memo\": \"숲속 독채\", \"amount\": 480000 }")).andExpect(status().isCreated());
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"STAY\", \"memo\": \"숲속 독채\", \"amount\": 480000 }"))
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -48,7 +50,8 @@ class SettleLinkTest {
         var first = code("민지");
         assertThat(code("재현")).isEqualTo(first);
         assertThat(first).hasSize(22).matches("[A-Za-z0-9_-]+");
-        mvc.perform(put("/api/trips/1/settlement/link").session(TestLogin.as(mvc, "남"))).andExpect(status().isNotFound());
+        mvc.perform(put("/api/trips/1/settlement/link").session(TestLogin.as(mvc, "남")))
+                .andExpect(status().isNotFound());
     }
 
     @Test

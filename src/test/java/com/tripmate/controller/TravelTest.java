@@ -52,7 +52,8 @@ class TravelTest {
         minji = TestLogin.as(mvc, "민지");
         when(kakaoMapClient.ready()).thenReturn(true);
         when(kakaoMapClient.find(anyString())).thenReturn(Optional.of(new KakaoMapClient.Point(127.0, 37.5)));
-        when(kakaoMapClient.drive(any(), any())).thenReturn(Optional.of(new KakaoMapClient.Drive(100_000, 7_800, 5_000)));
+        var drive = new KakaoMapClient.Drive(100_000, 7_800, 5_000);
+        when(kakaoMapClient.drive(any(), any())).thenReturn(Optional.of(drive));
         when(fuelPriceClient.gasoline()).thenReturn(new FuelPriceClient.Price(1_700, "어림값"));
     }
 

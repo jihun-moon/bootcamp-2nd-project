@@ -41,9 +41,9 @@ class CarsTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"driverId\": " + driverId + " }"));
     }
 
-    private JsonNode get(String url) throws Exception {
-        return JSON.readTree(mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url)
-                .session(TestLogin.as(mvc, "시우"))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    private JsonNode read(String url) throws Exception {
+        return JSON.readTree(mvc.perform(get(url).session(TestLogin.as(mvc, "시우")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     // 설문이 다 모이면 차 있는 둘(재현·민지)이 운전 칸에 저절로 들어간다
@@ -61,7 +61,7 @@ class CarsTest {
 
     @Test
     void 안_고르면_차마다_고르게_나뉜다() throws Exception {
-        var cars = get("/api/trips/1/cars").get("cars");
+        var cars = read("/api/trips/1/cars").get("cars");
         assertThat(cars.size()).isEqualTo(2);
         assertThat(cars.get(0).get("riderIds").size()).isEqualTo(3);
         assertThat(cars.get(1).get("riderIds").size()).isEqualTo(3);
@@ -73,13 +73,15 @@ class CarsTest {
         ride("하준", 5, 2L).andExpect(status().isOk());
         ride("하준", 3, 2L).andExpect(status().isForbidden());        // 남의 자리는 방장만
         ride("재현", 1, 2L).andExpect(status().isBadRequest());       // 운전자는 자기 차
-        mvc.perform(put("/api/trips/1/cars/2/meet").session(TestLogin.as(mvc, "서연")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"time\": \"08:30\", \"place\": \"수원역 4번 출구\" }")).andExpect(status().isForbidden());
-        mvc.perform(put("/api/trips/1/cars/2/meet").session(TestLogin.as(mvc, "민지")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"time\": \"08:30\", \"place\": \"수원역 4번 출구\" }")).andExpect(status().isOk())
+        var meet = "{ \"time\": \"08:30\", \"place\": \"수원역 4번 출구\" }";
+        mvc.perform(put("/api/trips/1/cars/2/meet").session(TestLogin.as(mvc, "서연"))
+                .contentType(MediaType.APPLICATION_JSON).content(meet)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/trips/1/cars/2/meet").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON).content(meet))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.cars[1].meetPlace").value("수원역 4번 출구"));
 
-        var cars = get("/api/trips/1/cars").get("cars");
+        var cars = read("/api/trips/1/cars").get("cars");
         assertThat(cars.get(0).get("riderIds").toString()).isEqualTo("[3,7]");
         assertThat(cars.get(1).get("riderIds").toString()).isEqualTo("[4,5,6]");
     }
@@ -88,16 +90,24 @@ class CarsTest {
     void 기름값은_그_차에_탄_사람끼리_따로_간_사람은_안_낸다() throws Exception {
         ride("시우", 8, null);
         ride("하준", 5, 2L);
-        mvc.perform(put("/api/trips/1/rules").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/trips/1/rules").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"driverPaysFuel\": false, \"refundNoShow\": null, \"drinksSeparate\": null }"));
-        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"kind\": \"FUEL\", \"memo\": \"마포에서\", \"amount\": 60000 }")).andExpect(status().isCreated());
-        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "민지")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"kind\": \"FUEL\", \"memo\": \"수원에서\", \"amount\": 90000 }")).andExpect(status().isCreated());
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"FUEL\", \"memo\": \"마포에서\", \"amount\": 60000 }"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"FUEL\", \"memo\": \"수원에서\", \"amount\": 90000 }"))
+                .andExpect(status().isCreated());
 
         // 재현 차(도윤·예린)는 60,000 ÷ 2, 민지 차(서연·하준·지우)는 90,000 ÷ 3. 보낼 줄도 자기 차 운전자에게
         var sent = new HashMap<String, Integer>();
-        for (var t : get("/api/trips/1/settlement").get("transfers")) sent.put(t.get("fromName").asString() + "→" + t.get("toName").asString(), t.get("amount").asInt());
+        for (var transfer : read("/api/trips/1/settlement").get("transfers")) {
+            var fromTo = transfer.get("fromName").asString() + "→" + transfer.get("toName").asString();
+            sent.put(fromTo, transfer.get("amount").asInt());
+        }
         assertThat(sent).containsOnly(Map.entry("도윤→재현", 30_000), Map.entry("예린→재현", 30_000),
                 Map.entry("서연→민지", 30_000), Map.entry("하준→민지", 30_000), Map.entry("지우→민지", 30_000));
     }
@@ -106,7 +116,7 @@ class CarsTest {
     void 안_고른_사람은_꽉_찬_차를_건너뛴다() throws Exception {
         // 도윤·서연·하준·지우가 재현 차를 골라 재현 차가 5명(꽉 참). 안 고른 예린·시우는 민지 차로
         for (var i = 3; i <= 6; i++) ride(NAMES[i - 1], i, 1L).andExpect(status().isOk());
-        var cars = get("/api/trips/1/cars").get("cars");
+        var cars = read("/api/trips/1/cars").get("cars");
         assertThat(cars.get(0).get("riderIds").size()).isEqualTo(4);
         assertThat(cars.get(1).get("riderIds").toString()).isEqualTo("[7,8]");
     }

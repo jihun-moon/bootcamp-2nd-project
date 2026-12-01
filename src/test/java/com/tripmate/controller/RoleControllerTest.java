@@ -44,12 +44,18 @@ class RoleControllerTest {
         minji = TestLogin.as(mvc, "민지");
     }
 
-    private void survey(int memberId, String activity, String planning, boolean hasCar, boolean mobilityLimited) throws Exception {
+    // 거의 모두 활동 BOTH·이동 제약 없음이라 계획과 차만 받는다
+    private void survey(int memberId, String planning, boolean hasCar) throws Exception {
         var body = """
-                { "activity": "%s", "planning": "%s", "hasCar": %s, "separateDeparture": false,
-                  "mobilityLimited": %s, "avoid": [] }
-                """.formatted(activity, planning, hasCar, mobilityLimited);
-        mvc.perform(put("/api/trips/1/members/" + memberId + "/survey").session(TestLogin.as(mvc, NAMES.get(memberId - 1)))
+                { "activity": "BOTH", "planning": "%s", "hasCar": %s, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": [] }
+                """.formatted(planning, hasCar);
+        survey(memberId, body);
+    }
+
+    private void survey(int memberId, String body) throws Exception {
+        var session = TestLogin.as(mvc, NAMES.get(memberId - 1));
+        mvc.perform(put("/api/trips/1/members/" + memberId + "/survey").session(session)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
     }
@@ -60,10 +66,13 @@ class RoleControllerTest {
 
     @Test
     void 설문대로_역할을_나눈다() throws Exception {
-        survey(1, "BOTH", "PLANNER", false, false);
-        survey(3, "BOTH", "SPONTANEOUS", true, false);
-        survey(5, "BOTH", "SPONTANEOUS", true, false);
-        survey(7, "INDOOR", "SPONTANEOUS", false, true);
+        survey(1, "PLANNER", false);
+        survey(3, "SPONTANEOUS", true);
+        survey(5, "SPONTANEOUS", true);
+        survey(7, """
+                { "activity": "INDOOR", "planning": "SPONTANEOUS", "hasCar": false, "separateDeparture": false,
+                  "mobilityLimited": true, "avoid": [] }
+                """);
 
         recommend(host)
                 .andExpect(status().isOk())
@@ -76,10 +85,10 @@ class RoleControllerTest {
 
     @Test
     void 마지막_사람이_설문을_끝내면_역할이_저절로_정해진다() throws Exception {
-        for (var id = 1; id <= 7; id++) survey(id, "BOTH", "OUTLINE", id <= 2, false);
+        for (var id = 1; id <= 7; id++) survey(id, "OUTLINE", id <= 2);
         mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
 
-        survey(8, "BOTH", "OUTLINE", false, false);
+        survey(8, "OUTLINE", false);
         mvc.perform(get("/api/trips/1/roles").session(minji))
                 .andExpect(jsonPath("$.assignments", hasSize(8)))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", containsInAnyOrder(1, 2)));
@@ -88,7 +97,7 @@ class RoleControllerTest {
     @Test
     void 이미_배정이_있으면_설문이_끝나도_그대로_둔다() throws Exception {
         move(2, 4, null).andExpect(status().isOk());
-        for (var id = 1; id <= 8; id++) survey(id, "BOTH", "OUTLINE", false, false);
+        for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", false);
         mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(1)));
     }
 

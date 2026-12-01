@@ -18,7 +18,7 @@ public class AuthController {
     private final boolean kakaoReady;
 
     public AuthController(CurrentUser currentUser,
-                          @Value("${spring.security.oauth2.client.registration.kakao.client-id}") String kakaoClientId) {
+            @Value("${spring.security.oauth2.client.registration.kakao.client-id}") String kakaoClientId) {
         this.currentUser = currentUser;
         this.kakaoReady = !UNSET.equals(kakaoClientId);
     }

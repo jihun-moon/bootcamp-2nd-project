@@ -50,8 +50,9 @@ public class CarService {
     private final CarMeetRepository meetRepository;
     private final ApplicationEventPublisher events;
 
-    public CarService(TripRepository tripRepository, AssignmentRepository assignmentRepository, RideRepository rideRepository,
-                      CarMeetRepository meetRepository, ApplicationEventPublisher events) {
+    public CarService(TripRepository tripRepository, AssignmentRepository assignmentRepository,
+                      RideRepository rideRepository, CarMeetRepository meetRepository,
+                      ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.assignmentRepository = assignmentRepository;
         this.rideRepository = rideRepository;
@@ -123,8 +124,8 @@ public class CarService {
     @EventListener
     public void onMemberLeaving(MemberLeaving e) {
         rideRepository.findByMemberTripId(e.tripId()).stream()
-                .filter(r -> r.getMember().getId().equals(e.memberId())
-                        || (r.getDriver() != null && r.getDriver().getId().equals(e.memberId())))
+                .filter(ride -> ride.getMember().getId().equals(e.memberId())
+                        || (ride.getDriver() != null && ride.getDriver().getId().equals(e.memberId())))
                 .forEach(rideRepository::delete);
         meetRepository.findByDriverTripId(e.tripId()).stream()
                 .filter(m -> m.getDriver().getId().equals(e.memberId()))

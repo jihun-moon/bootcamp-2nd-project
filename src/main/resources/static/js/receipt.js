@@ -11,15 +11,17 @@ function nightsOf(trip) {
 
 // 숙소는 표를 가장 많이 받은 곳(같으면 먼저 올린 곳)
 function pickStay(stays) {
-  return stays.slice().sort(function (a, b) { return b.voterIds.length - a.voterIds.length || a.id - b.id; })[0] || null;
+  var ranked = stays.slice().sort(function (a, b) { return b.voterIds.length - a.voterIds.length || a.id - b.id; });
+  return ranked[0] || null;
 }
 
 function buildLines(trip, board, stays, travel, shopping) {
   var people = trip.members.length;
+  var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ');
   var out = [];
   out.push({ kind: 'title', left: 'TripMate 여행 영수증' });
   out.push({ kind: 'meta', left: trip.title });
-  out.push({ kind: 'meta', left: [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ') });
+  out.push({ kind: 'meta', left: meta });
   out.push({ kind: 'cut' });
   addRoleLines(out, trip, board);
   out.push({ kind: 'cut' });
@@ -45,9 +47,9 @@ function addRoleLines(out, trip, board) {
   board.roles.forEach(function (role) {
     var picked = board.assignments.filter(function (a) { return a.roleId === role.id; });
     if (!picked.length) return;
-    var names = picked.map(function (a) {
-      var m = trip.members.find(function (x) { return x.id === a.memberId; });
-      return m ? m.name : '';
+    var names = picked.map(function (assignment) {
+      var member = trip.members.find(function (m) { return m.id === assignment.memberId; });
+      return member ? member.name : '';
     }).join('·');
     var reason = (picked[0].reasons || [])[0];
     out.push({ kind: 'row', left: role.title + '  ' + names, right: reason || '' });
@@ -78,9 +80,10 @@ function addTravelLines(out, trip, travel) {
   var carLegs = travel ? travel.legs.filter(function (l) { return l.perRider !== null; }) : [];
   if (carLegs.length) {
     // 영수증은 단톡방에 그대로 올라가는 한 장이라 운전자 본인 몫(0원)이 아니라 차마다 "탄 사람 1인"을 줄로 적는다
-    carLegs.forEach(function (l) {
-      var each = exemptRule && l.perPassenger !== null ? l.perPassenger : l.perRider;
-      out.push({ kind: 'row', left: '교통  ' + l.name + ' 차 ' + (l.riderIds.length + 1) + '명' + (exemptRule ? '(운전자 빼고)' : ''), right: won(each) });
+    carLegs.forEach(function (leg) {
+      var each = exemptRule && leg.perPassenger !== null ? leg.perPassenger : leg.perRider;
+      var label = '교통  ' + leg.name + ' 차 ' + (leg.riderIds.length + 1) + '명' + (exemptRule ? '(운전자 빼고)' : '');
+      out.push({ kind: 'row', left: label, right: won(each) });
     });
     var myCar = carLegs.find(function (l) { return l.memberId === trip.meId || l.riderIds.indexOf(trip.meId) >= 0; });
     if (!myCar) return 0;
@@ -105,13 +108,13 @@ function addShoppingLine(out, shopping) {
 
 function renderReceipt() {
   var box = $('#receipt').empty().removeClass('printing');
-  lines.forEach(function (l) {
-    if (l.kind === 'cut') {
+  lines.forEach(function (line) {
+    if (line.kind === 'cut') {
       box.append('<hr class="receipt-cut">');
       return;
     }
-    var row = $('<p>').addClass('r-' + l.kind).append($('<span>').text(l.left));
-    if (l.right) row.append($('<b>').text(l.right));
+    var row = $('<p>').addClass('r-' + line.kind).append($('<span>').text(line.left));
+    if (line.right) row.append($('<b>').text(line.right));
     box.append(row);
   });
   void box[0].offsetWidth; // 다 그린 뒤 처음부터 뽑히게 애니메이션을 다시 건다
@@ -133,91 +136,91 @@ function pngFont(weight, kind) {
 
 // 그림(PNG): 화면의 영수증과 같은 줄을 canvas 에 그린다. 라이브러리 없이
 function drawPng() {
-  var g = document.createElement('canvas').getContext('2d');
-  var drawn = wrapLines(g);
+  var ctx = document.createElement('canvas').getContext('2d');
+  var drawn = wrapLines(ctx);
   // 아래 24px 는 톱니 자리
   var height = PNG_PAD * 2 + drawn.reduce(function (h, l) { return h + LINE_HEIGHT[l.kind]; }, 0) + 24;
-  var canvas = g.canvas;
+  var canvas = ctx.canvas;
   canvas.width = PNG_WIDTH;
   canvas.height = height;
-  g.fillStyle = '#ffffff';
-  g.fillRect(0, 0, PNG_WIDTH, height);
-  drawTeeth(g, height);
-  var y = PNG_PAD;
-  drawn.forEach(function (l) {
-    y += LINE_HEIGHT[l.kind];
-    drawLine(g, l, y - LINE_HEIGHT[l.kind] / 3);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, PNG_WIDTH, height);
+  drawTeeth(ctx, height);
+  var bottom = PNG_PAD;
+  drawn.forEach(function (line) {
+    bottom += LINE_HEIGHT[line.kind];
+    drawLine(ctx, line, bottom - LINE_HEIGHT[line.kind] / 3);
   });
   return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
 }
 
 // 메모·방 이름 줄이 그림 폭을 넘으면 낱말 단위로 줄을 나눈다. 안 나누면 긴 줄이 옆으로 눌려 찍힌다
-function wrapLines(g) {
+function wrapLines(ctx) {
   var maxWidth = PNG_WIDTH - PNG_PAD * 2;
   var out = [];
-  lines.forEach(function (l) {
-    if (l.kind !== 'note' && l.kind !== 'meta') {
-      out.push(l);
+  lines.forEach(function (line) {
+    if (line.kind !== 'note' && line.kind !== 'meta') {
+      out.push(line);
       return;
     }
-    g.font = pngFont(LINE_WEIGHT[l.kind], l.kind);
-    if (g.measureText(l.left).width <= maxWidth) {
-      out.push(l);
+    ctx.font = pngFont(LINE_WEIGHT[line.kind], line.kind);
+    if (ctx.measureText(line.left).width <= maxWidth) {
+      out.push(line);
       return;
     }
     var current = '';
-    l.left.split(' ').forEach(function (word) {
+    line.left.split(' ').forEach(function (word) {
       var next = current ? current + ' ' + word : word;
-      if (g.measureText(next).width > maxWidth && current) {
-        out.push({ kind: l.kind, left: current });
+      if (ctx.measureText(next).width > maxWidth && current) {
+        out.push({ kind: line.kind, left: current });
         current = word;
       } else {
         current = next;
       }
     });
-    if (current) out.push({ kind: l.kind, left: current });
+    if (current) out.push({ kind: line.kind, left: current });
   });
   return out;
 }
 
 // 영수증 아래 톱니(뜯은 자리)
-function drawTeeth(g, height) {
+function drawTeeth(ctx, height) {
   var size = 24;
-  g.fillStyle = '#0f1214';
-  for (var x = 0; x < PNG_WIDTH; x += size) {
-    g.beginPath();
-    g.moveTo(x, height);
-    g.lineTo(x + size / 2, height - size / 2);
-    g.lineTo(x + size, height);
-    g.fill();
+  ctx.fillStyle = '#0f1214';
+  for (var left = 0; left < PNG_WIDTH; left += size) {
+    ctx.beginPath();
+    ctx.moveTo(left, height);
+    ctx.lineTo(left + size / 2, height - size / 2);
+    ctx.lineTo(left + size, height);
+    ctx.fill();
   }
 }
 
 // 제목·날짜·메모는 화면처럼 가운데, 줄(역할·금액)은 왼쪽. 오른쪽 칸이 있으면 오른쪽 끝에 맞춘다
-function drawLine(g, l, base) {
-  if (l.kind === 'cut') {
-    g.strokeStyle = '#c4cad1';
-    g.setLineDash([8, 8]);
-    g.beginPath();
-    g.moveTo(PNG_PAD, base);
-    g.lineTo(PNG_WIDTH - PNG_PAD, base);
-    g.stroke();
-    g.setLineDash([]);
+function drawLine(ctx, line, base) {
+  if (line.kind === 'cut') {
+    ctx.strokeStyle = '#c4cad1';
+    ctx.setLineDash([8, 8]);
+    ctx.beginPath();
+    ctx.moveTo(PNG_PAD, base);
+    ctx.lineTo(PNG_WIDTH - PNG_PAD, base);
+    ctx.stroke();
+    ctx.setLineDash([]);
     return;
   }
-  var center = l.kind === 'title' || l.kind === 'meta' || l.kind === 'note';
-  var leftWidth = l.right ? PNG_WIDTH - PNG_PAD * 2 - PNG_RIGHT_WIDTH : PNG_WIDTH - PNG_PAD * 2;
-  g.font = pngFont(LINE_WEIGHT[l.kind], l.kind);
-  g.fillStyle = (l.kind === 'meta' || l.kind === 'note') ? '#5f6873' : '#1b1f24';
-  g.textAlign = center ? 'center' : 'left';
-  g.fillText(l.left, center ? PNG_WIDTH / 2 : PNG_PAD, base, leftWidth);
-  if (!l.right) return;
+  var center = line.kind === 'title' || line.kind === 'meta' || line.kind === 'note';
+  var leftWidth = line.right ? PNG_WIDTH - PNG_PAD * 2 - PNG_RIGHT_WIDTH : PNG_WIDTH - PNG_PAD * 2;
+  ctx.font = pngFont(LINE_WEIGHT[line.kind], line.kind);
+  ctx.fillStyle = (line.kind === 'meta' || line.kind === 'note') ? '#5f6873' : '#1b1f24';
+  ctx.textAlign = center ? 'center' : 'left';
+  ctx.fillText(line.left, center ? PNG_WIDTH / 2 : PNG_PAD, base, leftWidth);
+  if (!line.right) return;
 
-  var total = l.kind === 'total';
-  g.textAlign = 'right';
-  g.fillStyle = total ? '#0e7c72' : '#1b1f24';
-  g.font = pngFont(total ? 800 : 500, l.kind);
-  g.fillText(l.right, PNG_WIDTH - PNG_PAD, base, PNG_RIGHT_WIDTH);
+  var total = line.kind === 'total';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = total ? '#0e7c72' : '#1b1f24';
+  ctx.font = pngFont(total ? 800 : 500, line.kind);
+  ctx.fillText(line.right, PNG_WIDTH - PNG_PAD, base, PNG_RIGHT_WIDTH);
 }
 
 // 휴대폰: 공유 창에 그림 파일째로(카톡 고르면 사진으로 간다). 그림 공유가 안 되는 곳(PC·카톡 안 브라우저)은 그림을 저장한다

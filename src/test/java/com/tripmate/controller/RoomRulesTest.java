@@ -21,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Transactional
 class RoomRulesTest {
 
-    private static final String RULES = "{ \"driverPaysFuel\": false, \"refundNoShow\": false, \"drinksSeparate\": true }";
+    private static final String RULES =
+            "{ \"driverPaysFuel\": false, \"refundNoShow\": false, \"drinksSeparate\": true }";
 
     @Autowired
     MockMvc mvc;
@@ -63,8 +64,10 @@ class RoomRulesTest {
         mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "민지")))
                 .andExpect(jsonPath("$.meet.time").value(org.hamcrest.Matchers.startsWith("08:00")))
                 .andExpect(jsonPath("$.meet.place").value("합정역 2번 출구"));
-        mvc.perform(put("/api/trips/1/meet").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"time\": null, \"place\": \"" + "가".repeat(41) + "\" }")).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/trips/1/meet").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"time\": null, \"place\": \"" + "가".repeat(41) + "\" }"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -107,6 +110,7 @@ class RoomRulesTest {
                 .andExpect(jsonPath("$.roomDraw.count").value(2))
                 .andExpect(jsonPath("$.roomDraw.by").value("도윤"));
         mvc.perform(post("/api/trips/1/room-draw").session(TestLogin.as(mvc, "도윤"))
-                .contentType(MediaType.APPLICATION_JSON).content("{ \"rooms\": 7 }")).andExpect(status().isBadRequest());
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"rooms\": 7 }"))
+                .andExpect(status().isBadRequest());
     }
 }

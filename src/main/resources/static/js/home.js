@@ -28,15 +28,17 @@ function loadMyTrips() {
     if (!trips.length) return;
     var list = $('#trip-list').empty();
     var todoCount = 0;
-    trips.slice().sort(function (x, y) { return (y.todo || []).length - (x.todo || []).length; }).forEach(function (t) {
-      todoCount += (t.todo || []).length;
-      $('<li>').append(tripCard(t)).appendTo(list);
+    var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
+    sorted.forEach(function (trip) {
+      todoCount += (trip.todo || []).length;
+      $('<li>').append(tripCard(trip)).appendTo(list);
     });
     // 방이 많으면 첫 화면이 목록이 된다. 앞의 셋(할 일 있는 방이 먼저)만 두고 나머지는 한 번 눌러 펼친다
     var more = list.children().slice(TRIPS_SHOWN).prop('hidden', true);
     if (more.length) {
-      $('<li class="trip-more">').append($('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
-        .on('click', function () { more.prop('hidden', false); $(this).parent().remove(); })).appendTo(list);
+      var showMore = $('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
+        .on('click', function () { more.prop('hidden', false); $(this).parent().remove(); });
+      $('<li class="trip-more">').append(showMore).appendTo(list);
     }
     $('#my-trips-todo').text(todoCount ? '할 일 ' + todoCount : '').prop('hidden', !todoCount);
     $('#my-trips-clear').prop('hidden', todoCount > 0);
@@ -45,25 +47,29 @@ function loadMyTrips() {
 }
 
 // 방 카드: 소개 페이지의 방 머리처럼 지역 사진 + D-day 알약, 아래 이름·지역·설문, 할 일 한 줄, 오른쪽 단추 하나
-function tripCard(t) {
-  var todo = t.todo || [];
+function tripCard(trip) {
+  var todo = trip.todo || [];
   var first = todo[0] && MY_TODO[todo[0]];
-  var photo = tripPhoto(t.destination, t.startDate);
+  var photo = tripPhoto(trip.destination, trip.startDate);
   var thumb = $('<span class="trip-thumb">').append(
     photo ? $('<img loading="lazy" width="400" height="200">').attr({ src: photo.src, alt: photo.alt }) : null,
-    $('<span class="trip-dday">').text(shortDday(t.startDate, t.endDate)));
-  var meta = [t.destination || '지역 미정', t.startDate ? formatPeriod(t.startDate, t.endDate) : '날짜 미정'].join(' · ');
+    $('<span class="trip-dday">').text(shortDday(trip.startDate, trip.endDate)));
+  // formatPeriod 는 날짜가 없으면 "날짜 미정"
+  var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate)].join(' · ');
+  var surveyPercent = Math.round(100 * trip.surveyDone / trip.memberCount) + '%';
   var survey = $('<div class="trip-survey small">').append(
-    $('<span class="bar">').append($('<span class="fill">').css('width', Math.round(100 * t.surveyDone / t.memberCount) + '%')),
-    $('<span class="muted">').text('설문 ' + t.surveyDone + '/' + t.memberCount + '명'));
+    $('<span class="bar">').append($('<span class="fill">').css('width', surveyPercent)),
+    $('<span class="muted">').text('설문 ' + trip.surveyDone + '/' + trip.memberCount + '명'));
+  var hostTag = trip.host ? $('<span class="tag me">').text('방장') : null;
+  var todoLabels = todo.map(function (k) { return MY_TODO[k].label; }).join(', ');
   var body = $('<div class="trip-body">').append(
-    $('<div class="strong trip-title">').text(t.title).append(t.host ? $('<span class="tag me">').text('방장') : null),
+    $('<div class="strong trip-title">').text(trip.title).append(hostTag),
     $('<div class="muted small">').text(meta),
     survey,
-    first ? $('<div class="todo-line small">').text('할 일 · ' + todo.map(function (k) { return MY_TODO[k].label; }).join(', ')) : null);
+    first ? $('<div class="todo-line small">').text('할 일 · ' + todoLabels) : null);
   var button = $('<span class="btn small">').toggleClass('primary', !!first).text(first ? '하러 가기' : '들어가기');
   return $('<a class="trip-card">').toggleClass('has-todo', !!first)
-    .attr('href', '/trips/' + t.id + (first ? first.path : ''))
+    .attr('href', '/trips/' + trip.id + (first ? first.path : ''))
     .append(thumb, body, button);
 }
 
@@ -93,27 +99,33 @@ function playPhone(phone) {
       if (!firstRound) await wait(600);
       for (var i = 0; i < chatSteps.length; i++) {
         await untilVisible();
-        var mine = chatSteps[i].classList.contains('mine');
-        if (firstRound && i < FIRST_LINES) {
-          chatSteps[i].classList.add('shown');
-          await wait(i < FIRST_LINES - 1 ? 250 : 900);  // 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
-          continue;
-        }
-        // "…"(입력 중)은 남이 쓸 때만. 내가 보내는 링크는 바로 붙는다
-        if (!mine) {
-          typing.insertBefore(chatSteps[i]);
-          await wait(900);
-          typing.detach();
-        }
-        chatSteps[i].classList.add('shown');
-        // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
-        if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
-        await wait(mine ? 1800 : 900); // 초대 카드는 읽을 시간을 조금 더
+        if (firstRound && i < FIRST_LINES) await showFirstLine(chatSteps[i], i);
+        else await showChatLine(chatSteps[i], typing, unread);
       }
       await wait(4000);
       firstRound = false;
     }
   })();
+}
+
+// 첫 바퀴 앞 세 줄은 바로 띄운다. 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
+async function showFirstLine(line, index) {
+  line.classList.add('shown');
+  await wait(index < FIRST_LINES - 1 ? 250 : 900);
+}
+
+async function showChatLine(line, typing, unread) {
+  var mine = line.classList.contains('mine');
+  // "…"(입력 중)은 남이 쓸 때만. 내가 보내는 링크는 바로 붙는다
+  if (!mine) {
+    typing.insertBefore(line);
+    await wait(900);
+    typing.detach();
+  }
+  line.classList.add('shown');
+  // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
+  if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
+  await wait(mine ? 1800 : 900); // 초대 카드는 읽을 시간을 조금 더
 }
 
 // 히어로에 마우스를 올리면 휴대폰이 마우스 쪽으로 아주 조금(최대 4도) 기운다. 손에 반응한다는 느낌만 주고 읽기를 방해하지 않게 작게.
@@ -126,9 +138,11 @@ function tiltPhone(phone) {
     if (frame) return;
     frame = requestAnimationFrame(function () {
       var box = hero.getBoundingClientRect();
-      var x = (e.clientX - box.left) / box.width - 0.5;
-      var y = (e.clientY - box.top) / box.height - 0.5;
-      phone.style.transform = 'perspective(900px) rotateY(' + (x * 8).toFixed(2) + 'deg) rotateX(' + (-y * 6).toFixed(2) + 'deg)';
+      var offsetX = (e.clientX - box.left) / box.width - 0.5;
+      var offsetY = (e.clientY - box.top) / box.height - 0.5;
+      var rotateY = 'rotateY(' + (offsetX * 8).toFixed(2) + 'deg)';
+      var rotateX = 'rotateX(' + (-offsetY * 6).toFixed(2) + 'deg)';
+      phone.style.transform = 'perspective(900px) ' + rotateY + ' ' + rotateX;
       frame = null;
     });
   });
@@ -149,25 +163,25 @@ async function readOneByOne(el, steps) {
 
 // 첫 화면 영수증: 화면에 반쯤 들어오면 그때 프린터에서 뽑힌다(미리 뽑혀 있으면 연출을 못 본다). 한 번만
 function printOnScroll() {
-  var r = document.getElementById('home-receipt');
-  if (!r) return;
-  r.classList.add('await-print'); // 움직임이 켜진 때만 프린터 안에 숨겨 둔다(꺼져 있으면 이 함수가 안 불려 그대로 보인다)
+  var receipt = document.getElementById('home-receipt');
+  if (!receipt) return;
+  receipt.classList.add('await-print'); // 움직임이 켜진 때만 프린터 안에 숨겨 둔다(꺼져 있으면 이 함수가 안 불려 그대로 보인다)
   var observer = new IntersectionObserver(function (entries) {
     if (!entries[0].isIntersecting) return;
-    r.classList.remove('await-print');
-    r.classList.add('printing');
+    receipt.classList.remove('await-print');
+    receipt.classList.add('printing');
     observer.disconnect();
   }, { threshold: 0.4 });
-  observer.observe(r.closest('.receipt-box'));
+  observer.observe(receipt.closest('.receipt-box'));
 }
 
 // 절이 화면에 들어올 때 한 번만 살짝 올라온다. JS 가 붙인 .will-reveal 이 없으면 처음부터 그대로 보인다
 function revealOnScroll() {
   var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) {
-      if (!e.isIntersecting) return;
-      e.target.classList.add('revealed');
-      observer.unobserve(e.target);
+    entries.forEach(function (entry) {
+      if (!entry.isIntersecting) return;
+      entry.target.classList.add('revealed');
+      observer.unobserve(entry.target);
     });
   }, { rootMargin: '0px 0px -10% 0px' });
   document.querySelectorAll('[data-reveal]').forEach(function (el) {
@@ -189,11 +203,13 @@ function tourPicker() {
   var show = function (i) {
     current = i;
     var step = steps[i];
-    steps.forEach(function (s) {
-      s.classList.toggle('on', s === step);
-      s.setAttribute('aria-current', s === step ? 'step' : 'false');
+    steps.forEach(function (item) {
+      item.classList.toggle('on', item === step);
+      item.setAttribute('aria-current', item === step ? 'step' : 'false');
     });
-    stage.querySelectorAll('.tour-shot').forEach(function (img) { img.classList.toggle('on', img.dataset.shot === step.dataset.shot); });
+    stage.querySelectorAll('.tour-shot').forEach(function (img) {
+      img.classList.toggle('on', img.dataset.shot === step.dataset.shot);
+    });
     ring.style.setProperty('--x', step.style.getPropertyValue('--x'));
     ring.style.setProperty('--y', step.style.getPropertyValue('--y'));
     // 새 장면마다 동그라미를 처음부터 다시 퍼지게(움직임을 껐다가 한 번 그린 뒤 다시 켠다)
@@ -205,10 +221,10 @@ function tourPicker() {
     picked = true;
     show(i);
   };
-  steps.forEach(function (s, i) {
-    s.tabIndex = 0;
-    s.addEventListener('click', function () { pick(i); });
-    s.addEventListener('keydown', function (e) {
+  steps.forEach(function (item, i) {
+    item.tabIndex = 0;
+    item.addEventListener('click', function () { pick(i); });
+    item.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
       e.preventDefault();
       pick(i);
@@ -216,7 +232,8 @@ function tourPicker() {
   });
   show(0);
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
-  new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.5 }).observe(stage);
+  var onScreen = function (entries) { visible = entries[0].isIntersecting; };
+  new IntersectionObserver(onScreen, { threshold: 0.5 }).observe(stage);
   setInterval(function () {
     if (picked || !visible || window.innerWidth < TOUR_PC_WIDTH) return;
     show((current + 1) % steps.length);
@@ -268,34 +285,34 @@ function tourSwipe() {
 function lazyVideos() {
   var videos = document.querySelectorAll('video[data-src]');
   if (!videos.length) return;
-  var load = function (v) {
-    if (v.src) return;
-    v.src = v.dataset.src;
-    v.load();
+  var load = function (video) {
+    if (video.src) return;
+    video.src = video.dataset.src;
+    video.load();
   };
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
     // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
-    videos.forEach(function (v) {
-      v.controls = true;
-      v.preload = 'none';
-      v.src = v.dataset.src;
+    videos.forEach(function (video) {
+      video.controls = true;
+      video.preload = 'none';
+      video.src = video.dataset.src;
     });
     return;
   }
   var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (e) {
-      var v = e.target;
-      if (!e.isIntersecting) {
-        if (!v.paused) v.pause();
+    entries.forEach(function (entry) {
+      var video = entry.target;
+      if (!entry.isIntersecting) {
+        if (!video.paused) video.pause();
         return;
       }
-      load(v);
+      load(video);
       // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
-      var playing = v.play();
-      if (playing && playing.catch) playing.catch(function () { v.controls = true; });
+      var playing = video.play();
+      if (playing && playing.catch) playing.catch(function () { video.controls = true; });
     });
   }, { rootMargin: '200px 0px' });
-  videos.forEach(function (v) { observer.observe(v); });
+  videos.forEach(function (video) { observer.observe(video); });
 }
 
 // 첫 문구는 새로고침할 때마다 다른 말(바로 앞과 같은 말은 피한다). 서버가 그린 첫 문구가 기본이라 스크립트가 없어도 읽힌다
@@ -309,14 +326,14 @@ var HERO_LINES = [
   '단톡방 공지 말고,<br>링크 하나 던지면 끝.'
 ];
 function rotateHero() {
-  var h = document.getElementById('hero-title');
-  if (!h) return;
+  var title = document.getElementById('hero-title');
+  if (!title) return;
   var last = -1;
   try { last = Number(sessionStorage.getItem('tripmate.hero') || -1); } catch (e) { /* 저장 못 해도 고르기만 */ }
   var i = Math.floor(Math.random() * HERO_LINES.length);
   if (i === last) i = (i + 1) % HERO_LINES.length;
   try { sessionStorage.setItem('tripmate.hero', String(i)); } catch (e) { /* 바로 앞 문구 기억만 못 한다 */ }
-  h.innerHTML = HERO_LINES[i];   // 고정 문자열만 넣는다(사용자 값 아님)
+  title.innerHTML = HERO_LINES[i];   // 고정 문자열만 넣는다(사용자 값 아님)
 }
 
 // 아래에 붙은 시작 단추는 첫 화면의 같은 단추가 화면 밖으로 나간 뒤에만 올라온다
@@ -366,9 +383,9 @@ function quizAnswers() {
 }
 
 function showQuizResult() {
-  var a = quizAnswers();
-  if (!a.car || !a.plan || !a.act) return;
-  var best = QUIZ_ROLES.slice().sort(function (x, y) { return y.score(a) - x.score(a); })[0];
+  var answers = quizAnswers();
+  if (!answers.car || !answers.plan || !answers.act) return;
+  var best = QUIZ_ROLES.slice().sort(function (a, b) { return b.score(answers) - a.score(answers); })[0];
   var mate = QUIZ_ROLES.find(function (r) { return r.key === best.mate; });
   var changed = quizBest !== best;
   quizBest = best;
@@ -396,15 +413,15 @@ function drawQuizCard(role) {
   var canvas = document.createElement('canvas');
   canvas.width = CARD_W;
   canvas.height = CARD_H;
-  var g = canvas.getContext('2d');
+  var ctx = canvas.getContext('2d');
   return new Promise(function (resolve, reject) {
     var img = new Image();
     img.onload = function () {
-      g.fillStyle = CARD_COLORS.paper;
-      g.fillRect(0, 0, CARD_W, CARD_H);
-      g.textAlign = 'left';
-      drawCardPhoto(g, img, role);
-      drawCardText(g, role);
+      ctx.fillStyle = CARD_COLORS.paper;
+      ctx.fillRect(0, 0, CARD_W, CARD_H);
+      ctx.textAlign = 'left';
+      drawCardPhoto(ctx, img, role);
+      drawCardText(ctx, role);
       canvas.toBlob(resolve, 'image/jpeg', 0.9); // PNG 는 2MB 라 공유가 느리다. 사진이 든 카드라 JPG 로
     };
     img.onerror = reject;
@@ -413,49 +430,54 @@ function drawQuizCard(role) {
 }
 
 // 사진은 위를 꽉 채우게 잘라 넣고, 아래쪽을 어둡게 깔아 흰 이름이 읽히게
-function drawCardPhoto(g, img, role) {
+function drawCardPhoto(ctx, img, role) {
   var ph = CARD_PHOTO_H;
   var scale = Math.max(CARD_W / img.width, ph / img.height);
   var sw = CARD_W / scale;
   var sh = ph / scale;
-  g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, CARD_W, ph);
-  var shade = g.createLinearGradient(0, ph - 520, 0, ph);
+  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, CARD_W, ph);
+  var shade = ctx.createLinearGradient(0, ph - 520, 0, ph);
   shade.addColorStop(0, 'rgba(0,0,0,0)');
   shade.addColorStop(1, 'rgba(0,0,0,0.72)');
-  g.fillStyle = shade;
-  g.fillRect(0, ph - 520, CARD_W, 520);
-  cardText(g, '600 44px', '#ffffff', '나는 여행 가면', ph - 200);
-  cardText(g, '800 84px', '#ffffff', role.name, ph - 90);
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, ph - 520, CARD_W, 520);
+  cardText(ctx, '600 44px', '#ffffff', '나는 여행 가면', ph - 200);
+  cardText(ctx, '800 84px', '#ffffff', role.name, ph - 90);
 }
 
 // 사진 아래: 한마디·설명·짝꿍, 바닥에 이름과 주소
-function drawCardText(g, role) {
+function drawCardText(ctx, role) {
   var ph = CARD_PHOTO_H;
   var mate = QUIZ_ROLES.find(function (r) { return r.key === role.mate; });
-  cardText(g, '800 60px', CARD_COLORS.ink, role.line, ph + 140);
-  g.fillStyle = CARD_COLORS.muted;
-  g.font = '400 40px ' + CARD_FONT;
-  wrapText(g, role.desc, CARD_PAD, ph + 230, CARD_W - CARD_PAD * 2, 60);
-  cardText(g, '700 40px', CARD_COLORS.accent, '찰떡 짝꿍  ' + mate.name, ph + 470);
-  cardText(g, '800 44px', CARD_COLORS.ink, 'TripMate', CARD_H - 120);
-  cardText(g, '400 34px', CARD_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
+  cardText(ctx, '800 60px', CARD_COLORS.ink, role.line, ph + 140);
+  ctx.fillStyle = CARD_COLORS.muted;
+  ctx.font = '400 40px ' + CARD_FONT;
+  wrapText(ctx, role.desc, CARD_PAD, ph + 230, CARD_W - CARD_PAD * 2, 60);
+  cardText(ctx, '700 40px', CARD_COLORS.accent, '찰떡 짝꿍  ' + mate.name, ph + 470);
+  cardText(ctx, '800 44px', CARD_COLORS.ink, 'TripMate', CARD_H - 120);
+  cardText(ctx, '400 34px', CARD_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
 }
 
 // 왼쪽 맞춤 한 줄. 넘치면 카드 폭 안으로 줄인다
-function cardText(g, weightSize, color, text, y) {
-  g.font = weightSize + ' ' + CARD_FONT;
-  g.fillStyle = color;
-  g.fillText(text, CARD_PAD, y, CARD_W - CARD_PAD * 2);
+function cardText(ctx, weightSize, color, text, baseline) {
+  ctx.font = weightSize + ' ' + CARD_FONT;
+  ctx.fillStyle = color;
+  ctx.fillText(text, CARD_PAD, baseline, CARD_W - CARD_PAD * 2);
 }
 
-function wrapText(g, text, x, y, max, lh) {
+function wrapText(ctx, text, left, baseline, maxWidth, lineHeight) {
   var line = '';
   text.split(' ').forEach(function (word) {
     var next = line ? line + ' ' + word : word;
-    if (g.measureText(next).width > max && line) { g.fillText(line, x, y); y += lh; line = word; }
-    else line = next;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      ctx.fillText(line, left, baseline);
+      baseline += lineHeight;
+      line = word;
+    } else {
+      line = next;
+    }
   });
-  if (line) g.fillText(line, x, y);
+  if (line) ctx.fillText(line, left, baseline);
 }
 
 // 휴대폰은 공유 창(카톡·인스타 스토리)으로 그림째, PC 는 그림 저장
@@ -463,8 +485,8 @@ function shareQuizCard() {
   if (!quizBest) return;
   var button = $('#quiz-card').prop('disabled', true);
   drawQuizCard(quizBest).then(function (blob) {
-    return shareImage(blob, 'tripmate-' + quizBest.key + '.jpg',
-      '나 여행 가면 "' + quizBest.name + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz', '결과 카드를 저장했어요. 스토리나 단톡방에 올려 보세요.');
+    var text = '나 여행 가면 "' + quizBest.name + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz';
+    return shareImage(blob, 'tripmate-' + quizBest.key + '.jpg', text, '결과 카드를 저장했어요. 스토리나 단톡방에 올려 보세요.');
   }).catch(function () { showToast('카드를 만들지 못했어요. 다시 눌러 주세요.'); })
     .finally(function () { button.prop('disabled', false); });
 }
@@ -473,7 +495,8 @@ $(function () {
   $('.quiz input').on('change', showQuizResult);
   $('#quiz-card').text(shareLabel('결과 카드 공유하기', '결과 카드 저장하기')).on('click', shareQuizCard);
   $('#quiz-share').text(shareLabel('친구한테도 해 보라고 보내기', '친구 부를 글 복사하기')).on('click', function () {
-    shareText('나 여행 가면 "' + $('#quiz-role').text() + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz', '복사했어요. 단톡방에 던져 보세요.');
+    var text = '나 여행 가면 "' + $('#quiz-role').text() + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz';
+    shareText(text, '복사했어요. 단톡방에 던져 보세요.');
   });
   loadMyTrips();
   stickyAfterHero();

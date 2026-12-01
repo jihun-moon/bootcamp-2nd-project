@@ -92,7 +92,7 @@ public class TripService {
         var ids = memberRepository.findTop50ByUserIdOrderByIdDesc(user.getId()).stream()
                 .filter(m -> !m.isDeparted()).map(m -> m.getTrip().getId()).toList();
         return tripRepository.findByIdIn(ids).stream()
-                .sorted(Comparator.comparingInt((Trip t) -> ids.indexOf(t.getId())))
+                .sorted(Comparator.comparingInt((Trip trip) -> ids.indexOf(trip.getId())))
                 .map(t -> TripDto.Summary.of(t, user))
                 .toList();
     }
@@ -114,9 +114,11 @@ public class TripService {
         var members = findTrip(tripId).getMembers();
         var available = new TreeMap<LocalDate, List<Long>>();
         var responded = 0;
-        for (var m : members) {
-            if (!m.getAvailableDates().isEmpty()) responded++;
-            for (var d : m.getAvailableDates()) available.computeIfAbsent(d, k -> new ArrayList<>()).add(m.getId());
+        for (var member : members) {
+            if (!member.getAvailableDates().isEmpty()) responded++;
+            for (var date : member.getAvailableDates()) {
+                available.computeIfAbsent(date, k -> new ArrayList<>()).add(member.getId());
+            }
         }
         return new TripDto.DatesBoard(members.size(), responded, available);
     }
@@ -174,7 +176,9 @@ public class TripService {
         var from = memberOf(trip, host.getId());
         var to = memberOf(trip, memberId);
         if (from == to) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 방장이에요");
-        if (to.isGuest()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "손님은 방장이 될 수 없어요. 카카오로 이어 둔 사람에게 넘겨 주세요");
+        if (to.isGuest()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "손님은 방장이 될 수 없어요. 카카오로 이어 둔 사람에게 넘겨 주세요");
+        }
         trip.handOver(from, to);
         events.publishEvent(new TripChanged(tripId, "members"));
         return TripDto.Response.of(trip, from);
@@ -272,14 +276,14 @@ public class TripService {
         var guest = appUserRepository.findByLoginId(e.guestLoginId()).orElse(null);
         var account = appUserRepository.findByLoginId(e.userLoginId()).orElse(null);
         if (guest == null || account == null || !guest.isGuest()) return;
-        for (var m : memberRepository.findByUserId(guest.getId())) {
-            var trip = m.getTrip();
-            var existing = trip.getEveryone().stream().filter(x -> x.belongsTo(account)).findFirst();
+        for (var guestMember : memberRepository.findByUserId(guest.getId())) {
+            var trip = guestMember.getTrip();
+            var existing = trip.getEveryone().stream().filter(m -> m.belongsTo(account)).findFirst();
             if (existing.isEmpty()) {
-                m.reassign(account);
+                guestMember.reassign(account);
             } else {
-                if (existing.get().isDeparted() && !m.isDeparted()) existing.get().rejoin();
-                if (!m.isDeparted()) trip.removeMember(m);
+                if (existing.get().isDeparted() && !guestMember.isDeparted()) existing.get().rejoin();
+                if (!guestMember.isDeparted()) trip.removeMember(guestMember);
             }
             events.publishEvent(new TripChanged(trip.getId(), "members"));
         }
@@ -306,9 +310,9 @@ public class TripService {
     private static String uniqueName(Trip trip, String name) {
         var taken = trip.getMembers().stream().map(Member::getName).collect(Collectors.toSet());
         if (!taken.contains(name)) return name;
-        var n = 2;
-        while (taken.contains(name + "(" + n + ")")) n++;
-        return name + "(" + n + ")";
+        var number = 2;
+        while (taken.contains(name + "(" + number + ")")) number++;
+        return name + "(" + number + ")";
     }
 
     private Trip findTrip(Long tripId) {

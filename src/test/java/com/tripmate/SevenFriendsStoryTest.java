@@ -7,6 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -35,36 +36,35 @@ class SevenFriendsStoryTest {
     record Person(String name, MockHttpSession session, long memberId) {
     }
 
-    private JsonNode call(MockHttpSession s, String method, String url, String body, int expected) throws Exception {
-        var req = switch (method) {
-            case "GET" -> get(url);
-            case "POST" -> post(url);
-            default -> put(url);
-        };
-        req.session(s);
-        if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
-        var text = mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
+    // 상태 코드를 확인하고 응답 JSON 을 돌려준다. 본문이 없으면 null
+    private JsonNode call(MockHttpServletRequestBuilder request, String body, int expected) throws Exception {
+        if (body != null) request.contentType(MediaType.APPLICATION_JSON).content(body);
+        var text = mvc.perform(request).andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsString();
         return text.isBlank() ? null : JSON.readTree(text);
     }
 
     private Person join(String name, JsonNode trip) throws Exception {
-        var s = TestLogin.as(mvc, name);
-        call(s, "POST", "/api/invites/" + trip.get("inviteCode").asString(), null, 200);
-        return new Person(name, s, call(s, "GET", "/api/trips/" + trip.get("id").asLong(), null, 200).get("meId").asLong());
+        var session = TestLogin.as(mvc, name);
+        call(post("/api/invites/" + trip.get("inviteCode").asString()).session(session), null, 200);
+        var me = call(get("/api/trips/" + trip.get("id").asLong()).session(session), null, 200);
+        return new Person(name, session, me.get("meId").asLong());
     }
 
-    private void survey(long tripId, Person p, boolean hasCar, String planning) throws Exception {
+    private void survey(long tripId, Person person, boolean hasCar, String planning) throws Exception {
         var body = """
                 { "activity": "BOTH", "planning": "%s", "hasCar": %s, "separateDeparture": false,
                   "departure": %s, "mobilityLimited": false, "avoid": [] }
                 """.formatted(planning, hasCar, hasCar ? "\"서울 관악구\"" : "null");
-        call(p.session(), "PUT", "/api/trips/" + tripId + "/members/" + p.memberId() + "/survey", body, 200);
+        var url = "/api/trips/" + tripId + "/members/" + person.memberId() + "/survey";
+        call(put(url).session(person.session()), body, 200);
     }
 
     @Test
     void 먼저_끝낸_둘만_역할을_받고_나중에_온_다섯은_빈손이면_안_된다() throws Exception {
         var haneul = TestLogin.as(mvc, "하늘");
-        var trip = call(haneul, "POST", "/api/trips", "{ \"title\": \"강릉 2박 3일\", \"destination\": \"강릉\" }", 201);
+        var trip = call(post("/api/trips").session(haneul),
+                "{ \"title\": \"강릉 2박 3일\", \"destination\": \"강릉\" }", 201);
         var tripId = trip.get("id").asLong();
         var host = new Person("하늘", haneul, trip.get("meId").asLong());
 
@@ -78,7 +78,7 @@ class SevenFriendsStoryTest {
         for (var name : List.of("소연", "민재", "예진", "태오", "다인")) late.add(join(name, trip));
         for (var i = 0; i < late.size(); i++) survey(tripId, late.get(i), i == 0, "SPONTANEOUS");
 
-        var board = call(haneul, "GET", "/api/trips/" + tripId + "/roles", null, 200);
+        var board = call(get("/api/trips/" + tripId + "/roles").session(haneul), null, 200);
         assertThat(board.get("assignments").size()).as("7명 모두 설문을 끝냈으면 7명 모두 역할이 있어야 한다").isEqualTo(7);
     }
 }

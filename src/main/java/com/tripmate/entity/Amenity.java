@@ -30,8 +30,8 @@ public enum Amenity {
     public static Set<Amenity> guess(String text) {
         var found = EnumSet.noneOf(Amenity.class);
         if (text == null || text.isBlank()) return found;
-        for (var a : values()) {
-            if (a.words.matcher(text).find()) found.add(a);
+        for (var amenity : values()) {
+            if (amenity.words.matcher(text).find()) found.add(amenity);
         }
         return found;
     }

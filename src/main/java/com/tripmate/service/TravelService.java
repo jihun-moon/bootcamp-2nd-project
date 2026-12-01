@@ -76,7 +76,8 @@ public class TravelService {
                 .filter(l -> l.minutes() > LONG_DRIVE_MINUTES)
                 .forEach(l -> tips.add(l.name() + " 차는 편도 " + duration(l.minutes()) + "이에요. 교대할 사람을 정해 두세요."));
 
-        return new TravelDto.Summary(null, legs, perPerson, perPassenger, price.wonPerLiter(), price.source(), kmPerLiter, tips);
+        return new TravelDto.Summary(null, legs, perPerson, perPassenger,
+                price.wonPerLiter(), price.source(), kmPerLiter, tips);
     }
 
     private TravelDto.Leg leg(TravelDto.Car car, KakaoMapClient.Point to, int wonPerLiter, List<Long> riders) {

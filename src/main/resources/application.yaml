@@ -22,7 +22,8 @@ spring:
       hibernate:
         default_batch_fetch_size: 50
 
-  # H2 콘솔(/h2-console)은 DB 를 그대로 열어 보여 주므로 기본은 닫는다. 로컬에서 볼 때만 H2_CONSOLE=true
+  # H2 콘솔(/h2-console)은 DB 를 그대로 열어 보여 주므로 기본은 닫는다. 로컬에서 볼 때만 H2_CONSOLE=true 로 켜고
+  # 그 화면에 JDBC URL jdbc:h2:mem:tripmate, 사용자 sa, 비밀번호 빈칸으로 들어간다(SecurityConfig.h2ConsoleChain)
   h2:
     console:
       enabled: ${H2_CONSOLE:false}

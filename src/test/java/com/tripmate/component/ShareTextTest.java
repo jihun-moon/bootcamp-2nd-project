@@ -11,23 +11,23 @@ class ShareTextTest {
 
     @Test
     void 네이버_지도_공유_글에서_이름과_링크를_뽑는다() {
-        var s = ShareText.of("[네이버 지도]\n가평 숲속독채 펜션\n경기 가평군 북면 가화로 1477\n031-123-4567\nhttps://naver.me/5abcDEF");
-        assertThat(s.url()).isEqualTo("https://naver.me/5abcDEF");
-        assertThat(s.name()).isEqualTo("가평 숲속독채 펜션");
+        var share = ShareText.of("[네이버 지도]\n가평 숲속독채 펜션\n경기 가평군 북면 가화로 1477\n031-123-4567\nhttps://naver.me/5abcDEF");
+        assertThat(share.url()).isEqualTo("https://naver.me/5abcDEF");
+        assertThat(share.name()).isEqualTo("가평 숲속독채 펜션");
     }
 
     @Test
     void 카카오맵_공유_글은_꼬리표_뒤가_이름이다() {
-        var s = ShareText.of("[카카오맵] 가평펜션\n경기 가평군 북면 가화로 1477\n\nhttps://kko.to/AbC123xyz");
-        assertThat(s.url()).isEqualTo("https://kko.to/AbC123xyz");
-        assertThat(s.name()).isEqualTo("가평펜션");
+        var share = ShareText.of("[카카오맵] 가평펜션\n경기 가평군 북면 가화로 1477\n\nhttps://kko.to/AbC123xyz");
+        assertThat(share.url()).isEqualTo("https://kko.to/AbC123xyz");
+        assertThat(share.name()).isEqualTo("가평펜션");
     }
 
     @Test
     void 줄바꿈이_빠져_한_줄로_와도_주소_앞까지가_이름이다() {
-        var s = ShareText.of("[네이버 지도] 가평 숲속독채 펜션 경기 가평군 북면 가화로 1477 https://naver.me/5abcDEF");
-        assertThat(s.name()).isEqualTo("가평 숲속독채 펜션");
-        assertThat(s.url()).isEqualTo("https://naver.me/5abcDEF");
+        var share = ShareText.of("[네이버 지도] 가평 숲속독채 펜션 경기 가평군 북면 가화로 1477 https://naver.me/5abcDEF");
+        assertThat(share.name()).isEqualTo("가평 숲속독채 펜션");
+        assertThat(share.url()).isEqualTo("https://naver.me/5abcDEF");
     }
 
     @Test
@@ -53,12 +53,17 @@ class ShareTextTest {
 
     @Test
     void 지도_앱_첫_화면_제목은_숙소_이름으로_쓰지_않는다() {
-        var html = "<meta property=\"og:title\" content=\"네이버 지도\"><meta property=\"og:image\" content=\"https://a/og-map.png\">";
-        assertThat(LinkPreview.parse(html, URI.create("https://map.naver.com/p/entry/place/1"))).isEqualTo(LinkPreview.Result.EMPTY);
+        var naverPlace = URI.create("https://map.naver.com/p/entry/place/1");
+        var html = "<meta property=\"og:title\" content=\"네이버 지도\">"
+                + "<meta property=\"og:image\" content=\"https://a/og-map.png\">";
+        assertThat(LinkPreview.parse(html, naverPlace)).isEqualTo(LinkPreview.Result.EMPTY);
         // 지금 네이버 지도는 제목 없이 기본 사진만 준다(2026-11-21)
-        var untitled = "<meta property=\"og:image\" content=\"https://ssl.pstatic.net/static/maps/assets/images/og-map-400x200.png\">";
-        assertThat(LinkPreview.parse(untitled, URI.create("https://map.naver.com/p/entry/place/1"))).isEqualTo(LinkPreview.Result.EMPTY);
-        var kakao = "<meta property=\"og:title\" content=\"가평펜션\"><meta property=\"og:image\" content=\"//img1.kakaocdn.net/a.jpg\"><title>가평펜션 | 카카오맵</title>";
+        var untitled = "<meta property=\"og:image\" "
+                + "content=\"https://ssl.pstatic.net/static/maps/assets/images/og-map-400x200.png\">";
+        assertThat(LinkPreview.parse(untitled, naverPlace)).isEqualTo(LinkPreview.Result.EMPTY);
+        var kakao = "<meta property=\"og:title\" content=\"가평펜션\">"
+                + "<meta property=\"og:image\" content=\"//img1.kakaocdn.net/a.jpg\">"
+                + "<title>가평펜션 | 카카오맵</title>";
         var result = LinkPreview.parse(kakao, URI.create("https://place.map.kakao.com/12345565"));
         assertThat(result.title()).isEqualTo("가평펜션");
         assertThat(result.imageUrl()).isEqualTo("https://img1.kakaocdn.net/a.jpg");

@@ -45,7 +45,8 @@ class RoleEditTest {
     }
 
     private ResultActions add(MockHttpSession session, String body) throws Exception {
-        return mvc.perform(post("/api/trips/1/roles").session(session).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(post("/api/trips/1/roles").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test
@@ -94,17 +95,22 @@ class RoleEditTest {
     @Test
     void 참여자는_역할을_못_바꾼다() throws Exception {
         add(minji, DISHES).andExpect(status().isForbidden());
-        mvc.perform(patch("/api/trips/1/roles/5").session(minji).contentType(MediaType.APPLICATION_JSON).content(DISHES))
+        mvc.perform(patch("/api/trips/1/roles/5").session(minji)
+                        .contentType(MediaType.APPLICATION_JSON).content(DISHES))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/trips/1/roles/5").session(minji)).andExpect(status().isForbidden());
     }
 
     @Test
     void 이름이_비거나_정원이_범위를_넘으면_400() throws Exception {
-        add(host, "{ \"title\": \"  \", \"required\": false, \"capacity\": 1, \"tasks\": [] }").andExpect(status().isBadRequest());
-        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 0, \"tasks\": [] }").andExpect(status().isBadRequest());
-        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 9, \"tasks\": [] }").andExpect(status().isBadRequest());
-        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 1, \"tasks\": [\"\"] }").andExpect(status().isBadRequest());
+        add(host, "{ \"title\": \"  \", \"required\": false, \"capacity\": 1, \"tasks\": [] }")
+                .andExpect(status().isBadRequest());
+        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 0, \"tasks\": [] }")
+                .andExpect(status().isBadRequest());
+        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 9, \"tasks\": [] }")
+                .andExpect(status().isBadRequest());
+        add(host, "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 1, \"tasks\": [\"\"] }")
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -115,7 +121,8 @@ class RoleEditTest {
 
     @Test
     void 다른_방_역할이면_404() throws Exception {
-        mvc.perform(patch("/api/trips/1/roles/999").session(host).contentType(MediaType.APPLICATION_JSON).content(DISHES))
+        mvc.perform(patch("/api/trips/1/roles/999").session(host)
+                        .contentType(MediaType.APPLICATION_JSON).content(DISHES))
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/trips/1/roles/999").session(host)).andExpect(status().isNotFound());
     }

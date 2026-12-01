@@ -28,8 +28,8 @@ class ShoppingTest {
     @Autowired
     MockMvc mvc;
 
-    private ResultActions claim(MockHttpSession s, String item, Integer amount) throws Exception {
-        return mvc.perform(put("/api/trips/1/shopping/items/" + item).session(s)
+    private ResultActions claim(MockHttpSession session, String item, Integer amount) throws Exception {
+        return mvc.perform(put("/api/trips/1/shopping/items/" + item).session(session)
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": " + amount + " }"));
     }
 
@@ -72,18 +72,22 @@ class ShoppingTest {
         claim(TestLogin.as(mvc, "도윤"), "PORK_BELLY", null).andExpect(status().isConflict());
 
         // 산 뒤 52,000원을 적으면 합계 52,000, 1인 6,500
-        claim(minji, "PORK_BELLY", 52000).andExpect(jsonPath("$.spent").value(52000)).andExpect(jsonPath("$.perPerson").value(6500));
+        claim(minji, "PORK_BELLY", 52000)
+                .andExpect(jsonPath("$.spent").value(52000))
+                .andExpect(jsonPath("$.perPerson").value(6500));
         claim(minji, "PORK_BELLY", -1).andExpect(status().isBadRequest());
     }
 
     @Test
     void 내려놓기는_맡은_사람이나_방장만() throws Exception {
         claim(TestLogin.as(mvc, "민지"), "CHARCOAL", null).andExpect(status().isOk());
-        mvc.perform(delete("/api/trips/1/shopping/items/CHARCOAL").session(TestLogin.as(mvc, "도윤"))).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/trips/1/shopping/items/CHARCOAL").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isForbidden());
         mvc.perform(delete("/api/trips/1/shopping/items/CHARCOAL").session(TestLogin.as(mvc, "재현")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.key == 'CHARCOAL')].buyerName").value(hasItem((Object) null)));
-        mvc.perform(get("/api/trips/1/shopping/items/NOPE").session(TestLogin.as(mvc, "민지"))).andExpect(status().is4xxClientError());
+        mvc.perform(get("/api/trips/1/shopping/items/NOPE").session(TestLogin.as(mvc, "민지")))
+                .andExpect(status().is4xxClientError());
     }
 
     @Test

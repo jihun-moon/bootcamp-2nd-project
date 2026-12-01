@@ -33,9 +33,9 @@ public class Payment {
     }
 
     public static Payment dues(Trip trip, Member payer, Member collector, Member markedBy, int amount) {
-        var p = new Payment(trip, payer, collector, markedBy, amount);
-        p.dues = true;
-        return p;
+        var payment = new Payment(trip, payer, collector, markedBy, amount);
+        payment.dues = true;
+        return payment;
     }
 
     public Payment(Trip trip, Member sender, Member receiver, Member markedBy, int amount) {

@@ -41,12 +41,12 @@ class DeleteTripTest {
     @MockitoBean
     LinkPreview linkPreview;
 
-    private ResultActions send(MockHttpSession s, String method, String url, String body) throws Exception {
+    private ResultActions send(MockHttpSession session, String method, String url, String body) throws Exception {
         var req = switch (method) {
             case "POST" -> post(url);
             default -> put(url);
         };
-        return mvc.perform(req.session(s).contentType(MediaType.APPLICATION_JSON).content(body));
+        return mvc.perform(req.session(session).contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
     @Test
@@ -57,15 +57,19 @@ class DeleteTripTest {
         var stay = send(minji, "POST", "/api/trips/1/stays", "{ \"url\": \"https://stay.example.com/1\" }")
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         var stayId = JsonMapper.builder().build().readTree(stay).get("id").asLong();
-        send(minji, "PUT", "/api/trips/1/votes/2", "{ \"stayId\": " + stayId + " }").andExpect(status().is2xxSuccessful());
+        send(minji, "PUT", "/api/trips/1/votes/2", "{ \"stayId\": " + stayId + " }")
+                .andExpect(status().is2xxSuccessful());
         send(minji, "PUT", "/api/trips/1/members/2/survey", """
                 { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
                   "departure": null, "mobilityLimited": false, "avoid": [] }""").andExpect(status().isOk());
         mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
         send(minji, "PUT", "/api/trips/1/shopping/items/SOJU", "{ \"amount\": 12000 }").andExpect(status().isOk());
-        send(host, "PUT", "/api/trips/1/shopping/plan", "{ \"drinkers\": 6, \"meatGrams\": 300 }").andExpect(status().isOk());
-        send(host, "POST", "/api/trips/1/expenses", "{ \"kind\": \"STAY\", \"amount\": 80000 }").andExpect(status().isCreated());
-        send(host, "POST", "/api/trips/1/payments", "{ \"fromId\": 2, \"toId\": 1, \"amount\": 10000 }").andExpect(status().isCreated());
+        send(host, "PUT", "/api/trips/1/shopping/plan", "{ \"drinkers\": 6, \"meatGrams\": 300 }")
+                .andExpect(status().isOk());
+        send(host, "POST", "/api/trips/1/expenses", "{ \"kind\": \"STAY\", \"amount\": 80000 }")
+                .andExpect(status().isCreated());
+        send(host, "POST", "/api/trips/1/payments", "{ \"fromId\": 2, \"toId\": 1, \"amount\": 10000 }")
+                .andExpect(status().isCreated());
         send(host, "POST", "/api/trips/1/room-draw", "{ \"rooms\": 2 }").andExpect(status().isOk());
         send(host, "PUT", "/api/trips/1/members/1/dates", "{ \"dates\": [\"" + LocalDate.now().plusDays(10) + "\"] }");
 

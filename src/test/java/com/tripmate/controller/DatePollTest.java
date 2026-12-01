@@ -71,7 +71,8 @@ class DatePollTest {
                 .andExpect(jsonPath("$.startDate").value(D1.toString()))
                 .andExpect(jsonPath("$.endDate").value(D2.toString()));
         mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, "재현"))
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"startDate\": \"" + D2 + "\", \"endDate\": \"" + D1 + "\" }")).andExpect(status().isBadRequest());
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"startDate\": \"" + D2 + "\", \"endDate\": \"" + D1 + "\" }"))
+                .andExpect(status().isBadRequest());
     }
 }

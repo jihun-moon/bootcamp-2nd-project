@@ -1,7 +1,7 @@
 package com.tripmate.component;
 
-import com.tripmate.entity.user.AppUser;
-import com.tripmate.repository.user.AppUserRepository;
+import com.tripmate.entity.AppUser;
+import com.tripmate.repository.AppUserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;

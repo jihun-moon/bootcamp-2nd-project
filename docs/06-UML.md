@@ -146,9 +146,9 @@ classDiagram
     Assignment --> Role
 ```
 
-기능 폴더는 층마다 같은 이름이다(예: `controller/role`, `service/role`, `entity/role`).
+층 폴더 안에서 클래스 이름이 기능 이름으로 시작한다(예: `controller/RoleController`, `service/RoleService`, `entity/Role`).
 
-| 기능 폴더 | 화면 컨트롤러 | API 컨트롤러 | 서비스 | 엔티티 |
+| 기능 | 화면 컨트롤러 | API 컨트롤러 | 서비스 | 엔티티 |
 |---|---|---|---|---|
 | `user` | `LoginPageController` | `AuthController` | `KakaoUserService`, `GuestService` | `AppUser`, `PersistentLogin` |
 | `trip` | `TripPageController` | `TripController` | `TripService` | `Trip`, `Member` |

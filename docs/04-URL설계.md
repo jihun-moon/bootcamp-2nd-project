@@ -18,7 +18,7 @@
 | REQ-01 | 로그아웃 | POST | `/api/logout` | | 204 | Spring Security |
 | REQ-02 | 방 만들기 | POST | `/api/trips` | `{"title", "destination", "startDate", "endDate"}` | 201 방 / 빈 이름 400 / 손님 403 | `TripController`, `TripService` |
 | REQ-04 | 방 보기 | GET | `/api/trips/{id}` | | 200 방 `{id, title, destination, startDate, endDate, inviteCode, meId, members, rules, nextTripId, meet, roomDraw}` | `TripController`, `TripService.find`, `TripDto.Response` |
-| REQ-03 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | `{"name": "민재"}` | 200 `{tripId}` + 로그인·기억 쿠키 / 400 / 404 / 415 / 429 | `TripController.joinAsGuest`, `GuestService`, docs/19 |
+| REQ-03 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | `{"name": "민재"}` | 200 `{tripId}` + 로그인·기억 쿠키 / 400 / 404 / 415 / 429 | `TripController.joinAsGuest`, `GuestService`, docs/조사/19 |
 | REQ-03 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | | 200 `{tripId}` | `TripController`, `TripService` |
 | REQ-02 | 내 여행방 | GET | `/api/me/trips` | | 200 `[{id, title, destination, startDate, memberCount, surveyDone, host, todo}]` 최근 50개 / 401 | `TripController`, `TripService.myTrips` |
 | REQ-11 | 바뀜 알림(SSE) | GET | `/api/trips/{id}/events` | | `event: change`(data: `roles`·`members`·`stays`·`dates`·`trip`·`shopping`·`settle`·`deleted`) / 15초마다 `ping` | `TripController`, `TripEvents`, `TripChanged` |
@@ -50,11 +50,11 @@
 
 | 요구사항 | 기능 | 메서드 | 주소 | 요청 본문 | 응답 | 코드 |
 |---|---|---|---|---|---|---|
-| REQ-15 | 숙소 목록·그룹 취향 | GET | `/api/trips/{id}/stays` | | 200 `{amenities, preferences, surveyed, stays}` | `StayController` |
-| REQ-13 | 숙소 올리기 | POST | `/api/trips/{id}/stays` | `{"url", "title", "price", "amenities": []}` (url 에 지도 앱 공유 글 통째도 된다) | 201 / 링크가 하나도 없음·가격 음수·숙소 30개 넘음 400 | `StayController`, `ShareText`, `LinkPreview` |
-| REQ-14 | 투표·바꾸기·취소 | PUT | `/api/trips/{id}/votes/{memberId}` | `{"stayId": 3}` (null 이면 취소) | 204 | `StayController` |
+| REQ-15 | 숙소 목록·그룹 취향 | GET | `/api/trips/{id}/stays` | | 200 `{amenities, preferences, surveyed, stays}` | `StayController`, `StayService` |
+| REQ-13 | 숙소 올리기 | POST | `/api/trips/{id}/stays` | `{"url", "title", "price", "amenities": []}` (url 에 지도 앱 공유 글 통째도 된다) | 201 / 링크가 하나도 없음·가격 음수·숙소 30개 넘음 400 | `StayController`, `StayService`, `ShareText`, `LinkPreview` |
+| REQ-14 | 투표·바꾸기·취소 | PUT | `/api/trips/{id}/votes/{memberId}` | `{"stayId": 3}` (null 이면 취소) | 204 | `StayController`, `StayService` |
 | REQ-16 | 숙소 고치기·지우기 *(남은 일)* | PATCH / DELETE | `/api/trips/{id}/stays/{stayId}` | 조건 | 200 / 204 | |
-| | 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | `{"url"}` (링크나 공유 글 통째) | 200 `{title, imageUrl, price, amenities}` / 링크가 하나도 없음 400 | `StayController`, `ShareText`(첫 링크·이름 줄), `LinkPreview` |
+| | 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | `{"url"}` (링크나 공유 글 통째) | 200 `{title, imageUrl, price, amenities}`(imageUrl 은 `https://` 일 때만, 아니면 null) / 링크가 하나도 없음 400 | `StayController`, `StayService`, `ShareText`(첫 링크·이름 줄), `LinkPreview` |
 
 ### 장보기·정산
 

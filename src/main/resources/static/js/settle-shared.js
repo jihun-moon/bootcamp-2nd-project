@@ -10,19 +10,31 @@ function markMine(name) {
   $('#who button').each(function () { $(this).attr('aria-pressed', $(this).text() === name); });
 }
 
-$(function () {
+// 줄에 나온 이름을 겹치지 않게. .data() 는 "123"·"true" 같은 이름을 숫자·참거짓으로 바꿔 버튼 글자와 안 맞아서 글자 그대로 읽는다
+function rowNames() {
   var names = [];
-  // .data() 는 "123"·"true" 같은 이름을 숫자·참거짓으로 바꿔 버려 버튼 글자와 안 맞는다. 글자 그대로 읽는다
   $('.settle-row').each(function () {
     [$(this).attr('data-from'), $(this).attr('data-to')].forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
   });
+  return names;
+}
+
+function rememberWho(name) {
+  try {
+    if (name) localStorage.setItem(WHO_KEY, name);
+    else localStorage.removeItem(WHO_KEY);
+  } catch (e) { /* 기억만 못 한다 */ }
+}
+
+$(function () {
+  var names = rowNames();
   if (names.length < 2) return;
   var who = $('#who').prop('hidden', false).append($('<span class="muted small">').text('나는'));
   names.forEach(function (n) {
     $('<button type="button" class="toggle" aria-pressed="false">').text(n).click(function () {
       var picked = $(this).attr('aria-pressed') === 'true' ? null : n;
       markMine(picked);
-      try { picked ? localStorage.setItem(WHO_KEY, picked) : localStorage.removeItem(WHO_KEY); } catch (e) { /* 기억만 못 한다 */ }
+      rememberWho(picked);
     }).appendTo(who);
   });
   try { markMine(localStorage.getItem(WHO_KEY)); } catch (e) { /* 기억만 못 한다 */ }

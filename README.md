@@ -50,7 +50,7 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 | 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비면 400, 손님이면 403 | 박재현 |
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
-| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현(설계 docs/19) |
+| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현(설계 docs/조사/19) |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로) | 코드가 틀리면 404 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping` | | 박재현 |
 | 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}}` | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
@@ -63,7 +63,7 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 | 역할 지우기 | DELETE | `/api/trips/{id}/roles/{roleId}` | 204 (그 역할에 있던 사람은 미배정으로) | 방장이 아니면 403, 역할이 없으면 404 | 문지훈 |
 | 역할 카드 옮기기 | PATCH | `/api/trips/{id}/roles/assignments/{memberId}` | 200 보드<br>요청 `{"roleId": 4, "version": 0}` (roleId null = 미배정) | 그 사이 누가 옮겼으면(version 다름) 409 | 문지훈 |
 | 숙소 목록·그룹 취향 | GET | `/api/trips/{id}/stays` | 200 `{"amenities": [...], "preferences": {"DETACHED": {"avg": 4.5, "min": 3}}, "surveyed": 3, "stays": [...]}` | | 김현수 |
-| 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | 200 `{"title": "가평 무지개 독채펜션", "imageUrl": "https://...", "price": 238640, "amenities": ["DETACHED"]}`<br>요청 `{"url": "https://..."}` 또는 지도 앱 공유 글 통째(`"[카카오맵] 가평 숲속펜션 ... https://kko.to/x"`), 이름은 공유 글에서 꺼낸다 | 글 안에 `http(s)://` 링크가 하나도 없으면 400 | 김현수 |
+| 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | 200 `{"title": "가평 무지개 독채펜션", "imageUrl": "https://...", "price": 238640, "amenities": ["DETACHED"]}`(사진은 https 만, 아니면 null)<br>요청 `{"url": "https://..."}` 또는 지도 앱 공유 글 통째(`"[카카오맵] 가평 숲속펜션 ... https://kko.to/x"`), 이름은 공유 글에서 꺼낸다 | 글 안에 `http(s)://` 링크가 하나도 없으면 400 | 김현수 |
 | 숙소 올리기 | POST | `/api/trips/{id}/stays` | 201 숙소<br>요청 `{"url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"]}` | 링크나 공유 글 안에 `http(s)://` 링크가 없거나 가격이 음수면 400, 숙소가 30개 넘으면 400 | 김현수 |
 | 숙소 투표 | PUT | `/api/trips/{id}/votes/{memberId}` | 204<br>요청 `{"stayId": 3}` (null = 취소) | 남의 표면 403, 숙소가 없으면 404 | 김현수 |
 | 내 여행방 | GET | `/api/me/trips` | 200 `[{"id": 1, "title": "...", "memberCount": 8, "surveyDone": 5, "host": true, "todo": ["survey"]}]`<br>todo = 내가 안 한 일(invite·survey·dates, 급한 순) | 로그인 안 했으면 401 | 박재현 |
@@ -109,20 +109,20 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 | 실시간 | SSE(`SseEmitter`) |
 
 ```
-src/main/java/com/tripmate/
-  controller/  service/  repository/  entity/   안은 기능 폴더로 한 번 더
-      user/  trip/        박재현   로그인·손님 참여, 여행방·초대·날짜·규칙·2탄·SSE
-      survey/  role/      문지훈   설문, 역할 추천·보드·차·교통비
-      shopping/  settle/  문지훈   장보기, 다녀와서 정산
-      stay/               김현수   숙소·투표
-  dto/         기능마다 XxxDto 하나(record)
-  component/   바깥 부르기·권한 확인·SSE 부품
-  config/      보안·RestTemplate·409 처리(GlobalExceptionHandler)
+src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 이름으로 시작한다
+  controller/  15  화면(XxxPageController)·JSON(XxxController)
+  service/     17  계산·트랜잭션(XxxService), 기능 사이 이벤트
+  repository/  16  DB(Spring Data JPA)
+  entity/      24  표마다 하나와 칸에 쓰는 enum
+  dto/          8  기능마다 XxxDto 하나(record)
+  component/    7  바깥 부르기·권한 확인·SSE 부품
+  config/       4  보안·RestTemplate·409 처리(GlobalExceptionHandler)
+  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues, 김현수 Stay·Vote·LinkPreview
 src/main/resources/
   application.yaml  설정(비밀값은 secrets.properties·환경변수)
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
   static/      js/(화면마다 하나 + common.js), css/style.css
-docs/          설계 문서, 각자 발표 정리(parts/)
+docs/          설계 문서(01~06·코드 규칙·디자인), 조사·기획 문서(조사/), 각자 발표 정리(parts/)
 ```
 
 ## 설계
@@ -138,21 +138,21 @@ docs/          설계 문서, 각자 발표 정리(parts/)
 | [5. 역할 분담과 일정](docs/05-역할분담.md) | 사람별 남은 일, 4주 일정, 발표 순서 |
 | [6. UML](docs/06-UML.md) | **유스케이스, 클래스 다이어그램, 시퀀스 다이어그램** |
 | [디자인 시스템](docs/DESIGN.md) | **화면을 만들 때 볼 것 하나**: 색·글자·간격·부품·움직임·금지·글쓰기, PR 전 확인 |
-| [7. 비슷한 서비스와 공공데이터](docs/07-비슷한-서비스와-공공데이터.md) | 비슷한 앱 비교, 쓸 수 있는 공공 API, 휴대폰 화면 점검, 할 순서 |
-| [8. 화면 개편](docs/08-화면-개편.md) | 참고한 페이지, 첫 화면 짜임과 까닭, 방 화면에서 고친 것 |
-| [9. 더 쓸 데이터와 운영자 계정](docs/09-더-쓸-데이터와-운영자-계정.md) | 받아 둔 키로 더 할 것, 새로 받을 API, 개발자 문구 걷기, 카카오 운영자 계정 설계, 글꼴·크기 기준 |
-| [10. 사진과 쓰고 싶게 만드는 기능](docs/10-사진과-쓰고-싶게-만드는-기능.md) | 사진·AI 이미지 자리와 프롬프트, 센스 있는 기능 후보와 담당 |
-| [11. 커뮤니티 시장조사](docs/11-커뮤니티-시장조사.md) | 커뮤니티 불편 |
-| [12. 한국 비슷한 서비스](docs/12-한국-비슷한-서비스.md) | 국내 비슷한 서비스 |
-| [13. AI와 더 엮을 것](docs/13-AI와-더-엮을-것.md) | AI·연동 |
-| [14. 실제 해결법과 시스템 아이디어](docs/14-실제-해결법과-시스템-아이디어.md) | 실제 해결법 |
-| [15. 팀별 평가와 퍼지는 장치](docs/15-팀별-평가와-퍼지는-장치.md) | PM·디자인·홍보·MZ·개발 시선, SNS 퍼지는 고리 |
-| [16. 지도·맛집·AI 확장과 재미](docs/16-지도-맛집-AI-확장과-재미.md) | 지도·장소 API 약관, 우리만 할 수 있는 지도 |
-| [17. 7명 여행 시뮬레이션](docs/17-7명-여행-시뮬레이션과-소개-페이지.md) | 처음부터 끝까지 돌려 찾은 것, 커뮤니티 불편 22개 대조 |
-| [18. 채택 시뮬레이션](docs/18-사람들이-정말-쓸까-채택-시뮬레이션.md) | 단계별 이탈 추정, 홍보팀 시선 |
-| [19. 로그인 없이 참여 설계](docs/19-로그인-없이-참여-설계.md) | 손님 계정, 기억하기, 카카오로 옮기기, 보안 |
-| [20. 현실 시나리오 점검](docs/20-현실-시나리오-점검.md) | 차 두 대·따로 가는 사람·서버 시간·같은 IP 손님, 손일 세기, 남은 것 |
-| [21. 영상과 AI 자리](docs/21-영상과-AI-자리.md) | 실제 앱 영상 만드는 법, AI 영상·그림을 넣을 자리와 프롬프트, 지키는 것 |
+| [7. 비슷한 서비스와 공공데이터](docs/조사/07-비슷한-서비스와-공공데이터.md) | 비슷한 앱 비교, 쓸 수 있는 공공 API, 휴대폰 화면 점검, 할 순서 |
+| [8. 화면 개편](docs/조사/08-화면-개편.md) | 참고한 페이지, 첫 화면 짜임과 까닭, 방 화면에서 고친 것 |
+| [9. 더 쓸 데이터와 운영자 계정](docs/조사/09-더-쓸-데이터와-운영자-계정.md) | 받아 둔 키로 더 할 것, 새로 받을 API, 개발자 문구 걷기, 카카오 운영자 계정 설계, 글꼴·크기 기준 |
+| [10. 사진과 쓰고 싶게 만드는 기능](docs/조사/10-사진과-쓰고-싶게-만드는-기능.md) | 사진·AI 이미지 자리와 프롬프트, 센스 있는 기능 후보와 담당 |
+| [11. 커뮤니티 시장조사](docs/조사/11-커뮤니티-시장조사.md) | 커뮤니티 불편 |
+| [12. 한국 비슷한 서비스](docs/조사/12-한국-비슷한-서비스.md) | 국내 비슷한 서비스 |
+| [13. AI와 더 엮을 것](docs/조사/13-AI와-더-엮을-것.md) | AI·연동 |
+| [14. 실제 해결법과 시스템 아이디어](docs/조사/14-실제-해결법과-시스템-아이디어.md) | 실제 해결법 |
+| [15. 팀별 평가와 퍼지는 장치](docs/조사/15-팀별-평가와-퍼지는-장치.md) | PM·디자인·홍보·MZ·개발 시선, SNS 퍼지는 고리 |
+| [16. 지도·맛집·AI 확장과 재미](docs/조사/16-지도-맛집-AI-확장과-재미.md) | 지도·장소 API 약관, 우리만 할 수 있는 지도 |
+| [17. 7명 여행 시뮬레이션](docs/조사/17-7명-여행-시뮬레이션과-소개-페이지.md) | 처음부터 끝까지 돌려 찾은 것, 커뮤니티 불편 22개 대조 |
+| [18. 채택 시뮬레이션](docs/조사/18-사람들이-정말-쓸까-채택-시뮬레이션.md) | 단계별 이탈 추정, 홍보팀 시선 |
+| [19. 로그인 없이 참여 설계](docs/조사/19-로그인-없이-참여-설계.md) | 손님 계정, 기억하기, 카카오로 옮기기, 보안 |
+| [20. 현실 시나리오 점검](docs/조사/20-현실-시나리오-점검.md) | 차 두 대·따로 가는 사람·서버 시간·같은 IP 손님, 손일 세기, 남은 것 |
+| [21. 영상과 AI 자리](docs/조사/21-영상과-AI-자리.md) | 실제 앱 영상 만드는 법, AI 영상·그림을 넣을 자리와 프롬프트, 지키는 것 |
 | [역할 추천 알고리즘](docs/matching.md) | 점수 규칙, 헝가리안을 쓴 까닭 |
 | [팀 코드 규칙](docs/코드-규칙.md) | 층 나누기, 주석, 주소 규칙 |
 

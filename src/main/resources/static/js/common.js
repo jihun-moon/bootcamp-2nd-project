@@ -1,5 +1,9 @@
 // 모든 화면이 같이 쓰는 것: API 부르기, 방 머리 채우기, 실시간 알림 받기
 
+var DAY_MS = 24 * 60 * 60 * 1000;
+var NEXT_KEY = 'tripmate.next';    // 카카오 로그인 뒤 돌아올 곳(sessionStorage)
+var TOAST_KEY = 'tripmate.toast';  // 화면을 옮긴 뒤 띄울 알림 한 줄(sessionStorage)
+
 // 로그인 뒤 돌아올 곳. 다른 사이트로 튀지 않게 우리 주소만 받는다.
 // "/\evil.com" 이나 "/<탭>/evil.com" 은 / 로 시작해도 브라우저가 "//evil.com" 으로 읽는다. 그래서 글자로 보지 않고
 // 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다
@@ -15,6 +19,17 @@ function safeNext(path) {
 
 function goLogin() {
   location.href = '/login?next=' + encodeURIComponent(location.pathname);
+}
+
+// 카카오 로그인은 페이지를 떠났다 돌아오는 길이라 돌아올 곳을 잠깐 맡겨 둔다(login-done.js 가 꺼낸다)
+function rememberNext(path) {
+  try { sessionStorage.setItem(NEXT_KEY, path); } catch (e) { /* 저장이 막혀도 로그인은 된다. 첫 화면으로 돌아올 뿐 */ }
+}
+
+// 화면을 옮기고, 옮겨 간 화면에서 알림 한 줄을 띄운다(아래 $(function) 이 꺼낸다)
+function goWithToast(url, message) {
+  try { sessionStorage.setItem(TOAST_KEY, message); } catch (e) { /* 알림만 못 띄울 뿐 옮겨 가는 데는 지장 없다 */ }
+  location.href = url;
 }
 
 // $.ajax 를 JSON 으로 부른다. 로그인이 풀려 있으면(401) 로그인 화면으로 보낸다
@@ -64,6 +79,22 @@ function copyAndTell(text, copiedMessage) {
     function () { showNotice('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
 }
 
+// 오늘 0시. 지금 시각이 섞이면 날 수가 하루 밀린다
+function today() {
+  var now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+// "2027-01-15", "2027-01-17" -> 2(박)
+function nightsBetween(start, end) {
+  return Math.round((new Date(end + 'T00:00:00') - new Date(start + 'T00:00:00')) / DAY_MS);
+}
+
+// 오늘부터 그날까지 며칠. 지난 날이면 음수
+function daysFromToday(date) {
+  return Math.round((new Date(date + 'T00:00:00') - today()) / DAY_MS);
+}
+
 // "2027-01-15", "2027-01-17" -> "1월 15일(금) ~ 17일(일) · 2박 3일". 날짜 글자(ISO)를 그대로 보이면 읽는 데 한 번 더 걸린다
 var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 function formatPeriod(start, end) {
@@ -72,17 +103,33 @@ function formatPeriod(start, end) {
   var text = (a.getMonth() + 1) + '월 ' + a.getDate() + '일(' + WEEKDAYS[a.getDay()] + ')';
   if (!end || end === start) return text + ' 당일';
   var b = new Date(end + 'T00:00:00');
-  var nights = Math.round((b - a) / 86400000);
-  var endText = (b.getMonth() === a.getMonth() ? '' : (b.getMonth() + 1) + '월 ') + b.getDate() + '일(' + WEEKDAYS[b.getDay()] + ')';
+  var nights = nightsBetween(start, end);
+  var endMonth = b.getMonth() === a.getMonth() ? '' : (b.getMonth() + 1) + '월 ';
+  var endText = endMonth + b.getDate() + '일(' + WEEKDAYS[b.getDay()] + ')';
   return text + ' ~ ' + endText + ' · ' + nights + '박 ' + (nights + 1) + '일';
 }
 
-// 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
+// "08:30" -> "오전 8:30", "13:00" -> "오후 1시"
+function koreanTime(hhmm) {
+  if (!hhmm) return '시간 미정';
+  var h = Number(hhmm.slice(0, 2));
+  var m = hhmm.slice(3, 5);
+  var label = (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12);
+  return m === '00' ? label + '시' : label + ':' + m;
+}
+
+// 모일 시간·장소 한 줄: "오전 8시 · 합정역 2번 출구". 둘 다 없으면 null
+function meetText(meet) {
+  if (!meet || (!meet.time && !meet.place)) return null;
+  return [meet.time ? koreanTime(meet.time) : null, meet.place].filter(Boolean).join(' · ');
+}
+
 // 12000 -> "12,000원"
 function won(n) {
   return n.toLocaleString('ko-KR') + '원';
 }
 
+// 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
 function shareLabel(phone, pc) {
   return CAN_SHARE ? phone : pc;
 }
@@ -95,7 +142,10 @@ function shareImage(blob, fileName, text, savedMessage) {
     return navigator.share({ files: [file], text: text }).catch(function () { /* 공유 창을 닫은 것 */ });
   }
   var a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = fileName; a.click();
+  a.href = URL.createObjectURL(blob);
+  a.download = fileName;
+  a.click();
+  // 내려받기가 시작된 뒤에 그림 주소를 풀어 메모리를 돌려준다
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   showToast(savedMessage);
 }
@@ -113,7 +163,7 @@ function renderNudge(box, trip, names, state, ask, path) {
     }));
 }
 
-// 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라(docs/11) 출발 전에 정해 둔다
+// 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라(docs/조사/11) 출발 전에 정해 둔다
 var ROOM_RULES = [
   { key: 'driverPaysFuel', title: '운전한 사람 기름값', options: [{ label: '같이 내요', value: true }, { label: '빼 줘요', value: false }] },
   { key: 'refundNoShow', title: '전날 빠지면 예약금', options: [{ label: '돌려줘요', value: true }, { label: '안 돌려줘요', value: false }] },
@@ -136,6 +186,7 @@ function delight(el) {
   if (REDUCE_MOTION || !el) return;
   var node = el.jquery ? el[0] : el;
   if (!node) return;
+  // 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
   node.classList.remove('pop');
   void node.offsetWidth;
   node.classList.add('pop');
@@ -143,13 +194,14 @@ function delight(el) {
 }
 
 // 결과만 짧게 알릴 때(복사했어요 등). 막힘·오류처럼 사람이 읽고 해야 할 일이 있으면 showNotice 를 쓴다
+var TOAST_MS = 2500;
 var toastTimer = null;
 function showToast(message) {
   var toast = $('#toast');
   if (!toast.length) toast = $('<div id="toast" class="toast" role="status" aria-live="polite">').appendTo('body');
   toast.text(message).prop('hidden', false);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { toast.prop('hidden', true); }, 2500);
+  toastTimer = setTimeout(function () { toast.prop('hidden', true); }, TOAST_MS);
 }
 
 function showNotice(message) {
@@ -178,7 +230,8 @@ function loadTrip(tripId) {
 
 // GET: /api/trips/1/events  (SSE, event: change | ping)
 // 서버는 "바뀌었다"(data: roles | members | stays)만 알리고, 화면은 onChange 에서 API 로 다시 읽는다
-var SILENCE_LIMIT = 40000; // 서버는 15초마다 ping. 이보다 오래 조용하면 끊긴 것으로 본다
+var SILENCE_LIMIT = 40000;  // 서버는 15초마다 ping. 이보다 오래 조용하면 끊긴 것으로 본다
+var SILENCE_CHECK_MS = 10000;
 
 function listen(tripId, onChange) {
   var source = null;
@@ -205,7 +258,7 @@ function listen(tripId, onChange) {
   connect();
   setInterval(function () {
     if (Date.now() - lastSeen > SILENCE_LIMIT) connect();
-  }, 10000);
+  }, SILENCE_CHECK_MS);
 }
 
 // 여행지·철 사진. 방 만들기(고르는 순간)와 방 개요(머리 사진)가 같이 쓴다.
@@ -222,54 +275,55 @@ var REGION_PHOTO = {
 // 지역 없이 날짜만 고르면 그 철 사진. 여름은 처음 사진(바다) 그대로
 var SEASON_PHOTO = { winter: '눈 내리는 거리', spring: '벚꽃이 핀 길', autumn: '단풍 든 연못가 정자' };
 
+// 12~2월 겨울, 3~5월 봄, 9~11월 가을. 여름은 null(처음 사진이 바다라 그대로 둔다)
+function seasonOf(month) {
+  if (month === 12 || month <= 2) return 'winter';
+  if (month <= 5) return 'spring';
+  if (month >= 9) return 'autumn';
+  return null;
+}
+
 // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진(여름은 null → 화면의 처음 사진)
 function tripPhoto(destination, startDate) {
   var region = REGION_PHOTO[destination];
   if (region) return { src: '/img/region/' + region[0] + '.jpg', alt: region[1] };
-  if (startDate) {
-    var m = Number(startDate.slice(5, 7));
-    var season = m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m >= 9 && m <= 11 ? 'autumn' : null;
-    if (season) return { src: '/img/region/' + season + '.jpg', alt: SEASON_PHOTO[season] };
-  }
-  return null;
+  if (!startDate) return null;
+  var season = seasonOf(Number(startDate.slice(5, 7)));
+  if (!season) return null;
+  return { src: '/img/region/' + season + '.jpg', alt: SEASON_PHOTO[season] };
 }
 
 // 방 머리 사진 위 한 줄: 떠나기 전엔 D-day, 여행 중엔 몇째 날, 다녀와선 며칠 지났는지(그날그날 다른 말이 보이게)
 function dday(destination, startDate, endDate, meet) {
   if (!startDate) return null;
-  var day = function (s) { return new Date(s + 'T00:00:00'); };
-  var now = new Date(); now = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  var toStart = Math.round((day(startDate) - now) / 86400000);
+  var toStart = daysFromToday(startDate);
   var place = destination || '여행';
   // 하루 전·당일에는 모일 시간·장소가 먼저(지각이 제일 흔한 다툼이라)
-  var clock = function (t) { var h = Number(t.slice(0, 2)), m = t.slice(3, 5); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + (m === '00' ? '시' : ':' + m); };
-  var at = meet && (meet.time || meet.place) ? [meet.time ? clock(meet.time) : null, meet.place].filter(Boolean).join(' · ') : null;
+  var at = meetText(meet);
   if (toStart === 1 && at) return '내일 ' + at;
   if (toStart > 0) return place + (destination ? '까지' : '') + ' D-' + toStart;
   if (toStart === 0) return at ? '오늘 ' + at + '에서 만나요' : '오늘 출발! 짐 다 챙겼죠?';
-  var sinceEnd = Math.round((now - day(endDate || startDate)) / 86400000);
+  var sinceEnd = -daysFromToday(endDate || startDate);
   if (sinceEnd <= 0) return place + ' ' + (1 - toStart) + '일째';
   return place + ' 다녀온 지 ' + sinceEnd + '일';
 }
 
-// 이름 뒤 이/가: 받침이 있으면 "문지훈이·재현이", 없으면 "민지가"(한글이 아니면 "이(가)")
+// 이름 뒤 이/가: 받침이 있으면 "문지훈이·재현이", 없으면 "민지가"(한글이 아니면 "이(가)").
+// 한글 글자(가~힣 11172자)는 0xAC00 부터 받침 28가지씩 차례로 놓여 있어, 28 로 나눈 나머지가 0 이면 받침이 없다
 function withSubject(name) {
   var code = name.charCodeAt(name.length - 1) - 0xAC00;
   if (code < 0 || code > 11171) return name + '이(가)';
   return name + (code % 28 ? '이' : '가');
 }
 
-// 같은 멤버로 다음 여행. POST: /api/trips/1/next -> { "tripId": 7, "created": true, "memberCount": 8 }
-// 새 방(누가 먼저 만들었으면 그 방)으로 옮겨 가고, 옮겨 간 화면에서 한 줄로 알린다
+// POST: /api/trips/1/next  -> { "tripId": 7, "created": true, "memberCount": 8 }
+// 같은 멤버로 다음 여행. 새 방(누가 먼저 만들었으면 그 방)으로 옮겨 가고, 옮겨 간 화면에서 한 줄로 알린다
 function startNextTrip(tripId, button) {
   $(button).prop('disabled', true);
   return api('POST', '/api/trips/' + tripId + '/next').done(function (r) {
-    try {
-      sessionStorage.setItem('tripmate.toast', r.created
-        ? '2탄 방을 열었어요. ' + r.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.'
-        : '먼저 열린 2탄 방으로 왔어요.');
-    } catch (e) { /* 알림만 못 띄울 뿐 옮겨 가는 데는 지장 없다 */ }
-    location.href = '/trips/' + r.tripId;
+    var message = '먼저 열린 2탄 방으로 왔어요.';
+    if (r.created) message = '2탄 방을 열었어요. ' + r.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
+    goWithToast('/trips/' + r.tripId, message);
   }).fail(function () { $(button).prop('disabled', false); });
 }
 
@@ -277,8 +331,8 @@ function startNextTrip(tripId, button) {
 // POST: /api/logout  -> 204
 $(function () {
   try {
-    var toast = sessionStorage.getItem('tripmate.toast');
-    if (toast) { sessionStorage.removeItem('tripmate.toast'); showToast(toast); }
+    var toast = sessionStorage.getItem(TOAST_KEY);
+    if (toast) { sessionStorage.removeItem(TOAST_KEY); showToast(toast); }
   } catch (e) { /* 저장소가 막힌 창(사생활 보호)이면 알림 없이 */ }
   $('#btn-logout').click(function () {
     api('POST', '/api/logout').always(function () { location.href = '/'; });

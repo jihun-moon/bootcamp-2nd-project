@@ -1,11 +1,11 @@
 package com.tripmate;
 
-import com.tripmate.entity.role.Role;
-import com.tripmate.entity.trip.Trip;
-import com.tripmate.entity.user.AppUser;
-import com.tripmate.repository.role.RoleRepository;
-import com.tripmate.repository.trip.TripRepository;
-import com.tripmate.repository.user.AppUserRepository;
+import com.tripmate.entity.AppUser;
+import com.tripmate.entity.Role;
+import com.tripmate.entity.Trip;
+import com.tripmate.repository.AppUserRepository;
+import com.tripmate.repository.RoleRepository;
+import com.tripmate.repository.TripRepository;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

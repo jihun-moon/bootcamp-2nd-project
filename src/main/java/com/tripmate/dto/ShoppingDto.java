@@ -1,6 +1,6 @@
 package com.tripmate.dto;
 
-import com.tripmate.entity.shopping.ShoppingItem;
+import com.tripmate.entity.ShoppingItem;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -24,7 +24,7 @@ public final class ShoppingDto {
                        boolean bring) {
     }
 
-    // PUT /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   drinkers null = 전원
+    // PUT /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   drinkers null = 각자 고른 "술 마셔요"로 센다
     public record PlanRequest(@Min(0) @Max(100) Integer drinkers, @Min(100) @Max(600) int meatGrams) {
     }
 

@@ -1,7 +1,7 @@
 package com.tripmate.dto;
 
-import com.tripmate.entity.stay.Amenity;
-import com.tripmate.entity.stay.Stay;
+import com.tripmate.entity.Amenity;
+import com.tripmate.entity.Stay;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -22,18 +22,18 @@ public final class StayDto {
 
     // { "url": "https://example.com/stay/1", "title": "숲속 독채", "amenities": ["DETACHED", "PRIVATE_BBQ"] }
     // title 을 비우면 링크의 og:title, 그것도 없으면 공유 글의 이름을 쓴다. 올린 사람은 로그인한 본인
-    public record CreateRequest(@NotBlank @Size(max = 2000) @Pattern(regexp = SHARED) String url,
+    public record CreateRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url,
                                 @Size(max = 200) String title,
                                 @PositiveOrZero @Max(100_000_000) Integer price,
                                 Set<Amenity> amenities) {
     }
 
     // POST /api/trips/1/stays/preview  { "url": "https://..." }
-    public record PreviewRequest(@NotBlank @Size(max = 2000) @Pattern(regexp = SHARED) String url) {
+    public record PreviewRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url) {
     }
 
-    // -> { "title": "가평 숲속 독채", "imageUrl": "https://...", "amenities": ["DETACHED", "PRIVATE_BBQ"] }
-    // price 는 링크가 알려 준 1박 가격(원). 날짜마다 달라 "링크 기준"으로만 보인다
+    // -> { "title": "가평 숲속 독채", "imageUrl": "https://...", "price": 238000, "amenities": ["DETACHED", "PRIVATE_BBQ"] }
+    // price 는 링크가 알려 준 1박 가격(원). 날짜마다 달라 "링크 기준"으로만 보인다. imageUrl 은 https 만(아니면 null)
     public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities) {
     }
 

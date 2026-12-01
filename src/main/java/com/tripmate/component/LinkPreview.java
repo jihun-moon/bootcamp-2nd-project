@@ -3,6 +3,7 @@ package com.tripmate.component;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -31,16 +32,20 @@ public class LinkPreview {
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
     private static final int MAX_BYTES = 512 * 1024;
     private static final int MAX_REDIRECTS = 3;
+    // 제목·설명은 카드에 쓰기 넉넉한 만큼만 남긴다
+    private static final int MAX_TEXT = 200;
+    // 천 원 아래는 1박 값으로 보지 않는다
+    private static final int MIN_PRICE = 1000;
     private static final Pattern META = Pattern.compile("<meta\\b[^>]*>", Pattern.CASE_INSENSITIVE);
     // 예약 사이트는 검색엔진용 구조화 데이터(schema.org Offer)에 그날 1박 값을 넣어 둔다. 원화(KRW)일 때만 읽는다
     private static final Pattern LD_JSON = Pattern.compile("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     private static final Pattern PRICE = Pattern.compile("\"(?:price|lowPrice)\"\\s*:\\s*\"?(\\d{4,9})(?:\\.\\d+)?\"?");
     private static final Pattern TITLE = Pattern.compile("<title[^>]*>([^<]{1,300})</title>", Pattern.CASE_INSENSITIVE);
-    // 메타 태그마다 정규식을 새로 만들면 숙소 하나에 수백 개가 생긴다. 쓰는 속성 셋만 미리 만들어 둔다
     // 지도 앱 첫 화면 제목. 장소 페이지가 아니라 앱 껍데기를 읽은 것이라 이름으로 쓰지 않는다(공유 글의 이름이 대신 들어간다)
     private static final Set<String> APP_TITLES = Set.of("네이버 지도", "NAVER Map", "네이버 플레이스", "카카오맵", "Kakao Map", "다음지도");
     private static final Pattern KAKAO_ITEM = Pattern.compile("(?:^|&)itemId=(\\d{1,15})");
+    // 메타 태그마다 정규식을 새로 만들면 숙소 하나에 수백 개가 생긴다. 쓰는 속성 셋만 미리 만들어 둔다
     private static final Map<String, Pattern> ATTRS = Map.of(
             "property", attrPattern("property"), "name", attrPattern("name"), "content", attrPattern("content"));
 
@@ -83,7 +88,7 @@ public class LinkPreview {
 
     // HttpRequest.timeout 은 응답 머리까지만 잰다. 본문을 1바이트씩 천천히 보내는 서버면 readNBytes 가 끝없이 붙잡혀
     // 요청 스레드가 하나씩 묶인다. 읽기를 따로 돌려 TIMEOUT 이 지나면 버리고, 호출한 쪽 try 가 스트림을 닫아 읽기도 풀린다
-    private static String readWithin(java.io.InputStream body) {
+    private static String readWithin(InputStream body) {
         var read = CompletableFuture.supplyAsync(() -> {
             try {
                 return new String(body.readNBytes(MAX_BYTES), StandardCharsets.UTF_8);
@@ -163,7 +168,7 @@ public class LinkPreview {
             var prices = PRICE.matcher(json);
             while (prices.find()) {
                 var value = Integer.parseInt(prices.group(1));
-                if (value >= 1000 && (lowest == null || value < lowest)) lowest = value;
+                if (value >= MIN_PRICE && (lowest == null || value < lowest)) lowest = value;
             }
         }
         return lowest;
@@ -184,7 +189,7 @@ public class LinkPreview {
         var s = text.replace("&amp;", "&").replace("&quot;", "\"").replace("&#39;", "'")
                 .replace("&lt;", "<").replace("&gt;", ">").strip();
         if (s.isEmpty()) return null;
-        return s.length() > 200 ? s.substring(0, 200) : s;
+        return s.length() > MAX_TEXT ? s.substring(0, MAX_TEXT) : s;
     }
 
     // 예약 사이트 제목은 "가평 BROOK5(브룩5), 남이섬·가평읍, 가평 - 여기어때 특가" 꼴이다. 카드에는 숙소 이름만 있으면 된다.

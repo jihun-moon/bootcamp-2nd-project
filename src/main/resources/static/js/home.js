@@ -12,46 +12,28 @@ var MY_TODO = {
 // 사진 위 알약에 넣을 짧은 날짜 말(방 머리의 dday() 는 길어서 카드에 안 들어간다)
 function shortDday(startDate, endDate) {
   if (!startDate) return '날짜 미정';
-  var day = function (s) { return new Date(s + 'T00:00:00'); };
-  var now = new Date(); now = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  var toStart = Math.round((day(startDate) - now) / 86400000);
+  var toStart = daysFromToday(startDate);
   if (toStart > 0) return 'D-' + toStart;
   if (toStart === 0) return 'D-DAY';
-  return now <= day(endDate || startDate) ? '여행 중' : '다녀왔어요';
+  return daysFromToday(endDate || startDate) >= 0 ? '여행 중' : '다녀왔어요';
 }
 
-// 방 카드: 소개 페이지의 방 머리처럼 지역 사진 + D-day 알약, 아래 이름·지역·설문, 할 일 한 줄, 오른쪽 단추 하나.
-// 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게)
 // GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
-//                           "memberCount": 8, "surveyDone": 3, "host": true }]
+//                           "memberCount": 8, "surveyDone": 3, "host": true, "todo": ["survey"] }]
+// 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게).
 // api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 로그인 안 한 사람이 보는 게 정상이라 $.ajax 를 직접 쓴다
+var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
     if (!trips.length) return;
     var list = $('#trip-list').empty();
     var todoCount = 0;
     trips.slice().sort(function (x, y) { return (y.todo || []).length - (x.todo || []).length; }).forEach(function (t) {
-      var todo = t.todo || [];
-      var first = todo[0] && MY_TODO[todo[0]];
-      todoCount += todo.length;
-      var photo = tripPhoto(t.destination, t.startDate);
-      var thumb = $('<span class="trip-thumb">').append(
-        photo ? $('<img loading="lazy" width="400" height="200">').attr({ src: photo.src, alt: photo.alt }) : null,
-        $('<span class="trip-dday">').text(shortDday(t.startDate, t.endDate)));
-      var meta = [t.destination || '지역 미정', t.startDate ? formatPeriod(t.startDate, t.endDate) : '날짜 미정'].join(' · ');
-      var body = $('<div class="trip-body">').append(
-        $('<div class="strong trip-title">').text(t.title).append(t.host ? $('<span class="tag me">').text('방장') : null),
-        $('<div class="muted small">').text(meta),
-        $('<div class="trip-survey small">').append(
-          $('<span class="bar">').append($('<span class="fill">').css('width', Math.round(100 * t.surveyDone / t.memberCount) + '%')),
-          $('<span class="muted">').text('설문 ' + t.surveyDone + '/' + t.memberCount + '명')),
-        first ? $('<div class="todo-line small">').text('할 일 · ' + todo.map(function (k) { return MY_TODO[k].label; }).join(', ')) : null);
-      $('<li>').append($('<a class="trip-card">').toggleClass('has-todo', !!first)
-        .attr('href', '/trips/' + t.id + (first ? first.path : ''))
-        .append(thumb, body, $('<span class="btn small">').toggleClass('primary', !!first).text(first ? '하러 가기' : '들어가기'))).appendTo(list);
+      todoCount += (t.todo || []).length;
+      $('<li>').append(tripCard(t)).appendTo(list);
     });
     // 방이 많으면 첫 화면이 목록이 된다. 앞의 셋(할 일 있는 방이 먼저)만 두고 나머지는 한 번 눌러 펼친다
-    var more = list.children().slice(3).prop('hidden', true);
+    var more = list.children().slice(TRIPS_SHOWN).prop('hidden', true);
     if (more.length) {
       $('<li class="trip-more">').append($('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
         .on('click', function () { more.prop('hidden', false); $(this).parent().remove(); })).appendTo(list);
@@ -62,9 +44,33 @@ function loadMyTrips() {
   });
 }
 
+// 방 카드: 소개 페이지의 방 머리처럼 지역 사진 + D-day 알약, 아래 이름·지역·설문, 할 일 한 줄, 오른쪽 단추 하나
+function tripCard(t) {
+  var todo = t.todo || [];
+  var first = todo[0] && MY_TODO[todo[0]];
+  var photo = tripPhoto(t.destination, t.startDate);
+  var thumb = $('<span class="trip-thumb">').append(
+    photo ? $('<img loading="lazy" width="400" height="200">').attr({ src: photo.src, alt: photo.alt }) : null,
+    $('<span class="trip-dday">').text(shortDday(t.startDate, t.endDate)));
+  var meta = [t.destination || '지역 미정', t.startDate ? formatPeriod(t.startDate, t.endDate) : '날짜 미정'].join(' · ');
+  var survey = $('<div class="trip-survey small">').append(
+    $('<span class="bar">').append($('<span class="fill">').css('width', Math.round(100 * t.surveyDone / t.memberCount) + '%')),
+    $('<span class="muted">').text('설문 ' + t.surveyDone + '/' + t.memberCount + '명'));
+  var body = $('<div class="trip-body">').append(
+    $('<div class="strong trip-title">').text(t.title).append(t.host ? $('<span class="tag me">').text('방장') : null),
+    $('<div class="muted small">').text(meta),
+    survey,
+    first ? $('<div class="todo-line small">').text('할 일 · ' + todo.map(function (k) { return MY_TODO[k].label; }).join(', ')) : null);
+  var button = $('<span class="btn small">').toggleClass('primary', !!first).text(first ? '하러 가기' : '들어가기');
+  return $('<a class="trip-card">').toggleClass('has-todo', !!first)
+    .attr('href', '/trips/' + t.id + (first ? first.path : ''))
+    .append(thumb, body, button);
+}
+
 // 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
-// 앱 화면은 바로 아래 영상 띠와 실제 화면 열 장이 보여 준다(여기서 또 보이면 겹쳤다).
+// 앱 화면은 바로 아래 영상 띠와 실제 화면 열 장이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
+var FIRST_LINES = 3;
 function playPhone(phone) {
   var visible = true;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(phone);
@@ -82,13 +88,17 @@ function playPhone(phone) {
     for (;;) {
       $(chatSteps).removeClass('shown');
       if (unread) unread.textContent = '7';
-      // 첫 바퀴는 싸움거리 세 줄(운전·숙소·날짜)을 바로 띄운다. 들어오자마자 빈 휴대폰이 보이면 "고장났나?"로 읽혔고,
-      // 말풍선 하나만으로는 "우리 단톡방 얘기네"가 안 됐다
+      // 첫 바퀴는 싸움거리 세 줄(운전·숙소·날짜)을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
+      // 말풍선 하나로는 "우리 단톡방 얘기네"가 안 된다
       if (!firstRound) await wait(600);
       for (var i = 0; i < chatSteps.length; i++) {
         await untilVisible();
         var mine = chatSteps[i].classList.contains('mine');
-        if (firstRound && i < 3) { chatSteps[i].classList.add('shown'); await wait(i < 2 ? 250 : 900); continue; }
+        if (firstRound && i < FIRST_LINES) {
+          chatSteps[i].classList.add('shown');
+          await wait(i < FIRST_LINES - 1 ? 250 : 900);  // 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
+          continue;
+        }
         // "…"(입력 중)은 남이 쓸 때만. 내가 보내는 링크는 바로 붙는다
         if (!mine) {
           typing.insertBefore(chatSteps[i]);
@@ -130,6 +140,7 @@ async function readOneByOne(el, steps) {
   for (var i = 0; i < steps.length; i++) {
     await wait(300 + Math.random() * 250);
     el.textContent = String(steps[i]);
+    // 클래스를 뗐다 바로 붙이면 깜빡임이 다시 돌지 않아, 그 사이에 한 번 그리게 한다
     el.classList.remove('tick');
     void el.offsetWidth;
     el.classList.add('tick');
@@ -168,6 +179,7 @@ function revealOnScroll() {
 // PC 둘러보기: 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀌고, 누르는 곳에 동그라미를 옮긴다.
 // 화면에 보이는 동안은 5초마다 다음 단계로 넘어가고, 한 번이라도 누르면 멈춘다(읽는 중에 바뀌지 않게)
 var TOUR_AUTO_MS = 5000;
+var TOUR_PC_WIDTH = 960;  // style.css 에서 둘러보기가 왼쪽 단계 + 오른쪽 휴대폰이 되는 폭
 function tourPicker() {
   var stage = document.querySelector('.tour-stage .device-view');
   if (!stage) return;
@@ -177,23 +189,36 @@ function tourPicker() {
   var show = function (i) {
     current = i;
     var step = steps[i];
-    steps.forEach(function (s) { s.classList.toggle('on', s === step); s.setAttribute('aria-current', s === step ? 'step' : 'false'); });
+    steps.forEach(function (s) {
+      s.classList.toggle('on', s === step);
+      s.setAttribute('aria-current', s === step ? 'step' : 'false');
+    });
     stage.querySelectorAll('.tour-shot').forEach(function (img) { img.classList.toggle('on', img.dataset.shot === step.dataset.shot); });
     ring.style.setProperty('--x', step.style.getPropertyValue('--x'));
     ring.style.setProperty('--y', step.style.getPropertyValue('--y'));
-    // 새 장면마다 동그라미를 처음부터 다시 퍼지게
-    ring.style.animation = 'none'; void ring.offsetWidth; ring.style.animation = '';
+    // 새 장면마다 동그라미를 처음부터 다시 퍼지게(움직임을 껐다가 한 번 그린 뒤 다시 켠다)
+    ring.style.animation = 'none';
+    void ring.offsetWidth;
+    ring.style.animation = '';
+  };
+  var pick = function (i) {
+    picked = true;
+    show(i);
   };
   steps.forEach(function (s, i) {
     s.tabIndex = 0;
-    s.addEventListener('click', function () { picked = true; show(i); });
-    s.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picked = true; show(i); } });
+    s.addEventListener('click', function () { pick(i); });
+    s.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      pick(i);
+    });
   });
   show(0);
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }, { threshold: 0.5 }).observe(stage);
   setInterval(function () {
-    if (picked || !visible || window.innerWidth < 960) return;
+    if (picked || !visible || window.innerWidth < TOUR_PC_WIDTH) return;
     show((current + 1) % steps.length);
   }, TOUR_AUTO_MS);
 }
@@ -208,21 +233,28 @@ function tourSwipe() {
   var next = nav.querySelector('[data-tour-go="1"]');
   var count = nav.querySelector('.tour-count');
   var step = function () { return cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : list.clientWidth; };
-  // 넘길 수 있는지는 실제로 남은 거리로 본다. 처음에 PC 폭으로 열렸다가 창을 줄이면 목록이 안 넘어가는 상태로 셌다가
-  // "10 / 10"에 › 가 꺼진 채 남았다(창 크기가 바뀔 때도 다시 센다)
+  // 넘길 수 있는지는 실제로 남은 거리로 본다. PC 폭으로 열렸다가 창을 줄이면 처음에 센 값이 틀려
+  // › 가 꺼진 채 남는다(창 크기가 바뀔 때도 다시 센다). 몇 px 은 소수점 스크롤 오차라 끝으로 친다
+  var EDGE_PX = 4;
   var update = function () {
     var max = list.scrollWidth - list.clientWidth;
-    var atEnd = max <= 4 || list.scrollLeft >= max - 4;
-    var i = max <= 4 ? 0 : atEnd ? cards.length - 1 : Math.min(cards.length - 1, Math.round(list.scrollLeft / step()));
-    count.innerHTML = '<b>' + (i + 1) + '</b> / ' + cards.length + (i === 0 ? ' · 옆으로 넘겨 보세요' : '');
-    prev.disabled = list.scrollLeft <= 4;
+    var atEnd = max <= EDGE_PX || list.scrollLeft >= max - EDGE_PX;
+    var i;
+    if (max <= EDGE_PX) i = 0;
+    else if (atEnd) i = cards.length - 1;
+    else i = Math.min(cards.length - 1, Math.round(list.scrollLeft / step()));
+    $(count).empty().append($('<b>').text(i + 1), ' / ' + cards.length + (i === 0 ? ' · 옆으로 넘겨 보세요' : ''));
+    prev.disabled = list.scrollLeft <= EDGE_PX;
     next.disabled = atEnd;
   };
   var ticking = false;
   list.addEventListener('scroll', function () {
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(function () { ticking = false; update(); });
+    requestAnimationFrame(function () {
+      ticking = false;
+      update();
+    });
   }, { passive: true });
   $(nav).on('click', '[data-tour-go]', function () {
     list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
@@ -236,17 +268,31 @@ function tourSwipe() {
 function lazyVideos() {
   var videos = document.querySelectorAll('video[data-src]');
   if (!videos.length) return;
-  var load = function (v) { if (!v.src) { v.src = v.dataset.src; v.load(); } };
+  var load = function (v) {
+    if (v.src) return;
+    v.src = v.dataset.src;
+    v.load();
+  };
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
     // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
-    videos.forEach(function (v) { v.controls = true; v.preload = 'none'; v.src = v.dataset.src; });
+    videos.forEach(function (v) {
+      v.controls = true;
+      v.preload = 'none';
+      v.src = v.dataset.src;
+    });
     return;
   }
   var observer = new IntersectionObserver(function (entries) {
     entries.forEach(function (e) {
       var v = e.target;
-      if (e.isIntersecting) { load(v); var p = v.play(); if (p && p.catch) p.catch(function () { v.controls = true; }); }
-      else if (!v.paused) v.pause();
+      if (!e.isIntersecting) {
+        if (!v.paused) v.pause();
+        return;
+      }
+      load(v);
+      // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
+      var playing = v.play();
+      if (playing && playing.catch) playing.catch(function () { v.controls = true; });
     });
   }, { rootMargin: '200px 0px' });
   videos.forEach(function (v) { observer.observe(v); });
@@ -312,7 +358,10 @@ var QUIZ_ROLES = [
 var quizBest = null;
 
 function quizAnswers() {
-  var pick = function (name) { var c = document.querySelector('input[name="' + name + '"]:checked'); return c ? c.value : null; };
+  var pick = function (name) {
+    var checked = document.querySelector('input[name="' + name + '"]:checked');
+    return checked ? checked.value : null;
+  };
   return { car: pick('car'), plan: pick('plan'), act: pick('act') };
 }
 
@@ -334,39 +383,69 @@ function showQuizResult() {
 }
 
 // 결과 카드 그림(1080x1920, 인스타 스토리 크기). 사진 위에 이름, 아래 한마디·짝꿍, 바닥에 주소.
-// 그림이 퍼질 때 바닥 주소가 광고가 된다(docs/15). 같은 출처 사진이라 canvas 를 그림으로 뽑을 수 있다
+// 그림이 퍼질 때 바닥 주소가 광고가 된다(docs/조사/15). 같은 출처 사진이라 canvas 를 그림으로 뽑을 수 있다
+var CARD_W = 1080;
+var CARD_H = 1920;
+var CARD_PHOTO_H = 1150;  // 위 60% 가 사진
+var CARD_PAD = 72;
+var CARD_FONT = '"Pretendard Variable", Pretendard, sans-serif';
+// 그림 안에서는 CSS 변수를 못 읽어서 style.css 라이트 판 값을 그대로 쓴다(글 --ink, 보조 --muted, 강조 --accent)
+var CARD_COLORS = { paper: '#f5f6f8', ink: '#1b1f24', muted: '#5f6873', accent: '#0e7c72' };
+
 function drawQuizCard(role) {
-  var W = 1080, H = 1920, font = '"Pretendard Variable", Pretendard, sans-serif';
-  var c = document.createElement('canvas'); c.width = W; c.height = H;
-  var g = c.getContext('2d');
-  var mate = QUIZ_ROLES.find(function (r) { return r.key === role.mate; });
+  var canvas = document.createElement('canvas');
+  canvas.width = CARD_W;
+  canvas.height = CARD_H;
+  var g = canvas.getContext('2d');
   return new Promise(function (resolve, reject) {
     var img = new Image();
     img.onload = function () {
-      g.fillStyle = '#f5f6f8'; g.fillRect(0, 0, W, H);
-      // 사진은 위 60% 를 꽉 채우게 잘라 넣는다
-      var ph = 1150, scale = Math.max(W / img.width, ph / img.height);
-      var sw = W / scale, sh = ph / scale;
-      g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, ph);
-      var grad = g.createLinearGradient(0, ph - 520, 0, ph);
-      grad.addColorStop(0, 'rgba(0,0,0,0)'); grad.addColorStop(1, 'rgba(0,0,0,0.72)');
-      g.fillStyle = grad; g.fillRect(0, ph - 520, W, 520);
-      g.fillStyle = '#ffffff'; g.textAlign = 'left';
-      g.font = '600 44px ' + font; g.fillText('나는 여행 가면', 72, ph - 200);
-      g.font = '800 84px ' + font; g.fillText(role.name, 72, ph - 90, W - 144);
-      g.fillStyle = '#1b1f24';
-      g.font = '800 60px ' + font; g.fillText(role.line, 72, ph + 140, W - 144);
-      g.fillStyle = '#5f6873'; g.font = '400 40px ' + font;
-      wrapText(g, role.desc, 72, ph + 230, W - 144, 60);
-      g.fillStyle = '#0e7c72'; g.font = '700 40px ' + font;
-      g.fillText('찰떡 짝꿍  ' + mate.name, 72, ph + 470, W - 144);
-      g.fillStyle = '#1b1f24'; g.font = '800 44px ' + font; g.fillText('TripMate', 72, H - 120);
-      g.fillStyle = '#5f6873'; g.font = '400 34px ' + font; g.fillText('너는 무슨 역할형? → ' + location.host + '/#quiz', 72, H - 66, W - 144);
-      c.toBlob(resolve, 'image/jpeg', 0.9); // PNG 는 2MB 라 공유가 느렸다. 사진이 든 카드라 JPG 로
+      g.fillStyle = CARD_COLORS.paper;
+      g.fillRect(0, 0, CARD_W, CARD_H);
+      g.textAlign = 'left';
+      drawCardPhoto(g, img, role);
+      drawCardText(g, role);
+      canvas.toBlob(resolve, 'image/jpeg', 0.9); // PNG 는 2MB 라 공유가 느리다. 사진이 든 카드라 JPG 로
     };
     img.onerror = reject;
     img.src = '/img/role/' + role.key + '.jpg';
   });
+}
+
+// 사진은 위를 꽉 채우게 잘라 넣고, 아래쪽을 어둡게 깔아 흰 이름이 읽히게
+function drawCardPhoto(g, img, role) {
+  var ph = CARD_PHOTO_H;
+  var scale = Math.max(CARD_W / img.width, ph / img.height);
+  var sw = CARD_W / scale;
+  var sh = ph / scale;
+  g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, CARD_W, ph);
+  var shade = g.createLinearGradient(0, ph - 520, 0, ph);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.72)');
+  g.fillStyle = shade;
+  g.fillRect(0, ph - 520, CARD_W, 520);
+  cardText(g, '600 44px', '#ffffff', '나는 여행 가면', ph - 200);
+  cardText(g, '800 84px', '#ffffff', role.name, ph - 90);
+}
+
+// 사진 아래: 한마디·설명·짝꿍, 바닥에 이름과 주소
+function drawCardText(g, role) {
+  var ph = CARD_PHOTO_H;
+  var mate = QUIZ_ROLES.find(function (r) { return r.key === role.mate; });
+  cardText(g, '800 60px', CARD_COLORS.ink, role.line, ph + 140);
+  g.fillStyle = CARD_COLORS.muted;
+  g.font = '400 40px ' + CARD_FONT;
+  wrapText(g, role.desc, CARD_PAD, ph + 230, CARD_W - CARD_PAD * 2, 60);
+  cardText(g, '700 40px', CARD_COLORS.accent, '찰떡 짝꿍  ' + mate.name, ph + 470);
+  cardText(g, '800 44px', CARD_COLORS.ink, 'TripMate', CARD_H - 120);
+  cardText(g, '400 34px', CARD_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
+}
+
+// 왼쪽 맞춤 한 줄. 넘치면 카드 폭 안으로 줄인다
+function cardText(g, weightSize, color, text, y) {
+  g.font = weightSize + ' ' + CARD_FONT;
+  g.fillStyle = color;
+  g.fillText(text, CARD_PAD, y, CARD_W - CARD_PAD * 2);
 }
 
 function wrapText(g, text, x, y, max, lh) {

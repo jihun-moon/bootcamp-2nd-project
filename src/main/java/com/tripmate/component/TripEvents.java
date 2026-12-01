@@ -1,7 +1,7 @@
 package com.tripmate.component;
 
-import com.tripmate.service.trip.MemberLeaving;
-import com.tripmate.service.trip.TripChanged;
+import com.tripmate.service.MemberLeaving;
+import com.tripmate.service.TripChanged;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -23,9 +23,11 @@ public class TripEvents {
     private static final long TIMEOUT = Duration.ofMinutes(30).toMillis();
     // 8명 방이면 사람마다 탭 몇 개라도 이 안이다. 새로고침을 반복해 연결을 쌓아도 가장 오래된 것부터 닫는다
     private static final int MAX_PER_TRIP = 40;
+    // 화면(common.js 의 SILENCE_LIMIT 40초)이 끊김으로 보기 전에 두 번 넘게 닿게
+    private static final long PING_MILLIS = 15_000;
 
     private final Map<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
-    // 연결마다 누구 것인지. 방을 나간(뺀) 사람의 연결을 바로 닫으려고(전에는 30분까지 열려 이벤트 이름이 갔다, 리뷰 #10)
+    // 연결마다 누구 것인지. 방을 나간(뺀) 사람의 연결을 바로 닫으려고. 두면 시간이 다 될 때까지 이 방 알림을 계속 받는다
     private final Map<SseEmitter, Long> owners = new ConcurrentHashMap<>();
 
     public SseEmitter subscribe(Long tripId, Long memberId) throws IOException {
@@ -59,7 +61,7 @@ public class TripEvents {
 
     // 서버가 꺼져도 중간 프록시가 브라우저 쪽 연결을 열어 두면 브라우저는 끊긴 줄 모른다.
     // 주기적으로 ping 을 보내 두면 화면이 "한동안 조용하다"로 끊김을 알아채고 다시 붙는다(static/js/common.js 의 listen)
-    @Scheduled(fixedRate = 15_000)
+    @Scheduled(fixedRate = PING_MILLIS)
     public void ping() {
         emitters.values().forEach(set -> sendAll(set, "ping", ""));
     }

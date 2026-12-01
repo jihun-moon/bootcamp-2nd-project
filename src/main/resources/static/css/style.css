@@ -1,6 +1,6 @@
 /* TripMate 화면 모양은 이 파일 하나다. 색·간격·모서리는 맨 위 변수에서만 정하고 아래는 변수만 쓴다.
    휴대폰(카톡 안 브라우저)이 먼저다. 기본 값을 휴대폰에 맞추고 넓은 화면은 @media (min-width) 로 넓힌다.
-   기본값처럼 보이는 꼴(같은 둥글기·그림자·알약·파스텔 상자·이모지 아이콘)은 쓰지 않는다. docs/08-화면-개편.md 6절 */
+   기본값처럼 보이는 꼴(같은 둥글기·그림자·알약·파스텔 상자·이모지 아이콘)은 쓰지 않는다. docs/조사/08-화면-개편.md 6절 */
 
 :root {
   --bg: #f6f7f8;
@@ -295,11 +295,6 @@ tr:last-child td { border-bottom: 0; }
 .trust { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: var(--fs-sm); }
 .trust li + li::before { content: "· "; }
 
-/* 첫 화면의 제품 미리보기. 그림 파일 대신 실제 화면과 같은 칸으로 그려 글자가 또렷하고 다크 모드도 따라간다 */
-.preview { display: grid; gap: 12px; }
-.preview .box { padding: 16px; }
-.preview .caption { font-size: var(--fs-xs); color: var(--muted); }
-
 /* 한 화면에 한 가지만 보이게 절 사이를 넉넉히(스레드 조언: 정보 밀도를 낮춰라) */
 .section { padding: 80px 0 0; }
 .section > h2 { font-size: var(--fs-xl); margin-bottom: 12px; font-weight: 700; letter-spacing: -0.01em; } /* 훑을 때 제목만 따라가도 읽히게 굵게 */
@@ -461,10 +456,6 @@ body:has(.sticky-cta) .site-header .btn { display: none; } /* 아래 붙은 버�
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .split p { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .split b { font-size: var(--fs-lg); }
-/* 표·그림 아래 출처 한 줄. 상자 밖, 오른쪽 끝, 위 8px */
-.caption { margin-top: 8px; margin-left: auto; text-align: right; font-size: var(--fs-xs); color: var(--muted); }
-/* 마지막 권유도 다른 절 제목과 같은 크기 */
-/* 단계 그림의 단추는 그림이라 눌러도 안 됐다. 그림 전체를 체험 방 링크로 두고, 누를 수 있다는 걸 아래 한 줄로 알린다 */
 .split p.chosen { border-color: var(--accent); background: var(--accent-soft); }
 .split p.chosen span { color: var(--accent); font-weight: 600; }
 /* 화면 폭 전체로 펼치는 띠(사진 띠, 마지막 권유). 가로 스크롤은 html 의 overflow-x: clip 이 막는다 */

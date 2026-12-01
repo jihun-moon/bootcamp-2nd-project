@@ -1,12 +1,9 @@
 package com.tripmate.config;
 
-import com.tripmate.repository.user.AppUserRepository;
-import com.tripmate.service.user.GuestService;
-import com.tripmate.service.user.GuestUpgraded;
-import com.tripmate.service.user.KakaoUserService;
-import javax.sql.DataSource;
-import java.time.Duration;
-import java.util.UUID;
+import com.tripmate.repository.AppUserRepository;
+import com.tripmate.service.GuestService;
+import com.tripmate.service.GuestUpgraded;
+import com.tripmate.service.KakaoUserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,20 +18,35 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
-import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+
+import java.time.Duration;
+import java.util.UUID;
+import javax.sql.DataSource;
 
 @Configuration
 public class SecurityConfig {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
-    // "로그인 기억하기": 손님은 다음 날 같은 휴대폰으로 다시 오면 나로 들어와야 하고(docs/19), 카카오도 세션이 끝나도 이어진다.
+    private static final String REMEMBER_COOKIE = "tm_remember";
+    private static final Duration REMEMBER_FOR = Duration.ofDays(60);
+
+    // 스크립트는 우리 서버와 jQuery CDN 만. 화면에 끼어든 <script> 는 돌지 않는다(XSS 를 한 겹 더 막음).
+    // 글꼴·스타일은 cdnjs(Pretendard), 숙소 사진은 예약 사이트 https 주소라 img 는 https 전체.
+    // style 'unsafe-inline' 은 jQuery .css() 와 막대 너비 같은 style 속성 때문. 스크립트에는 주지 않는다
+    private static final String CSP = "default-src 'self'; script-src 'self' https://ajax.googleapis.com; "
+            + "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; "
+            + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'";
+
+    // "로그인 기억하기": 손님은 다음 날 같은 휴대폰으로 다시 오면 나로 들어와야 하고(docs/조사/19), 카카오도 세션이 끝나도 이어진다.
     // 토큰은 persistent_logins 표에(해시가 아니라 무작위 값을 쿠키·표에 두고 쓸 때마다 바꾼다, 옛 값이 다시 오면 도둑맞은 것으로 보고 지움)
     @Bean
     PersistentTokenRepository persistentTokenRepository(DataSource dataSource) {
@@ -59,8 +71,8 @@ public class SecurityConfig {
         var services = new PersistentTokenBasedRememberMeServices(key.isBlank() ? UUID.randomUUID().toString() : key,
                 userDetailsService, tokens);
         services.setAlwaysRemember(true);
-        services.setTokenValiditySeconds((int) Duration.ofDays(60).toSeconds());
-        services.setCookieName("tm_remember");
+        services.setTokenValiditySeconds((int) REMEMBER_FOR.toSeconds());
+        services.setCookieName(REMEMBER_COOKIE);
         services.setUseSecureCookie(secure);
         return services;
     }
@@ -87,36 +99,34 @@ public class SecurityConfig {
                 .oauth2Login(oauth -> oauth
                         .loginPage("/login")
                         .userInfoEndpoint(u -> u.userService(kakaoUserService))
-                        // 손님이던 브라우저가 카카오로 로그인하면 손님으로 한 것을 옮기고 손님 기억 토큰은 지운다
-                        .successHandler((req, res, a) -> {
-                            var session = req.getSession(false);
-                            var guest = session == null ? null : (String) session.getAttribute(GuestService.GUEST_SESSION_KEY);
-                            if (guest != null) {
-                                session.removeAttribute(GuestService.GUEST_SESSION_KEY);
-                                events.publishEvent(new GuestUpgraded(guest, a.getName()));
-                                tokens.removeUserTokens(guest);
-                            }
-                            res.sendRedirect("/login/done");
-                        })
+                        .successHandler(kakaoSuccess(tokens, events))
                         // 실패 까닭을 남긴다(키 값은 안 찍힌다). 예: invalid_client = 콘솔 Client Secret 이 켜져 있는데 서버에 없음,
                         // authorization_request_not_found = 로그인 도중 서버가 다시 켜져 세션이 사라짐
                         .failureHandler((req, res, ex) -> {
                             log.warn("카카오 로그인 실패: {}", ex.getMessage());
                             res.sendRedirect("/login?error");
                         }))
-                // CSP: 스크립트는 우리 서버와 jQuery CDN 만. 화면에 끼어든 <script> 는 돌지 않는다(XSS 를 한 겹 더 막음).
-                // 글꼴·스타일은 cdnjs(Pretendard), 숙소 사진은 예약 사이트 https 주소라 img 는 https 전체.
-                // style 'unsafe-inline' 은 jQuery .css() 와 막대 너비 같은 style 속성 때문. 스크립트에는 주지 않는다
                 .headers(h -> h
-                        .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'self'; script-src 'self' https://ajax.googleapis.com; "
-                                        + "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; "
-                                        + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"))
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CSP))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
                 .rememberMe(r -> r.rememberMeServices(rememberMeServices))
                 .logout(logout -> logout
                         .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/logout"))
                         .logoutSuccessHandler((req, res, a) -> res.setStatus(HttpStatus.NO_CONTENT.value())));
         return http.build();
+    }
+
+    // 손님이던 브라우저가 카카오로 로그인하면 손님으로 한 것을 옮기고 손님 기억 토큰은 지운다
+    private static AuthenticationSuccessHandler kakaoSuccess(PersistentTokenRepository tokens, ApplicationEventPublisher events) {
+        return (req, res, a) -> {
+            var session = req.getSession(false);
+            var guest = session == null ? null : (String) session.getAttribute(GuestService.GUEST_SESSION_KEY);
+            if (guest != null) {
+                session.removeAttribute(GuestService.GUEST_SESSION_KEY);
+                events.publishEvent(new GuestUpgraded(guest, a.getName()));
+                tokens.removeUserTokens(guest);
+            }
+            res.sendRedirect("/login/done");
+        };
     }
 }

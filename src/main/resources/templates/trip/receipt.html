@@ -9,18 +9,18 @@
     <!-- 영수증 프린터: 투입구 막대 아래로 종이가 한 칸씩 끊겨 나온다(receipt.js 가 다 그린 뒤 .printing 을 붙인다) -->
     <!-- PC(960~)는 왼쪽에 영수증과 보내기, 오른쪽에 정산·2탄. 휴대폰은 위에서 아래로 그대로 -->
     <div class="receipt-left stack">
-    <div class="receipt-box">
-      <div class="receipt-printer" aria-hidden="true"></div>
-      <div class="receipt-feed">
-        <article id="receipt" class="receipt" aria-live="polite">
-          <p class="muted center">영수증을 뽑는 중…</p>
-        </article>
+      <div class="receipt-box">
+        <div class="receipt-printer" aria-hidden="true"></div>
+        <div class="receipt-feed">
+          <article id="receipt" class="receipt" aria-live="polite">
+            <p class="muted center">영수증을 뽑는 중…</p>
+          </article>
+        </div>
       </div>
-    </div>
-    <div class="stack">
-      <button type="button" id="btn-receipt-share" class="btn primary big block">카톡으로 영수증 보내기</button>
-      <p class="muted small center">휴대폰은 그림으로 바로 보내고, PC 는 그림을 저장해요.</p>
-    </div>
+      <div class="stack">
+        <button type="button" id="btn-receipt-share" class="btn primary big block">카톡으로 영수증 보내기</button>
+        <p class="muted small center">휴대폰은 그림으로 바로 보내고, PC 는 그림을 저장해요.</p>
+      </div>
     </div>
     <!-- 다녀와서 정산: 먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지가 바로 나온다. 송금은 각자 토스·카카오페이로(우리는 돈을 만지지 않는다) -->
     <section class="settle box stack" aria-labelledby="settle-title">

@@ -1,16 +1,15 @@
-// 우리 여행 영수증. 방·역할·숙소·교통비를 한 번에 읽어 영수증 한 장으로 그리고, 같은 내용을 그림(PNG)으로 만들어 보낸다
-// GET /api/trips/1, /api/trips/1/roles, /api/trips/1/stays, /api/trips/1/roles/travel, /api/trips/1/shopping
+// 우리 여행 영수증. 방·역할·숙소·교통비·장보기를 한 번에 읽어 영수증 한 장으로 그리고, 같은 내용을 그림(PNG)으로 만들어 보낸다
 var tripId = $('body').data('trip-id');
 var lines = null; // 화면과 그림이 같이 쓰는 줄: { kind: 'title'|'meta'|'cut'|'row'|'total'|'note', left, right }
 
-var DAY_MS = 24 * 60 * 60 * 1000;
+var WON_UNIT = 100; // 1인 몫은 100원 단위로 올려 보인다(서버 정산과 같다)
 
 function nightsOf(trip) {
   if (!trip.startDate || !trip.endDate) return null;
-  return Math.max(0, Math.round((new Date(trip.endDate) - new Date(trip.startDate)) / DAY_MS));
+  return Math.max(0, nightsBetween(trip.startDate, trip.endDate));
 }
 
-// 숙소는 표를 가장 많이 받은 곳(같으면 먼저 올린 곳). 가격이 있으면 1인 숙소비 = 1박 × 박 수 ÷ 인원
+// 숙소는 표를 가장 많이 받은 곳(같으면 먼저 올린 곳)
 function pickStay(stays) {
   return stays.slice().sort(function (a, b) { return b.voterIds.length - a.voterIds.length || a.id - b.id; })[0] || null;
 }
@@ -25,17 +24,15 @@ function buildLines(trip, board, stays, travel, shopping) {
   addRoleLines(out, trip, board);
   out.push({ kind: 'cut' });
 
-  var total = addStayLine(out, trip, stays) + addTravelLines(out, trip, travel);
-  // 장보기: 산 사람들이 적은 쓴 돈 합 ÷ 인원(서버가 100원 단위로 올림)
-  if (shopping && shopping.spent) {
-    out.push({ kind: 'row', left: '장보기  ' + shopping.items.filter(function (i) { return i.buyerId; }).length + '줄', right: won(shopping.perPerson) });
-    total += shopping.perPerson;
-  }
+  var total = addStayLine(out, trip, stays) + addTravelLines(out, trip, travel) + addShoppingLine(out, shopping);
   if (total) out.push({ kind: 'total', left: '1인 합계', right: won(total) });
   else out.push({ kind: 'note', left: '숙소 가격과 운전이 정해지면 1인 합계가 찍혀요' });
 
   var rules = rulesText(trip.rules);
-  if (rules) { out.push({ kind: 'cut' }); out.push({ kind: 'note', left: '규칙 · ' + rules }); }
+  if (rules) {
+    out.push({ kind: 'cut' });
+    out.push({ kind: 'note', left: '규칙 · ' + rules });
+  }
   out.push({ kind: 'cut' });
   out.push({ kind: 'note', left: '단톡방 싸움 0회 · 정하는 데 걸린 시간 1분' });
   // 그림이 단톡방·스토리로 퍼질 때 이 줄이 광고가 된다(그림 바닥 주소)
@@ -58,13 +55,19 @@ function addRoleLines(out, trip, board) {
   if (!board.assignments.length) out.push({ kind: 'note', left: '역할은 설문이 다 모이면 정해져요' });
 }
 
-// 숙소 줄을 더하고 1인 숙소비를 돌려준다. 날짜가 아직이면 1인 몫을 못 세니 아는 만큼(1박 가격)만 적고 0
+// 숙소 줄을 더하고 1인 숙소비(1박 × 박 수 ÷ 인원)를 돌려준다. 날짜가 아직이면 1인 몫을 못 세니 아는 만큼(1박 가격)만 적고 0
 function addStayLine(out, trip, stays) {
   var stay = pickStay(stays);
   if (!stay) return 0;
   var nights = nightsOf(trip);
-  var part = (stay.price && nights !== null) ? Math.round(stay.price * Math.max(1, nights) / trip.members.length / 100) * 100 : null;
-  var right = part !== null ? won(part) : (stay.price ? '1박 ' + won(stay.price) : '가격 미정');
+  var part = null;
+  var right = '가격 미정';
+  if (stay.price && nights !== null) {
+    part = Math.round(stay.price * Math.max(1, nights) / trip.members.length / WON_UNIT) * WON_UNIT;
+    right = won(part);
+  } else if (stay.price) {
+    right = '1박 ' + won(stay.price);
+  }
   out.push({ kind: 'row', left: '숙소  ' + stay.title, right: right });
   return part || 0;
 }
@@ -92,10 +95,21 @@ function addTravelLines(out, trip, travel) {
   return move;
 }
 
+// 장보기 줄을 더하고 1인 몫을 돌려준다. 산 사람들이 적은 쓴 돈 합 ÷ 인원(서버가 100원 단위로 올림)
+function addShoppingLine(out, shopping) {
+  if (!shopping || !shopping.spent) return 0;
+  var bought = shopping.items.filter(function (i) { return i.buyerId; }).length;
+  out.push({ kind: 'row', left: '장보기  ' + bought + '줄', right: won(shopping.perPerson) });
+  return shopping.perPerson;
+}
+
 function renderReceipt() {
   var box = $('#receipt').empty().removeClass('printing');
   lines.forEach(function (l) {
-    if (l.kind === 'cut') { box.append('<hr class="receipt-cut">'); return; }
+    if (l.kind === 'cut') {
+      box.append('<hr class="receipt-cut">');
+      return;
+    }
     var row = $('<p>').addClass('r-' + l.kind).append($('<span>').text(l.left));
     if (l.right) row.append($('<b>').text(l.right));
     box.append(row);
@@ -104,71 +118,145 @@ function renderReceipt() {
   box.addClass('printing');
 }
 
-// 그림(PNG): 화면의 영수증과 같은 줄을 canvas 에 그린다. 라이브러리 없이, 글꼴은 이미 받아 둔 Pretendard
+// 그림(PNG) 크기와 줄 종류마다 높이·굵기·크기. 글꼴은 이미 받아 둔 Pretendard
+var PNG_WIDTH = 720;
+var PNG_PAD = 48;
+var PNG_RIGHT_WIDTH = 220; // 오른쪽 칸(근거·금액) 폭
+var PNG_FONT = '"Pretendard Variable", Pretendard, sans-serif';
+var LINE_HEIGHT = { title: 64, meta: 40, row: 52, total: 72, note: 40, cut: 36 };
+var LINE_WEIGHT = { title: 800, meta: 400, row: 600, total: 800, note: 400 };
+var LINE_SIZE = { title: 34, meta: 24, row: 26, total: 34, note: 22 };
+
+function pngFont(weight, kind) {
+  return weight + ' ' + LINE_SIZE[kind] + 'px ' + PNG_FONT;
+}
+
+// 그림(PNG): 화면의 영수증과 같은 줄을 canvas 에 그린다. 라이브러리 없이
 function drawPng() {
-  var W = 720, pad = 48, lh = { title: 64, meta: 40, row: 52, total: 72, note: 40, cut: 36 };
-  var font = '"Pretendard Variable", Pretendard, sans-serif';
-  var c = document.createElement('canvas').getContext('2d');
-  // 메모·방 이름 줄이 그림 폭을 넘으면 낱말 단위로 줄을 나눈다. 안 나누면 긴 방 이름 줄이 옆으로 눌려 찍힌다
-  var wrapFont = { note: '400 22px ', meta: '400 24px ' };
-  var drawn = [];
-  lines.forEach(function (l) {
-    if (!wrapFont[l.kind]) { drawn.push(l); return; }
-    c.font = wrapFont[l.kind] + font;
-    if (c.measureText(l.left).width <= W - pad * 2) { drawn.push(l); return; }
-    var cur = '';
-    l.left.split(' ').forEach(function (word) {
-      var next = cur ? cur + ' ' + word : word;
-      if (c.measureText(next).width > W - pad * 2 && cur) { drawn.push({ kind: l.kind, left: cur }); cur = word; }
-      else cur = next;
-    });
-    if (cur) drawn.push({ kind: l.kind, left: cur });
-  });
-  var H = pad * 2 + drawn.reduce(function (h, l) { return h + lh[l.kind]; }, 0) + 24;
-  var canvas = c.canvas;
-  canvas.width = W; canvas.height = H;
-  c.fillStyle = '#ffffff'; c.fillRect(0, 0, W, H);
-  // 아래 톱니
-  c.fillStyle = '#0f1214';
-  for (var x = 0; x < W; x += 24) { c.beginPath(); c.moveTo(x, H); c.lineTo(x + 12, H - 12); c.lineTo(x + 24, H); c.fill(); }
-  var y = pad;
+  var g = document.createElement('canvas').getContext('2d');
+  var drawn = wrapLines(g);
+  // 아래 24px 는 톱니 자리
+  var height = PNG_PAD * 2 + drawn.reduce(function (h, l) { return h + LINE_HEIGHT[l.kind]; }, 0) + 24;
+  var canvas = g.canvas;
+  canvas.width = PNG_WIDTH;
+  canvas.height = height;
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, PNG_WIDTH, height);
+  drawTeeth(g, height);
+  var y = PNG_PAD;
   drawn.forEach(function (l) {
-    y += lh[l.kind];
-    var base = y - lh[l.kind] / 3;
-    if (l.kind === 'cut') {
-      c.strokeStyle = '#c4cad1'; c.setLineDash([8, 8]); c.beginPath(); c.moveTo(pad, base); c.lineTo(W - pad, base); c.stroke(); c.setLineDash([]);
-      return;
-    }
-    var size = { title: 34, meta: 24, row: 26, total: 34, note: 22 }[l.kind];
-    var weight = (l.kind === 'title' || l.kind === 'total') ? 800 : (l.kind === 'row' ? 600 : 400);
-    c.font = weight + ' ' + size + 'px ' + font;
-    c.fillStyle = (l.kind === 'meta' || l.kind === 'note') ? '#5f6873' : '#1b1f24';
-    // 제목·날짜·메모는 화면처럼 가운데, 줄(역할·금액)은 왼쪽
-    var center = l.kind === 'title' || l.kind === 'meta' || l.kind === 'note';
-    c.textAlign = center ? 'center' : 'left';
-    c.fillText(l.left, center ? W / 2 : pad, base, l.right ? W - pad * 2 - 220 : W - pad * 2);
-    if (l.right) {
-      c.textAlign = 'right';
-      c.fillStyle = l.kind === 'total' ? '#0e7c72' : '#1b1f24';
-      c.font = (l.kind === 'total' ? 800 : 500) + ' ' + size + 'px ' + font;
-      c.fillText(l.right, W - pad, base, 220);
-    }
+    y += LINE_HEIGHT[l.kind];
+    drawLine(g, l, y - LINE_HEIGHT[l.kind] / 3);
   });
   return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
+}
+
+// 메모·방 이름 줄이 그림 폭을 넘으면 낱말 단위로 줄을 나눈다. 안 나누면 긴 줄이 옆으로 눌려 찍힌다
+function wrapLines(g) {
+  var maxWidth = PNG_WIDTH - PNG_PAD * 2;
+  var out = [];
+  lines.forEach(function (l) {
+    if (l.kind !== 'note' && l.kind !== 'meta') {
+      out.push(l);
+      return;
+    }
+    g.font = pngFont(LINE_WEIGHT[l.kind], l.kind);
+    if (g.measureText(l.left).width <= maxWidth) {
+      out.push(l);
+      return;
+    }
+    var current = '';
+    l.left.split(' ').forEach(function (word) {
+      var next = current ? current + ' ' + word : word;
+      if (g.measureText(next).width > maxWidth && current) {
+        out.push({ kind: l.kind, left: current });
+        current = word;
+      } else {
+        current = next;
+      }
+    });
+    if (current) out.push({ kind: l.kind, left: current });
+  });
+  return out;
+}
+
+// 영수증 아래 톱니(뜯은 자리)
+function drawTeeth(g, height) {
+  var size = 24;
+  g.fillStyle = '#0f1214';
+  for (var x = 0; x < PNG_WIDTH; x += size) {
+    g.beginPath();
+    g.moveTo(x, height);
+    g.lineTo(x + size / 2, height - size / 2);
+    g.lineTo(x + size, height);
+    g.fill();
+  }
+}
+
+// 제목·날짜·메모는 화면처럼 가운데, 줄(역할·금액)은 왼쪽. 오른쪽 칸이 있으면 오른쪽 끝에 맞춘다
+function drawLine(g, l, base) {
+  if (l.kind === 'cut') {
+    g.strokeStyle = '#c4cad1';
+    g.setLineDash([8, 8]);
+    g.beginPath();
+    g.moveTo(PNG_PAD, base);
+    g.lineTo(PNG_WIDTH - PNG_PAD, base);
+    g.stroke();
+    g.setLineDash([]);
+    return;
+  }
+  var center = l.kind === 'title' || l.kind === 'meta' || l.kind === 'note';
+  var leftWidth = l.right ? PNG_WIDTH - PNG_PAD * 2 - PNG_RIGHT_WIDTH : PNG_WIDTH - PNG_PAD * 2;
+  g.font = pngFont(LINE_WEIGHT[l.kind], l.kind);
+  g.fillStyle = (l.kind === 'meta' || l.kind === 'note') ? '#5f6873' : '#1b1f24';
+  g.textAlign = center ? 'center' : 'left';
+  g.fillText(l.left, center ? PNG_WIDTH / 2 : PNG_PAD, base, leftWidth);
+  if (!l.right) return;
+
+  var total = l.kind === 'total';
+  g.textAlign = 'right';
+  g.fillStyle = total ? '#0e7c72' : '#1b1f24';
+  g.font = pngFont(total ? 800 : 500, l.kind);
+  g.fillText(l.right, PNG_WIDTH - PNG_PAD, base, PNG_RIGHT_WIDTH);
 }
 
 // 휴대폰: 공유 창에 그림 파일째로(카톡 고르면 사진으로 간다). 그림 공유가 안 되는 곳(PC·카톡 안 브라우저)은 그림을 저장한다
 function shareReceipt() {
   $('#btn-receipt-share').prop('disabled', true);
   if (!REDUCE_MOTION) {
-    var r = document.getElementById('receipt');
-    r.classList.remove('printing', 'tear');
-    void r.offsetWidth;
-    r.classList.add('tear');
+    var receipt = document.getElementById('receipt');
+    receipt.classList.remove('printing', 'tear');
+    void receipt.offsetWidth;
+    receipt.classList.add('tear');
   }
   document.fonts.ready.then(drawPng).then(function (blob) {
     return shareImage(blob, 'tripmate-receipt.png', '우리 여행 영수증 나왔다 ㅋㅋ', '영수증 그림을 저장했어요. 단톡방에 올려 주세요.');
   }).finally(function () { $('#btn-receipt-share').prop('disabled', false); });
+}
+
+// GET: /api/trips/1/roles, /api/trips/1/stays, /api/trips/1/roles/travel, /api/trips/1/shopping
+// 교통비는 길찾기를 부르니 느리거나 안 될 수 있다. 실패해도 나머지로 영수증을 뽑는다
+function loadReceipt(trip) {
+  var travel = $.Deferred();
+  api('GET', '/api/trips/' + tripId + '/roles/travel')
+    .done(function (data) { travel.resolve(data); })   // .done(travel.resolve) 는 (값, 상태, xhr) 셋을 넘겨 배열이 된다
+    .fail(function () { travel.resolve(null); });
+  // $.when 은 ajax 마다 [값, 상태, xhr] 를 넘겨서 [0] 으로 값을 꺼낸다
+  $.when(api('GET', '/api/trips/' + tripId + '/roles'), api('GET', '/api/trips/' + tripId + '/stays'), travel,
+    api('GET', '/api/trips/' + tripId + '/shopping'))
+    .done(function (roles, stays, travelData, shopping) {
+      // message 가 오면 길을 못 찾은 것이라 교통 줄을 뺀다
+      var usableTravel = (travelData && travelData.message) ? null : travelData;
+      lines = buildLines(trip, roles[0], stays[0].stays, usableTravel, shopping[0]);
+      renderReceipt();
+    });
+}
+
+// 2탄 방이 이미 있으면 새로 열지 않고 그 방으로
+function showNextTrip(trip) {
+  if (!trip.nextTripId) return;
+  $('.again h2').text('2탄 방이 열려 있어요');
+  $('#btn-next-trip').text('2탄 방으로').off('click').click(function () { location.href = '/trips/' + trip.nextTripId; });
 }
 
 var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 두드리는 중…', '1원까지 맞춰 보는 중…', '잉크 채우는 중…'];
@@ -179,18 +267,7 @@ $(function () {
   $('#btn-next-trip').click(function () { startNextTrip(tripId, this); });
   loadTrip(tripId).done(function (trip) {
     initSettle(trip);
-    if (trip.nextTripId) $('.again h2').text('2탄 방이 열려 있어요');
-    if (trip.nextTripId) $('#btn-next-trip').text('2탄 방으로').off('click').click(function () { location.href = '/trips/' + trip.nextTripId; });
-    // 교통비는 길찾기를 부르니 느리거나 안 될 수 있다. 실패해도 나머지로 영수증을 뽑는다
-    var travel = $.Deferred();
-    api('GET', '/api/trips/' + tripId + '/roles/travel')
-      .done(function (data) { travel.resolve(data); })   // .done(travel.resolve) 는 (값, 상태, xhr) 셋을 넘겨 배열이 된다
-      .fail(function () { travel.resolve(null); });
-    $.when(api('GET', '/api/trips/' + tripId + '/roles'), api('GET', '/api/trips/' + tripId + '/stays'), travel,
-      api('GET', '/api/trips/' + tripId + '/shopping'))
-      .done(function (roles, stays, t, shop) {
-        lines = buildLines(trip, roles[0], stays[0].stays, t && t.message ? null : t, shop[0]);
-        renderReceipt();
-      });
+    showNextTrip(trip);
+    loadReceipt(trip);
   });
 });

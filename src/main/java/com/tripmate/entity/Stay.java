@@ -1,0 +1,65 @@
+package com.tripmate.entity;
+
+import jakarta.persistence.*;
+
+import java.util.EnumSet;
+import java.util.Set;
+
+@Entity
+public class Stay {
+
+    // 예약 사이트 링크는 추적 값이 붙어 255자를 쉽게 넘는다. 칼럼 길이와 요청 검사(StayDto)가 이 값 하나를 같이 쓴다
+    public static final int MAX_URL = 2000;
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    private Trip trip;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Member addedBy;
+
+    private String title;
+
+    @Column(length = MAX_URL)
+    private String url;
+
+    @Column(length = MAX_URL)
+    private String imageUrl;
+
+    // 1박 가격(원). 링크의 구조화 데이터에서 읽어 채우고 올린 사람이 고칠 수 있다. 모르면 null
+    private Integer price;
+
+    // 크롤링 대신 올린 사람이 체크한다. 그래서 정해진 목록(enum) 안에서만 고른다
+    @ElementCollection
+    @CollectionTable(name = "stay_amenity")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "amenity")
+    private Set<Amenity> amenities = EnumSet.noneOf(Amenity.class);
+
+    protected Stay() {
+    }
+
+    public Stay(Trip trip, Member addedBy, String title, String url, String imageUrl, Integer price, Set<Amenity> amenities) {
+        this.trip = trip;
+        this.addedBy = addedBy;
+        this.title = title;
+        this.url = url;
+        this.imageUrl = imageUrl;
+        this.price = price;
+        this.amenities.addAll(amenities);
+    }
+
+    public void forgetAddedBy() {
+        addedBy = null;
+    }
+
+    public Long getId() { return id; }
+    public String getTitle() { return title; }
+    public String getUrl() { return url; }
+    public String getImageUrl() { return imageUrl; }
+    public Integer getPrice() { return price; }
+    public Set<Amenity> getAmenities() { return amenities; }
+}

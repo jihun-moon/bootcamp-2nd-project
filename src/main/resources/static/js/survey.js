@@ -1,6 +1,6 @@
 // 설문: 질문을 한 장씩 고르고, 마지막 장에서 숙소 조건을 고르고 저장한다.
 // 귀찮으면 안 한다. 점수에 쓰는 것만 묻고(RoleScorer), 한 번 누르면 다음 장으로 넘어가고, 차 없는 사람에게는 차 질문을 건너뛴다.
-// 차 없음 4장, 차 있음 5장
+// 질문은 차 없음 4장, 차 있음 5장(날짜가 없는 방은 1장 더), 그 뒤 숙소 조건 1장
 var tripId = $('body').data('trip-id');
 
 // key 와 value 는 Spring SurveyDto.Request 의 칸 이름·enum 값과 같아야 한다
@@ -31,26 +31,40 @@ var AMENITIES = [
   { key: 'ROOMS_3_PLUS', label: '방 3개 이상' }, { key: 'BATHS_2_PLUS', label: '화장실 2개' },
   { key: 'BARRIER_FREE', label: '1층·엘리베이터' }
 ];
+
 // 1~5 점은 서버 그대로 두고, 사람에게는 말 세 개만 보인다. 숫자 다섯 개보다 고르기 쉽고 "의견 갈림"(1점)과 "꼭"(5점)은 그대로 남는다
-var LEVELS = [{ label: '없어도 돼', value: 1 }, { label: '상관없어', value: 3 }, { label: '꼭 있어야 해', value: 5 }];
+var LEVEL_LOW = 1;
+var LEVEL_DEFAULT = 3;
+var LEVEL_MUST = 5;
+var LEVELS = [{ label: '없어도 돼', value: LEVEL_LOW }, { label: '상관없어', value: LEVEL_DEFAULT }, { label: '꼭 있어야 해', value: LEVEL_MUST }];
+
+// 고른 것이 칠해지는 걸 잠깐 보여 주고 넘긴다(바로 넘기면 뭘 눌렀는지 못 본다)
+var PICK_SHOW_MS = 180;
 
 var me = null;
 var trip = null;
-var board = null;   // 날짜 맞추기 판
+var board = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
 var myDates = new Set();
 var step = 0;
 var answers = { separateDeparture: false, mobilityLimited: false, avoid: [] };
 var preferences = {};
 
-// 지금 사람에게 보이는 장 수(차 없으면 출발 장이 빠진다)
+// 지금 사람에게 보이는 장(차 없으면 출발 장이 빠진다)
 function visibleQuestions() {
   return QUESTIONS.filter(function (q) { return !q.when || q.when(); });
 }
 
-function counterText() {
+// 지금 몇째 장인지와 모두 몇 장인지. 마지막 숙소 조건 장까지 센다
+function position() {
   var shown = visibleQuestions();
-  var index = step < QUESTIONS.length ? shown.indexOf(QUESTIONS[step]) + 1 : shown.length + 1;
-  return me.name + ' · ' + index + ' / ' + (shown.length + 1);
+  var total = shown.length + 1;
+  var index = step < QUESTIONS.length ? shown.indexOf(QUESTIONS[step]) + 1 : total;
+  return { index: index, total: total };
+}
+
+function counterText() {
+  var at = position();
+  return me.name + ' · ' + at.index + ' / ' + at.total;
 }
 
 // when 이 거짓인 장(차 없는 사람의 출발 동네)은 답을 비우고 가던 쪽으로 건너뛴다
@@ -64,34 +78,39 @@ function go(next) {
     go(forward ? step + 1 : step - 1);
     return;
   }
-  var shown = visibleQuestions().length + 1;
-  var index = step < QUESTIONS.length ? visibleQuestions().indexOf(q) + 1 : shown;
-  // 첫 장부터 한 칸 차 있어야 "시작했다"가 보인다
-  $('#progress').css('width', (index / shown * 100) + '%');
-  $('#step-question').prop('hidden', step >= QUESTIONS.length);
-  $('#step-preferences').prop('hidden', step < QUESTIONS.length);
-  $('#step-saved').prop('hidden', true);
-  $('.btn-back').prop('hidden', step === 0);
-  if (moved) slideIn(step < QUESTIONS.length ? '#step-question' : '#step-preferences', forward);
 
-  if (step >= QUESTIONS.length) {
+  var onPreferences = step >= QUESTIONS.length;
+  var at = position();
+  // 첫 장부터 한 칸 차 있어야 "시작했다"가 보인다
+  $('#progress').css('width', (at.index / at.total * 100) + '%');
+  $('#step-question').prop('hidden', onPreferences);
+  $('#step-preferences').prop('hidden', !onPreferences);
+  $('#step-saved').prop('hidden', true);
+  // 날짜 장이 빠진 방은 첫 장이 1번 칸이라 장 번호로 본다. 그보다 앞으로 가면 갈 장이 없다
+  $('.btn-back').prop('hidden', at.index === 1);
+  if (moved) slideIn(onPreferences ? '#step-preferences' : '#step-question', forward);
+
+  if (onPreferences) {
     $('#p-count').text(counterText());
     renderPreferences();
-    return;
+  } else {
+    renderQuestion(q);
   }
+}
+
+function renderQuestion(q) {
   $('#q-count').text(counterText());
   $('#q-title').text(q.title);
   $('#q-note').text(q.note || '').prop('hidden', !q.note);
-  // 고르기 단추만 두 칸 격자. 달력·입력칸·여러 개 고르기는 한 줄로(격자에 넣으면 PC 에서 달력이 좁은 칸에 끼고
-  // "다음" 단추가 옆 칸을 세로로 다 채웠다)
-  var box = $('#q-options').empty().toggleClass('single', !!q.type && q.type !== 'choice');
+  // 고르기 단추만 두 칸 격자. 달력·입력칸·여러 개 고르기는 한 줄로(격자에 넣으면 PC 에서 달력이 좁은 칸에 낀다)
+  var box = $('#q-options').empty().toggleClass('single', !!q.type);
   if (q.type === 'dates') renderDates(box);
   else if (q.type === 'departure') renderDeparture(box);
   else if (q.type === 'avoid') renderAvoid(box);
   else renderChoices(q, box);
 }
 
-// 하나 고르면 바로 다음 장. 고른 것이 칠해지는 걸 잠깐 보여 주고 넘긴다(바로 넘기면 뭘 눌렀는지 못 본다)
+// 하나 고르면 바로 다음 장
 function renderChoices(q, box) {
   q.options.forEach(function (o) {
     $('<button type="button" class="choice">').toggleClass('on', answers[q.key] === o.value).text(o.label).click(function () {
@@ -99,7 +118,7 @@ function renderChoices(q, box) {
       answers[q.key] = o.value;
       box.addClass('picking');
       $(this).addClass('on').siblings().removeClass('on');
-      setTimeout(function () { box.removeClass('picking'); go(step + 1); }, REDUCE_MOTION ? 0 : 180);
+      setTimeout(function () { box.removeClass('picking'); go(step + 1); }, REDUCE_MOTION ? 0 : PICK_SHOW_MS);
     }).appendTo(box);
   });
 }
@@ -124,8 +143,7 @@ function renderDeparture(box) {
   if (!answers.departure) field.trigger('focus');
 }
 
-// 되는 날 달력. 다음을 누르면 바로 저장한다(설문 저장과 따로라 중간에 나가도 날짜는 남는다)
-// PUT: /api/trips/1/members/2/dates  { "dates": ["2027-01-15", "2027-01-16"] }
+// 되는 날 달력. 다음을 누르면 바로 저장한다
 function renderDates(box) {
   var cal = $('<div>');
   var next = $('<button type="button" class="btn primary block">');
@@ -133,11 +151,17 @@ function renderDates(box) {
   availabilityCalendar(cal, { mine: myDates, available: board ? board.available : {}, total: trip.members.length,
     editable: true, onChange: refresh });
   next.click(function () {
-    if (myDates.size) api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/dates', { dates: Array.from(myDates) });
+    if (myDates.size) saveDates();
     go(step + 1);
   });
   refresh();
   box.append(cal, next);
+}
+
+// PUT: /api/trips/1/members/2/dates  { "dates": ["2027-01-15", "2027-01-16"] }
+// 설문 저장과 따로라 중간에 나가도 날짜는 남는다
+function saveDates() {
+  api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/dates', { dates: Array.from(myDates) });
 }
 
 // 여러 개 고르는 장. 고른 게 없으면 단추가 "빼 줄 것 없어요"라서 한 번에 넘어간다
@@ -152,7 +176,8 @@ function renderAvoid(box) {
   CHORES.forEach(function (c) {
     $('<button type="button" class="toggle">').text(c.label).attr('aria-pressed', picked.indexOf(c.value) >= 0).click(function () {
       var at = picked.indexOf(c.value);
-      if (at >= 0) picked.splice(at, 1); else picked.push(c.value);
+      if (at >= 0) picked.splice(at, 1);
+      else picked.push(c.value);
       $(this).attr('aria-pressed', at < 0);
       refresh();
     }).appendTo(chips);
@@ -180,9 +205,11 @@ function slideIn(selector, forward) {
   el.addClass(forward ? 'slide-next' : 'slide-back');
 }
 
-// 예전에 2·4 점을 준 사람도 가까운 말에 칠해진다
+// 서버 점수는 1~5 라 2·4 점 답도 가까운 말에 칠한다
 function levelOf(score) {
-  return score <= 2 ? 1 : score >= 4 ? 5 : 3;
+  if (score <= 2) return LEVEL_LOW;
+  if (score >= 4) return LEVEL_MUST;
+  return LEVEL_DEFAULT;
 }
 
 function renderPreferences() {
@@ -214,13 +241,28 @@ function save() {
 }
 
 // GET: /api/trips/1/members/2/survey  -> SurveyDto.Response (처음이면 404)
-// 다시 들어온 사람이 처음부터 다시 고르지 않게 지난 답을 채워 두고, 이미 했으면 저장 화면부터 보여 준다
+// 다시 들어온 사람이 처음부터 다시 고르지 않게 지난 답을 채워 둔다
 function loadMine() {
   return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(function (s) {
     answers = { activity: s.activity, planning: s.planning, hasCar: s.hasCar, separateDeparture: !!s.separateDeparture,
       departure: s.departure || null, mobilityLimited: !!s.mobilityLimited, avoid: s.avoid || [] };
     $.extend(preferences, s.preferences);
   });
+}
+
+// GET: /api/trips/1/dates  -> { "memberCount": 8, "responded": 5, "available": { "2027-01-15": [1, 2, 5] } }
+// 날짜가 없는 방은 지금까지 모인 되는 날을 먼저 읽어 둔다(내가 고른 날도 칠해 두려고)
+function loadDates() {
+  return api('GET', '/api/trips/' + tripId + '/dates').done(function (b) {
+    board = b;
+    Object.keys(b.available).forEach(function (k) { if (b.available[k].indexOf(me.id) >= 0) myDates.add(k); });
+  });
+}
+
+// 이미 했으면 저장 화면부터 보여 준다
+function startSurvey() {
+  if (me.surveyDone) loadMine().done(showSaved).fail(function () { go(0); });
+  else go(0);
 }
 
 function showSaved() {
@@ -231,22 +273,13 @@ function showSaved() {
 }
 
 $(function () {
-  AMENITIES.forEach(function (a) { preferences[a.key] = 3; });
+  AMENITIES.forEach(function (a) { preferences[a.key] = LEVEL_DEFAULT; });
 
   loadTrip(tripId).done(function (t) {
     trip = t;
     me = trip.members.find(function (m) { return m.id === trip.meId; });
-    var start = function () {
-      if (me.surveyDone) loadMine().done(showSaved).fail(function () { go(0); });
-      else go(0);
-    };
-    if (trip.startDate) { start(); return; }
-    // 날짜가 없으면 지금까지 모인 되는 날을 먼저 읽어 둔다(내가 고른 날도 칠해 두려고)
-    // GET: /api/trips/1/dates
-    api('GET', '/api/trips/' + tripId + '/dates').done(function (b) {
-      board = b;
-      Object.keys(b.available).forEach(function (k) { if (b.available[k].indexOf(me.id) >= 0) myDates.add(k); });
-    }).always(start);
+    if (trip.startDate) startSurvey();
+    else loadDates().always(startSurvey);
   });
 
   $('.btn-back').click(function () { go(step - 1); });

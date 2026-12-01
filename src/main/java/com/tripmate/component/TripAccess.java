@@ -1,7 +1,7 @@
 package com.tripmate.component;
 
-import com.tripmate.entity.trip.Member;
-import com.tripmate.repository.trip.MemberRepository;
+import com.tripmate.entity.Member;
+import com.tripmate.repository.MemberRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;

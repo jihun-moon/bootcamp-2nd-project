@@ -84,7 +84,7 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 | 회비 정하기 | PUT | `/api/trips/{id}/dues` | 200 정산 판(`dues: {"amount": 100000, "collectorName": "도윤", "paidIds": [2], "collected": 100000, "pending": true}`)<br>요청 `{"amount": 100000, "collectorId": 3}` | 방장·지금 총무가 아니면 403, 1천 원~1천만 원 밖·방에 없는 사람 400 | 문지훈 |
 | 회비 냈어요·되돌리기 | PUT / DELETE | `/api/trips/{id}/dues/paid/{memberId}` | 200 정산 판(몇 번 눌러도 한 번) | 본인·총무·방장이 아니면 403, 총무 본인 400, 회비를 안 정했으면 404 | 문지훈 |
 | 정산 받는 링크 | PUT | `/api/trips/{id}/settlement/link` | 200 `{"code": "Z5jq4fKf-iABoZdPWWGhtA"}` (없으면 만들고 있으면 그대로). 화면은 `GET /s/{code}`, 로그인 없이 보낼 줄·낸 돈·끝난 줄만 | 방 사람이 아니면 404, 틀린 코드·지운 방 404 | 문지훈 |
-| 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·방에 없는 사람 400 | 문지훈 |
+| 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·이 방 사람이 아니면 400(나간 사람과의 줄은 된다) | 문지훈 |
 | 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리) | 금액 0 이하 400, 남이 적은 것 403 | 문지훈 |
 
 화면 주소(`/trips/1/roles` 같은 것)는 [화면 설계](docs/02-화면설계.md)에 있다. API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.

@@ -67,7 +67,7 @@
 | | 술 마셔요 표시 | PUT | `/api/trips/{id}/members/{memberId}/drinks` | `{"drinks": false}` | 200 방 / 남의 것은 방장만(아니면 403) | `TripService.setDrinks`, `Member.drinks` |
 | | 정산 판(누가 누구에게 얼마) | GET | `/api/trips/{id}/settlement` | | 200 `{total, lines, balances, transfers: [{fromName, toName, amount}], payments, driverPaysFuel, drinksSeparate, refundNoShow}` (transfers 는 남은 줄, payments 는 끝난 줄) | `SettleController`, `SettleService` |
 | | 먼저 낸 돈 적기 | POST | `/api/trips/{id}/expenses` | `{"kind": "STAY", "memo": "잔금", "amount": 476000, "sharerIds": [1, 2]}` (sharerIds 없으면 모두·규칙대로) | 201 판 / 금액 0 이하·종류 없음·방에 없는 사람 400 | `SettleService.add` |
-| | 보냈어요·받았어요 | POST | `/api/trips/{id}/payments` | `{"fromId": 2, "toId": 1, "amount": 20000}` | 201 판 / 보낸·받은 사람·방장 아니면 403 / 같은 사람·방에 없는 사람·금액 0 이하 400 | `SettleService.markPaid`, `Payment` |
+| | 보냈어요·받았어요 | POST | `/api/trips/{id}/payments` | `{"fromId": 2, "toId": 1, "amount": 20000}` | 201 판 / 보낸·받은 사람·방장 아니면 403 / 같은 사람·이 방 사람이 아님(나간 사람은 된다)·금액 0 이하 400 | `SettleService.markPaid`, `Payment` |
 | | 보냈어요 되돌리기 | DELETE | `/api/trips/{id}/payments/{paymentId}` | | 200 판 / 누른 사람·보낸·받은 사람·방장 아니면 403 | `SettleService.unmarkPaid` |
 | | 차 나누기 | GET | `/api/trips/{id}/cars` | | 200 `{cars: [{driverId, driverName, meetTime, meetPlace, riderIds}], separateIds}` | `CarService.cars`(안 고른 사람은 들어온 순서대로 차를 번갈아) |
 | | 이 차 탈래요·따로 가요 | PUT | `/api/trips/{id}/cars/rides/{memberId}` | `{"driverId": 1}` 또는 `null` | 200 / 본인·방장 아니면 403 / 운전자 본인·운전 안 하는 사람 차 400 | `CarService.ride`, `Ride` |

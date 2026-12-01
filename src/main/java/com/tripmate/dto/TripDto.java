@@ -1,22 +1,22 @@
 package com.tripmate.dto;
 
-import com.tripmate.entity.trip.Member;
-import com.tripmate.entity.trip.Trip;
-import com.tripmate.entity.user.AppUser;
+import com.tripmate.entity.AppUser;
+import com.tripmate.entity.Member;
+import com.tripmate.entity.Trip;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.util.stream.Collectors;
-import java.util.Arrays;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 public final class TripDto {
 
@@ -55,13 +55,13 @@ public final class TripDto {
         }
     }
 
-    // POST /api/trips/1/next -> { "tripId": 7, "created": true }  이미 누가 만들었으면 created 가 false 이고 그 방
+    // POST /api/trips/1/next -> { "tripId": 7, "created": true, "memberCount": 8 }  이미 누가 만들었으면 created 가 false 이고 그 방
     public record Next(Long tripId, boolean created, int memberCount) {
     }
 
     // GET /api/me/trips 의 한 줄. 첫 화면에서 들어갈 방을 고르는 데 필요한 것만.
     // todo 는 이 방에서 "내가" 아직 안 한 일(급한 순서): invite(혼자 있는 방장) → survey → dates(방 날짜가 없고 내 되는 날도 없음).
-    // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다(지훈: "알림보다 들어오면 하라고 안내")
+    // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다
     public record Summary(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
                           int memberCount, long surveyDone, boolean host, List<String> todo) {
 
@@ -95,6 +95,10 @@ public final class TripDto {
 
     // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
     public record Joined(Long tripId) {
+    }
+
+    // GET /join/{inviteCode} 화면의 og:title·og:description. 카톡 미리보기에 방 이름과 참여 수가 뜬다
+    public record InvitePreview(String title, String description) {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl, boolean drinks,

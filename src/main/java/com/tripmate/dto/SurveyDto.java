@@ -1,10 +1,10 @@
 package com.tripmate.dto;
 
-import com.tripmate.entity.role.Chore;
-import com.tripmate.entity.stay.Amenity;
-import com.tripmate.entity.survey.ActivityStyle;
-import com.tripmate.entity.survey.PlanningStyle;
-import com.tripmate.entity.survey.SurveyAnswer;
+import com.tripmate.entity.ActivityStyle;
+import com.tripmate.entity.Amenity;
+import com.tripmate.entity.Chore;
+import com.tripmate.entity.PlanningStyle;
+import com.tripmate.entity.SurveyAnswer;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

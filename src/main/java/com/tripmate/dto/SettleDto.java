@@ -1,6 +1,6 @@
 package com.tripmate.dto;
 
-import com.tripmate.entity.settle.ExpenseKind;
+import com.tripmate.entity.ExpenseKind;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;

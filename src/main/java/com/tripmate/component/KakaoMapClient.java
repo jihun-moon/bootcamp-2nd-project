@@ -26,6 +26,8 @@ public class KakaoMapClient {
     private static final String KEYWORD_URL = "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&size=1";
     private static final String DIRECTIONS_URL =
             "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=true";
+    // 동네 이름 기억 칸. 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
+    private static final int CACHE_SIZE = 500;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Point(double x, double y) {
@@ -58,13 +60,10 @@ public class KakaoMapClient {
     record Fare(int toll) {
     }
 
-    // "가평", "서울 마포구" 같은 이름의 좌표는 바뀌지 않는다. 계산하기를 누를 때마다 다시 부르면 쿼터만 줄어서 기억해 둔다.
-    // 500개가 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
-    private static final int CACHE_SIZE = 500;
-    private final Map<String, Point> places = new ConcurrentHashMap<>();
-
     private final RestTemplate restTemplate;
     private final String restKey;
+    // "가평", "서울 마포구" 같은 이름의 좌표는 바뀌지 않는다. 계산하기를 누를 때마다 다시 부르면 쿼터만 줄어서 기억해 둔다
+    private final Map<String, Point> places = new ConcurrentHashMap<>();
 
     public KakaoMapClient(RestTemplate restTemplate, @Value("${tripmate.kakao.rest-key}") String restKey) {
         this.restTemplate = restTemplate;

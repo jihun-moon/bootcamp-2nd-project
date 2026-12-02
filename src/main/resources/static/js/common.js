@@ -1,13 +1,13 @@
 // 모든 화면이 같이 쓰는 것: API 부르기, 방 머리 채우기, 실시간 알림 받기
 
 var DAY_MS = 24 * 60 * 60 * 1000;
-var NEXT_KEY = 'tripmate.next';    // 카카오 로그인 뒤 돌아올 곳(sessionStorage)
+var RETURN_KEY = 'tripmate.next';    // 카카오 로그인 뒤 돌아올 곳(sessionStorage)
 var TOAST_KEY = 'tripmate.toast';  // 화면을 옮긴 뒤 띄울 알림 한 줄(sessionStorage)
 
 // 로그인 뒤 돌아올 곳. 다른 사이트로 튀지 않게 우리 주소만 받는다.
 // "/\evil.com" 이나 "/<탭>/evil.com" 은 / 로 시작해도 브라우저가 "//evil.com" 으로 읽는다. 그래서 글자로 보지 않고
 // 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다
-function safeNext(path) {
+function safeReturnPath(path) {
   if (!path) return '/';
   try {
     var url = new URL(path, location.origin);
@@ -22,8 +22,8 @@ function goLogin() {
 }
 
 // 카카오 로그인은 페이지를 떠났다 돌아오는 길이라 돌아올 곳을 잠깐 맡겨 둔다(login-done.js 가 꺼낸다)
-function rememberNext(path) {
-  try { sessionStorage.setItem(NEXT_KEY, path); } catch (e) { /* 저장이 막혀도 로그인은 된다. 첫 화면으로 돌아올 뿐 */ }
+function rememberReturnPath(path) {
+  try { sessionStorage.setItem(RETURN_KEY, path); } catch (e) { /* 저장이 막혀도 로그인은 된다. 첫 화면으로 돌아올 뿐 */ }
 }
 
 // 화면을 옮기고, 옮겨 간 화면에서 알림 한 줄을 띄운다(아래 $(function) 이 꺼낸다)
@@ -190,14 +190,27 @@ function delight(el) {
   if (REDUCE_MOTION || !el) return;
   var node = el.jquery ? el[0] : el;
   if (!node) return;
-  // 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
-  node.classList.remove('pop');
-  void node.offsetWidth;
-  node.classList.add('pop');
-  if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(12);
+  restartAnimation(node, 'pop');
+  buzz(12);
 }
 
-// 결과만 짧게 알릴 때(복사했어요 등). 막힘·오류처럼 사람이 읽고 해야 할 일이 있으면 showNotice 를 쓴다
+// 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
+// 예) restartAnimation(document.getElementById('receipt'), 'tear')
+function restartAnimation(node, className) {
+  node.classList.remove(className);
+  void node.offsetWidth;
+  node.classList.add(className);
+}
+
+// 손가락으로 쓰는 기기만 떤다(안드로이드. 아이폰 사파리는 진동이 없다). 움직임 줄이기는 부르는 쪽이 본다
+// 예) buzz(12), buzz(STAMP_BUZZ)
+var STAMP_BUZZ = [20, 40, 30];  // 도장이 쾅 찍힐 때: 떨고 · 쉬고 · 떨고(ms)
+function buzz(pattern) {
+  if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(pattern);
+}
+
+// 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
+// 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다
 var TOAST_MS = 2500;
 var toastTimer = null;
 function showToast(message) {
@@ -218,10 +231,33 @@ function avatar(name, imageUrl) {
   return $('<span class="avatar"></span>').text(name.slice(0, 1));
 }
 
+// 방 사람 찾기. 화면마다 같은 find 를 다시 쓰지 않게 여기 둔다
+// 예) findMember(trip, 3) -> { id: 3, name: '민지', ... }   없으면 undefined
+function findMember(trip, id) {
+  return trip.members.find(function (member) { return member.id === id; });
+}
+
+// 예) findMe(trip) -> 지금 이 화면을 보는 나
+function findMe(trip) {
+  return findMember(trip, trip.meId);
+}
+
+// 예) memberName(trip, 3) -> '민지'   방에 없는 사람이면 빈 글
+function memberName(trip, id) {
+  var member = findMember(trip, id);
+  return member ? member.name : '';
+}
+
+// 모인 회비. 총무는 자기에게 보낼 일이 없어 collected 에 안 잡히니 총무 몫 한 사람분을 더한다
+// 예) duesPot({ collected: 100000, amount: 50000 }) -> 150000
+function duesPot(dues) {
+  return dues.collected + dues.amount;
+}
+
 // GET: /api/trips/1   방 머리(이름·지역·날짜·인원·나)를 채우고 방 정보를 돌려준다
 function loadTrip(tripId) {
   return api('GET', '/api/trips/' + tripId).done(function (trip) {
-    var me = trip.members.find(function (m) { return m.id === trip.meId; });
+    var me = findMe(trip);
     var period = formatPeriod(trip.startDate, trip.endDate);
     document.title = trip.title + ' | TripMate';
     $('#trip-title').text(trip.title);
@@ -233,8 +269,9 @@ function loadTrip(tripId) {
 }
 
 // GET: /api/trips/1/events  (SSE, event: change | ping)
-// 서버는 "바뀌었다"(data: roles | members | stays)만 알리고, 화면은 onChange 에서 API 로 다시 읽는다
-var SILENCE_LIMIT = 40000;  // 서버는 15초마다 ping. 이보다 오래 조용하면 끊긴 것으로 본다
+// 서버는 무엇이 바뀌었는지(data: trip | members | roles | cars | stays | shopping | settle | dates | deleted)만 알리고,
+// 화면은 onChange 에서 API 로 다시 읽는다. 끊겼다 다시 붙으면 화면이 만든 'all' 을 넘긴다
+var SILENCE_LIMIT_MS = 40000;  // 서버는 15초마다 ping. 이보다 오래 조용하면 끊긴 것으로 본다
 var SILENCE_CHECK_MS = 10000;
 
 function listen(tripId, onChange) {
@@ -261,7 +298,7 @@ function listen(tripId, onChange) {
 
   connect();
   setInterval(function () {
-    if (Date.now() - lastSeen > SILENCE_LIMIT) connect();
+    if (Date.now() - lastSeen > SILENCE_LIMIT_MS) connect();
   }, SILENCE_CHECK_MS);
 }
 
@@ -298,7 +335,7 @@ function tripPhoto(destination, startDate) {
 }
 
 // 방 머리 사진 위 한 줄: 떠나기 전엔 D-day, 여행 중엔 몇째 날, 다녀와선 며칠 지났는지(그날그날 다른 말이 보이게)
-function dday(destination, startDate, endDate, meet) {
+function coverLine(destination, startDate, endDate, meet) {
   if (!startDate) return null;
   var toStart = daysFromToday(startDate);
   var place = destination || '여행';

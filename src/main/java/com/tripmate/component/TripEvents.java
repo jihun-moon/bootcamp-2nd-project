@@ -32,13 +32,17 @@ public class TripEvents {
 
     public SseEmitter subscribe(Long tripId, Long memberId) throws IOException {
         var emitter = new SseEmitter(TIMEOUT);
-        var set = emitters.computeIfAbsent(tripId, id -> new CopyOnWriteArraySet<>());
-        if (set.size() >= MAX_PER_TRIP) set.iterator().next().complete();
-        set.add(emitter);
+        var tripEmitters = emitters.computeIfAbsent(tripId, id -> new CopyOnWriteArraySet<>());
+        if (tripEmitters.size() >= MAX_PER_TRIP) tripEmitters.iterator().next().complete();
+        tripEmitters.add(emitter);
         owners.put(emitter, memberId);
-        emitter.onCompletion(() -> { set.remove(emitter); owners.remove(emitter); });
+        Runnable forget = () -> {
+            tripEmitters.remove(emitter);
+            owners.remove(emitter);
+        };
+        emitter.onCompletion(forget);
         emitter.onTimeout(emitter::complete);
-        emitter.onError(error -> { set.remove(emitter); owners.remove(emitter); });
+        emitter.onError(error -> forget.run());
         // 첫 바이트를 바로 보내야 프록시가 응답 머리를 붙잡지 않고 넘긴다
         emitter.send(SseEmitter.event().comment("connected"));
         return emitter;
@@ -47,13 +51,13 @@ public class TripEvents {
     // 커밋 뒤에 보낸다. 먼저 보내면 화면이 커밋 전 옛 값을 다시 읽어 간다.
     // 숙소 추가처럼 트랜잭션 밖에서 저장을 마친 경우는 바로 보낸다(fallbackExecution)
     @TransactionalEventListener(fallbackExecution = true)
-    void send(TripChanged event) {
+    void onTripChanged(TripChanged event) {
         sendAll(emitters.getOrDefault(event.tripId(), Set.of()), "change", event.what());
     }
 
     // 나가기·빼기가 커밋된 뒤 그 사람의 연결을 닫는다. 브라우저가 다시 붙으려 하면 404 라 더 못 듣는다
     @TransactionalEventListener(fallbackExecution = true)
-    void close(MemberLeaving event) {
+    void onMemberLeaving(MemberLeaving event) {
         emitters.getOrDefault(event.tripId(), Set.of()).stream()
                 .filter(emitter -> event.memberId().equals(owners.get(emitter)))
                 .forEach(SseEmitter::complete);
@@ -63,11 +67,11 @@ public class TripEvents {
     // 주기적으로 ping 을 보내 두면 화면이 "한동안 조용하다"로 끊김을 알아채고 다시 붙는다(static/js/common.js 의 listen)
     @Scheduled(fixedRate = PING_MILLIS)
     public void ping() {
-        emitters.values().forEach(set -> sendAll(set, "ping", ""));
+        emitters.values().forEach(tripEmitters -> sendAll(tripEmitters, "ping", ""));
     }
 
-    private void sendAll(Set<SseEmitter> set, String name, String data) {
-        for (var emitter : set) {
+    private void sendAll(Set<SseEmitter> tripEmitters, String name, String data) {
+        for (var emitter : tripEmitters) {
             try {
                 emitter.send(SseEmitter.event().name(name).data(data));
             } catch (IOException | IllegalStateException e) {

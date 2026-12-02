@@ -54,15 +54,19 @@ public class ShoppingService {
         var drinkers = Math.min(people, plan.map(ShoppingPlan::getDrinkers).orElse(drinking));
         var meatGrams = plan.map(ShoppingPlan::getMeatGrams).orElse(ShoppingPlan.DEFAULT_MEAT_GRAMS);
 
-        var claims = claimRepository.findByTripId(tripId).stream()
+        var claimByItem = claimRepository.findByTripId(tripId).stream()
                 .collect(Collectors.toMap(ShoppingClaim::getItem, Function.identity()));
         var items = Arrays.stream(ShoppingItem.values())
                 .filter(item -> item.needed(drinkers, nights))
-                .map(item -> itemOf(item, item.quantity(people, drinkers, nights, meatGrams), claims.get(item)))
+                .map(item -> itemOf(item, item.quantity(people, drinkers, nights, meatGrams), claimByItem.get(item)))
                 .toList();
-        var spent = claims.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum();
-        var perPerson = people == 0 ? 0 : (int) (Math.ceil(spent / (double) people / WON_UNIT) * WON_UNIT);
+        var spent = claimByItem.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum();
+        var perPerson = people == 0 ? 0 : roundUpToHundred(spent / (double) people);
         return new ShoppingDto.Board(people, nights, drinkers, meatGrams, items, spent, perPerson);
+    }
+
+    private static int roundUpToHundred(double won) {
+        return (int) (Math.ceil(won / WON_UNIT) * WON_UNIT);
     }
 
     // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다
@@ -81,13 +85,13 @@ public class ShoppingService {
         var plan = planRepository.findByTripId(tripId)
                 .orElseGet(() -> planRepository.save(new ShoppingPlan(tripRepository.getReferenceById(tripId))));
         plan.change(req.drinkers(), req.meatGrams());
-        events.publishEvent(new TripChanged(tripId, "shopping"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
 
     // "내가 살게". 처음 누르면 맡고, 내가 맡은 줄이면 쓴 돈만 고친다. 남이 맡은 줄이면 409(누가 사는지는 화면이 보여 준다)
     @Transactional
-    public ShoppingDto.Board claim(Long tripId, ShoppingItem item, Member me, ShoppingDto.ClaimRequest req) {
+    public ShoppingDto.Board claim(Long tripId, Member me, ShoppingItem item, ShoppingDto.ClaimRequest req) {
         var existing = claimRepository.findByTripIdAndItem(tripId, item);
         if (existing.isPresent()) {
             var claim = existing.get();
@@ -96,20 +100,19 @@ public class ShoppingService {
         } else {
             claimRepository.save(new ShoppingClaim(tripRepository.getReferenceById(tripId), item, me, req.amount()));
         }
-        events.publishEvent(new TripChanged(tripId, "shopping"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
 
     // 맡은 걸 내려놓는다. 맡은 사람 본인이나 방장만
     @Transactional
-    public ShoppingDto.Board release(Long tripId, ShoppingItem item, Member me) {
+    public ShoppingDto.Board release(Long tripId, Member me, ShoppingItem item) {
         var claim = claimRepository.findByTripIdAndItem(tripId, item)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!claim.getMember().getId().equals(me.getId()) && !me.isHost()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
+        var allowed = me.isHost() || claim.getMember().getId().equals(me.getId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         claimRepository.delete(claim);
-        events.publishEvent(new TripChanged(tripId, "shopping"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
 

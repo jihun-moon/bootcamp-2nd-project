@@ -22,8 +22,8 @@ public class SettleController {
 
     // GET: /api/trips/1/settlement   방 사람 누구나
     @GetMapping("/settlement")
-    public ResponseEntity<SettleDto.Board> board(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+    public ResponseEntity<SettleDto.Board> getBoard(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(settleService.board(tripId));
     }
 
@@ -32,7 +32,7 @@ public class SettleController {
     // 둘이 동시에 처음 만들면 방마다 하나(unique)에 걸려 늦은 쪽은 409(GlobalExceptionHandler), 화면이 한 번 더 부른다
     @PutMapping("/settlement/link")
     public ResponseEntity<SettleDto.Link> link(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(new SettleDto.Link(settleService.linkCode(tripId)));
     }
 
@@ -40,51 +40,51 @@ public class SettleController {
     @PutMapping("/dues")
     public ResponseEntity<SettleDto.Board> setDues(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.DuesRequest req) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(settleService.setDues(tripId, me, req));
     }
 
     // PUT: /api/trips/1/dues/paid/2   회비 냈어요(본인·총무·방장). 몇 번 눌러도 한 번
     @PutMapping("/dues/paid/{memberId}")
     public ResponseEntity<SettleDto.Board> markDues(@PathVariable Long tripId, @PathVariable Long memberId) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(settleService.markDues(tripId, me, memberId));
     }
 
     // DELETE: /api/trips/1/dues/paid/2   잘못 누른 것 되돌리기
     @DeleteMapping("/dues/paid/{memberId}")
     public ResponseEntity<SettleDto.Board> unmarkDues(@PathVariable Long tripId, @PathVariable Long memberId) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(settleService.unmarkDues(tripId, me, memberId));
     }
 
     // POST: /api/trips/1/expenses  { "kind": "FUEL", "memo": "주유 + 톨비", "amount": 64000 }   낸 사람은 본인
     @PostMapping("/expenses")
-    public ResponseEntity<SettleDto.Board> add(@PathVariable Long tripId,
+    public ResponseEntity<SettleDto.Board> addExpense(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.ExpenseRequest req) {
-        var me = tripAccess.me(tripId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(settleService.add(tripId, me, req));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(settleService.addExpense(tripId, me, req));
     }
 
     // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }   보냈어요/받았어요(보낸·받은 사람, 방장)
     @PostMapping("/payments")
     public ResponseEntity<SettleDto.Board> markPaid(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.PaymentRequest req) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.markPaid(tripId, me, req));
     }
 
     // DELETE: /api/trips/1/payments/4   잘못 누른 것 되돌리기
     @DeleteMapping("/payments/{paymentId}")
     public ResponseEntity<SettleDto.Board> unmarkPaid(@PathVariable Long tripId, @PathVariable Long paymentId) {
-        var me = tripAccess.me(tripId);
-        return ResponseEntity.ok(settleService.unmarkPaid(tripId, paymentId, me));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(settleService.unmarkPaid(tripId, me, paymentId));
     }
 
     // DELETE: /api/trips/1/expenses/3   낸 사람 본인이나 방장
     @DeleteMapping("/expenses/{expenseId}")
-    public ResponseEntity<SettleDto.Board> remove(@PathVariable Long tripId, @PathVariable Long expenseId) {
-        var me = tripAccess.me(tripId);
-        return ResponseEntity.ok(settleService.remove(tripId, expenseId, me));
+    public ResponseEntity<SettleDto.Board> removeExpense(@PathVariable Long tripId, @PathVariable Long expenseId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(settleService.removeExpense(tripId, me, expenseId));
     }
 }

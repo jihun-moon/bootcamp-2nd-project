@@ -6,6 +6,7 @@ import com.tripmate.dto.StayDto;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Stay;
+import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.entity.Vote;
 import com.tripmate.repository.StayRepository;
 import com.tripmate.repository.SurveyAnswerRepository;
@@ -24,6 +25,7 @@ import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.IntSummaryStatistics;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -54,23 +56,28 @@ public class StayService {
     @Transactional(readOnly = true)
     public StayDto.Board board(Long tripId) {
         var surveys = surveyAnswerRepository.findByMemberTripId(tripId);
+        var voterIdsByStay = voteRepository.findByStayTripId(tripId).stream().collect(Collectors.groupingBy(
+                v -> v.getStay().getId(), Collectors.mapping(v -> v.getMember().getId(), Collectors.toList())));
+        var stays = stayRepository.findByTripIdOrderById(tripId).stream()
+                .map(s -> StayDto.StayView.of(s, voterIdsByStay.getOrDefault(s.getId(), List.of())))
+                .toList();
+        var amenities = Arrays.stream(Amenity.values()).map(a -> new StayDto.AmenityView(a, a.getLabel())).toList();
+        return new StayDto.Board(amenities, preferences(surveys), surveys.size(), stays);
+    }
+
+    // 조건마다 설문 점수의 평균과 가장 낮은 점수. 아무도 답하지 않은 조건은 뺀다
+    private static Map<Amenity, StayDto.Preference> preferences(List<SurveyAnswer> surveys) {
         var preferences = new EnumMap<Amenity, StayDto.Preference>(Amenity.class);
         for (var amenity : Amenity.values()) {
             IntSummaryStatistics stats = surveys.stream()
                     .map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull)
                     .collect(Collectors.summarizingInt(Integer::intValue));
             if (stats.getCount() == 0) continue;
+            // 소수 첫째 자리까지
             var average = Math.round(stats.getAverage() * 10) / 10.0;
             preferences.put(amenity, new StayDto.Preference(average, stats.getMin()));
         }
-
-        var voters = voteRepository.findByStayTripId(tripId).stream().collect(Collectors.groupingBy(
-                v -> v.getStay().getId(), Collectors.mapping(v -> v.getMember().getId(), Collectors.toList())));
-        var stays = stayRepository.findByTripIdOrderById(tripId).stream()
-                .map(s -> StayDto.StayView.of(s, voters.getOrDefault(s.getId(), List.of())))
-                .toList();
-        var amenities = Arrays.stream(Amenity.values()).map(a -> new StayDto.AmenityView(a, a.getLabel())).toList();
-        return new StayDto.Board(amenities, preferences, surveys.size(), stays);
+        return preferences;
     }
 
     // 링크 미리보기(최대 5초)를 DB 트랜잭션 밖에서 먼저 한다. 안에서 하면 그동안 커넥션을 붙잡는다
@@ -88,7 +95,7 @@ public class StayService {
 
         var trip = tripRepository.getReferenceById(tripId);
         var stay = stayRepository.save(new Stay(trip, member, title, shared.url(), imageUrl, price, amenities));
-        events.publishEvent(new TripChanged(tripId, "stays"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
         return StayDto.StayView.of(stay, List.of());
     }
 
@@ -113,7 +120,7 @@ public class StayService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             current.ifPresentOrElse(vote -> vote.changeTo(stay), () -> voteRepository.save(new Vote(member, stay)));
         }
-        events.publishEvent(new TripChanged(tripId, "stays"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
 
     @EventListener

@@ -67,10 +67,10 @@ public class TravelService {
             tips.add("운전 칸에 사람이 들어가면 1인 교통비를 셀게요.");
         } else {
             var total = driving.stream().mapToInt(l -> (l.fuel() + l.toll()) * ROUND_TRIP).sum();
-            perPerson = roundUp((double) total / plan.memberCount());
+            perPerson = roundUpToHundred((double) total / plan.memberCount());
             // 모두 합쳐 나눈 값. 차가 둘 이상이면 화면은 leg 마다의 perRider(그 차에 탄 사람끼리)를 쓴다
             var passengers = plan.memberCount() - driving.size();
-            if (passengers > 0) perPassenger = roundUp((double) total / passengers);
+            if (passengers > 0) perPassenger = roundUpToHundred((double) total / passengers);
         }
         driving.stream()
                 .filter(l -> l.minutes() > LONG_DRIVE_MINUTES)
@@ -88,25 +88,25 @@ public class TravelService {
         if (found.isEmpty()) return TravelDto.Leg.missing(car, "길을 찾지 못했어요");
 
         var drive = found.get();
-        var fuel = roundUp((double) drive.meters() / METERS_PER_KM / kmPerLiter * wonPerLiter);
+        var fuel = roundUpToHundred((double) drive.meters() / METERS_PER_KM / kmPerLiter * wonPerLiter);
         // 이 차 왕복을 이 차에 탄 사람끼리 나눈다. 차를 안 나눴으면(운전 칸이 비었으면) null 이고 화면은 모두 나눈 값을 쓴다
         Integer perRider = null;
         Integer perPassenger = null;
         var carRiders = (riders == null) ? List.<Long>of() : riders;
-        if (car.driver() && riders != null) {
+        if (car.driving() && riders != null) {
             var carTotal = (fuel + drive.toll()) * ROUND_TRIP;
             var peopleInCar = carRiders.size() + 1;   // 운전자 포함
-            perRider = roundUp((double) carTotal / peopleInCar);
-            if (!carRiders.isEmpty()) perPassenger = roundUp((double) carTotal / carRiders.size());
+            perRider = roundUpToHundred((double) carTotal / peopleInCar);
+            if (!carRiders.isEmpty()) perPassenger = roundUpToHundred((double) carTotal / carRiders.size());
         }
         var km = Math.round((float) drive.meters() / METERS_PER_KM);
         var minutes = Math.round((float) drive.seconds() / SECONDS_PER_MINUTE);
-        return new TravelDto.Leg(car.memberId(), car.name(), car.driver(), km, minutes,
+        return new TravelDto.Leg(car.memberId(), car.name(), car.driving(), km, minutes,
                 drive.toll(), fuel, null, carRiders, perRider, perPassenger);
     }
 
     // 회비는 100원 단위로 걷으니 올림한다
-    private static int roundUp(double won) {
+    private static int roundUpToHundred(double won) {
         return (int) Math.ceil(won / WON_UNIT) * WON_UNIT;
     }
 

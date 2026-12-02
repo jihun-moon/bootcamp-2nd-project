@@ -277,11 +277,6 @@ label.chip { display: inline-flex; min-height: 40px; padding: 6px 12px; color: v
 .stay .rank { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); white-space: nowrap; }
 .stay.best { border-color: var(--ink); }
 
-/* 표(넓은 화면 숙소 비교 등) */
-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
-th, td { padding: 12px; border-bottom: 1px solid var(--line); text-align: left; }
-tr:last-child td { border-bottom: 0; }
-
 /* ---------- 첫 화면 ---------- */
 .hero { display: grid; gap: 40px; padding: 40px 0 32px; }
 .hero h1 { font-size: var(--fs-2xl); }
@@ -295,7 +290,7 @@ tr:last-child td { border-bottom: 0; }
 .trust { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--muted); font-size: var(--fs-sm); }
 .trust li + li::before { content: "· "; }
 
-/* 한 화면에 한 가지만 보이게 절 사이를 넉넉히(스레드 조언: 정보 밀도를 낮춰라) */
+/* 한 화면에 한 가지만 보이게 절 사이를 넉넉히 */
 .section { padding: 80px 0 0; }
 .section > h2 { font-size: var(--fs-xl); margin-bottom: 12px; font-weight: 700; letter-spacing: -0.01em; } /* 훑을 때 제목만 따라가도 읽히게 굵게 */
 .section > .muted { margin-bottom: 32px; }
@@ -318,8 +313,8 @@ tr:last-child td { border-bottom: 0; }
 .room-head .back { font-size: 24px; line-height: 1; margin-right: 4px; }
 .room-head .count { color: #4d5866; font-size: 14px; }
 .chat-demo { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px 12px 12px; overflow: hidden; }
-/* 메신저처럼 새 말이 늘 맨 아래. 전에는 위에서부터 쌓고 아직 안 뜬 말도 자리를 차지해, 화면 높이(500·580px)를 넘는 마지막 말
-   "ㅋㅋ 다섯 번 누르니까 끝남…"이 아래로 잘렸다(768px 이상에서 늘, 휴대폰은 시각 칸이). 안 뜬 말은 자리도 비우고, 넘치면 옛 말이 위로 밀려난다 */
+/* 메신저처럼 새 말이 늘 맨 아래. 위에서부터 쌓으면 화면 높이를 넘는 마지막 말이 아래로 잘린다.
+   아직 안 뜬 말은 자리도 비우고, 넘치면 옛 말이 위로 밀려난다 */
 .day { text-align: center; }
 .day span { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgb(0 0 0 / 0.12); color: #fff; font-size: 11px; }
 .msg { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; }
@@ -349,8 +344,6 @@ tr:last-child td { border-bottom: 0; }
 .typing i:nth-child(2) { animation-delay: 0.15s; }
 .typing i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes typing { 0%, 60%, 100% { opacity: 0.3; transform: none; } 30% { opacity: 1; transform: translateY(-2px); } }
-
-/* TripMate 화면(실제 역할 보드와 같은 칸) */
 
 /* 재생 중일 때만 숨겼다가 차례로 띄운다. JS 가 없으면 .playing 이 안 붙어 결과 화면이 보인다 */
 .phone.playing [data-step] { opacity: 0; transform: translateY(8px); transition: opacity 0.28s var(--ease), transform 0.28s var(--ease); }
@@ -531,8 +524,6 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .vs.lose b { font-weight: 600; color: var(--muted); }
 @media (min-width: 720px) { .vs:not(.lose) { grid-template-columns: 1fr 1fr; column-gap: 48px; } }
 
-/* 공감 숫자: 큰 숫자 셋. 숫자만 브랜드 색 */
-
 /* 날짜 맞추기 달력: 내가 고른 날은 청록 테, 많이 겹친 날일수록 진한 바탕(4단계), 아래 작은 숫자는 되는 사람 수 */
 .cal-day.avail { display: grid; place-content: center; height: 52px; border-radius: var(--radius-sm); line-height: 1.1; }
 .cal-day.avail small { font-size: 10px; color: var(--muted); }
@@ -569,7 +560,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .receipt .r-total b { color: #0e7c72; font-weight: 800; }
 .receipt .r-note { justify-content: center; color: #5f6873; font-size: var(--fs-xs); text-align: center; }
 .receipt-cut { margin: 14px 0; border: 0; border-top: 1px dashed #c4cad1; }
-/* 고른 날·많이 겹친 날은 진한 청록 위라 토(파랑)·일(빨강) 글자가 묻혔다. 기본 글자색으로 */
+/* 고른 날·많이 겹친 날은 진한 청록 위라 토(파랑)·일(빨강) 글자가 묻힌다. 기본 글자색으로 */
 .cal-day.avail[aria-pressed="true"], .cal-day.avail[data-heat="3"], .cal-day.avail[data-heat="4"] { color: var(--ink); }
 .cal-day.avail[aria-pressed="true"] small, .cal-day.avail[data-heat="4"] small { color: var(--ink); opacity: 0.75; }
 
@@ -588,7 +579,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .shop-amount { width: 7.5em; }
 
 /* 영수증 프린터: 투입구(검은 막대) 아래로 종이가 22칸에 끊겨 2.2초 동안 나온다.
-   부드럽게 밀면 그냥 슬라이드라, 감열 프린터처럼 steps() 로 "드르륵" 끊는다(스레드: 초당 장수를 일부러 줄여 손맛). 움직임 줄이기면 바로 다 보인다 */
+   부드럽게 밀면 그냥 슬라이드라, 감열 프린터처럼 steps() 로 "드르륵" 끊는다. 움직임 줄이기면 바로 다 보인다 */
 .receipt-printer { position: relative; z-index: 1; height: 16px; margin: 0 -8px; border-radius: 8px; background: #2a2e34;
   box-shadow: inset 0 -5px 0 #0f1214, 0 4px 10px rgb(0 0 0 / 0.25); }
 .receipt-feed { margin-top: -6px; padding: 0 0 24px; overflow: hidden; }
@@ -733,7 +724,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .draw-room { display: grid; grid-template-columns: 4.5em 1fr; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .draw-room > span { display: flex; flex-wrap: wrap; gap: 6px; }
 .draw-controls .stepper b { min-width: 4.5em; }
-/* 방장 도구(방장 주기·빼기)가 붙으면 두 칸에서는 글자가 한 자씩 꺾였다. 그때는 한 줄에 한 사람 */
+/* 방장 도구(방장 주기·빼기)가 붙으면 두 칸에서는 글자가 한 자씩 꺾인다. 그때는 한 줄에 한 사람 */
 #members:has(.member-acts) { grid-template-columns: 1fr; }
 #members .member-acts .link, #members .chip { white-space: nowrap; }
 
@@ -842,10 +833,11 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .device-phone { position: relative; container-type: inline-size; padding: 2.2%; border-radius: 13.5% / 6.4%; /* 테두리 3.4% 는 실물보다 굵었다(지훈 지적), 실제 휴대폰 비율 2% 남짓 */
   background: linear-gradient(150deg, #3a3f47 0%, #15181c 22%, #0b0d10 60%, #23272d 100%);
   box-shadow: inset 0 0 0 1.5px #4a5059, inset 0 0 0 3px #0b0d10, 0 28px 56px rgb(16 24 40 / 0.28), 0 6px 14px rgb(16 24 40 / 0.18); }
-/* 왼쪽 소리 단추 둘, 오른쪽 전원 단추 */
-.device-phone::before { content: ""; position: absolute; left: -2px; top: 19%; width: 3px; height: 7%; border-radius: 2px 0 0 2px; background: #2b2f36;
-  box-shadow: 0 calc(7% + 40px) 0 #2b2f36; }
-.device-phone::after { content: ""; position: absolute; right: -2px; top: 25%; width: 3px; height: 11%; border-radius: 0 2px 2px 0; background: #2b2f36; }
+/* 왼쪽 소리 단추 둘, 오른쪽 전원 단추. 첫 화면 휴대폰(.phone-wrap > .phone)도 같은 단추를 쓴다 */
+.device-phone::before, .phone-wrap > .phone::before { content: ""; position: absolute; left: -2px; top: 19%; width: 3px; height: 7%;
+  border-radius: 2px 0 0 2px; background: #2b2f36; box-shadow: 0 calc(7% + 40px) 0 #2b2f36; }
+.device-phone::after, .phone-wrap > .phone::after { content: ""; position: absolute; right: -2px; top: 25%; width: 3px; height: 11%;
+  border-radius: 0 2px 2px 0; background: #2b2f36; }
 .device-screen { position: relative; overflow: hidden; border-radius: 11.6% / 5.4%; background: #fff; }
 /* 다이내믹 아일랜드 */
 .device-screen::before { content: ""; position: absolute; z-index: 3; top: 2.4cqw; left: 50%; width: 30%; height: 7.6cqw; transform: translateX(-50%); border-radius: 99px; background: #050506; }
@@ -878,10 +870,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   .tour-shot.on { opacity: 1; }
 }
 
-/* 첫 화면 휴대폰(대화 장면)도 같은 기기 부품: 옆 단추, 카메라 구멍 */
+/* 첫 화면 휴대폰(대화 장면)도 같은 기기 부품: 옆 단추(위 .device-phone 규칙과 한 묶음), 카메라 구멍 */
 .phone-wrap > .phone { position: relative; }
-.phone-wrap > .phone::before { content: ""; position: absolute; left: -2px; top: 19%; width: 3px; height: 7%; border-radius: 2px 0 0 2px; background: #2b2f36; box-shadow: 0 calc(7% + 40px) 0 #2b2f36; }
-.phone-wrap > .phone::after { content: ""; position: absolute; right: -2px; top: 25%; width: 3px; height: 11%; border-radius: 0 2px 2px 0; background: #2b2f36; }
 .phone-wrap .phone-screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%; width: 30%; height: 24px; transform: translateX(-50%); border-radius: 99px; background: #050506; }
 
 /* 스크롤에 붙는 움직임(라이브러리 없이 브라우저 기본 scroll-driven animation). 스레드에서 자주 본 "스크롤하면 자연스럽게 넘어가는" 꼴:
@@ -998,7 +988,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 체험 방: 탭 칸이 grid(.ov-grid)여도 숨김(hidden)이 이기게 */
 [data-panel][hidden] { display: none !important; }
 
-/* 누르는 칸(단추 점검에서 찾음): 작은 단추가 휴대폰에서 36px 라 권장 44px 보다 작았다. 손가락 기기에서는 44px.
+/* 누르는 칸: 작은 단추(36px)는 손가락으로 누르기에 권장 44px 보다 작다. 손가락 기기에서는 44px.
    글자 단추("나는 따로 가요", "로그아웃")는 글씨는 그대로 두고 보이지 않는 여백으로 누름 칸만 넓힌다(배치는 안 바뀐다) */
 @media (pointer: coarse) {
   .btn.small, .nudge .btn.small, .btn.small.settle-done { min-height: 44px; }

@@ -32,6 +32,8 @@ public enum ShoppingItem {
     private static final double PEOPLE_PER_DISPOSABLES = 10.0;
     // 소수 셈 오차(0.7 × 10 = 7.000000001)로 한 병 더 사라고 나오지 않게 올리기 전에 아주 작은 값을 뺀다
     private static final double ROUNDING_SLACK = 1e-9;
+    private static final int GRAM_UNIT = 100;
+    private static final int GRAMS_PER_KG = 1000;
 
     private final String label;
     private final String group;
@@ -49,6 +51,8 @@ public enum ShoppingItem {
 
     // 사는 게 아니라 챙겨 가는 줄(쓴 돈 칸이 없다)
     public boolean isBring() { return "챙겨 갈 것".equals(group); }
+
+    public boolean isBreakfast() { return "아침".equals(group); }
 
     // 사는 양을 사람이 읽는 글로. 고기는 100g 단위로 올려 kg, 나머지는 개수
     public String quantity(int people, int drinkers, int nights, int meatGrams) {
@@ -70,8 +74,8 @@ public enum ShoppingItem {
 
     // 술 마시는 사람이 없으면 술 줄을, 당일치기면 아침(햇반·라면) 줄을 뺀다
     public boolean needed(int drinkers, int nights) {
-        if ((this == SOJU || this == BEER) && drinkers == 0) return false;
-        return !((this == RICE || this == RAMEN) && nights == 0);
+        if (isDrink() && drinkers == 0) return false;
+        return !(isBreakfast() && nights == 0);
     }
 
     private static int ceil(double value) {
@@ -79,7 +83,9 @@ public enum ShoppingItem {
     }
 
     private static String kg(double grams) {
-        var rounded = Math.ceil(grams / 100) * 100;
-        return rounded >= 1000 ? String.format("%.1fkg", rounded / 1000).replace(".0kg", "kg") : (int) rounded + "g";
+        var rounded = Math.ceil(grams / GRAM_UNIT) * GRAM_UNIT;
+        if (rounded < GRAMS_PER_KG) return (int) rounded + "g";
+        // 3.0kg → 3kg
+        return String.format("%.1fkg", rounded / GRAMS_PER_KG).replace(".0kg", "kg");
     }
 }

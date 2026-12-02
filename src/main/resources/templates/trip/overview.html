@@ -51,11 +51,11 @@
       <ul id="dates-best" class="stack"></ul>
     </section>
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
-         정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js renderDues) -->
+         정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js loadDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
     </div>
     <div class="ov-side">
-    <!-- 방 규칙: 운전자 기름값, 전날 불참 예약금, 술값. 트립 개요에서 모두가 보고 방장만 바꾼다 -->
+    <!-- 방 규칙: 운전자 기름값, 전날 불참 예약금, 술값. 방 개요에서 모두가 보고 방장만 바꾼다 -->
     <section class="ov-rules box stack">
       <!-- 모일 시간·장소: 방장이 한 번 적으면 모두의 D-day 줄에 "내일 08:00 · 합정역 2번 출구"로 뜬다 -->
       <div id="meet" class="stack meet"></div>
@@ -63,7 +63,7 @@
       <p id="rules-note" class="muted small"></p>
       <ul id="rules" class="stack"></ul>
     </section>
-    <!-- 차 나누기: 운전 칸에 들어간 사람마다 차 하나. 안 고르면 고르게 저절로 나뉘고, 차마다 태우는 곳·시간(trip.js renderCars) -->
+    <!-- 차 나누기: 운전 칸에 들어간 사람마다 차 하나. 안 고르면 고르게 저절로 나뉘고, 차마다 태우는 곳·시간(trip.js loadCars) -->
     <section id="cars-card" class="ov-cars box stack" hidden></section>
     <!-- 함께하는 사람: 설문 진행과 초대 링크를 한 상자로(상자가 많으면 화면이 빽빽해서) -->
     <section class="ov-people box stack">

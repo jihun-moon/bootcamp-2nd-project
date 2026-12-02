@@ -7,6 +7,8 @@ var TRAVEL_WAIT_MS = 1500;
 var MAX_ROLES = 12;    // 서버 RoleService.MAX_ROLES 와 같다
 var MAX_CAPACITY = 8;  // 서버 RoleDto.SaveRequest @Max(8) 과 같다
 var MAX_TASKS = 5;     // 서버 RoleDto.SaveRequest tasks @Size(max = 5) 와 같다
+var FILL_ROLE_TITLES = ['설거지', '방 정리'];  // 자리가 모자랄 때 더하는 역할 둘(roles.html 단추 글과 같다)
+var STAMPED_KEY_PREFIX = 'tripmate.stamped.';  // "확정" 도장을 이 휴대폰에서 봤는지(localStorage, 뒤에 방 번호)
 
 var trip = null;
 var board = { roles: [], assignments: [] };
@@ -33,12 +35,12 @@ function cardsIn(roleId) {
       .map(function (m) { return { member: m, reasons: [] }; });
   }
   return board.assignments.filter(function (a) { return a.roleId === roleId; })
-    .map(function (a) { return { member: memberById(a.memberId), reasons: a.reasons }; });
+    .map(function (a) { return { member: findMember(trip, a.memberId), reasons: a.reasons }; });
 }
 
 function render() {
   var box = $('#board').empty();
-  var isHost = memberById(trip.meId).host;
+  var isHost = findMe(trip).host;
   renderShortage(isHost);
   $('#btn-card').prop('hidden', !board.assignments.length);
   columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
@@ -96,10 +98,6 @@ function memberCard(card) {
   return item;
 }
 
-function memberById(id) {
-  return trip.members.find(function (m) { return m.id === id; });
-}
-
 function currentRoleOf(memberId) {
   var assignment = board.assignments.find(function (a) { return a.memberId === memberId; });
   return assignment ? assignment.roleId : UNASSIGNED;
@@ -109,7 +107,7 @@ function currentRoleOf(memberId) {
 function openPicker(memberId) {
   picking = memberId;
   var now = currentRoleOf(memberId);
-  $('#picker-title').text(memberById(memberId).name + ' 님을 어디로 옮길까요?');
+  $('#picker-title').text(memberName(trip, memberId) + ' 님을 어디로 옮길까요?');
 
   var list = $('#picker-options').empty();
   columns().forEach(function (col) {
@@ -172,9 +170,9 @@ function saveRole(e) {
     $('#role-editor')[0].close();
   }).fail(function (xhr) {
     if (xhr.status === 401) return;
-    $('#role-error').text(xhr.status === 400
-      ? '이름(30자), 정원(1~8명), 할 일(20자씩 5개)을 확인해 주세요. 역할은 12개까지예요.'
-      : '저장하지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
+    var limits = '이름(30자), 정원(1~' + MAX_CAPACITY + '명), 할 일(20자씩 ' + MAX_TASKS + '개)을 확인해 주세요. '
+      + '역할은 ' + MAX_ROLES + '개까지예요.';
+    $('#role-error').text(xhr.status === 400 ? limits : '저장하지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
   }).always(function () { $('#btn-role-save').prop('disabled', false); });
 }
 
@@ -192,7 +190,7 @@ function deleteRole() {
 // 역할이 정해진 걸 이 방에서 처음 볼 때 보드에 "확정" 도장이 쾅. 같은 휴대폰에서 다시 열면 안 찍는다
 function stampOnce() {
   if (!board.assignments.length) return;
-  var key = 'tripmate.stamped.' + tripId;
+  var key = STAMPED_KEY_PREFIX + tripId;
   try {
     if (localStorage.getItem(key)) return;
     localStorage.setItem(key, '1');
@@ -202,7 +200,7 @@ function stampOnce() {
   if (REDUCE_MOTION) return;
   var stamp = $('<div class="stamp" aria-hidden="true">').text('확정');
   $('#board').css('position', 'relative').append(stamp);
-  if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate([20, 40, 30]);
+  buzz(STAMP_BUZZ);
   setTimeout(function () { stamp.remove(); }, STAMP_MS);
 }
 
@@ -250,30 +248,30 @@ function moveTo(memberId, roleId) {
 }
 
 // 역할 자리(정원 합)보다 남는 사람 수. 0 아래면 자리가 넉넉하다
-function shortCount() {
+function peopleOverSeats() {
   var slots = board.roles.reduce(function (sum, r) { return sum + r.capacity; }, 0);
   return trip.members.length - slots;
 }
 
 // 역할 자리(정원 합)보다 사람이 많으면 남는 사람이 생긴다. 방장에게만 한 번에 채우는 단추를 보인다
 function renderShortage(isHost) {
-  var short = shortCount();
-  var show = isHost && short > 0 && board.roles.length + 2 <= MAX_ROLES;
+  var overSeats = peopleOverSeats();
+  var show = isHost && overSeats > 0 && board.roles.length + FILL_ROLE_TITLES.length <= MAX_ROLES;
   $('#roles-short').prop('hidden', !show);
-  if (show) $('#roles-short-text').text(short + '명 자리가 모자라요. 역할을 두 개 더하면 모두에게 역할이 생겨요.');
+  if (show) $('#roles-short-text').text(overSeats + '명 자리가 모자라요. 역할을 두 개 더하면 모두에게 역할이 생겨요.');
 }
 
 // 남는 사람 수만큼 '설거지'와 '방 정리'를 반씩 나눠 더하고(정원은 칸마다 8명까지) 다시 추천받는다
 // POST: /api/trips/1/roles  { "title": "설거지", "required": false, "capacity": 2, "tasks": [] }
 // 그다음 POST: /api/trips/1/roles/recommend
 function fillShortage() {
-  var short = shortCount();
-  if (short <= 0) return;
+  var overSeats = peopleOverSeats();
+  if (overSeats <= 0) return;
   var names = board.roles.map(function (r) { return r.title; });
-  var first = Math.min(MAX_CAPACITY, Math.ceil(short / 2));
-  var second = Math.min(MAX_CAPACITY, short - first);
-  var add = [{ title: uniqueTitle('설거지', names), capacity: first }];
-  if (second > 0) add.push({ title: uniqueTitle('방 정리', names), capacity: second });
+  var first = Math.min(MAX_CAPACITY, Math.ceil(overSeats / 2));
+  var second = Math.min(MAX_CAPACITY, overSeats - first);
+  var add = [{ title: uniqueTitle(FILL_ROLE_TITLES[0], names), capacity: first }];
+  if (second > 0) add.push({ title: uniqueTitle(FILL_ROLE_TITLES[1], names), capacity: second });
 
   $('#btn-roles-fill').prop('disabled', true).text('나누는 중…');
   var chain = $.when();
@@ -284,7 +282,7 @@ function fillShortage() {
     });
   });
   chain.then(recommend).always(function () {
-    $('#btn-roles-fill').prop('disabled', false).text('설거지·방 정리 더하고 다시 나누기');
+    $('#btn-roles-fill').prop('disabled', false).text(FILL_ROLE_TITLES.join('·') + ' 더하고 다시 나누기');
   });
 }
 
@@ -302,13 +300,17 @@ function uniqueTitle(title, names) {
 
 // POST: /api/trips/1/roles/recommend   방장만. 손으로 옮긴 것까지 지우고 설문으로 다시 짠다
 function recommend() {
-  $('#btn-recommend').prop('disabled', true).text('계산 중…');
+  var button = $('#btn-recommend');
+  var label = button.text();
+  button.prop('disabled', true).text('계산 중…');
   return api('POST', '/api/trips/' + tripId + '/roles/recommend')
     .done(function (res) {
       board = res;
       render();
     })
-    .always(function () { $('#btn-recommend').prop('disabled', false); });
+    // 되면 render 가 단추 글을 새로 쓴다. 안 되면 '계산 중…'이 남지 않게 누르기 전 글로 돌린다
+    .fail(function () { button.text(label); })
+    .always(function () { button.prop('disabled', false); });
 }
 
 // GET: /api/trips/1/roles/travel
@@ -473,8 +475,8 @@ function fitText(ctx, text, left, baseline, maxWidth, weight, size, minSize) {
 
 function drawRoleCard() {
   var rows = columns().filter(function (col) { return col.role.id !== UNASSIGNED && col.cards.length; });
-  var left = trip.members.length - board.assignments.length;
-  var height = CARD.top + 64 + rows.length * CARD.rowHeight + (left ? 60 : 0) + 250;
+  var unassignedCount = trip.members.length - board.assignments.length;
+  var height = CARD.top + 64 + rows.length * CARD.rowHeight + (unassignedCount ? 60 : 0) + 250;
   var cover = tripPhoto(trip.destination, trip.startDate);
   var headPhoto = cover ? cover.src : '/img/photo/forest-hills.jpg';
   var srcs = [headPhoto].concat(rows.map(function (row) { return rolePhoto(row.role.title); }));
@@ -488,10 +490,10 @@ function drawRoleCard() {
 
     drawCardHead(ctx, imgs[0]);
     var bottom = drawCardRows(ctx, rows, imgs.slice(1));
-    if (left) {
+    if (unassignedCount) {
       ctx.fillStyle = CARD.muted;
       ctx.font = '400 32px ' + CARD.font;
-      ctx.fillText('아직 역할 없는 사람 ' + left + '명', CARD.pad, bottom + 20);
+      ctx.fillText('아직 역할 없는 사람 ' + unassignedCount + '명', CARD.pad, bottom + 20);
     }
     drawCardStamp(ctx);
     drawCardFoot(ctx, height);
@@ -623,18 +625,18 @@ $(function () {
     trip = res;
     // 배정이 있으면 교통비도 바로 센다. "계산하기"를 찾아 누르지 않아도 보드 아래에 근거가 있다
     loadBoard().done(function () { if (board.assignments.length) loadTravel(); });
-    listen(tripId, function (what) {
-      if (what === 'trip') {
+    listen(tripId, function (changed) {
+      if (changed === 'trip') {
         // 방 규칙이 바뀌면 교통비 칸의 "우리 규칙" 표시만 다시 그린다
         loadTrip(tripId).done(function (t) { trip = t; renderTravel(); });
-      } else if (what === 'members' || what === 'all') {
+      } else if (changed === 'members' || changed === 'all') {
         // 누가 들어오면 미배정 칸이 바뀌니 방 정보도 다시 읽는다
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
-      } else if (what === 'roles') {
+      } else if (changed === 'roles') {
         // 운전이 바뀌면 교통비도 바뀐다
         loadBoard();
         loadTravelSoon();
-      } else if (what === 'cars') {
+      } else if (changed === 'cars') {
         // 누가 차를 옮기면 차마다 1인 교통비가 바뀐다
         loadTravelSoon();
       }

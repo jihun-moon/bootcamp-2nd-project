@@ -1,8 +1,9 @@
 // 여행방 만들기: 지역 누르기, 달력에서 출발·도착 누르기, 이름은 비우면 저절로.
 // 만든 사람이 방장이 되고, 만든 방 개요(초대 보내기가 맨 위)로 간다
 var DRAFT_KEY = 'tripmate.trip-draft';
-// 단체 여행으로 많이 가는 곳. 지역 이름은 카카오 길찾기 검색어로도 쓰여서 시·군 이름 그대로
-var REGIONS = ['가평', '강릉', '양양', '속초', '춘천', '태안', '부산', '경주', '여수', '거제', '전주', '제주'];
+// 단체 여행으로 많이 가는 곳(사진이 있는 열두 곳, common.js REGION_PHOTO 에 적은 차례대로).
+// 지역 이름은 카카오 길찾기 검색어로도 쓰여서 시·군 이름 그대로
+var REGIONS = Object.keys(REGION_PHOTO);
 var CUSTOM_REGION = '직접 입력';
 
 var defaultCover = null;
@@ -20,9 +21,10 @@ function renderRegions() {
       box.children().attr('aria-pressed', false);
       $(this).attr('aria-pressed', !on);
       var typing = custom && !on;
-      $('#destination').prop('hidden', !typing).val(custom || on ? '' : name);
+      var clear = custom || on;
+      $('#destination').prop('hidden', !typing).val(clear ? '' : name);
       if (typing) $('#destination').trigger('focus');
-      suggestTitle();
+      refreshTitleAndCover();
     }).appendTo(box);
   });
 }
@@ -89,7 +91,7 @@ function applyDates() {
   else if (!picked.end) text = formatPeriod(picked.start, null).replace(' 당일', '') + ' 출발 · 이제 도착일을 눌러 주세요';
   else text = formatPeriod(picked.start, picked.end);
   $('#period').text(text).toggleClass('set', !!picked.end);
-  suggestTitle();
+  refreshTitleAndCover();
 }
 
 // "이번 주말", "다음 주말": 금요일 출발, 일요일 도착. 오늘이 금·토·일이면 이번 주말은 오늘부터
@@ -120,7 +122,7 @@ function autoTitle() {
   return place ? place + ' 여행' : '우리 여행';
 }
 
-function suggestTitle() {
+function refreshTitleAndCover() {
   $('#title').attr('placeholder', autoTitle());
   updateCover();
 }
@@ -168,7 +170,7 @@ function clearDraft() {
 
 // POST: /api/trips  { "title": "강릉 2박 3일", "destination": "강릉", "startDate": "2027-01-15", "endDate": "2027-01-17" }
 // -> { "id": 1, ... }
-function create(form) {
+function createTrip(form) {
   saveDraft(form);
   $('#btn-create').prop('disabled', true).text('만드는 중…');
   api('POST', '/api/trips', {
@@ -198,7 +200,7 @@ function resumeDraft(draft) {
   if (picked.start) shown = new Date(picked.start + 'T00:00:00');
   shown = new Date(shown.getFullYear(), shown.getMonth(), 1);
   applyDates();
-  create(draft);
+  createTrip(draft);
 }
 
 $(function () {
@@ -211,10 +213,10 @@ $(function () {
   $.ajax({ url: '/api/me', type: 'GET' }).fail(function (xhr) {
     if (xhr.status === 401) $('#host-login-note').prop('hidden', false);
   });
-  $('#destination').on('input', suggestTitle);
+  $('#destination').on('input', refreshTitleAndCover);
   $('#trip-form').submit(function (e) {
     e.preventDefault();
-    create(readForm());
+    createTrip(readForm());
   });
 
   var draft = takeDraft();

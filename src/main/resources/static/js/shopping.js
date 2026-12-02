@@ -6,8 +6,6 @@ var board = null;
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
 var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 
-function me() { return trip.members.find(function (m) { return m.id === trip.meId; }); }
-
 // 장보기 API 는 모두 바뀐 장보기 판을 돌려준다
 function applyBoard(res) {
   board = res;
@@ -44,7 +42,7 @@ function render() {
 
 // 방장은 −/+ 로 바꾸고, 참여자는 읽기만
 function renderPlan() {
-  var host = me().host;
+  var host = findMe(trip).host;
   var stepper = function (label, value, unit, step, min, max, key) {
     var row = $('<div class="between">').append($('<span>').text(label));
     if (!host) return row.append($('<b>').text(value + unit));
@@ -87,7 +85,7 @@ function claimPart(item) {
 function othersPart(item) {
   var who = $('<span class="muted small">').text(withSubject(item.buyerName) + (item.bring ? ' 챙겨요' : ' 사요')
     + (item.amount ? ' · ' + won(item.amount) : ''));
-  if (!me().host) return who;
+  if (!findMe(trip).host) return who;
   return $('<div class="row">').append(who, releaseButton(item, '풀기'));
 }
 
@@ -118,7 +116,7 @@ function claim(item) {
   }).fail(function (xhr) {
     if (xhr.status === 409) {
       showToast('방금 다른 사람이 맡았어요.');
-      load();
+      loadBoard();
     }
   });
 }
@@ -147,7 +145,7 @@ function shareList() {
 // GET: /api/trips/1/shopping
 // -> { "people", "nights", "drinkers", "meatGrams", "spent", "perPerson",
 //      "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }] }
-function load() {
+function loadBoard() {
   return api('GET', '/api/trips/' + tripId + '/shopping').done(applyBoard);
 }
 
@@ -155,12 +153,12 @@ $(function () {
   $('#btn-shop-share').text(shareLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
   loadTrip(tripId).done(function (res) {
     trip = res;
-    load();
-    listen(tripId, function (what) {
-      if (what === 'members' || what === 'all' || what === 'trip') {
-        loadTrip(tripId).done(function (t) { trip = t; load(); });
-      } else if (what === 'shopping') {
-        load();
+    loadBoard();
+    listen(tripId, function (changed) {
+      if (changed === 'members' || changed === 'all' || changed === 'trip') {
+        loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
+      } else if (changed === 'shopping') {
+        loadBoard();
       }
     });
   });

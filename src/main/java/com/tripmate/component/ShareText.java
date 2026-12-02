@@ -17,22 +17,28 @@ public record ShareText(String url, String name) {
     private static final Pattern ADDRESS = Pattern.compile("^" + REGION);
     private static final Pattern ADDRESS_AFTER = Pattern.compile("\\s" + REGION);
     private static final Pattern PHONE = Pattern.compile("^[\\d\\s()+-]{8,}$");
+    private static final String TRAILING_PUNCTUATION = "[).,!]+$";
     private static final int MAX_NAME = 60;
 
     public static ShareText of(String pasted) {
         var link = URL.matcher(pasted);
         if (!link.find()) return new ShareText(pasted.strip(), null);
-        var url = link.group().replaceAll("[).,!]+$", "");
+        var url = link.group().replaceAll(TRAILING_PUNCTUATION, "");
         String name = null;
         for (var line : pasted.replace(link.group(), "\n").split("\\R")) {
             var text = APP_TAG.matcher(line.strip()).replaceFirst("").strip();
-            if (text.isEmpty() || ADDRESS.matcher(text).find() || PHONE.matcher(text).matches()
-                    || text.contains("확인해 보세요") || text.contains("Check out")) continue;
+            if (isNoise(text)) continue;
             var address = ADDRESS_AFTER.matcher(text);
             if (address.find()) text = text.substring(0, address.start());
             name = text.length() > MAX_NAME ? text.substring(0, MAX_NAME) : text;
             break;
         }
         return new ShareText(url, name);
+    }
+
+    // 이름이 아닌 줄: 빈 줄, 주소, 전화번호, 앱이 붙이는 안내 글
+    private static boolean isNoise(String text) {
+        return text.isEmpty() || ADDRESS.matcher(text).find() || PHONE.matcher(text).matches()
+                || text.contains("확인해 보세요") || text.contains("Check out");
     }
 }

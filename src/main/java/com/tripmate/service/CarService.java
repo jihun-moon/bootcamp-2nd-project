@@ -64,16 +64,17 @@ public class CarService {
     public CarDto.Cars cars(Long tripId) {
         var members = members(tripId);
         var seating = seat(tripId, members);
-        var names = members.stream().collect(Collectors.toMap(Member::getId, Member::getName));
-        var meets = meetRepository.findByDriverTripId(tripId).stream()
+        var nameById = members.stream().collect(Collectors.toMap(Member::getId, Member::getName));
+        var meetByDriver = meetRepository.findByDriverTripId(tripId).stream()
                 .collect(Collectors.toMap(m -> m.getDriver().getId(), Function.identity()));
 
         var cars = new ArrayList<CarDto.Car>();
         for (var driverId : seating.cars().keySet()) {
-            var meet = meets.get(driverId);
+            var meet = meetByDriver.get(driverId);
             var meetTime = (meet == null) ? null : meet.getMeetTime();
             var meetPlace = (meet == null) ? null : meet.getMeetPlace();
-            cars.add(new CarDto.Car(driverId, names.get(driverId), meetTime, meetPlace, seating.riders(driverId)));
+            cars.add(new CarDto.Car(driverId, nameById.get(driverId), meetTime, meetPlace,
+                    seating.riders(driverId)));
         }
         return new CarDto.Cars(cars, seating.separate().stream().sorted().toList());
     }
@@ -85,10 +86,10 @@ public class CarService {
 
     // driverId 가 null 이면 따로 가요
     @Transactional
-    public CarDto.Cars ride(Long tripId, Long memberId, Long driverId) {
+    public CarDto.Cars chooseCar(Long tripId, Long memberId, Long driverId) {
         var members = members(tripId);
-        var byId = members.stream().collect(Collectors.toMap(Member::getId, Function.identity()));
-        var member = byId.get(memberId);
+        var memberById = members.stream().collect(Collectors.toMap(Member::getId, Function.identity()));
+        var member = memberById.get(memberId);
         if (member == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 
         var drivers = driverIds(tripId, members);
@@ -99,15 +100,15 @@ public class CarService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "운전하는 사람의 차만 고를 수 있어요");
         }
 
-        var driver = (driverId == null) ? null : byId.get(driverId);
+        var driver = (driverId == null) ? null : memberById.get(driverId);
         rideRepository.findByMemberId(memberId)
                 .ifPresentOrElse(ride -> ride.changeTo(driver), () -> rideRepository.save(new Ride(member, driver)));
-        events.publishEvent(new TripChanged(tripId, "cars"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.CARS));
         return cars(tripId);
     }
 
     @Transactional
-    public CarDto.Cars meet(Long tripId, Long driverId, CarDto.MeetRequest req) {
+    public CarDto.Cars updateMeet(Long tripId, Long driverId, CarDto.MeetRequest req) {
         var members = members(tripId);
         if (!driverIds(tripId, members).contains(driverId)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 
@@ -116,7 +117,7 @@ public class CarService {
         var meet = meetRepository.findByDriverId(driverId)
                 .orElseGet(() -> meetRepository.save(new CarMeet(driver)));
         meet.change(req.time(), place);
-        events.publishEvent(new TripChanged(tripId, "cars"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.CARS));
         return cars(tripId);
     }
 
@@ -162,12 +163,14 @@ public class CarService {
         var separate = new HashSet<Long>();
         if (drivers.isEmpty()) return new Seating(cars, separate);
 
-        var picks = new HashMap<Long, Ride>();
-        for (var ride : rideRepository.findByMemberTripId(tripId)) picks.put(ride.getMember().getId(), ride);
+        var pickByMember = new HashMap<Long, Ride>();
+        for (var ride : rideRepository.findByMemberTripId(tripId)) {
+            pickByMember.put(ride.getMember().getId(), ride);
+        }
         var riders = members.stream().map(Member::getId).filter(id -> !cars.containsKey(id)).sorted().toList();
         for (var i = 0; i < riders.size(); i++) {
             var id = riders.get(i);
-            var pick = picks.get(id);
+            var pick = pickByMember.get(id);
             if (pick != null && pick.getDriver() == null) {
                 separate.add(id);
             } else if (pick != null && cars.containsKey(pick.getDriver().getId())) {

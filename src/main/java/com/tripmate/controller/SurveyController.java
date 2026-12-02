@@ -24,7 +24,7 @@ public class SurveyController {
     @PutMapping
     public ResponseEntity<SurveyDto.Response> saveSurvey(@PathVariable Long tripId, @PathVariable Long memberId,
             @Valid @RequestBody SurveyDto.Request req) {
-        tripAccess.self(tripId, memberId);
+        tripAccess.requireSelf(tripId, memberId);
         return ResponseEntity.ok(surveyService.save(tripId, memberId, req));
     }
 
@@ -32,7 +32,7 @@ public class SurveyController {
     // 이동 제약·출발 동네를 본인과 방장에게만 보이려고 보는 사람을 같이 넘긴다
     @GetMapping
     public ResponseEntity<SurveyDto.Response> getSurvey(@PathVariable Long tripId, @PathVariable Long memberId) {
-        var viewer = tripAccess.me(tripId);
-        return ResponseEntity.ok(surveyService.find(tripId, memberId, viewer));
+        var viewer = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(surveyService.find(tripId, viewer, memberId));
     }
 }

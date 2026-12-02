@@ -23,7 +23,7 @@ public class StayController {
     // GET: /api/trips/1/stays
     @GetMapping("/stays")
     public ResponseEntity<StayDto.Board> getBoard(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(stayService.board(tripId));
     }
 
@@ -31,8 +31,8 @@ public class StayController {
     @PostMapping("/stays")
     public ResponseEntity<StayDto.StayView> addStay(@PathVariable Long tripId,
             @Valid @RequestBody StayDto.CreateRequest req) {
-        var member = tripAccess.me(tripId);
-        return ResponseEntity.status(HttpStatus.CREATED).body(stayService.add(tripId, member, req));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(stayService.add(tripId, me, req));
     }
 
     // POST: /api/trips/1/stays/preview  { "url": "https://..." }
@@ -40,7 +40,7 @@ public class StayController {
     @PostMapping("/stays/preview")
     public ResponseEntity<StayDto.Preview> preview(@PathVariable Long tripId,
             @Valid @RequestBody StayDto.PreviewRequest req) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(stayService.preview(req));
     }
 
@@ -48,8 +48,8 @@ public class StayController {
     @PutMapping("/votes/{memberId}")
     public ResponseEntity<Void> vote(@PathVariable Long tripId, @PathVariable Long memberId,
             @RequestBody StayDto.VoteRequest req) {
-        var member = tripAccess.self(tripId, memberId);
-        stayService.vote(tripId, member, req);
+        var me = tripAccess.requireSelf(tripId, memberId);
+        stayService.vote(tripId, me, req);
         return ResponseEntity.noContent().build();
     }
 }

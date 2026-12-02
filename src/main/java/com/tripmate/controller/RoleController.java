@@ -27,7 +27,7 @@ public class RoleController {
     // GET: /api/trips/1/roles
     @GetMapping
     public ResponseEntity<RoleDto.Board> getBoard(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(roleService.board(tripId));
     }
 
@@ -37,7 +37,7 @@ public class RoleController {
     @PatchMapping("/assignments/{memberId}")
     public ResponseEntity<RoleDto.Board> move(@PathVariable Long tripId, @PathVariable Long memberId,
             @RequestBody RoleDto.MoveRequest req) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(roleService.move(tripId, memberId, req));
     }
 
@@ -46,7 +46,7 @@ public class RoleController {
     @PostMapping
     public ResponseEntity<RoleDto.Board> addRole(@PathVariable Long tripId,
             @Valid @RequestBody RoleDto.SaveRequest req) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(roleService.addRole(tripId, req));
     }
 
@@ -54,14 +54,14 @@ public class RoleController {
     @PatchMapping("/{roleId}")
     public ResponseEntity<RoleDto.Board> updateRole(@PathVariable Long tripId, @PathVariable Long roleId,
             @Valid @RequestBody RoleDto.SaveRequest req) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         return ResponseEntity.ok(roleService.updateRole(tripId, roleId, req));
     }
 
     // DELETE: /api/trips/1/roles/4   그 역할에 있던 사람은 미배정으로
     @DeleteMapping("/{roleId}")
     public ResponseEntity<Void> deleteRole(@PathVariable Long tripId, @PathVariable Long roleId) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         roleService.deleteRole(tripId, roleId);
         return ResponseEntity.noContent().build();
     }
@@ -69,7 +69,7 @@ public class RoleController {
     // POST: /api/trips/1/roles/recommend   모두의 배정을 갈아엎으니 방장만 한다
     @PostMapping("/recommend")
     public ResponseEntity<RoleDto.Board> recommend(@PathVariable Long tripId) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         return ResponseEntity.ok(roleService.recommend(tripId));
     }
 
@@ -77,7 +77,7 @@ public class RoleController {
     // 카카오 길찾기를 부르므로 보드를 읽을 때마다가 아니라 화면에서 "계산하기"를 누를 때만 부른다
     @GetMapping("/travel")
     public ResponseEntity<TravelDto.Summary> travel(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(travelService.estimate(roleService.travelPlan(tripId)));
     }
 }

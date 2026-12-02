@@ -9,7 +9,7 @@ var MY_TODO = {
   dates: { label: '되는 날 누르기', path: '#dates-card' }
 };
 
-// 사진 위 알약에 넣을 짧은 날짜 말(방 머리의 dday() 는 길어서 카드에 안 들어간다)
+// 사진 위 알약에 넣을 짧은 날짜 말(방 머리의 coverLine() 은 길어서 카드에 안 들어간다)
 function shortDday(startDate, endDate) {
   if (!startDate) return '날짜 미정';
   var toStart = daysFromToday(startDate);
@@ -77,6 +77,8 @@ function tripCard(trip) {
 // 앱 화면은 바로 아래 영상 띠와 실제 화면 열 장이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
 var FIRST_LINES = 3;
+var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
+var ROUND_REST_MS = 4000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
 function playPhone(phone) {
   var visible = true;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(phone);
@@ -102,7 +104,7 @@ function playPhone(phone) {
         if (firstRound && i < FIRST_LINES) await showFirstLine(chatSteps[i], i);
         else await showChatLine(chatSteps[i], typing, unread);
       }
-      await wait(4000);
+      await wait(ROUND_REST_MS);
       firstRound = false;
     }
   })();
@@ -119,7 +121,7 @@ async function showChatLine(line, typing, unread) {
   // "…"(입력 중)은 남이 쓸 때만. 내가 보내는 링크는 바로 붙는다
   if (!mine) {
     typing.insertBefore(line);
-    await wait(900);
+    await wait(TYPING_MS);
     typing.detach();
   }
   line.classList.add('shown');
@@ -154,10 +156,7 @@ async function readOneByOne(el, steps) {
   for (var i = 0; i < steps.length; i++) {
     await wait(300 + Math.random() * 250);
     el.textContent = String(steps[i]);
-    // 클래스를 뗐다 바로 붙이면 깜빡임이 다시 돌지 않아, 그 사이에 한 번 그리게 한다
-    el.classList.remove('tick');
-    void el.offsetWidth;
-    el.classList.add('tick');
+    restartAnimation(el, 'tick');
   }
 }
 
@@ -316,6 +315,7 @@ function lazyVideos() {
 }
 
 // 첫 문구는 새로고침할 때마다 다른 말(바로 앞과 같은 말은 피한다). 서버가 그린 첫 문구가 기본이라 스크립트가 없어도 읽힌다
+var HERO_KEY = 'tripmate.hero';  // 바로 앞에 보인 문구 번호(sessionStorage)
 var HERO_LINES = [
   '"운전 누가 해?"<br>이제 단톡방에서 안 싸워요.',
   '"언제 돼?" 무한 루프,<br>링크 하나로 끝.',
@@ -329,10 +329,10 @@ function rotateHero() {
   var title = document.getElementById('hero-title');
   if (!title) return;
   var last = -1;
-  try { last = Number(sessionStorage.getItem('tripmate.hero') || -1); } catch (e) { /* 저장 못 해도 고르기만 */ }
+  try { last = Number(sessionStorage.getItem(HERO_KEY) || -1); } catch (e) { /* 저장 못 해도 고르기만 */ }
   var i = Math.floor(Math.random() * HERO_LINES.length);
   if (i === last) i = (i + 1) % HERO_LINES.length;
-  try { sessionStorage.setItem('tripmate.hero', String(i)); } catch (e) { /* 바로 앞 문구 기억만 못 한다 */ }
+  try { sessionStorage.setItem(HERO_KEY, String(i)); } catch (e) { /* 바로 앞 문구 기억만 못 한다 */ }
   title.innerHTML = HERO_LINES[i];   // 고정 문자열만 넣는다(사용자 값 아님)
 }
 
@@ -354,7 +354,7 @@ function stickyAfterHero() {
   observer.observe(heroCta);
   var endCta = document.querySelector('.cta .btn.primary');
   if (endCta) observer.observe(endCta);
-  // 로그인해서 내 여행방이 보이는 동안도 숨는다("+ 새 방"이 바로 위에 있고, 카드 단추를 가렸다)
+  // 로그인해서 내 여행방이 보이는 동안도 숨는다("+ 새 방"이 바로 위에 있고, 아래 붙은 단추가 카드 단추를 가린다)
   observer.observe(document.getElementById('my-trips'));
 }
 

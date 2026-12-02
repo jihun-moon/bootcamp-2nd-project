@@ -50,7 +50,7 @@ public class SecurityConfig {
             + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
             + "form-action 'self'";
 
-    // "로그인 기억하기": 손님은 다음 날 같은 휴대폰으로 다시 오면 나로 들어와야 하고(docs/조사/19), 카카오도 세션이 끝나도 이어진다.
+    // "로그인 기억하기": 손님은 다음 날 같은 휴대폰으로 다시 오면 나로 들어와야 하고, 카카오도 세션이 끝나도 이어진다.
     // 토큰은 persistent_logins 표에(해시가 아니라 무작위 값을 쿠키·표에 두고 쓸 때마다 바꾼다, 옛 값이 다시 오면 도둑맞은 것으로 보고 지움)
     @Bean
     PersistentTokenRepository persistentTokenRepository(DataSource dataSource) {

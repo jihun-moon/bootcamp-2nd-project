@@ -21,7 +21,7 @@ final class HungarianAssigner {
         // 사람은 늘 빠질 수 있고(UNASSIGNED), 칸은 늘 비어 있을 수 있다(0점)
         var n = rows + cols;
 
-        // 교과서 꼴 이름 그대로 둔다(1부터 센다, docs/matching.md 3절). u·v 는 행·열 퍼텐셜,
+        // 교과서 꼴 이름 그대로 둔다(1부터 센다). u·v 는 행·열 퍼텐셜,
         // p[열] 은 그 열에 맞춘 행, way[열] 은 늘림 길을 되짚을 때 앞 열
         var u = new long[n + 1];
         var v = new long[n + 1];

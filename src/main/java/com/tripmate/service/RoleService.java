@@ -97,10 +97,6 @@ public class RoleService {
         events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
     }
 
-    private static List<String> strip(List<String> tasks) {
-        return tasks.stream().map(String::strip).toList();
-    }
-
     // 화면이 본 version 과 지금 version 이 다르면 그 사이 누가 옮긴 것이라 409 로 막는다
     @Transactional
     public RoleDto.Board move(Long tripId, Long memberId, RoleDto.MoveRequest req) {
@@ -217,6 +213,10 @@ public class RoleService {
         assignmentRepository.saveAll(created);
         events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return RoleDto.Board.of(roles, created);
+    }
+
+    private static List<String> strip(List<String> tasks) {
+        return tasks.stream().map(String::strip).toList();
     }
 
     // 역할마다 capacity 만큼 칸을 펼친다. 필수 역할은 첫 칸에만 보너스를 얹어 한 명은 먼저 차게 한다

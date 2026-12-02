@@ -34,11 +34,16 @@
   <script th:src="@{/js/common.js}"></script>
 </head>
 
+<!-- 로고(첫 화면으로 가는 링크). 위쪽 머리 셋(siteHeader·tripHeader·체험 방)이 같이 쓴다 -->
+<a th:fragment="logo" th:href="@{/}" class="logo">
+  <img th:src="@{/img/logo-mark.svg}" width="28" height="28" alt=""><span class="wordmark">Trip<span>Mate</span></span>
+</a>
+
 <!-- 방 밖 화면(첫 화면·로그인·방 만들기)의 위쪽. "여행방 만들기"는 첫 화면에서만(cta=true).
      로그인·방 만들기 화면에서는 지금 하려는 일과 겹치거나 같은 곳을 가리켜서 뺀다 -->
 <header th:fragment="siteHeader(cta)" class="site-header">
   <div class="inner">
-    <a th:href="@{/}" class="logo"><img th:src="@{/img/logo-mark.svg}" width="28" height="28" alt=""><span class="wordmark">Trip<span>Mate</span></span></a>
+    <a th:replace="~{fragments/common :: logo}"></a>
     <nav class="row" th:if="${cta}">
       <a th:href="@{/trips/new}" class="btn primary">우리 방 만들기</a>
     </nav>
@@ -48,7 +53,7 @@
 <!-- 방 화면(개요·설문·역할·숙소) 위쪽. 방 이름·인원은 common.js 의 loadTrip() 이 채운다 -->
 <header th:fragment="tripHeader" class="trip-header">
   <div class="top">
-    <a th:href="@{/}" class="logo"><img th:src="@{/img/logo-mark.svg}" width="28" height="28" alt=""><span class="wordmark">Trip<span>Mate</span></span></a>
+    <a th:replace="~{fragments/common :: logo}"></a>
     <div class="user-menu">
       <span id="me-name"></span>
       <button type="button" id="btn-logout" class="link">로그아웃</button>

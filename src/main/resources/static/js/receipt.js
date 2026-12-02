@@ -121,13 +121,12 @@ function renderReceipt() {
 var PNG_WIDTH = 720;
 var PNG_PAD = 48;
 var PNG_RIGHT_WIDTH = 220; // 오른쪽 칸(근거·금액) 폭
-var PNG_FONT = '"Pretendard Variable", Pretendard, sans-serif';
 var LINE_HEIGHT = { title: 64, meta: 40, row: 52, total: 72, note: 40, cut: 36 };
 var LINE_WEIGHT = { title: 800, meta: 400, row: 600, total: 800, note: 400 };
 var LINE_SIZE = { title: 34, meta: 24, row: 26, total: 34, note: 22 };
 
 function pngFont(weight, kind) {
-  return weight + ' ' + LINE_SIZE[kind] + 'px ' + PNG_FONT;
+  return weight + ' ' + LINE_SIZE[kind] + 'px ' + IMAGE_FONT;
 }
 
 // 그림(PNG): 화면의 영수증과 같은 줄을 canvas 에 그린다. 라이브러리 없이
@@ -164,17 +163,7 @@ function wrapLines(ctx) {
       out.push(line);
       return;
     }
-    var current = '';
-    line.left.split(' ').forEach(function (word) {
-      var next = current ? current + ' ' + word : word;
-      if (ctx.measureText(next).width > maxWidth && current) {
-        out.push({ kind: line.kind, left: current });
-        current = word;
-      } else {
-        current = next;
-      }
-    });
-    if (current) out.push({ kind: line.kind, left: current });
+    wrapWords(ctx, line.left, maxWidth).forEach(function (text) { out.push({ kind: line.kind, left: text }); });
   });
   return out;
 }
@@ -207,14 +196,14 @@ function drawLine(ctx, line, base) {
   var center = line.kind === 'title' || line.kind === 'meta' || line.kind === 'note';
   var leftWidth = line.right ? PNG_WIDTH - PNG_PAD * 2 - PNG_RIGHT_WIDTH : PNG_WIDTH - PNG_PAD * 2;
   ctx.font = pngFont(LINE_WEIGHT[line.kind], line.kind);
-  ctx.fillStyle = (line.kind === 'meta' || line.kind === 'note') ? '#5f6873' : '#1b1f24';
+  ctx.fillStyle = (line.kind === 'meta' || line.kind === 'note') ? IMAGE_COLORS.muted : IMAGE_COLORS.ink;
   ctx.textAlign = center ? 'center' : 'left';
   ctx.fillText(line.left, center ? PNG_WIDTH / 2 : PNG_PAD, base, leftWidth);
   if (!line.right) return;
 
   var total = line.kind === 'total';
   ctx.textAlign = 'right';
-  ctx.fillStyle = total ? '#0e7c72' : '#1b1f24';
+  ctx.fillStyle = total ? IMAGE_COLORS.accent : IMAGE_COLORS.ink;
   ctx.font = pngFont(total ? 800 : 500, line.kind);
   ctx.fillText(line.right, PNG_WIDTH - PNG_PAD, base, PNG_RIGHT_WIDTH);
 }

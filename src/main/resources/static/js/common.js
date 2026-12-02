@@ -208,6 +208,55 @@ var STAMP_BUZZ = [20, 40, 30];  // 도장이 쾅 찍힐 때: 떨고 · 쉬고 ·
 function buzz(pattern) {
   if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(pattern);
 }
+// 공유 그림(canvas): 역할 카드(roles.js)·테스트 결과 카드(home.js)·영수증(receipt.js)이 같이 쓴다.
+// 그림 안에서는 CSS 변수를 못 읽어서 style.css 라이트 판 값을 그대로 적는다(글 --ink, 보조 --muted, 강조 --accent)
+var IMAGE_FONT = '"Pretendard Variable", Pretendard, sans-serif';
+var IMAGE_COLORS = { paper: '#f5f6f8', ink: '#1b1f24', muted: '#5f6873', accent: '#0e7c72' };
+
+function loadImage(src) {
+  return new Promise(function (resolve, reject) {
+    var img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+// 사진을 칸에 꽉 차게 가운데를 잘라 넣는다(object-fit: cover 와 같은 셈)
+function drawCover(ctx, img, left, top, width, height) {
+  var scale = Math.max(width / img.width, height / img.height);
+  var sourceWidth = width / scale;
+  var sourceHeight = height / scale;
+  ctx.drawImage(img, (img.width - sourceWidth) / 2, (img.height - sourceHeight) / 2, sourceWidth, sourceHeight,
+    left, top, width, height);
+}
+
+// 사진 아래쪽 height 만큼을 점점 어둡게 깔아 그 위의 흰 글자가 읽히게 한다. bottom 은 사진이 끝나는 y
+function drawPhotoShade(ctx, width, bottom, height) {
+  var shade = ctx.createLinearGradient(0, bottom - height, 0, bottom);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, 'rgba(0,0,0,0.72)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, bottom - height, width, height);
+}
+
+// 긴 글을 낱말 단위로 잘라 maxWidth 안에 드는 줄들로 돌려준다. 글꼴(ctx.font)을 먼저 정하고 부른다
+// wrapWords(ctx, '운전은 내가 할게 대신 장은 네가 봐', 300) -> ['운전은 내가 할게', '대신 장은 네가 봐']
+function wrapWords(ctx, text, maxWidth) {
+  var lines = [];
+  var line = '';
+  text.split(' ').forEach(function (word) {
+    var next = line ? line + ' ' + word : word;
+    if (ctx.measureText(next).width > maxWidth && line) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = next;
+    }
+  });
+  if (line) lines.push(line);
+  return lines;
+}
 
 // 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
 // 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다

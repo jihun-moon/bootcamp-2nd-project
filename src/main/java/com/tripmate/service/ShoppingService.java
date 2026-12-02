@@ -65,21 +65,6 @@ public class ShoppingService {
         return new ShoppingDto.Board(people, nights, drinkers, meatGrams, items, spent, perPerson);
     }
 
-    private static int roundUpToHundred(double won) {
-        return (int) (Math.ceil(won / WON_UNIT) * WON_UNIT);
-    }
-
-    // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다
-    private static ShoppingDto.Item itemOf(ShoppingItem item, String quantity, ShoppingClaim claim) {
-        if (claim == null) {
-            return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
-                    null, null, null, item.isBring());
-        }
-        var buyer = claim.getMember();
-        return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
-                buyer.getId(), buyer.getName(), claim.getAmount(), item.isBring());
-    }
-
     @Transactional
     public ShoppingDto.Board savePlan(Long tripId, ShoppingDto.PlanRequest req) {
         var plan = planRepository.findByTripId(tripId)
@@ -129,5 +114,20 @@ public class ShoppingService {
         claimRepository.findByMemberId(e.memberId()).stream()
                 .filter(c -> c.getAmount() == null || c.getAmount() == 0)
                 .forEach(claimRepository::delete);
+    }
+
+    private static int roundUpToHundred(double won) {
+        return (int) (Math.ceil(won / WON_UNIT) * WON_UNIT);
+    }
+
+    // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다
+    private static ShoppingDto.Item itemOf(ShoppingItem item, String quantity, ShoppingClaim claim) {
+        if (claim == null) {
+            return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
+                    null, null, null, item.isBring());
+        }
+        var buyer = claim.getMember();
+        return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
+                buyer.getId(), buyer.getName(), claim.getAmount(), item.isBring());
     }
 }

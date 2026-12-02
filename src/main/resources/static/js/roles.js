@@ -433,9 +433,8 @@ function copyResult() {
 // 역할 결과 카드(폭 1080 그림). 글은 단톡방에서 길게 늘어져 안 읽히는데 그림은 한눈에 보이고,
 // 아직 설문 안 한 친구도 "나만 없네"로 들어온다. 바닥 주소가 다음 방을 부른다
 var CARD = {
-  width: 1080, pad: 72, top: 560, rowHeight: 190, photo: 128,
-  font: '"Pretendard Variable", Pretendard, sans-serif',
-  ink: '#1b1f24', muted: '#5f6873', accent: '#0e7c72'
+  width: 1080, pad: 72, top: 560, rowHeight: 190, photo: 128, shade: 360,
+  font: IMAGE_FONT, ink: IMAGE_COLORS.ink, muted: IMAGE_COLORS.muted, accent: IMAGE_COLORS.accent
 };
 
 // 역할 이름에 맞는 사진(테스트 카드와 같은 넷). 더한 역할(설거지 등)은 기록형 사진
@@ -443,23 +442,6 @@ var ROLE_PHOTO = [['운전', 'drive'], ['총무', 'money'], ['장보기', 'bbq']
 function rolePhoto(title) {
   var hit = ROLE_PHOTO.find(function (p) { return title.indexOf(p[0]) >= 0; });
   return '/img/role/' + (hit ? hit[1] : 'photo') + '.jpg';
-}
-
-function loadImage(src) {
-  return new Promise(function (resolve, reject) {
-    var img = new Image();
-    img.onload = function () { resolve(img); };
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-// 사진을 칸에 꽉 차게 가운데를 잘라 넣는다(object-fit: cover 와 같은 셈)
-function drawCover(ctx, img, left, top, width, height) {
-  var scale = Math.max(width / img.width, height / img.height);
-  var sw = width / scale;
-  var sh = height / scale;
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, left, top, width, height);
 }
 
 // 긴 방 이름·여러 이름은 글자 크기를 줄여 맞춘다. fillText 의 maxWidth 로 폭만 줄이면 글자가 옆으로 눌린다
@@ -485,7 +467,7 @@ function drawRoleCard() {
     canvas.width = CARD.width;
     canvas.height = height;
     var ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#f5f6f8';
+    ctx.fillStyle = IMAGE_COLORS.paper;
     ctx.fillRect(0, 0, CARD.width, height);
 
     drawCardHead(ctx, imgs[0]);
@@ -506,11 +488,7 @@ function drawRoleCard() {
 function drawCardHead(ctx, photo) {
   var width = CARD.width, pad = CARD.pad, top = CARD.top;
   drawCover(ctx, photo, 0, 0, width, top);
-  var shade = ctx.createLinearGradient(0, top - 360, 0, top);
-  shade.addColorStop(0, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.72)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, top - 360, width, 360);
+  drawPhotoShade(ctx, width, top, CARD.shade);
 
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';

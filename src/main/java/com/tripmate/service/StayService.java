@@ -65,21 +65,6 @@ public class StayService {
         return new StayDto.Board(amenities, preferences(surveys), surveys.size(), stays);
     }
 
-    // 조건마다 설문 점수의 평균과 가장 낮은 점수. 아무도 답하지 않은 조건은 뺀다
-    private static Map<Amenity, StayDto.Preference> preferences(List<SurveyAnswer> surveys) {
-        var preferences = new EnumMap<Amenity, StayDto.Preference>(Amenity.class);
-        for (var amenity : Amenity.values()) {
-            IntSummaryStatistics stats = surveys.stream()
-                    .map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull)
-                    .collect(Collectors.summarizingInt(Integer::intValue));
-            if (stats.getCount() == 0) continue;
-            // 소수 첫째 자리까지
-            var average = Math.round(stats.getAverage() * 10) / 10.0;
-            preferences.put(amenity, new StayDto.Preference(average, stats.getMin()));
-        }
-        return preferences;
-    }
-
     // 링크 미리보기(최대 5초)를 DB 트랜잭션 밖에서 먼저 한다. 안에서 하면 그동안 커넥션을 붙잡는다
     public StayDto.StayView add(Long tripId, Member member, StayDto.CreateRequest req) {
         if (stayRepository.countByTripId(tripId) >= MAX_STAYS) {
@@ -134,6 +119,21 @@ public class StayService {
     public void onMemberLeaving(MemberLeaving e) {
         voteRepository.findByMemberId(e.memberId()).ifPresent(voteRepository::delete);
         stayRepository.findByAddedById(e.memberId()).forEach(Stay::forgetAddedBy);
+    }
+
+    // 조건마다 설문 점수의 평균과 가장 낮은 점수. 아무도 답하지 않은 조건은 뺀다
+    private static Map<Amenity, StayDto.Preference> preferences(List<SurveyAnswer> surveys) {
+        var preferences = new EnumMap<Amenity, StayDto.Preference>(Amenity.class);
+        for (var amenity : Amenity.values()) {
+            IntSummaryStatistics stats = surveys.stream()
+                    .map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull)
+                    .collect(Collectors.summarizingInt(Integer::intValue));
+            if (stats.getCount() == 0) continue;
+            // 소수 첫째 자리까지
+            var average = Math.round(stats.getAverage() * 10) / 10.0;
+            preferences.put(amenity, new StayDto.Preference(average, stats.getMin()));
+        }
+        return preferences;
     }
 
     // "https://a.com/|x" 처럼 \S+ 는 통과해도 URI 로는 안 읽히는 링크가 있다. 그때는 이름을 비워 "숙소"로 둔다

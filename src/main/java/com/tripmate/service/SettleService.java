@@ -107,6 +107,134 @@ public class SettleService {
                 trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), duesBoard(trip, payments));
     }
 
+    @Transactional
+    public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+        var trip = findTrip(tripId);
+        var memo = req.memo() == null ? null : req.memo().strip();
+        // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
+        var memberIds = trip.getMembers().stream().map(Member::getId).collect(Collectors.toSet());
+        if (req.sharerIds() != null && !memberIds.containsAll(req.sharerIds())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
+        }
+        expenseRepository.save(new Expense(trip, me, req.kind(), memo, req.amount(), req.sharerIds()));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    // 낸 사람 본인이나 방장만 지운다(잘못 적은 것 고치기)
+    @Transactional
+    public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
+        var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var allowed = me.isHost() || expense.getPayer().getId().equals(me.getId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        expenseRepository.delete(expense);
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    // 회비 정하기·고치기: 방장이나 지금 총무. 총무는 이 방에 있는 사람만.
+    // shortcut: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
+    @Transactional
+    public SettleDto.Board setDues(Long tripId, Member me, SettleDto.DuesRequest req) {
+        var trip = findTrip(tripId);
+        var current = duesRepository.findByTripId(tripId);
+        var isCollector = current.map(d -> d.getCollector().getId().equals(me.getId())).orElse(false);
+        var allowed = me.isHost() || isCollector;
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var collector = memberIn(trip, req.collectorId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람에게만 걷을 수 있어요"));
+        current.ifPresentOrElse(d -> d.change(collector, req.amount()),
+                () -> duesRepository.save(new Dues(trip, collector, req.amount())));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    // 회비 냈어요: 낸 사람 본인, 총무, 방장. 두 번 눌러도 한 번(이미 있으면 그대로)
+    @Transactional
+    public SettleDto.Board markDues(Long tripId, Member me, Long memberId) {
+        var trip = findTrip(tripId);
+        var dues = duesRepository.findByTripId(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var collector = dues.getCollector();
+        checkCanMarkDues(me, memberId, collector);
+        var payer = memberIn(trip, memberId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 돼요"));
+        if (payer.getId().equals(collector.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "총무 몫은 이미 총무에게 있어요");
+        }
+        var already = paymentRepository.findByTripIdOrderById(tripId).stream()
+                .anyMatch(payment -> isDuesFrom(payment, payer.getId(), collector));
+        if (!already) {
+            var marker = memberIn(trip, me.getId()).orElseThrow();
+            paymentRepository.save(Payment.dues(trip, payer, collector, marker, dues.getAmount()));
+            events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        }
+        return board(tripId);
+    }
+
+    // 잘못 누른 회비 되돌리기: 같은 사람들(본인, 총무, 방장)
+    @Transactional
+    public SettleDto.Board unmarkDues(Long tripId, Member me, Long memberId) {
+        var dues = duesRepository.findByTripId(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        checkCanMarkDues(me, memberId, dues.getCollector());
+        paymentRepository.findByTripIdOrderById(tripId).stream()
+                .filter(payment -> isDuesFrom(payment, memberId, dues.getCollector()))
+                .forEach(paymentRepository::delete);
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다)
+    @Transactional
+    public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
+        var trip = findTrip(tripId);
+        var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        // 나간 사람도 보낼·받을 줄에 나오니 그 줄도 끝낼 수 있게 나간 사람까지 찾는다
+        var memberById = trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
+        var from = memberById.get(req.fromId());
+        var to = memberById.get(req.toId());
+        if (from == null || to == null || from == to) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
+        }
+        paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    // 잘못 누른 것 되돌리기: 누른 사람, 보낸·받은 사람, 방장
+    @Transactional
+    public SettleDto.Board unmarkPaid(Long tripId, Member me, Long paymentId) {
+        var payment = paymentRepository.findByIdAndTripId(paymentId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var mine = Stream.of(payment.getSender(), payment.getReceiver(), payment.getMarkedBy())
+                .anyMatch(m -> m.getId().equals(me.getId()));
+        var allowed = me.isHost() || mine;
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        paymentRepository.delete(payment);
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return board(tripId);
+    }
+
+    @EventListener
+    public void onTripDeleting(TripDeleting e) {
+        duesRepository.findByTripId(e.tripId()).ifPresent(duesRepository::delete);
+        linkRepository.findByTripId(e.tripId()).ifPresent(linkRepository::delete);
+        paymentRepository.deleteAll(paymentRepository.findByTripIdOrderById(e.tripId()));
+        expenseRepository.deleteAll(expenseRepository.findByTripIdOrderById(e.tripId()));
+    }
+
+    // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
+    // 정산에서 나간 총무가 돌려줄 줄로 나온다
+    @EventListener
+    public void onMemberLeaving(MemberLeaving e) {
+        duesRepository.findByTripId(e.tripId())
+                .filter(d -> d.getCollector().getId().equals(e.memberId()))
+                .ifPresent(duesRepository::delete);
+    }
+
     // 직접 적은 돈. 종류마다 나눌 사람이 규칙에 따라 다르다
     private List<SettleDto.Line> splitExpenses(Trip trip, CarService.Seating seating, Ledger ledger) {
         var members = trip.getMembers();
@@ -340,136 +468,8 @@ public class SettleService {
                 && payment.getReceiver().getId().equals(collector.getId());
     }
 
-    @Transactional
-    public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
-        var trip = findTrip(tripId);
-        var memo = req.memo() == null ? null : req.memo().strip();
-        // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
-        var memberIds = trip.getMembers().stream().map(Member::getId).collect(Collectors.toSet());
-        if (req.sharerIds() != null && !memberIds.containsAll(req.sharerIds())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
-        }
-        expenseRepository.save(new Expense(trip, me, req.kind(), memo, req.amount(), req.sharerIds()));
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
-    }
-
-    // 낸 사람 본인이나 방장만 지운다(잘못 적은 것 고치기)
-    @Transactional
-    public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
-        var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var allowed = me.isHost() || expense.getPayer().getId().equals(me.getId());
-        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        expenseRepository.delete(expense);
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
-    }
-
-    @EventListener
-    public void onTripDeleting(TripDeleting e) {
-        duesRepository.findByTripId(e.tripId()).ifPresent(duesRepository::delete);
-        linkRepository.findByTripId(e.tripId()).ifPresent(linkRepository::delete);
-        paymentRepository.deleteAll(paymentRepository.findByTripIdOrderById(e.tripId()));
-        expenseRepository.deleteAll(expenseRepository.findByTripIdOrderById(e.tripId()));
-    }
-
-    // 회비 정하기·고치기: 방장이나 지금 총무. 총무는 이 방에 있는 사람만.
-    // shortcut: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
-    @Transactional
-    public SettleDto.Board setDues(Long tripId, Member me, SettleDto.DuesRequest req) {
-        var trip = findTrip(tripId);
-        var current = duesRepository.findByTripId(tripId);
-        var isCollector = current.map(d -> d.getCollector().getId().equals(me.getId())).orElse(false);
-        var allowed = me.isHost() || isCollector;
-        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        var collector = memberIn(trip, req.collectorId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람에게만 걷을 수 있어요"));
-        current.ifPresentOrElse(d -> d.change(collector, req.amount()),
-                () -> duesRepository.save(new Dues(trip, collector, req.amount())));
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
-    }
-
-    // 회비 냈어요: 낸 사람 본인, 총무, 방장. 두 번 눌러도 한 번(이미 있으면 그대로)
-    @Transactional
-    public SettleDto.Board markDues(Long tripId, Member me, Long memberId) {
-        var trip = findTrip(tripId);
-        var dues = duesRepository.findByTripId(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var collector = dues.getCollector();
-        checkCanMarkDues(me, memberId, collector);
-        var payer = memberIn(trip, memberId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 돼요"));
-        if (payer.getId().equals(collector.getId())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "총무 몫은 이미 총무에게 있어요");
-        }
-        var already = paymentRepository.findByTripIdOrderById(tripId).stream()
-                .anyMatch(payment -> isDuesFrom(payment, payer.getId(), collector));
-        if (!already) {
-            var marker = memberIn(trip, me.getId()).orElseThrow();
-            paymentRepository.save(Payment.dues(trip, payer, collector, marker, dues.getAmount()));
-            events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        }
-        return board(tripId);
-    }
-
-    // 잘못 누른 회비 되돌리기: 같은 사람들(본인, 총무, 방장)
-    @Transactional
-    public SettleDto.Board unmarkDues(Long tripId, Member me, Long memberId) {
-        var dues = duesRepository.findByTripId(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        checkCanMarkDues(me, memberId, dues.getCollector());
-        paymentRepository.findByTripIdOrderById(tripId).stream()
-                .filter(payment -> isDuesFrom(payment, memberId, dues.getCollector()))
-                .forEach(paymentRepository::delete);
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
-    }
-
     private static void checkCanMarkDues(Member me, Long memberId, Member collector) {
         var allowed = me.isHost() || me.getId().equals(memberId) || me.getId().equals(collector.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-    }
-
-    // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
-    // 정산에서 나간 총무가 돌려줄 줄로 나온다
-    @EventListener
-    public void onMemberLeaving(MemberLeaving e) {
-        duesRepository.findByTripId(e.tripId())
-                .filter(d -> d.getCollector().getId().equals(e.memberId()))
-                .ifPresent(duesRepository::delete);
-    }
-
-    // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다)
-    @Transactional
-    public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
-        var trip = findTrip(tripId);
-        var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
-        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        // 나간 사람도 보낼·받을 줄에 나오니 그 줄도 끝낼 수 있게 나간 사람까지 찾는다
-        var memberById = trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
-        var from = memberById.get(req.fromId());
-        var to = memberById.get(req.toId());
-        if (from == null || to == null || from == to) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
-        }
-        paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
-    }
-
-    // 잘못 누른 것 되돌리기: 누른 사람, 보낸·받은 사람, 방장
-    @Transactional
-    public SettleDto.Board unmarkPaid(Long tripId, Member me, Long paymentId) {
-        var payment = paymentRepository.findByIdAndTripId(paymentId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var mine = Stream.of(payment.getSender(), payment.getReceiver(), payment.getMarkedBy())
-                .anyMatch(m -> m.getId().equals(me.getId()));
-        var allowed = me.isHost() || mine;
-        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        paymentRepository.delete(payment);
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
     }
 }

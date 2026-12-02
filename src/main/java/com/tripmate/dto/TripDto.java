@@ -31,7 +31,7 @@ public final class TripDto {
     // 칸마다 null 이면 "아직 안 정함". 세 칸을 한 번에 보내 덮어쓴다
     public record Rules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
 
-        static Rules of(Trip trip) {
+        static Rules from(Trip trip) {
             return new Rules(trip.getDriverPaysFuel(), trip.getRefundNoShow(), trip.getDrinksSeparate());
         }
     }
@@ -50,8 +50,8 @@ public final class TripDto {
             var members = trip.getMembers().stream().map(MemberResponse::from).toList();
             var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
             return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
-                    trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.of(trip), nextTripId,
-                    meet, RoomDraw.of(trip));
+                    trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.from(trip), nextTripId,
+                    meet, RoomDraw.from(trip));
         }
     }
 
@@ -130,7 +130,7 @@ public final class TripDto {
     // 뽑기 결과: 방마다 이름. 나간 사람은 빠진다. 아직 안 뽑았으면 null
     public record RoomDraw(List<List<String>> rooms, int count, String by) {
 
-        static RoomDraw of(Trip trip) {
+        static RoomDraw from(Trip trip) {
             if (trip.getRoomDraw() == null) return null;
             var names = trip.getMembers().stream().collect(Collectors.toMap(Member::getId, Member::getName));
             var rooms = trip.roomDrawIds().stream()

@@ -405,79 +405,53 @@ var CARD_W = 1080;
 var CARD_H = 1920;
 var CARD_PHOTO_H = 1150;  // 위 60% 가 사진
 var CARD_PAD = 72;
-var CARD_FONT = '"Pretendard Variable", Pretendard, sans-serif';
-// 그림 안에서는 CSS 변수를 못 읽어서 style.css 라이트 판 값을 그대로 쓴다(글 --ink, 보조 --muted, 강조 --accent)
-var CARD_COLORS = { paper: '#f5f6f8', ink: '#1b1f24', muted: '#5f6873', accent: '#0e7c72' };
+var CARD_SHADE_H = 520;   // 사진 아래쪽을 어둡게 까는 높이
+var CARD_LINE_H = 60;     // 설명 글 줄 높이
 
 function drawQuizCard(role) {
-  var canvas = document.createElement('canvas');
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
-  var ctx = canvas.getContext('2d');
-  return new Promise(function (resolve, reject) {
-    var img = new Image();
-    img.onload = function () {
-      ctx.fillStyle = CARD_COLORS.paper;
-      ctx.fillRect(0, 0, CARD_W, CARD_H);
-      ctx.textAlign = 'left';
-      drawCardPhoto(ctx, img, role);
-      drawCardText(ctx, role);
-      canvas.toBlob(resolve, 'image/jpeg', 0.9); // PNG 는 2MB 라 공유가 느리다. 사진이 든 카드라 JPG 로
-    };
-    img.onerror = reject;
-    img.src = '/img/role/' + role.key + '.jpg';
+  return loadImage('/img/role/' + role.key + '.jpg').then(function (photo) {
+    var canvas = document.createElement('canvas');
+    canvas.width = CARD_W;
+    canvas.height = CARD_H;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = IMAGE_COLORS.paper;
+    ctx.fillRect(0, 0, CARD_W, CARD_H);
+    ctx.textAlign = 'left';
+    drawCardPhoto(ctx, photo, role);
+    drawCardText(ctx, role);
+    // PNG 는 2MB 라 공유가 느리다. 사진이 든 카드라 JPG 로
+    return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/jpeg', 0.9); });
   });
 }
 
 // 사진은 위를 꽉 채우게 잘라 넣고, 아래쪽을 어둡게 깔아 흰 이름이 읽히게
-function drawCardPhoto(ctx, img, role) {
-  var ph = CARD_PHOTO_H;
-  var scale = Math.max(CARD_W / img.width, ph / img.height);
-  var sw = CARD_W / scale;
-  var sh = ph / scale;
-  ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, CARD_W, ph);
-  var shade = ctx.createLinearGradient(0, ph - 520, 0, ph);
-  shade.addColorStop(0, 'rgba(0,0,0,0)');
-  shade.addColorStop(1, 'rgba(0,0,0,0.72)');
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, ph - 520, CARD_W, 520);
-  cardText(ctx, '600 44px', '#ffffff', '나는 여행 가면', ph - 200);
-  cardText(ctx, '800 84px', '#ffffff', role.name, ph - 90);
+function drawCardPhoto(ctx, photo, role) {
+  drawCover(ctx, photo, 0, 0, CARD_W, CARD_PHOTO_H);
+  drawPhotoShade(ctx, CARD_W, CARD_PHOTO_H, CARD_SHADE_H);
+  cardText(ctx, '600 44px', '#ffffff', '나는 여행 가면', CARD_PHOTO_H - 200);
+  cardText(ctx, '800 84px', '#ffffff', role.name, CARD_PHOTO_H - 90);
 }
 
 // 사진 아래: 한마디·설명·짝꿍, 바닥에 이름과 주소
 function drawCardText(ctx, role) {
-  var ph = CARD_PHOTO_H;
+  var photoBottom = CARD_PHOTO_H;
   var mate = QUIZ_ROLES.find(function (r) { return r.key === role.mate; });
-  cardText(ctx, '800 60px', CARD_COLORS.ink, role.line, ph + 140);
-  ctx.fillStyle = CARD_COLORS.muted;
-  ctx.font = '400 40px ' + CARD_FONT;
-  wrapText(ctx, role.desc, CARD_PAD, ph + 230, CARD_W - CARD_PAD * 2, 60);
-  cardText(ctx, '700 40px', CARD_COLORS.accent, '찰떡 짝꿍  ' + mate.name, ph + 470);
-  cardText(ctx, '800 44px', CARD_COLORS.ink, 'TripMate', CARD_H - 120);
-  cardText(ctx, '400 34px', CARD_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
+  cardText(ctx, '800 60px', IMAGE_COLORS.ink, role.line, photoBottom + 140);
+  ctx.fillStyle = IMAGE_COLORS.muted;
+  ctx.font = '400 40px ' + IMAGE_FONT;
+  wrapWords(ctx, role.desc, CARD_W - CARD_PAD * 2).forEach(function (line, i) {
+    ctx.fillText(line, CARD_PAD, photoBottom + 230 + i * CARD_LINE_H);
+  });
+  cardText(ctx, '700 40px', IMAGE_COLORS.accent, '찰떡 짝꿍  ' + mate.name, photoBottom + 470);
+  cardText(ctx, '800 44px', IMAGE_COLORS.ink, 'TripMate', CARD_H - 120);
+  cardText(ctx, '400 34px', IMAGE_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
 }
 
 // 왼쪽 맞춤 한 줄. 넘치면 카드 폭 안으로 줄인다
 function cardText(ctx, weightSize, color, text, baseline) {
-  ctx.font = weightSize + ' ' + CARD_FONT;
+  ctx.font = weightSize + ' ' + IMAGE_FONT;
   ctx.fillStyle = color;
   ctx.fillText(text, CARD_PAD, baseline, CARD_W - CARD_PAD * 2);
-}
-
-function wrapText(ctx, text, left, baseline, maxWidth, lineHeight) {
-  var line = '';
-  text.split(' ').forEach(function (word) {
-    var next = line ? line + ' ' + word : word;
-    if (ctx.measureText(next).width > maxWidth && line) {
-      ctx.fillText(line, left, baseline);
-      baseline += lineHeight;
-      line = word;
-    } else {
-      line = next;
-    }
-  });
-  if (line) ctx.fillText(line, left, baseline);
 }
 
 // 휴대폰은 공유 창(카톡·인스타 스토리)으로 그림째, PC 는 그림 저장

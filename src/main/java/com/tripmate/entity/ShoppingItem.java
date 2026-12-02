@@ -8,19 +8,26 @@ public enum ShoppingItem {
     PORK_NECK("목살", "고기"),
     LETTUCE("쌈채소", "곁들임"),
     SSAMJANG("쌈장", "곁들임"),
-    SOJU("소주", "술"),
-    BEER("맥주 500ml", "술"),
+    SOJU("소주", Group.DRINK),
+    BEER("맥주 500ml", Group.DRINK),
     CHARCOAL("숯 3kg", "바베큐"),
-    RICE("햇반", "아침"),
-    RAMEN("라면", "아침"),
+    RICE("햇반", Group.BREAKFAST),
+    RAMEN("라면", Group.BREAKFAST),
     WATER("생수 2L", "물"),
     DISPOSABLES("일회용 접시·컵·수저", "기타"),
     // 사는 게 아니라 집에서 챙겨 가는 것. 공용 준비물은 겹치거나 아무도 안 챙기기 쉬워서
     // 장보기의 "내가 살게"를 그대로 써 "내가 챙길게" 한 번으로 정한다. 돈은 안 든다
-    SPEAKER("블루투스 스피커", "챙겨 갈 것"),
-    POWER_STRIP("멀티탭·충전기", "챙겨 갈 것"),
-    BOARD_GAME("보드게임·카드", "챙겨 갈 것"),
-    MEDICINE("상비약(소화제·밴드)", "챙겨 갈 것");
+    SPEAKER("블루투스 스피커", Group.BRING),
+    POWER_STRIP("멀티탭·충전기", Group.BRING),
+    BOARD_GAME("보드게임·카드", Group.BRING),
+    MEDICINE("상비약(소화제·밴드)", Group.BRING);
+
+    // 셈이 갈리는 묶음 이름. enum 값이 자기 enum 의 상수를 먼저 읽을 수 없어 안쪽 클래스에 둔다
+    private static final class Group {
+        static final String DRINK = "술";
+        static final String BREAKFAST = "아침";
+        static final String BRING = "챙겨 갈 것";
+    }
 
     private static final double PORK_BELLY_SHARE = 0.7;   // 1인 고기 가운데 삼겹살 몫
     private static final double PORK_NECK_SHARE = 0.3;    // 나머지는 목살
@@ -47,12 +54,12 @@ public enum ShoppingItem {
     public String getGroup() { return group; }
 
     // 방 규칙 "술값은 마신 사람만"이면 이 줄들은 술 마시는 사람끼리 나눈다(정산)
-    public boolean isDrink() { return "술".equals(group); }
+    public boolean isDrink() { return Group.DRINK.equals(group); }
 
     // 사는 게 아니라 챙겨 가는 줄(쓴 돈 칸이 없다)
-    public boolean isBring() { return "챙겨 갈 것".equals(group); }
+    public boolean isBring() { return Group.BRING.equals(group); }
 
-    public boolean isBreakfast() { return "아침".equals(group); }
+    public boolean isBreakfast() { return Group.BREAKFAST.equals(group); }
 
     // 사는 양을 사람이 읽는 글로. 고기는 100g 단위로 올려 kg, 나머지는 개수
     public String quantity(int people, int drinkers, int nights, int meatGrams) {

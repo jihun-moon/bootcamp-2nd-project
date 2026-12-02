@@ -7,7 +7,7 @@
 <div class="page">
   <header class="trip-header">
     <div class="top">
-      <a th:href="@{/}" class="logo"><img th:src="@{/img/logo-mark.svg}" width="28" height="28" alt=""><span class="wordmark">Trip<span>Mate</span></span></a>
+      <a th:replace="~{fragments/common :: logo}"></a>
       <a th:href="@{/trips/new}" class="btn primary">우리 방 만들기 (30초)</a>
     </div>
     <p class="hint demo-banner">체험 방이에요. 마음껏 눌러 보세요. 예시라 저장은 안 돼요.</p>

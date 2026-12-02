@@ -16,38 +16,47 @@ function addDays(key, days) {
   return isoDate(date);
 }
 
-// 한 달 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수
+// 달력 한 달: 머리(이전·다음 달 단추)와 요일 줄을 그리고, 날짜 칸은 dayCell(date, todayKey) 가 만든다.
+// 지난 달로는 못 간다. 되는 날 달력(아래)과 방 만들기 달력(trip-new.js)이 같이 쓴다
+// renderMonth($('#cal'), shown, function (month) { shown = month; draw(); }, dayCell)
+function renderMonth(el, shown, onMove, dayCell) {
+  var now = today();
+  var year = shown.getFullYear();
+  var month = shown.getMonth();
+  el.empty().addClass('cal');
+  $('<div class="cal-head">').appendTo(el).append(
+    $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
+      .prop('disabled', year === now.getFullYear() && month === now.getMonth())
+      .click(function () { onMove(new Date(year, month - 1, 1)); }),
+    $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'),
+    $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
+      .click(function () { onMove(new Date(year, month + 1, 1)); }));
+
+  var grid = $('<div class="cal-grid">').appendTo(el);
+  WEEKDAYS.forEach(function (weekday) { $('<span class="cal-week">').text(weekday).appendTo(grid); });
+  var blanks = new Date(year, month, 1).getDay();
+  for (var i = 0; i < blanks; i++) $('<span>').appendTo(grid);
+  var lastDay = new Date(year, month + 1, 0).getDate();
+  var todayKey = isoDate(now);
+  for (var day = 1; day <= lastDay; day++) grid.append(dayCell(new Date(year, month, day), todayKey));
+}
+
+// 되는 날 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수
 // availabilityCalendar(el, { mine: new Set(), available: {}, total: 8, editable: true, onChange: function (mine) {} })
 function availabilityCalendar(el, opts) {
-  var now = new Date();
+  var now = today();
   var shown = new Date(now.getFullYear(), now.getMonth(), 1);
-  var todayKey = isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
 
   function draw() {
-    var year = shown.getFullYear();
-    var month = shown.getMonth();
-    el.empty().addClass('cal');
-    $('<div class="cal-head">').appendTo(el).append(
-      $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
-        .prop('disabled', year === now.getFullYear() && month === now.getMonth())
-        .click(function () { shown = new Date(year, month - 1, 1); draw(); }),
-      $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'),
-      $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
-        .click(function () { shown = new Date(year, month + 1, 1); draw(); }));
-
-    var grid = $('<div class="cal-grid">').appendTo(el);
-    WEEKDAYS.forEach(function (w) { $('<span class="cal-week">').text(w).appendTo(grid); });
-    var blanks = new Date(year, month, 1).getDay();
-    for (var i = 0; i < blanks; i++) $('<span>').appendTo(grid);
-    var lastDay = new Date(year, month + 1, 0).getDate();
-    for (var day = 1; day <= lastDay; day++) grid.append(calendarDay(new Date(year, month, day), opts, todayKey));
+    renderMonth(el, shown, function (month) { shown = month; draw(); },
+      function (date, todayKey) { return availabilityDay(date, opts, todayKey); });
   }
 
   draw();
 }
 
 // 달력 날짜 칸 하나. 지난 날과(보기만 할 때) 아무도 안 되는 날은 못 누른다
-function calendarDay(date, opts, todayKey) {
+function availabilityDay(date, opts, todayKey) {
   var key = isoDate(date);
   var count = (opts.available[key] || []).length;
   var heat = count ? Math.ceil(count / opts.total * HEAT_LEVELS) : 0;

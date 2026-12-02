@@ -65,34 +65,6 @@ public class TripService {
         return createNext(tripId, user);
     }
 
-    private TripDto.Next joinExistingNext(Trip next, AppUser user) {
-        var myMember = next.getEveryone().stream().filter(m -> m.belongsTo(user)).findFirst();
-        // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 처음 보는 사람만 넣는다
-        if (myMember.isPresent() && myMember.get().isDeparted()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
-        if (myMember.isEmpty()) {
-            next.addMember(user, user.getNickname(), false);
-            events.publishEvent(new TripChanged(next.getId(), TripChanged.MEMBERS));
-        }
-        return new TripDto.Next(next.getId(), false, next.getMembers().size());
-    }
-
-    private TripDto.Next createNext(Long tripId, AppUser user) {
-        var trip = findTrip(tripId);
-        var next = trip.nextTrip();
-        var me = trip.getMembers().stream().filter(m -> m.belongsTo(user)).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        next.addMember(user, me.getName(), true);
-        trip.getMembers().stream()
-                .filter(m -> m.getUser() != null && m != me)
-                .forEach(m -> next.addMember(m.getUser(), m.getName(), false));
-        tripRepository.save(next);
-        roleRepository.saveAll(Role.defaultsFor(next));
-        events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
-        return new TripDto.Next(next.getId(), true, next.getMembers().size());
-    }
-
     // 참여한 방을 최근 것부터. 방 id 를 먼저 모은 뒤 참여자와 같이 한 번에 읽는다(방마다 따로 읽지 않게)
     @Transactional(readOnly = true)
     public List<TripDto.Summary> myTrips(AppUser user) {
@@ -311,6 +283,34 @@ public class TripService {
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
         }
         return new TripDto.Joined(trip.getId());
+    }
+
+    private TripDto.Next joinExistingNext(Trip next, AppUser user) {
+        var myMember = next.getEveryone().stream().filter(m -> m.belongsTo(user)).findFirst();
+        // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 처음 보는 사람만 넣는다
+        if (myMember.isPresent() && myMember.get().isDeparted()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        if (myMember.isEmpty()) {
+            next.addMember(user, user.getNickname(), false);
+            events.publishEvent(new TripChanged(next.getId(), TripChanged.MEMBERS));
+        }
+        return new TripDto.Next(next.getId(), false, next.getMembers().size());
+    }
+
+    private TripDto.Next createNext(Long tripId, AppUser user) {
+        var trip = findTrip(tripId);
+        var next = trip.nextTrip();
+        var me = trip.getMembers().stream().filter(m -> m.belongsTo(user)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        next.addMember(user, me.getName(), true);
+        trip.getMembers().stream()
+                .filter(m -> m.getUser() != null && m != me)
+                .forEach(m -> next.addMember(m.getUser(), m.getName(), false));
+        tripRepository.save(next);
+        roleRepository.saveAll(Role.defaultsFor(next));
+        events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
+        return new TripDto.Next(next.getId(), true, next.getMembers().size());
     }
 
     // 같은 이름이 이미 있으면 "민재(2)"처럼 붙인다. 손님이 남의 이름을 골라 그 사람인 척할 수 없게(새 자리로만 들어온다)

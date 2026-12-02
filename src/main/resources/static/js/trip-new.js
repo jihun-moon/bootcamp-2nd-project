@@ -36,26 +36,7 @@ function destination() {
 // 달력: 한 달씩. 지난 날은 못 누른다. 첫 번째 누름은 출발, 두 번째는 도착(출발보다 앞이면 출발을 바꾼다).
 // 숙소 앱처럼 출발·도착은 동그라미, 그 사이는 띠로 이어 며칠짜리 일정이 한 줄로 보이게
 function renderCalendar() {
-  var cal = $('#cal').empty();
-  var year = shown.getFullYear(), month = shown.getMonth();
-  var now = today();
-  var head = $('<div class="cal-head">');
-  var prev = $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
-    .prop('disabled', year === now.getFullYear() && month === now.getMonth())
-    .click(function () { shown = new Date(year, month - 1, 1); renderCalendar(); });
-  var next = $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
-    .click(function () { shown = new Date(year, month + 1, 1); renderCalendar(); });
-  head.append(prev, $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'), next).appendTo(cal);
-
-  var grid = $('<div class="cal-grid">').appendTo(cal);
-  WEEKDAYS.forEach(function (w) { $('<span class="cal-week">').text(w).appendTo(grid); });
-  for (var i = 0; i < new Date(year, month, 1).getDay(); i++) $('<span>').appendTo(grid);
-
-  var days = new Date(year, month + 1, 0).getDate();
-  var todayIso = isoDate(now);
-  for (var day = 1; day <= days; day++) {
-    grid.append(dayCell(new Date(year, month, day), todayIso));
-  }
+  renderMonth($('#cal'), shown, function (month) { shown = month; renderCalendar(); }, dayCell);
 }
 
 function dayCell(date, todayIso) {

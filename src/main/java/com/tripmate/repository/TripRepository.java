@@ -14,9 +14,12 @@ import java.util.Optional;
 public interface TripRepository extends JpaRepository<Trip, Long> {
 
     // 참여자와 그 계정(프로필 사진)을 따로 부르면 사람 수만큼 쿼리가 나간다. 한 번에 같이 읽는다
+    // select ... from trip t left join member m on m.trip_id = t.id
+    //   left join app_user u on m.user_id = u.id where t.id = ?
     @EntityGraph(attributePaths = {"members", "members.user"})
     Optional<Trip> findWithMembersById(Long id);
 
+    // select ... from trip t left join member m on m.trip_id = t.id where t.invite_code = ?
     @EntityGraph(attributePaths = "members")
     Optional<Trip> findByInviteCode(String inviteCode);
 

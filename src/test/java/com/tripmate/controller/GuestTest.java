@@ -53,7 +53,10 @@ class GuestTest {
     }
 
     private MvcResult guest(String code, String name, String ip) throws Exception {
-        return mvc.perform(post("/api/invites/" + code + "/guest").with(r -> { r.setRemoteAddr(ip); return r; })
+        return mvc.perform(post("/api/invites/" + code + "/guest").with(request -> {
+                    request.setRemoteAddr(ip);
+                    return request;
+                })
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"name\": \"" + name + "\" }")).andReturn();
     }
 

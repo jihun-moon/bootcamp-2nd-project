@@ -160,7 +160,7 @@ button { font: inherit; cursor: pointer; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .link { background: none; border: 0; padding: 0; color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
   text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--dur-fast) var(--ease); }
-/* 혼자 선 글자 단추("하러 가기", "+ 새 방", "빼기")는 밑줄 없이 굵기로만(밑줄이 있으면 지저분해 보였다, 지훈 11-20).
+/* 혼자 선 글자 단추("하러 가기", "+ 새 방", "빼기")는 밑줄 없이 굵기로만(밑줄이 있으면 지저분해 보인다).
    글 문장 속 링크만 밑줄을 남겨 어디가 눌리는지 보이게 한다. 마우스를 올리면 밑줄이 진해진다 */
 p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
 

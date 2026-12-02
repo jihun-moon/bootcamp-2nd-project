@@ -20,7 +20,9 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -155,5 +157,42 @@ class StayControllerTest {
                 .andExpect(jsonPath("$.preferences.HEATED_POOL.avg").value(3.0))
                 .andExpect(jsonPath("$.preferences.HEATED_POOL.min").value(1))
                 .andExpect(jsonPath("$.amenities[2].label").value("온수풀"));
+    }
+
+    @Test
+    void 올린_사람만_숙소_조건을_고칠_수_있다() throws Exception {
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\", \"amenities\": [\"DETACHED\"] }");
+
+        mvc.perform(patch("/api/trips/1/stays/" + stayId).session(doyun)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"amenities\": [\"HEATED_POOL\"] }"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/trips/1/stays/" + stayId).session(minji)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"amenities\": [\"PRIVATE_BBQ\", \"HEATED_POOL\"] }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.addedById").value(2))
+                .andExpect(jsonPath("$.amenities", containsInAnyOrder("PRIVATE_BBQ", "HEATED_POOL")));
+
+        mvc.perform(patch("/api/trips/1/stays/999").session(minji)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"amenities\": [] }"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 숙소를_지우면_표도_같이_지워지고_남이_올린_숙소는_못_지운다() throws Exception {
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\" }");
+        vote(doyun, 3, stayId).andExpect(status().isNoContent());
+
+        mvc.perform(delete("/api/trips/1/stays/" + stayId).session(doyun))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(delete("/api/trips/1/stays/" + stayId).session(minji))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/trips/1/stays").session(minji))
+                .andExpect(jsonPath("$.stays", empty()));
     }
 }

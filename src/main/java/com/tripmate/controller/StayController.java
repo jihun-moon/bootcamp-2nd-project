@@ -44,6 +44,22 @@ public class StayController {
         return ResponseEntity.ok(stayService.preview(req));
     }
 
+    // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
+    @PatchMapping("/stays/{stayId}")
+    public ResponseEntity<StayDto.StayView> updateStay(@PathVariable Long tripId, @PathVariable Long stayId,
+            @RequestBody StayDto.UpdateRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(stayService.update(tripId, me, stayId, req));
+    }
+
+    // DELETE: /api/trips/1/stays/3
+    @DeleteMapping("/stays/{stayId}")
+    public ResponseEntity<Void> deleteStay(@PathVariable Long tripId, @PathVariable Long stayId) {
+        var me = tripAccess.requireMember(tripId);
+        stayService.delete(tripId, me, stayId);
+        return ResponseEntity.noContent().build();
+    }
+
     // PUT: /api/trips/1/votes/2  { "stayId": 3 }   본인 표만. 다시 보내면 표를 옮기고 null 이면 취소
     @PutMapping("/votes/{memberId}")
     public ResponseEntity<Void> vote(@PathVariable Long tripId, @PathVariable Long memberId,

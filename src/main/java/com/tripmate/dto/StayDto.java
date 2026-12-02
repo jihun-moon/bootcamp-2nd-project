@@ -37,6 +37,10 @@ public final class StayDto {
     public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities) {
     }
 
+    // { "amenities": ["DETACHED", "HEATED_POOL"] }
+    public record UpdateRequest(Set<Amenity> amenities) {
+    }
+
     // { "stayId": 3 }   stayId null = 표 취소
     public record VoteRequest(Long stayId) {
     }
@@ -53,12 +57,13 @@ public final class StayDto {
     public record Preference(double avg, int min) {
     }
 
-    public record StayView(Long id, String title, String url, String imageUrl, Integer price, Set<Amenity> amenities,
-            List<Long> voterIds) {
+    public record StayView(Long id, Long addedById, String title, String url, String imageUrl, Integer price,
+            Set<Amenity> amenities, List<Long> voterIds) {
 
         public static StayView of(Stay stay, List<Long> voterIds) {
-            return new StayView(stay.getId(), stay.getTitle(), stay.getUrl(), stay.getImageUrl(), stay.getPrice(),
-                    Set.copyOf(stay.getAmenities()), voterIds);
+            var addedById = (stay.getAddedBy() == null) ? null : stay.getAddedBy().getId();
+            return new StayView(stay.getId(), addedById, stay.getTitle(), stay.getUrl(), stay.getImageUrl(),
+                    stay.getPrice(), Set.copyOf(stay.getAmenities()), voterIds);
         }
     }
 }

@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 방 나가기·빼기. 예시 방(id 1) 8명: 1 재현(방장), 2 민지, 3 도윤 … 8 시우.
-// 7명 시뮬레이션에서 전날 빠진 다인을 뺄 길이 없어 1인 금액이 다 틀렸다(docs/조사/17)
+// 7명 시뮬레이션에서 전날 빠진 다인을 뺄 길이 없어 1인 금액이 다 틀렸다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

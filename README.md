@@ -28,7 +28,7 @@
 JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없다.
 
 1. IntelliJ 로 저장소 폴더를 열고 Gradle 을 불러온다
-2. `secrets.properties` 에 카카오 REST 키를 넣는다(아래 카카오 절). 개발용 로그인은 2026-11-20 에 지웠다. 서비스와 같은 카카오 로그인 하나로 들어간다
+2. `secrets.properties` 에 카카오 REST 키를 넣는다(아래 카카오 절). 서비스와 같은 카카오 로그인 하나로 들어간다
 3. 오른쪽 위 실행 메뉴 **`tripmate`** ▶ 뒤 http://localhost:8080 에서 방을 만든다
 
 ```bash
@@ -52,7 +52,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비면 400, 손님이면 403 | 박재현 |
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
-| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현(설계 docs/조사/19) |
+| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로) | 코드가 틀리면 404 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping` | | 박재현 |
 | 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}}` | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
@@ -89,7 +89,24 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·이 방 사람이 아니면 400(나간 사람과의 줄은 된다) | 문지훈 |
 | 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리) | 금액 0 이하 400, 남이 적은 것 403 | 문지훈 |
 
-화면 주소(`/trips/1/roles` 같은 것)는 [화면 설계](docs/02-화면설계.md)에 있다. API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.
+API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.
+
+## 화면
+
+| 화면 | 주소 | 담당 |
+|---|---|---|
+| 첫 화면(소개·내 여행방) | `/` | 박재현 |
+| 체험 방(로그인 없이) | `/demo` | 박재현 |
+| 로그인 | `/login?next=...` | 박재현 |
+| 여행방 만들기 | `/trips/new` | 박재현 |
+| 초대 링크로 들어오기 | `/join/{초대코드}` | 박재현 |
+| 방 개요(날짜·규칙·차·사람) | `/trips/{id}` | 박재현 |
+| 설문 | `/trips/{id}/survey` | 문지훈 |
+| 역할 보드 | `/trips/{id}/roles` | 문지훈 |
+| 숙소 | `/trips/{id}/stays` | 김현수 |
+| 장보기 | `/trips/{id}/shopping` | 문지훈 |
+| 영수증·정산 | `/trips/{id}/receipt` | 문지훈 |
+| 정산 받는 링크(로그인 없이) | `/s/{code}` | 문지훈 |
 
 ## 구조
 
@@ -124,42 +141,44 @@ src/main/resources/
   application.yaml  설정(비밀값은 secrets.properties·환경변수)
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
   static/      js/(화면마다 하나 + common.js), css/style.css
-docs/          설계 문서(01~06·코드 규칙·디자인), 조사·기획 문서(조사/), 각자 발표 정리(parts/)
 ```
 
 ## 설계
 
-요구사항 → 화면 밑그림 → ERD → URL → UML 순서로 정했다.
+### 표와 관계
 
-| 문서 | 들어 있는 것 |
-|---|---|
-| [1. 주제와 요구사항](docs/01-주제와-요구사항.md) | 주제를 고른 까닭, REQ-01~18, 담당 |
-| [2. 화면 설계](docs/02-화면설계.md) | 화면 목록 SCR-01~11, **와이어프레임**, 화면 흐름 |
-| [3. DB 설계](docs/03-DB설계.md) | ERD, 표마다 정한 것과 까닭, 정규화 확인 |
-| [4. URL 설계](docs/04-URL설계.md) | API 표(코드 위치까지) |
-| [5. 역할 분담과 일정](docs/05-역할분담.md) | 사람별 남은 일, 4주 일정, 발표 순서 |
-| [6. UML](docs/06-UML.md) | **유스케이스, 클래스 다이어그램, 시퀀스 다이어그램** |
-| [디자인 시스템](docs/DESIGN.md) | **화면을 만들 때 볼 것 하나**: 색·글자·간격·부품·움직임·금지·글쓰기, PR 전 확인 |
-| [7. 비슷한 서비스와 공공데이터](docs/조사/07-비슷한-서비스와-공공데이터.md) | 비슷한 앱 비교, 쓸 수 있는 공공 API, 휴대폰 화면 점검, 할 순서 |
-| [8. 화면 개편](docs/조사/08-화면-개편.md) | 참고한 페이지, 첫 화면 짜임과 까닭, 방 화면에서 고친 것 |
-| [9. 더 쓸 데이터와 운영자 계정](docs/조사/09-더-쓸-데이터와-운영자-계정.md) | 받아 둔 키로 더 할 것, 새로 받을 API, 개발자 문구 걷기, 카카오 운영자 계정 설계, 글꼴·크기 기준 |
-| [10. 사진과 쓰고 싶게 만드는 기능](docs/조사/10-사진과-쓰고-싶게-만드는-기능.md) | 사진·AI 이미지 자리와 프롬프트, 센스 있는 기능 후보와 담당 |
-| [11. 커뮤니티 시장조사](docs/조사/11-커뮤니티-시장조사.md) | 커뮤니티 불편 |
-| [12. 한국 비슷한 서비스](docs/조사/12-한국-비슷한-서비스.md) | 국내 비슷한 서비스 |
-| [13. AI와 더 엮을 것](docs/조사/13-AI와-더-엮을-것.md) | AI·연동 |
-| [14. 실제 해결법과 시스템 아이디어](docs/조사/14-실제-해결법과-시스템-아이디어.md) | 실제 해결법 |
-| [15. 팀별 평가와 퍼지는 장치](docs/조사/15-팀별-평가와-퍼지는-장치.md) | PM·디자인·홍보·MZ·개발 시선, SNS 퍼지는 고리 |
-| [16. 지도·맛집·AI 확장과 재미](docs/조사/16-지도-맛집-AI-확장과-재미.md) | 지도·장소 API 약관, 우리만 할 수 있는 지도 |
-| [17. 7명 여행 시뮬레이션](docs/조사/17-7명-여행-시뮬레이션과-소개-페이지.md) | 처음부터 끝까지 돌려 찾은 것, 커뮤니티 불편 22개 대조 |
-| [18. 채택 시뮬레이션](docs/조사/18-사람들이-정말-쓸까-채택-시뮬레이션.md) | 단계별 이탈 추정, 홍보팀 시선 |
-| [19. 로그인 없이 참여 설계](docs/조사/19-로그인-없이-참여-설계.md) | 손님 계정, 기억하기, 카카오로 옮기기, 보안 |
-| [20. 현실 시나리오 점검](docs/조사/20-현실-시나리오-점검.md) | 차 두 대·따로 가는 사람·서버 시간·같은 IP 손님, 손일 세기, 남은 것 |
-| [21. 영상과 AI 자리](docs/조사/21-영상과-AI-자리.md) | 실제 앱 영상 만드는 법, AI 영상·그림을 넣을 자리와 프롬프트, 지키는 것 |
-| [역할 추천 알고리즘](docs/matching.md) | 점수 규칙, 헝가리안을 쓴 까닭 |
-| [팀 코드 규칙](docs/코드-규칙.md) | 층 나누기, 주석, 주소 규칙 |
+```mermaid
+erDiagram
+    APP_USER ||--o{ MEMBER : "방마다 참여"
+    TRIP ||--o{ MEMBER : "참여"
+    TRIP ||--o{ ROLE : "역할 목록"
+    TRIP ||--o{ STAY : "후보 숙소"
+    MEMBER ||--o| SURVEY_ANSWER : "설문 1장"
+    MEMBER ||--o| ASSIGNMENT : "역할 1개"
+    ROLE ||--o{ ASSIGNMENT : "capacity 명까지"
+    MEMBER ||--o| VOTE : "1표"
+    STAY ||--o{ VOTE : "받은 표"
+    TRIP ||--o| SHOPPING_PLAN : "장보기 기준"
+    TRIP ||--o{ SHOPPING_CLAIM : "줄마다 맡은 사람"
+    TRIP ||--o{ EXPENSE : "먼저 낸 돈"
+    TRIP ||--o{ PAYMENT : "보냈어요"
+    TRIP ||--o| DUES : "미리 걷는 회비"
+    TRIP ||--o| SETTLE_LINK : "정산 받는 링크"
+```
+
+방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다.
+한 사람 한 표, 한 방 한 번 참여 같은 규칙은 DB 유일 제약으로도 막고, 역할 카드처럼 여럿이 같이 고치는 곳은 `@Version` 으로 409 를 준다.
+
+### 역할 추천
+
+`POST /api/trips/{id}/roles/recommend` 가 설문으로 역할을 처음부터 다시 짠다.
+
+1. `RoleScorer` 가 사람 × 역할마다 점수와 근거를 낸다(차 있음 → 운전 +4, 계획형 → 총무 +3, 운전 싫음 -5 같은 것). 근거는 보드 카드에 그대로 보인다
+2. 정원이 2 이상인 역할은 칸을 그만큼 늘리고, 필수 역할의 첫 칸에 +100 을 얹어 사람이 모자라도 필수가 먼저 찬다
+3. `HungarianAssigner`(헝가리안 알고리즘)가 점수 합이 가장 큰 배정을 고른다. 사람마다 "미배정" 칸이 있어 맞는 역할이 없으면 비워 둔다
 
 <details>
-<summary>유스케이스 미리 보기</summary>
+<summary>유스케이스</summary>
 
 ```mermaid
 flowchart LR
@@ -193,11 +212,22 @@ API 와 화면 테스트 163개(3·7·8·15명 방을 처음부터 끝까지 도
 
 ## 같이 작업하기
 
-브랜치 → PR → 리뷰 1명 → 합치기. 자세한 순서는 [CONTRIBUTING.md](CONTRIBUTING.md). 각자 발표 정리는 [내 파트 틀](docs/parts/_틀.md)을 복사해 쓴다.
+main 에서 새 가지 → PR → 리뷰 1명 → 합치기. main 은 보호돼 있어 바로 올릴 수 없다. PR 전에 `./gradlew test` 가 통과해야 한다.
+
+코드 꼴은 수업(Spring) 그대로다.
+
+- 컨트롤러는 화면(`XxxPageController`, 템플릿만)과 JSON(`XxxController`, `/api`)으로 나누고, 계산은 Service, DB 는 Repository
+- 의존성은 `private final` 필드 + 생성자. 필드 `@Autowired` 는 시험 클래스에서만
+- 요청·응답 그릇은 record(`XxxDto`). 엔티티에 `@Setter` 를 열지 않고 바꿀 칸만 메서드로
+- 메서드 위에 부르는 예 한 줄(`// PUT: /api/trips/1/votes/2  { "stayId": 3 }`), 저장소 메서드 위에 만들어지는 SQL 한 줄. 주석은 왜만
+- 사용자 값은 `th:text`, jQuery `.text()` 로만 넣는다(`th:utext`·`.html(값)` 금지)
+- 읽기 쉽게: 한 줄 120자, 메서드 50줄, 들여쓰기 4단계, 인자 4개까지, 한 글자 이름은 `i`·`j`·`e` 만
+- 시험 메서드 이름은 한글 문장(`void 나갔다가_초대_링크로_다시_오면_돌아온다()`)
+- 새 라이브러리는 팀에 먼저 묻는다
 
 ## 카카오 로그인 켜기 (키가 있는 사람만)
 
-키가 없으면 로그인을 할 수 없다(개발용 로그인은 2026-11-20 에 지웠다). 시험은 키 없이 `TestLogin` 으로 돈다.
+키가 없으면 로그인을 할 수 없다. 시험은 키 없이 `TestLogin` 으로 돈다.
 
 1. 저장소 맨 위 폴더에 `secrets.properties` 를 만든다. git 에 안 올라간다. 값은 팀장에게 따로 받는다
 

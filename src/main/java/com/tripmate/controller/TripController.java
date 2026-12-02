@@ -152,7 +152,7 @@ public class TripController {
         return ResponseEntity.status(HttpStatus.CREATED).body(tripService.create(currentUser.get(), req));
     }
 
-    // POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }   로그인 없이 이름만(docs/조사/19).
+    // POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }   로그인 없이 이름만.
     // 손님 계정을 만들어 이 브라우저를 로그인시키고(기억 쿠키 포함) 방에 넣는다
     @PostMapping("/invites/{inviteCode}/guest")
     public ResponseEntity<TripDto.Joined> joinAsGuest(@PathVariable String inviteCode,

@@ -8,7 +8,7 @@
   <img class="cover" th:src="@{/img/photo/friends.jpg}" alt="햇살 아래 함께 웃는 친구들" width="1200" height="600">
   <h1 th:text="${ogTitle} ?: '여행방 초대'">여행방 초대</h1>
   <p id="message" class="muted">방에 들어가는 중…</p>
-  <!-- 로그인 전이면: 이름만 쓰고 바로(손님, docs/조사/19). 카카오 동의 화면이 가장 큰 이탈이라(docs/조사/18) 이쪽을 크게 -->
+  <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
   <form id="guest-form" class="stack guest-form" hidden>
     <label for="guest-name" class="strong">친구들이 알아볼 이름</label>
     <input type="text" id="guest-name" maxlength="20" placeholder="예: 민재" autocomplete="nickname" enterkeyhint="go" required>

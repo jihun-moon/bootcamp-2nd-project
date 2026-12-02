@@ -429,7 +429,7 @@ function copyResult() {
 }
 
 // 역할 결과 카드(폭 1080 그림). 글은 단톡방에서 길게 늘어져 안 읽히는데 그림은 한눈에 보이고,
-// 아직 설문 안 한 친구도 "나만 없네"로 들어온다. 바닥 주소가 다음 방을 부른다(docs/조사/18)
+// 아직 설문 안 한 친구도 "나만 없네"로 들어온다. 바닥 주소가 다음 방을 부른다
 var CARD = {
   width: 1080, pad: 72, top: 560, rowHeight: 190, photo: 128,
   font: '"Pretendard Variable", Pretendard, sans-serif',

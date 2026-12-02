@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 로그인 없이 이름만 쓰고 참여(docs/조사/19). 예시 방(id 1) 8명, 방장 재현
+// 로그인 없이 이름만 쓰고 참여. 예시 방(id 1) 8명, 방장 재현
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

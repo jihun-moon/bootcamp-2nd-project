@@ -32,17 +32,17 @@ public class Trip {
     private LocalDate startDate;
     private LocalDate endDate;
 
-    // 방 규칙. 커뮤니티 글에서 가장 많이 싸운 세 가지를 출발 전에 정해 둔다(docs/조사/11). null 은 아직 안 정함
+    // 방 규칙. 커뮤니티 글에서 가장 많이 싸운 세 가지를 출발 전에 정해 둔다. null 은 아직 안 정함
     private Boolean driverPaysFuel;  // 운전한 사람도 기름값을 같이 내나
     private Boolean refundNoShow;    // 전날 빠지면 예약금을 돌려주나
     private Boolean drinksSeparate;  // 술값은 마신 사람만 내나
 
-    // 모일 시간·장소(출발일 기준). 커뮤니티 불편 "지각·늦은 출발"(docs/조사/17 8절). 방장이 한 번 적으면 D-day 줄에 뜬다
+    // 모일 시간·장소(출발일 기준). 커뮤니티 불편 "지각·늦은 출발". 방장이 한 번 적으면 D-day 줄에 뜬다
     private LocalTime meetTime;
     private String meetPlace;
 
     // 방·침대 자리 뽑기 결과. "1,2,3|4,5,6" 처럼 방마다 참여자 id. 누가 몇 번째로 뽑았는지도 남겨
-    // 마음에 안 든다고 몰래 다시 뽑으면 다 보이게 한다(커뮤니티 불편 "침대 자리 다툼", docs/조사/17 8절)
+    // 마음에 안 든다고 몰래 다시 뽑으면 다 보이게 한다(커뮤니티 불편 "침대 자리 다툼")
     private String roomDraw;
     private Integer roomDrawCount;
     private String roomDrawBy;

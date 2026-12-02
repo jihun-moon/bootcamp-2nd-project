@@ -164,7 +164,7 @@ function renderNudge(box, trip, names, state, ask, path) {
     }));
 }
 
-// 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라(docs/조사/11) 출발 전에 정해 둔다
+// 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라 출발 전에 정해 둔다
 var ROOM_RULES = [
   { key: 'driverPaysFuel', title: '운전한 사람 기름값',
     options: [{ label: '같이 내요', value: true }, { label: '빼 줘요', value: false }] },

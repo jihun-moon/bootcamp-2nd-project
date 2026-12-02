@@ -12,7 +12,7 @@ public class AppUser {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // "kakao:12345" 처럼 어디로 로그인했는지까지 붙인다. 손님은 "guest:무작위"(docs/조사/19)
+    // "kakao:12345" 처럼 어디로 로그인했는지까지 붙인다. 손님은 "guest:무작위"
     @Column(unique = true, nullable = false, updatable = false)
     private String loginId;
 

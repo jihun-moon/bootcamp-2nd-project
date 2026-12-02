@@ -22,7 +22,7 @@ import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-// 이름만 쓰고 들어오는 손님(docs/조사/19). 손님도 AppUser 로 만들어 세션에 로그인시켜서 CurrentUser·TripAccess 가 그대로 돈다.
+// 이름만 쓰고 들어오는 손님. 손님도 AppUser 로 만들어 세션에 로그인시켜서 CurrentUser·TripAccess 가 그대로 돈다.
 // 다음 날 같은 휴대폰은 "로그인 기억하기" 쿠키로 다시 들어온다. 나중에 카카오로 로그인하면 손님으로 한 것이 옮겨진다(GuestUpgraded)
 @Service
 public class GuestService {

@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 대학 동기 7명 강릉 2박 3일(docs/조사/17). 실제 단톡방처럼 사람들이 들쭉날쭉 들어오고 답한다.
+// 대학 동기 7명 강릉 2박 3일. 실제 단톡방처럼 사람들이 들쭉날쭉 들어오고 답한다.
 // 방장 하늘이 방을 만들고 바로 자기 설문을 하고, 제일 빠른 준호가 들어와 설문까지 끝낸 뒤에야 나머지 다섯이 들어온다
 @SpringBootTest
 @AutoConfigureMockMvc

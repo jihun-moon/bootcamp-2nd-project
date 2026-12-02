@@ -14,7 +14,7 @@ public final class TravelDto {
     }
 
     // 차를 가져가는 사람, 또는 운전 칸에 들어간 사람. departure 는 서버 안에서만 쓰고 응답에 넣지 않는다
-    public record Car(Long memberId, String name, String departure, boolean driver) {
+    public record Car(Long memberId, String name, String departure, boolean driving) {
     }
 
     // GET /api/trips/1/roles/travel
@@ -37,7 +37,7 @@ public final class TravelDto {
             List<Long> riderIds, Integer perRider, Integer perPassenger) {
 
         public static Leg missing(Car car, String note) {
-            return new Leg(car.memberId(), car.name(), car.driver(), null, null, null, null, note,
+            return new Leg(car.memberId(), car.name(), car.driving(), null, null, null, null, note,
                     List.of(), null, null);
         }
     }

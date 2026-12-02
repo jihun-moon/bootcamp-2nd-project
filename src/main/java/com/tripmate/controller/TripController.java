@@ -41,7 +41,7 @@ public class TripController {
     // GET: /api/trips/1
     @GetMapping("/trips/{tripId}")
     public ResponseEntity<TripDto.Response> getTrip(@PathVariable Long tripId) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(tripService.find(tripId, me));
     }
 
@@ -49,7 +49,7 @@ public class TripController {
     // 방장만. 참여자는 403
     @PutMapping("/trips/{tripId}/rules")
     public ResponseEntity<TripDto.Response> updateRules(@PathVariable Long tripId, @RequestBody TripDto.Rules rules) {
-        var host = tripAccess.host(tripId);
+        var host = tripAccess.requireHost(tripId);
         return ResponseEntity.ok(tripService.updateRules(tripId, host, rules));
     }
 
@@ -57,15 +57,15 @@ public class TripController {
     // 두 사람이 같은 순간에 눌러 다음 방이 두 번 생기려 하면 unique 가 막아 409(GlobalExceptionHandler). 다시 누르면 먼저 생긴 방으로 간다
     @PostMapping("/trips/{tripId}/next")
     public ResponseEntity<TripDto.Next> next(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
-        var next = tripService.next(tripId, currentUser.get());
+        tripAccess.requireMember(tripId);
+        var next = tripService.openNextTrip(tripId, currentUser.get());
         return ResponseEntity.status(next.created() ? HttpStatus.CREATED : HttpStatus.OK).body(next);
     }
 
     // DELETE: /api/trips/1/members/7   본인이면 나가기, 방장이면 남을 빼기. 그 밖은 403. -> 204
     @DeleteMapping("/trips/{tripId}/members/{memberId}")
     public ResponseEntity<Void> leave(@PathVariable Long tripId, @PathVariable Long memberId) {
-        tripAccess.selfOrHost(tripId, memberId);
+        tripAccess.requireSelfOrHost(tripId, memberId);
         tripService.leave(tripId, memberId);
         return ResponseEntity.noContent().build();
     }
@@ -74,22 +74,22 @@ public class TripController {
     @PutMapping("/trips/{tripId}/members/{memberId}/drinks")
     public ResponseEntity<TripDto.Response> drinks(@PathVariable Long tripId, @PathVariable Long memberId,
             @RequestBody TripDto.DrinksRequest req) {
-        var me = tripAccess.selfOrHost(tripId, memberId);
-        return ResponseEntity.ok(tripService.setDrinks(tripId, memberId, req.drinks(), me));
+        var me = tripAccess.requireSelfOrHost(tripId, memberId);
+        return ResponseEntity.ok(tripService.updateDrinks(tripId, me, memberId, req.drinks()));
     }
 
     // PUT: /api/trips/1  { "title": "강릉 우정 여행", "destination": "강릉" }   방장만
     @PutMapping("/trips/{tripId}")
     public ResponseEntity<TripDto.Response> rename(@PathVariable Long tripId,
             @Valid @RequestBody TripDto.RenameRequest req) {
-        var host = tripAccess.host(tripId);
+        var host = tripAccess.requireHost(tripId);
         return ResponseEntity.ok(tripService.rename(tripId, host, req));
     }
 
     // DELETE: /api/trips/1   방장만. 설문·역할·숙소·장보기·정산까지 모두 지워지고 되돌릴 수 없다 -> 204
     @DeleteMapping("/trips/{tripId}")
     public ResponseEntity<Void> delete(@PathVariable Long tripId) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         tripService.delete(tripId);
         return ResponseEntity.noContent().build();
     }
@@ -98,7 +98,7 @@ public class TripController {
     @PutMapping("/trips/{tripId}/host")
     public ResponseEntity<TripDto.Response> handOver(@PathVariable Long tripId,
             @Valid @RequestBody TripDto.HostRequest req) {
-        var host = tripAccess.host(tripId);
+        var host = tripAccess.requireHost(tripId);
         return ResponseEntity.ok(tripService.handOver(tripId, host, req.memberId()));
     }
 
@@ -106,21 +106,21 @@ public class TripController {
     @PostMapping("/trips/{tripId}/room-draw")
     public ResponseEntity<TripDto.Response> drawRooms(@PathVariable Long tripId,
             @Valid @RequestBody TripDto.DrawRequest req) {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(tripService.drawRooms(tripId, me, req.rooms()));
     }
 
     // PUT: /api/trips/1/meet  { "time": "08:00", "place": "합정역 2번 출구" }   방장만
     @PutMapping("/trips/{tripId}/meet")
     public ResponseEntity<TripDto.Response> meet(@PathVariable Long tripId, @Valid @RequestBody TripDto.Meet meet) {
-        var host = tripAccess.host(tripId);
+        var host = tripAccess.requireHost(tripId);
         return ResponseEntity.ok(tripService.updateMeet(tripId, host, meet));
     }
 
     // GET: /api/trips/1/dates   날짜 맞추기 판(참여자 누구나)
     @GetMapping("/trips/{tripId}/dates")
     public ResponseEntity<TripDto.DatesBoard> dates(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(tripService.dates(tripId));
     }
 
@@ -128,7 +128,7 @@ public class TripController {
     @PutMapping("/trips/{tripId}/members/{memberId}/dates")
     public ResponseEntity<TripDto.DatesBoard> saveDates(@PathVariable Long tripId, @PathVariable Long memberId,
             @Valid @RequestBody TripDto.DatesRequest req) {
-        tripAccess.self(tripId, memberId);
+        tripAccess.requireSelf(tripId, memberId);
         return ResponseEntity.ok(tripService.saveDates(tripId, memberId, req));
     }
 
@@ -136,8 +136,8 @@ public class TripController {
     @PutMapping("/trips/{tripId}/period")
     public ResponseEntity<TripDto.Response> setPeriod(@PathVariable Long tripId,
             @Valid @RequestBody TripDto.PeriodRequest req) {
-        var host = tripAccess.host(tripId);
-        return ResponseEntity.ok(tripService.setPeriod(tripId, host, req));
+        var host = tripAccess.requireHost(tripId);
+        return ResponseEntity.ok(tripService.updatePeriod(tripId, host, req));
     }
 
     // GET: /api/me/trips   첫 화면의 "내 여행방". 로그인 안 했으면 401(화면은 이걸로 로그인 여부도 안다)
@@ -169,10 +169,10 @@ public class TripController {
     }
 
     // GET: /api/trips/1/events   (화면: new EventSource("/api/trips/1/events"))
-    // 받는 것: event: change, data: roles | members | stays
+    // 받는 것: event: change, data: members | roles | stays ... (값 아홉 가지는 TripChanged 의 상수)
     @GetMapping(path = "/trips/{tripId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(@PathVariable Long tripId) throws IOException {
-        var me = tripAccess.me(tripId);
+        var me = tripAccess.requireMember(tripId);
         // 배포 때 앞에 둔 중간 서버(nginx 등)가 gzip 으로 묶거나 모아 두면 알림이 바로 안 간다. no-transform 이면 압축을 건너뛴다
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-transform")

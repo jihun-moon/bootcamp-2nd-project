@@ -48,7 +48,7 @@ function joinAsGuest(e) {
 
 $(function () {
   // 카카오로 시작하면 로그인 뒤 이 초대 화면으로 돌아와 바로 들어간다
-  $('#guest-kakao').on('click', function () { rememberNext(location.pathname); });
+  $('#guest-kakao').on('click', function () { rememberReturnPath(location.pathname); });
   $('#guest-form').on('submit', joinAsGuest);
   joinIfLoggedIn();
 });

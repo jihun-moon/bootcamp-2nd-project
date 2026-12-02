@@ -23,7 +23,7 @@ public class SettlePageController {
     @GetMapping("/s/{code}")
     public String shared(@PathVariable String code, Model model, HttpServletResponse response) {
         var shared = settleService.shared(code);
-        model.addAttribute("s", shared);
+        model.addAttribute("settle", shared);
         model.addAttribute("ogTitle", "'" + shared.title() + "' 정산 나왔어요");
         model.addAttribute("ogDescription", shared.transfers().isEmpty()
                 ? "보낼 돈이 다 정리됐어요"

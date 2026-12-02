@@ -4,7 +4,7 @@ var tripId = $('body').data('trip-id');
 // 설문 점수는 1~5. 1 은 "없어도 돼", 5 는 "꼭 있어야 해"(survey.js LEVELS)
 var MAX_SCORE = 5;
 var SPLIT_SCORE = 1; // 누가 이 점수를 줬으면 평균이 높아도 "의견 갈림"
-var MUST_SCORE = 4;  // 가장 낮게 준 사람도 이 점수 이상이면 모두 꼭 원하는 조건
+var MUST_MIN_SCORE = 4;  // 가장 낮게 준 사람도 이 점수 이상이면 모두 꼭 원하는 조건
 var PREVIEW_WAIT_MS = 700; // 손으로 치는 중에는 멈춘 뒤 한 번만 링크를 읽는다
 
 var trip = null;
@@ -12,7 +12,7 @@ var board = null;
 var previewedUrl = null; // 마지막으로 읽은 링크. 같은 링크를 두 번 읽지 않게
 
 // 그룹이 원하는 정도(평균)를 숙소가 가진 조건만큼 더한다
-function score(amenities) {
+function groupScore(amenities) {
   return amenities.reduce(function (sum, key) {
     return sum + (board.preferences[key] ? board.preferences[key].avg : 0);
   }, 0);
@@ -25,11 +25,6 @@ function percentOf(points) {
 // 바깥 사이트 사진은 https 주소만 그린다(코드 규칙 5). http 는 https 화면에서 막히고, 그 밖의 꼴은 넣지 않는다
 function isHttps(url) {
   return !!url && url.startsWith('https://');
-}
-
-function nameOf(memberId) {
-  var member = trip.members.find(function (m) { return m.id === memberId; });
-  return member ? member.name : '';
 }
 
 function renderPreferences() {
@@ -56,7 +51,7 @@ function renderPreferences() {
 function renderStays() {
   var myVote = board.stays.find(function (s) { return s.voterIds.indexOf(trip.meId) >= 0; });
   var ranked = board.stays.slice().sort(function (a, b) {
-    return score(b.amenities) - score(a.amenities) || a.id - b.id;
+    return groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
   $('#stay-count').text(ranked.length ? ranked.length + '곳 · 내 표 ' + (myVote ? '1' : '0') + '/1' : '');
@@ -86,14 +81,14 @@ function stayCard(stay, rank, myVote) {
 
   var title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url)
     .text(stay.title + ' ↗');
-  var rankText = (rank + 1) + '위 · ' + score(stay.amenities).toFixed(1) + '점';
+  var rankText = (rank + 1) + '위 · ' + groupScore(stay.amenities).toFixed(1) + '점';
   card.append($('<div class="between">').append(title,
     board.surveyed > 0 ? $('<span class="rank">').text(rankText) : null));
 
   if (stay.price) card.append(priceLine(stay.price));
   card.append(amenityChips(stay));
 
-  var voters = stay.voterIds.map(nameOf).filter(Boolean);
+  var voters = stay.voterIds.map(function (id) { return memberName(trip, id); }).filter(Boolean);
   card.append($('<div class="between">').append(
     $('<span class="muted small">').text(voters.length ? voters.join(', ') : '아직 표 없음'),
     $('<button type="button" class="btn">').toggleClass('primary', !!mine)
@@ -116,7 +111,7 @@ function amenityChips(stay) {
 function missingMust(stay) {
   return board.amenities.filter(function (amenity) {
     var pref = board.preferences[amenity.key];
-    return pref && pref.min >= MUST_SCORE && stay.amenities.indexOf(amenity.key) < 0;
+    return pref && pref.min >= MUST_MIN_SCORE && stay.amenities.indexOf(amenity.key) < 0;
   });
 }
 
@@ -247,10 +242,10 @@ $(function () {
     trip = res;
     loadBoard();
     // 설문을 끝낸 사람이 생기면 그룹 취향이 바뀐다
-    listen(tripId, function (what) {
-      if (what === 'members' || what === 'all') {
+    listen(tripId, function (changed) {
+      if (changed === 'members' || changed === 'all') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
-      } else if (what === 'stays') {
+      } else if (changed === 'stays') {
         loadBoard();
       }
     });

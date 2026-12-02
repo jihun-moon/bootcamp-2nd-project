@@ -6,6 +6,7 @@ import com.tripmate.entity.Assignment;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Role;
 import com.tripmate.entity.SurveyAnswer;
+import com.tripmate.entity.Trip;
 import com.tripmate.repository.AssignmentRepository;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.RoleRepository;
@@ -74,28 +75,26 @@ public class RoleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "역할은 " + MAX_ROLES + "개까지 둘 수 있어요");
         }
         roleRepository.save(new Role(trip, req.title().strip(), req.required(), req.capacity(), strip(req.tasks())));
-        events.publishEvent(new TripChanged(tripId, "roles"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return board(tripId);
     }
 
     // 정원을 지금 인원보다 줄여도 배정은 그대로 둔다. 손으로 옮길 때처럼 "3/2"로 보이고 사람이 고른다
     @Transactional
     public RoleDto.Board updateRole(Long tripId, Long roleId, RoleDto.SaveRequest req) {
-        var role = roleRepository.findByIdAndTripId(roleId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var role = findRole(tripId, roleId);
         role.update(req.title().strip(), req.required(), req.capacity(), strip(req.tasks()));
-        events.publishEvent(new TripChanged(tripId, "roles"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return board(tripId);
     }
 
     // 그 역할에 있던 사람은 미배정으로 돌아간다
     @Transactional
     public void deleteRole(Long tripId, Long roleId) {
-        var role = roleRepository.findByIdAndTripId(roleId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var role = findRole(tripId, roleId);
         assignmentRepository.deleteByRoleId(role.getId());
         roleRepository.delete(role);
-        events.publishEvent(new TripChanged(tripId, "roles"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
     }
 
     private static List<String> strip(List<String> tasks) {
@@ -107,23 +106,21 @@ public class RoleService {
     public RoleDto.Board move(Long tripId, Long memberId, RoleDto.MoveRequest req) {
         var member = memberRepository.findByIdAndTripId(memberId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var target = (req.roleId() == null) ? null : roleRepository.findByIdAndTripId(req.roleId(), tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var target = (req.roleId() == null) ? null : findRole(tripId, req.roleId());
         var current = assignmentRepository.findByMemberId(memberId);
 
         if (!Objects.equals(current.map(Assignment::getVersion).orElse(null), req.version())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        if (current.isEmpty() && target != null) {
-            assignmentRepository.save(Assignment.placedByHand(member, target));
-        } else if (current.isPresent() && target == null) {
-            assignmentRepository.delete(current.get());
-        } else if (current.isPresent()) {
-            current.get().moveTo(target);
+        if (target == null) {
+            current.ifPresent(assignmentRepository::delete);
+        } else {
+            current.ifPresentOrElse(assignment -> assignment.moveTo(target),
+                    () -> assignmentRepository.save(Assignment.placedByHand(member, target)));
         }
         // version 이 올라간 값을 응답에 담으려면 먼저 DB 에 내보내야 한다
         assignmentRepository.flush();
-        events.publishEvent(new TripChanged(tripId, "roles"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return board(tripId);
     }
 
@@ -131,8 +128,7 @@ public class RoleService {
     // 손으로 옮겨 차 없는 사람이 운전 칸에 있을 수도 있어, 차를 가져가는 사람과 운전 칸에 든 사람을 같이 담는다
     @Transactional(readOnly = true)
     public TravelDto.Plan travelPlan(Long tripId) {
-        var trip = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
         var seating = carService.seating(tripId);
         var drivers = seating.cars().keySet();
         var surveys = surveysByMember(tripId);
@@ -176,8 +172,7 @@ public class RoleService {
     // 다만 누가 카드를 손으로 옮겼으면 그 뜻을 지우지 않는다
     @Transactional
     public void recommendWhenAllDone(Long tripId) {
-        var members = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getMembers();
+        var members = findTrip(tripId).getMembers();
         var allDone = members.size() >= AUTO_RECOMMEND_MIN_MEMBERS && members.stream().allMatch(Member::isSurveyDone);
         if (!allDone) return;
 
@@ -190,8 +185,7 @@ public class RoleService {
     // 손으로 옮긴 배정까지 지우고 설문으로 처음부터 다시 짠다. 점수 규칙은 RoleScorer, 배정은 HungarianAssigner
     @Transactional
     public RoleDto.Board recommend(Long tripId) {
-        var members = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getMembers();
+        var members = findTrip(tripId).getMembers();
         var roles = roleRepository.findByTripIdOrderById(tripId);
         var surveys = surveysByMember(tripId);
         var slots = expandSlots(roles);
@@ -221,7 +215,7 @@ public class RoleService {
             created.add(new Assignment(members.get(i), roles.get(roleIndex), scores[i][roleIndex].reasons()));
         }
         assignmentRepository.saveAll(created);
-        events.publishEvent(new TripChanged(tripId, "roles"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return RoleDto.Board.of(roles, created);
     }
 
@@ -235,6 +229,16 @@ public class RoleService {
             }
         }
         return slots;
+    }
+
+    private Trip findTrip(Long tripId) {
+        return tripRepository.findWithMembersById(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private Role findRole(Long tripId, Long roleId) {
+        return roleRepository.findByIdAndTripId(roleId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private Map<Long, SurveyAnswer> surveysByMember(Long tripId) {

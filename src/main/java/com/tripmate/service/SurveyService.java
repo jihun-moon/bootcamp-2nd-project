@@ -49,14 +49,14 @@ public class SurveyService {
         survey.update(req.activity(), req.planning(), req.hasCar(), req.separateDeparture(),
                 departure, req.mobilityLimited(), avoid, preferences);
         // 방 개요의 "설문 완료"가 바뀌니 같은 방 화면들에 알린다
-        events.publishEvent(new TripChanged(tripId, "members"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         roleService.recommendWhenAllDone(tripId);
         return SurveyDto.Response.of(survey, true);
     }
 
     // 이동 제약과 출발 동네는 본인과 방장에게만 보인다
     @Transactional(readOnly = true)
-    public SurveyDto.Response find(Long tripId, Long memberId, Member viewer) {
+    public SurveyDto.Response find(Long tripId, Member viewer, Long memberId) {
         memberRepository.findByIdAndTripId(memberId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var survey = surveyAnswerRepository.findByMemberId(memberId)

@@ -1,6 +1,6 @@
 // 우리 여행 영수증. 방·역할·숙소·교통비·장보기를 한 번에 읽어 영수증 한 장으로 그리고, 같은 내용을 그림(PNG)으로 만들어 보낸다
 var tripId = $('body').data('trip-id');
-var lines = null; // 화면과 그림이 같이 쓰는 줄: { kind: 'title'|'meta'|'cut'|'row'|'total'|'note', left, right }
+var receiptLines = null; // 화면과 그림이 같이 쓰는 줄: { kind: 'title'|'meta'|'cut'|'row'|'total'|'note', left, right }
 
 var WON_UNIT = 100; // 1인 몫은 100원 단위로 올려 보인다(서버 정산과 같다)
 
@@ -15,7 +15,7 @@ function pickStay(stays) {
   return ranked[0] || null;
 }
 
-function buildLines(trip, board, stays, travel, shopping) {
+function buildLines(trip, roleBoard, stays, travel, shopping) {
   var people = trip.members.length;
   var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ');
   var out = [];
@@ -23,7 +23,7 @@ function buildLines(trip, board, stays, travel, shopping) {
   out.push({ kind: 'meta', left: trip.title });
   out.push({ kind: 'meta', left: meta });
   out.push({ kind: 'cut' });
-  addRoleLines(out, trip, board);
+  addRoleLines(out, trip, roleBoard);
   out.push({ kind: 'cut' });
 
   var total = addStayLine(out, trip, stays) + addTravelLines(out, trip, travel) + addShoppingLine(out, shopping);
@@ -43,18 +43,15 @@ function buildLines(trip, board, stays, travel, shopping) {
 }
 
 // 역할: 칸마다 사람 이름과 첫 근거 하나
-function addRoleLines(out, trip, board) {
-  board.roles.forEach(function (role) {
-    var picked = board.assignments.filter(function (a) { return a.roleId === role.id; });
+function addRoleLines(out, trip, roleBoard) {
+  roleBoard.roles.forEach(function (role) {
+    var picked = roleBoard.assignments.filter(function (a) { return a.roleId === role.id; });
     if (!picked.length) return;
-    var names = picked.map(function (assignment) {
-      var member = trip.members.find(function (m) { return m.id === assignment.memberId; });
-      return member ? member.name : '';
-    }).join('·');
+    var names = picked.map(function (assignment) { return memberName(trip, assignment.memberId); }).join('·');
     var reason = (picked[0].reasons || [])[0];
     out.push({ kind: 'row', left: role.title + '  ' + names, right: reason || '' });
   });
-  if (!board.assignments.length) out.push({ kind: 'note', left: '역할은 설문이 다 모이면 정해져요' });
+  if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 설문이 다 모이면 정해져요' });
 }
 
 // 숙소 줄을 더하고 1인 숙소비(1박 × 박 수 ÷ 인원)를 돌려준다. 날짜가 아직이면 1인 몫을 못 세니 아는 만큼(1박 가격)만 적고 0
@@ -108,7 +105,7 @@ function addShoppingLine(out, shopping) {
 
 function renderReceipt() {
   var box = $('#receipt').empty().removeClass('printing');
-  lines.forEach(function (line) {
+  receiptLines.forEach(function (line) {
     if (line.kind === 'cut') {
       box.append('<hr class="receipt-cut">');
       return;
@@ -117,8 +114,7 @@ function renderReceipt() {
     if (line.right) row.append($('<b>').text(line.right));
     box.append(row);
   });
-  void box[0].offsetWidth; // 다 그린 뒤 처음부터 뽑히게 애니메이션을 다시 건다
-  box.addClass('printing');
+  restartAnimation(box[0], 'printing'); // 다 그린 뒤 처음부터 뽑히게
 }
 
 // 그림(PNG) 크기와 줄 종류마다 높이·굵기·크기. 글꼴은 이미 받아 둔 Pretendard
@@ -158,7 +154,7 @@ function drawPng() {
 function wrapLines(ctx) {
   var maxWidth = PNG_WIDTH - PNG_PAD * 2;
   var out = [];
-  lines.forEach(function (line) {
+  receiptLines.forEach(function (line) {
     if (line.kind !== 'note' && line.kind !== 'meta') {
       out.push(line);
       return;
@@ -228,9 +224,8 @@ function shareReceipt() {
   $('#btn-receipt-share').prop('disabled', true);
   if (!REDUCE_MOTION) {
     var receipt = document.getElementById('receipt');
-    receipt.classList.remove('printing', 'tear');
-    void receipt.offsetWidth;
-    receipt.classList.add('tear');
+    receipt.classList.remove('printing');
+    restartAnimation(receipt, 'tear');
   }
   document.fonts.ready.then(drawPng).then(function (blob) {
     return shareImage(blob, 'tripmate-receipt.png', '우리 여행 영수증 나왔다 ㅋㅋ', '영수증 그림을 저장했어요. 단톡방에 올려 주세요.');
@@ -250,7 +245,7 @@ function loadReceipt(trip) {
     .done(function (roles, stays, travelData, shopping) {
       // message 가 오면 길을 못 찾은 것이라 교통 줄을 뺀다
       var usableTravel = (travelData && travelData.message) ? null : travelData;
-      lines = buildLines(trip, roles[0], stays[0].stays, usableTravel, shopping[0]);
+      receiptLines = buildLines(trip, roles[0], stays[0].stays, usableTravel, shopping[0]);
       renderReceipt();
     });
 }

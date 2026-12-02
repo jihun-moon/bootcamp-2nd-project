@@ -22,8 +22,8 @@ public class ShoppingController {
 
     // GET: /api/trips/1/shopping   방 사람 누구나
     @GetMapping
-    public ResponseEntity<ShoppingDto.Board> board(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+    public ResponseEntity<ShoppingDto.Board> getBoard(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(shoppingService.board(tripId));
     }
 
@@ -31,7 +31,7 @@ public class ShoppingController {
     @PutMapping("/plan")
     public ResponseEntity<ShoppingDto.Board> plan(@PathVariable Long tripId,
             @Valid @RequestBody ShoppingDto.PlanRequest req) {
-        tripAccess.host(tripId);
+        tripAccess.requireHost(tripId);
         return ResponseEntity.ok(shoppingService.savePlan(tripId, req));
     }
 
@@ -40,14 +40,14 @@ public class ShoppingController {
     @PutMapping("/items/{item}")
     public ResponseEntity<ShoppingDto.Board> claim(@PathVariable Long tripId, @PathVariable ShoppingItem item,
             @Valid @RequestBody ShoppingDto.ClaimRequest req) {
-        var me = tripAccess.me(tripId);
-        return ResponseEntity.ok(shoppingService.claim(tripId, item, me, req));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.claim(tripId, me, item, req));
     }
 
     // DELETE: /api/trips/1/shopping/items/PORK_BELLY   맡은 사람이나 방장이 내려놓기
     @DeleteMapping("/items/{item}")
     public ResponseEntity<ShoppingDto.Board> release(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
-        var me = tripAccess.me(tripId);
-        return ResponseEntity.ok(shoppingService.release(tripId, item, me));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.release(tripId, me, item));
     }
 }

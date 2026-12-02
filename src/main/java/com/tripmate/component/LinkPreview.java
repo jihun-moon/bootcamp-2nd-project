@@ -70,11 +70,13 @@ public class LinkPreview {
                 var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
                 try (var body = response.body()) {
                     var location = response.headers().firstValue("location");
-                    if (response.statusCode() / 100 == 3 && location.isPresent()) {
+                    var status = response.statusCode();
+                    var redirected = status >= 300 && status < 400;
+                    if (redirected && location.isPresent()) {
                         uri = uri.resolve(location.get());
                         continue;
                     }
-                    if (response.statusCode() != 200) return Result.EMPTY;
+                    if (status != 200) return Result.EMPTY;
                     var html = readWithin(body);
                     return html == null ? Result.EMPTY : parse(html, uri);
                 }

@@ -22,7 +22,7 @@ public class CarController {
     // GET: /api/trips/1/cars
     @GetMapping
     public ResponseEntity<CarDto.Cars> cars(@PathVariable Long tripId) {
-        tripAccess.me(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(carService.cars(tripId));
     }
 
@@ -31,8 +31,8 @@ public class CarController {
     @PutMapping("/rides/{memberId}")
     public ResponseEntity<CarDto.Cars> ride(@PathVariable Long tripId, @PathVariable Long memberId,
             @RequestBody CarDto.RideRequest req) {
-        tripAccess.selfOrHost(tripId, memberId);
-        return ResponseEntity.ok(carService.ride(tripId, memberId, req.driverId()));
+        tripAccess.requireSelfOrHost(tripId, memberId);
+        return ResponseEntity.ok(carService.chooseCar(tripId, memberId, req.driverId()));
     }
 
     // PUT: /api/trips/1/cars/1/meet  { "time": "08:30", "place": "수원역 4번 출구" }
@@ -40,7 +40,7 @@ public class CarController {
     @PutMapping("/{driverId}/meet")
     public ResponseEntity<CarDto.Cars> meet(@PathVariable Long tripId, @PathVariable Long driverId,
             @Valid @RequestBody CarDto.MeetRequest req) {
-        tripAccess.selfOrHost(tripId, driverId);
-        return ResponseEntity.ok(carService.meet(tripId, driverId, req));
+        tripAccess.requireSelfOrHost(tripId, driverId);
+        return ResponseEntity.ok(carService.updateMeet(tripId, driverId, req));
     }
 }

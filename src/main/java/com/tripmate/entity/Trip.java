@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -18,6 +19,9 @@ public class Trip {
     // 방 이름 칸 길이(TripDto.CreateRequest 의 @Size 와 같다)
     private static final int MAX_TITLE = 100;
     private static final int INVITE_CODE_LENGTH = 12;
+    // 방 뽑기 결과를 글 한 줄로 둘 때의 꼴: 방 사이는 |, 방 안 사람 id 사이는 ,
+    private static final String ROOM_SEPARATOR = "|";
+    private static final String ID_SEPARATOR = ",";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -90,7 +94,7 @@ public class Trip {
 
     // 나가기: 행은 남기고 나감 표시(Member.departed). 방장이 나가면 카카오 계정인 사람 중 먼저 들어온 사람이 잇는다
     // (손님은 다시 찾아올 수 없을 수 있다). 다 손님이면 먼저 들어온 손님
-    public void removeMember(Member member) {
+    public void departMember(Member member) {
         var wasHost = member.isHost();
         member.depart();
         var rest = getMembers();
@@ -111,10 +115,20 @@ public class Trip {
     }
 
     public void drawRooms(List<List<Long>> rooms, String by) {
-        roomDraw = rooms.stream().map(r -> r.stream().map(String::valueOf).collect(Collectors.joining(",")))
-                .collect(Collectors.joining("|"));
+        roomDraw = rooms.stream()
+                .map(room -> room.stream().map(String::valueOf).collect(Collectors.joining(ID_SEPARATOR)))
+                .collect(Collectors.joining(ROOM_SEPARATOR));
         roomDrawCount = (roomDrawCount == null ? 0 : roomDrawCount) + 1;
         roomDrawBy = by;
+    }
+
+    // 뽑기 결과를 방마다 사람 id 목록으로. 아직 안 뽑았으면 빈 목록
+    public List<List<Long>> roomDrawIds() {
+        if (roomDraw == null) return List.of();
+        return Arrays.stream(roomDraw.split(Pattern.quote(ROOM_SEPARATOR)))
+                .map(room -> Arrays.stream(room.split(ID_SEPARATOR)).filter(id -> !id.isBlank())
+                        .map(Long::valueOf).toList())
+                .toList();
     }
 
     public void updateMeet(LocalTime meetTime, String meetPlace) {
@@ -142,6 +156,12 @@ public class Trip {
     public Boolean getDriverPaysFuel() { return driverPaysFuel; }
     public Boolean getRefundNoShow() { return refundNoShow; }
     public Boolean getDrinksSeparate() { return drinksSeparate; }
+
+    // 규칙은 안 정했으면 null 이다. 정산은 아래 셋으로 "켜졌는가"만 본다
+    public boolean isDriverExemptFromFuel() { return Boolean.FALSE.equals(driverPaysFuel); }
+    public boolean isDrinksSplitAmongDrinkers() { return Boolean.TRUE.equals(drinksSeparate); }
+    public boolean isStayOwedAfterLeaving() { return Boolean.FALSE.equals(refundNoShow); }
+
     public LocalTime getMeetTime() { return meetTime; }
     public String getMeetPlace() { return meetPlace; }
     public String getRoomDraw() { return roomDraw; }

@@ -50,7 +50,7 @@ var PICK_SHOW_MS = 180;
 
 var me = null;
 var trip = null;
-var board = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
+var dateBoard = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
 var myDates = new Set();
 var step = 0;
 var answers = { separateDeparture: false, mobilityLimited: false, avoid: [] };
@@ -75,14 +75,14 @@ function counterText() {
 }
 
 // when 이 거짓인 장(차 없는 사람의 출발 동네)은 답을 비우고 가던 쪽으로 건너뛴다
-function go(next) {
+function goToStep(next) {
   var forward = next >= step;
   var moved = next !== step;
   step = next;
   var question = QUESTIONS[step];
   if (question && question.when && !question.when()) {
     if (question.key === 'departure') { answers.departure = null; answers.separateDeparture = false; }
-    go(forward ? step + 1 : step - 1);
+    goToStep(forward ? step + 1 : step - 1);
     return;
   }
 
@@ -126,7 +126,7 @@ function renderChoices(question, box) {
       answers[question.key] = option.value;
       box.addClass('picking');
       $(this).addClass('on').siblings().removeClass('on');
-      setTimeout(function () { box.removeClass('picking'); go(step + 1); }, REDUCE_MOTION ? 0 : PICK_SHOW_MS);
+      setTimeout(function () { box.removeClass('picking'); goToStep(step + 1); }, REDUCE_MOTION ? 0 : PICK_SHOW_MS);
     }).appendTo(box);
   });
 }
@@ -134,21 +134,21 @@ function renderChoices(question, box) {
 function renderDeparture(box) {
   var field = $('<input type="text" maxlength="30" placeholder="예: 서울 마포구" enterkeyhint="next">')
     .val(answers.departure || '');
-  var together = $('<div class="segmented" role="group" aria-label="출발">');
+  var departureGroup = $('<div class="segmented" role="group" aria-label="출발">');
   [{ label: '다 같이 출발', value: false }, { label: '따로 출발', value: true }].forEach(function (option) {
     var pressed = answers.separateDeparture === option.value;
     $('<button type="button">').text(option.label).attr('aria-pressed', pressed).click(function () {
       answers.separateDeparture = option.value;
-      together.children().attr('aria-pressed', false);
+      departureGroup.children().attr('aria-pressed', false);
       $(this).attr('aria-pressed', true);
-    }).appendTo(together);
+    }).appendTo(departureGroup);
   });
   var next = $('<button type="button" class="btn primary block">').text('다음').click(function () {
     answers.departure = field.val().trim() || null;
-    go(step + 1);
+    goToStep(step + 1);
   });
   field.on('keydown', function (e) { if (e.key === 'Enter') next.click(); });
-  box.append(field, together, next);
+  box.append(field, departureGroup, next);
   if (!answers.departure) field.trigger('focus');
 }
 
@@ -157,11 +157,12 @@ function renderDates(box) {
   var cal = $('<div>');
   var next = $('<button type="button" class="btn primary block">');
   var refresh = function () { next.text(myDates.size ? myDates.size + '일 골랐어요 · 다음' : '아직 몰라요 · 다음'); };
-  availabilityCalendar(cal, { mine: myDates, available: board ? board.available : {}, total: trip.members.length,
+  var available = dateBoard ? dateBoard.available : {};
+  availabilityCalendar(cal, { mine: myDates, available: available, total: trip.members.length,
     editable: true, onChange: refresh });
   next.click(function () {
     if (myDates.size) saveDates();
-    go(step + 1);
+    goToStep(step + 1);
   });
   refresh();
   box.append(cal, next);
@@ -201,7 +202,7 @@ function renderAvoid(box) {
   next.click(function () {
     answers.avoid = picked;
     answers.mobilityLimited = mobility;
-    go(step + 1);
+    goToStep(step + 1);
   });
   refresh();
   box.append(chips, $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'), next);
@@ -211,8 +212,7 @@ function renderAvoid(box) {
 function slideIn(selector, forward) {
   if (REDUCE_MOTION) return;
   var el = $(selector).removeClass('slide-next slide-back');
-  void el[0].offsetWidth;
-  el.addClass(forward ? 'slide-next' : 'slide-back');
+  restartAnimation(el[0], forward ? 'slide-next' : 'slide-back');
 }
 
 // 서버 점수는 1~5 라 2·4 점 답도 가까운 말에 칠한다
@@ -241,7 +241,7 @@ function renderPreferences() {
 // PUT: /api/trips/1/members/2/survey
 // { "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
 //   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "preferences": { "DETACHED": 5, ... } }
-function save() {
+function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   $('#save-error').prop('hidden', true);
   var body = $.extend({}, answers, { preferences: preferences });
@@ -253,7 +253,7 @@ function save() {
 
 // GET: /api/trips/1/members/2/survey  -> SurveyDto.Response (처음이면 404)
 // 다시 들어온 사람이 처음부터 다시 고르지 않게 지난 답을 채워 둔다
-function loadMine() {
+function loadMySurvey() {
   return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(function (survey) {
     answers = {
       activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
@@ -268,7 +268,7 @@ function loadMine() {
 // 날짜가 없는 방은 지금까지 모인 되는 날을 먼저 읽어 둔다(내가 고른 날도 칠해 두려고)
 function loadDates() {
   return api('GET', '/api/trips/' + tripId + '/dates').done(function (res) {
-    board = res;
+    dateBoard = res;
     Object.keys(res.available).forEach(function (date) {
       if (res.available[date].indexOf(me.id) >= 0) myDates.add(date);
     });
@@ -277,8 +277,8 @@ function loadDates() {
 
 // 이미 했으면 저장 화면부터 보여 준다
 function startSurvey() {
-  if (me.surveyDone) loadMine().done(showSaved).fail(function () { go(0); });
-  else go(0);
+  if (me.surveyDone) loadMySurvey().done(showSaved).fail(function () { goToStep(0); });
+  else goToStep(0);
 }
 
 function showSaved() {
@@ -293,12 +293,12 @@ $(function () {
 
   loadTrip(tripId).done(function (res) {
     trip = res;
-    me = trip.members.find(function (m) { return m.id === trip.meId; });
+    me = findMe(trip);
     if (trip.startDate) startSurvey();
     else loadDates().always(startSurvey);
   });
 
-  $('.btn-back').click(function () { go(step - 1); });
-  $('#btn-save').click(save);
-  $('#btn-restart').click(function () { go(0); });
+  $('.btn-back').click(function () { goToStep(step - 1); });
+  $('#btn-save').click(saveSurvey);
+  $('#btn-restart').click(function () { goToStep(0); });
 });

@@ -12,7 +12,6 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -134,9 +133,8 @@ public final class TripDto {
         static RoomDraw of(Trip trip) {
             if (trip.getRoomDraw() == null) return null;
             var names = trip.getMembers().stream().collect(Collectors.toMap(Member::getId, Member::getName));
-            var rooms = Arrays.stream(trip.getRoomDraw().split("\\|"))
-                    .map(room -> Arrays.stream(room.split(",")).filter(id -> !id.isBlank()).map(Long::valueOf)
-                            .filter(names::containsKey).map(names::get).toList())
+            var rooms = trip.roomDrawIds().stream()
+                    .map(room -> room.stream().filter(names::containsKey).map(names::get).toList())
                     .toList();
             return new RoomDraw(rooms, trip.getRoomDrawCount(), trip.getRoomDrawBy());
         }

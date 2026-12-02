@@ -27,6 +27,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,6 +42,8 @@ public class SettleService {
     private static final int WON_UNIT = 100;
     // 소수 셈 오차(34.000000001)로 100원이 한 번 더 붙지 않게 올리기 전에 아주 작은 값을 뺀다
     private static final double ROUNDING_SLACK = 1e-9;
+    // 장보기 줄은 지출 종류(ExpenseKind)가 아니라서 화면이 가를 이름을 따로 둔다
+    private static final String SHOPPING_KIND = "SHOPPING";
 
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
@@ -86,55 +89,62 @@ public class SettleService {
 
     @Transactional(readOnly = true)
     public SettleDto.Board board(Long tripId) {
-        var trip = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
         var seating = carService.seating(tripId);
         var ledger = new Ledger(new HashMap<>(), new HashMap<>());
         var lines = new ArrayList<SettleDto.Line>();
-        lines.addAll(addExpenses(trip, seating, ledger));
-        lines.addAll(addShopping(trip, ledger));
-        var payments = addPayments(tripId, ledger);
+        lines.addAll(splitExpenses(trip, seating, ledger));
+        lines.addAll(splitShopping(trip, ledger));
+        var payments = splitPayments(tripId, ledger);
 
         // 정산에 나오는 사람: 지금 있는 사람 + 돈이 걸린 나간 사람
         var parties = new ArrayList<>(trip.getMembers());
         trip.getEveryone().stream().filter(m -> m.isDeparted() && ledger.involves(m)).forEach(parties::add);
         var balances = parties.stream().map(ledger::balance).toList();
         var total = lines.stream().mapToInt(SettleDto.Line::amount).sum();
-        var transfers = transfers(parties, ledger, carOf(seating));
+        var transfers = transfers(parties, ledger, driverByRider(seating));
         return new SettleDto.Board(total, lines, balances, transfers, payments,
-                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), dues(trip, payments));
+                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), duesBoard(trip, payments));
     }
 
     // 직접 적은 돈. 종류마다 나눌 사람이 규칙에 따라 다르다
-    private List<SettleDto.Line> addExpenses(Trip trip, CarService.Seating seating, Ledger ledger) {
+    private List<SettleDto.Line> splitExpenses(Trip trip, CarService.Seating seating, Ledger ledger) {
         var members = trip.getMembers();
         var expenses = expenseRepository.findByTripIdOrderById(trip.getId());
-        var driversExempt = Boolean.FALSE.equals(trip.getDriverPaysFuel());
+        var driversExempt = trip.isDriverExemptFromFuel();
         var fuelSharers = fuelSharers(members, expenses, seating, driversExempt);
         var drinkers = drinkers(trip);
         var staySharers = staySharers(trip);
         var lines = new ArrayList<SettleDto.Line>();
         for (var expense : expenses) {
             var payer = expense.getPayer();
-            var car = seating.cars().get(payer.getId());
-            var sharers = switch (expense.getKind()) {
-                case FUEL -> car == null ? fuelSharers : carSharers(members, car, payer.getId(), driversExempt);
+            var payerCarIds = seating.cars().get(payer.getId());
+            var defaultSharers = switch (expense.getKind()) {
+                case FUEL -> payerCarIds == null
+                        ? fuelSharers
+                        : carSharers(members, payerCarIds, payer.getId(), driversExempt);
                 case DRINK -> drinkers;
                 case STAY -> staySharers;
                 default -> members;
             };
             // 직접 고른 사람이 있으면 그 사람들끼리(나간 사람은 빠진다). 다 빠졌으면 기본대로
             var picked = members.stream().filter(m -> expense.getSharerIds().contains(m.getId())).toList();
-            if (!picked.isEmpty()) sharers = picked;
+            var sharers = picked.isEmpty() ? defaultSharers : picked;
+
             ledger.split(payer, expense.getAmount(), sharers);
-            var kindLabel = expense.getKind().getLabel();
-            var memo = expense.getMemo();
-            var label = memo == null || memo.isBlank() ? kindLabel : kindLabel + " · " + memo;
+
             var sharedBy = picked.isEmpty() ? null : picked.size();
             lines.add(new SettleDto.Line(expense.getId(), payer.getId(), nameOf(payer), expense.getKind().name(),
-                    label, expense.getAmount(), false, sharedBy));
+                    labelOf(expense), expense.getAmount(), false, sharedBy));
         }
         return lines;
+    }
+
+    // "기름값·톨비 · 주유" 처럼 종류 뒤에 적은 글을 붙인다. 글이 없으면 종류만
+    private static String labelOf(Expense expense) {
+        var kindLabel = expense.getKind().getLabel();
+        var memo = expense.getMemo();
+        return memo == null || memo.isBlank() ? kindLabel : kindLabel + " · " + memo;
     }
 
     // 기름값을 낸 사람 = 운전한 사람. 규칙이 "운전자는 안 냄"이면 기름값 몫에서 뺀다(다 빠지면 모두가 낸다).
@@ -142,32 +152,32 @@ public class SettleService {
     // 기차로 따로 간 사람은 기름값을 내지 않는다
     private static List<Member> fuelSharers(List<Member> members, List<Expense> expenses,
             CarService.Seating seating, boolean driversExempt) {
-        var driverIds = expenses.stream().filter(e -> e.getKind() == ExpenseKind.FUEL)
+        var fuelPayerIds = expenses.stream().filter(e -> e.getKind() == ExpenseKind.FUEL)
                 .map(e -> e.getPayer().getId()).collect(Collectors.toSet());
         var sharers = members.stream().filter(m -> !seating.separate().contains(m.getId()))
-                .filter(m -> !driversExempt || !driverIds.contains(m.getId())).toList();
+                .filter(m -> !driversExempt || !fuelPayerIds.contains(m.getId())).toList();
         return sharers.isEmpty() ? members : sharers;
     }
 
     // 술: 규칙을 켰을 때만 마시는 사람끼리(아무도 안 마시면 모두)
     private static List<Member> drinkers(Trip trip) {
         var members = trip.getMembers();
-        var drinksOnly = Boolean.TRUE.equals(trip.getDrinksSeparate());
-        var drinkers = members.stream().filter(m -> !drinksOnly || m.drinks()).toList();
+        var drinkersOnly = trip.isDrinksSplitAmongDrinkers();
+        var drinkers = members.stream().filter(m -> !drinkersOnly || m.drinks()).toList();
         return drinkers.isEmpty() ? members : drinkers;
     }
 
     // 숙소: 나간 사람도 먼저 낸 돈·보낸 돈은 남는다. 규칙이 "전날 빠지면 예약금 안 돌려줘요"면 숙소 몫도 그대로 진다
     private static List<Member> staySharers(Trip trip) {
         var sharers = new ArrayList<>(trip.getMembers());
-        if (Boolean.FALSE.equals(trip.getRefundNoShow())) {
+        if (trip.isStayOwedAfterLeaving()) {
             trip.getEveryone().stream().filter(Member::isDeparted).forEach(sharers::add);
         }
         return sharers;
     }
 
     // 장보기 "내가 살게"에 적은 돈. 소주·맥주 줄은 술처럼 나눈다
-    private List<SettleDto.Line> addShopping(Trip trip, Ledger ledger) {
+    private List<SettleDto.Line> splitShopping(Trip trip, Ledger ledger) {
         var members = trip.getMembers();
         var drinkers = drinkers(trip);
         var lines = new ArrayList<SettleDto.Line>();
@@ -175,14 +185,14 @@ public class SettleService {
             if (claim.getAmount() == null || claim.getAmount() <= 0) continue;
             var buyer = claim.getMember();
             ledger.split(buyer, claim.getAmount(), claim.getItem().isDrink() ? drinkers : members);
-            lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), "SHOPPING",
+            lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
                     "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null));
         }
         return lines;
     }
 
     // 보냈어요/받았어요: 보낸 사람이 받은 사람 몫을 낸 것으로 셈한다. 그러면 남은 보낼 줄에서 저절로 빠진다
-    private List<SettleDto.Paid> addPayments(Long tripId, Ledger ledger) {
+    private List<SettleDto.Paid> splitPayments(Long tripId, Ledger ledger) {
         var rows = new ArrayList<SettleDto.Paid>();
         for (var payment : paymentRepository.findByTripIdOrderById(tripId)) {
             var sender = payment.getSender();
@@ -196,16 +206,18 @@ public class SettleService {
     }
 
     // 회비 판. 여행이 끝나기 전(pending)에는 보낼 줄 대신 "다녀와서 남은 회비를 나눠요"로 보인다. 회비가 없으면 null
-    private SettleDto.Dues dues(Trip trip, List<SettleDto.Paid> payments) {
+    private SettleDto.Dues duesBoard(Trip trip, List<SettleDto.Paid> payments) {
         var dues = duesRepository.findByTripId(trip.getId()).orElse(null);
         if (dues == null) return null;
         var collector = dues.getCollector();
-        var duesPaid = payments.stream().filter(p -> p.dues() && p.toId().equals(collector.getId())).toList();
-        var paidIds = duesPaid.stream().map(SettleDto.Paid::fromId).toList();
-        var collected = duesPaid.stream().mapToInt(SettleDto.Paid::amount).sum();
+        var duesPayments = payments.stream()
+                .filter(paid -> paid.dues() && paid.toId().equals(collector.getId())).toList();
+        var paidMemberIds = duesPayments.stream().map(SettleDto.Paid::fromId).toList();
+        var collected = duesPayments.stream().mapToInt(SettleDto.Paid::amount).sum();
         var end = trip.getEndDate();
         var pending = end == null || end.isAfter(LocalDate.now());
-        return new SettleDto.Dues(dues.getAmount(), collector.getId(), nameOf(collector), paidIds, collected, pending);
+        return new SettleDto.Dues(dues.getAmount(), collector.getId(), nameOf(collector), paidMemberIds,
+                collected, pending);
     }
 
     // 그 차에 탄 사람(운전자 빼기 규칙이면 운전자 빼고). 혼자 탄 차면 운전자 혼자
@@ -215,11 +227,12 @@ public class SettleService {
         return riders.isEmpty() ? members.stream().filter(m -> m.getId().equals(driverId)).toList() : riders;
     }
 
-    private static Map<Long, Long> carOf(CarService.Seating seating) {
-        var map = new HashMap<Long, Long>();
+    // 탄 사람 id -> 그 차 운전자 id
+    private static Map<Long, Long> driverByRider(CarService.Seating seating) {
+        var driverByRider = new HashMap<Long, Long>();
         seating.cars().forEach((driver, riders) -> riders.stream().filter(rider -> !rider.equals(driver))
-                .forEach(rider -> map.put(rider, driver)));
-        return map;
+                .forEach(rider -> driverByRider.put(rider, driver)));
+        return driverByRider;
     }
 
     private static String nameOf(Member member) {
@@ -266,10 +279,11 @@ public class SettleService {
 
     // 받을 사람과 보낼 사람을 큰 금액부터 짝짓는다. 8명이면 보내는 줄이 많아야 7줄.
     // 차를 나눴으면 먼저 탄 사람이 자기 차 운전자에게 보낸다. 큰 금액끼리만 짝지으면 합은 맞아도 남의 차 운전자에게
-    // 보내는 줄이 나와 헷갈린다. carOf = 탄 사람 id -> 그 차 운전자 id
+    // 보내는 줄이 나와 헷갈린다. driverByRider = 탄 사람 id -> 그 차 운전자 id
     // shortcut: 줄마다 100원 단위로 올려서 받는 사람이 몇십 원 더 받는다(10,000 ÷ 3 → 3,400 × 2 = 6,800). 회비를 100원 단위로
     //   걷는 관습을 따른 것이고, 남는 자투리는 100원 아래라 끝난 것으로 본다. 원 단위가 필요해지면 마지막 줄에서 차액을 빼서 맞춘다
-    private static List<SettleDto.Transfer> transfers(List<Member> members, Ledger ledger, Map<Long, Long> carOf) {
+    private static List<SettleDto.Transfer> transfers(List<Member> members, Ledger ledger,
+            Map<Long, Long> driverByRider) {
         var creditors = new ArrayList<Remaining>();
         var debtors = new ArrayList<Remaining>();
         for (var member : members) {
@@ -280,7 +294,7 @@ public class SettleService {
         var out = new ArrayList<SettleDto.Transfer>();
         // 1. 같은 차: 탄 사람 -> 그 차 운전자(운전자가 받을 사람일 때만)
         for (var from : debtors) {
-            var driverId = carOf.get(from.member.getId());
+            var driverId = driverByRider.get(from.member.getId());
             if (driverId == null) continue;
             creditors.stream().filter(to -> to.member.getId().equals(driverId)).findFirst()
                     .ifPresent(to -> send(from, to, out));
@@ -300,17 +314,35 @@ public class SettleService {
 
     private static void send(Remaining from, Remaining to, List<SettleDto.Transfer> out) {
         var amount = Math.min(to.left, from.left);
-        var won = (int) (Math.ceil(amount / WON_UNIT - ROUNDING_SLACK) * WON_UNIT);
+        var won = roundUpToHundred(amount);
         if (won > 0) out.add(new SettleDto.Transfer(from.member.getId(), nameOf(from.member),
                 to.member.getId(), nameOf(to.member), won));
         to.left -= amount;
         from.left -= amount;
     }
 
-    @Transactional
-    public SettleDto.Board add(Long tripId, Member me, SettleDto.ExpenseRequest req) {
-        var trip = tripRepository.findWithMembersById(tripId)
+    private static int roundUpToHundred(double won) {
+        return (int) (Math.ceil(won / WON_UNIT - ROUNDING_SLACK) * WON_UNIT);
+    }
+
+    private Trip findTrip(Long tripId) {
+        return tripRepository.findWithMembersById(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    private static Optional<Member> memberIn(Trip trip, Long memberId) {
+        return trip.getMembers().stream().filter(m -> m.getId().equals(memberId)).findFirst();
+    }
+
+    // 그 사람이 총무에게 낸 회비 줄인가
+    private static boolean isDuesFrom(Payment payment, Long payerId, Member collector) {
+        return payment.isDues() && payment.getSender().getId().equals(payerId)
+                && payment.getReceiver().getId().equals(collector.getId());
+    }
+
+    @Transactional
+    public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+        var trip = findTrip(tripId);
         var memo = req.memo() == null ? null : req.memo().strip();
         // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
         var memberIds = trip.getMembers().stream().map(Member::getId).collect(Collectors.toSet());
@@ -318,20 +350,19 @@ public class SettleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
         }
         expenseRepository.save(new Expense(trip, me, req.kind(), memo, req.amount(), req.sharerIds()));
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
     // 낸 사람 본인이나 방장만 지운다(잘못 적은 것 고치기)
     @Transactional
-    public SettleDto.Board remove(Long tripId, Long expenseId, Member me) {
+    public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
         var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!expense.getPayer().getId().equals(me.getId()) && !me.isHost()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
+        var allowed = me.isHost() || expense.getPayer().getId().equals(me.getId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         expenseRepository.delete(expense);
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
@@ -347,40 +378,38 @@ public class SettleService {
     // shortcut: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
     @Transactional
     public SettleDto.Board setDues(Long tripId, Member me, SettleDto.DuesRequest req) {
-        var trip = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
         var current = duesRepository.findByTripId(tripId);
         var isCollector = current.map(d -> d.getCollector().getId().equals(me.getId())).orElse(false);
-        if (!me.isHost() && !isCollector) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        var collector = trip.getMembers().stream().filter(m -> m.getId().equals(req.collectorId())).findFirst()
+        var allowed = me.isHost() || isCollector;
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var collector = memberIn(trip, req.collectorId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람에게만 걷을 수 있어요"));
         current.ifPresentOrElse(d -> d.change(collector, req.amount()),
                 () -> duesRepository.save(new Dues(trip, collector, req.amount())));
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
     // 회비 냈어요: 낸 사람 본인, 총무, 방장. 두 번 눌러도 한 번(이미 있으면 그대로)
     @Transactional
     public SettleDto.Board markDues(Long tripId, Member me, Long memberId) {
-        var trip = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
         var dues = duesRepository.findByTripId(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var collector = dues.getCollector();
         checkCanMarkDues(me, memberId, collector);
-        var payer = trip.getMembers().stream().filter(m -> m.getId().equals(memberId)).findFirst()
+        var payer = memberIn(trip, memberId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 돼요"));
         if (payer.getId().equals(collector.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "총무 몫은 이미 총무에게 있어요");
         }
         var already = paymentRepository.findByTripIdOrderById(tripId).stream()
-                .anyMatch(payment -> payment.isDues() && payment.getSender().getId().equals(payer.getId())
-                        && payment.getReceiver().getId().equals(collector.getId()));
+                .anyMatch(payment -> isDuesFrom(payment, payer.getId(), collector));
         if (!already) {
-            var marker = trip.getMembers().stream().filter(m -> m.getId().equals(me.getId())).findFirst().orElseThrow();
+            var marker = memberIn(trip, me.getId()).orElseThrow();
             paymentRepository.save(Payment.dues(trip, payer, collector, marker, dues.getAmount()));
-            events.publishEvent(new TripChanged(tripId, "settle"));
+            events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         }
         return board(tripId);
     }
@@ -392,17 +421,15 @@ public class SettleService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         checkCanMarkDues(me, memberId, dues.getCollector());
         paymentRepository.findByTripIdOrderById(tripId).stream()
-                .filter(payment -> payment.isDues() && payment.getSender().getId().equals(memberId)
-                        && payment.getReceiver().getId().equals(dues.getCollector().getId()))
+                .filter(payment -> isDuesFrom(payment, memberId, dues.getCollector()))
                 .forEach(paymentRepository::delete);
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
     private static void checkCanMarkDues(Member me, Long memberId, Member collector) {
-        if (!me.isHost() && !me.getId().equals(memberId) && !me.getId().equals(collector.getId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
+        var allowed = me.isHost() || me.getId().equals(memberId) || me.getId().equals(collector.getId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
     }
 
     // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
@@ -417,33 +444,32 @@ public class SettleService {
     // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다)
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
-        var trip = tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!me.isHost() && !me.getId().equals(req.fromId()) && !me.getId().equals(req.toId())) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        }
+        var trip = findTrip(tripId);
+        var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         // 나간 사람도 보낼·받을 줄에 나오니 그 줄도 끝낼 수 있게 나간 사람까지 찾는다
-        var byId = trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
-        var from = byId.get(req.fromId());
-        var to = byId.get(req.toId());
+        var memberById = trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
+        var from = memberById.get(req.fromId());
+        var to = memberById.get(req.toId());
         if (from == null || to == null || from == to) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
         }
-        paymentRepository.save(new Payment(trip, from, to, byId.get(me.getId()), req.amount()));
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
     // 잘못 누른 것 되돌리기: 누른 사람, 보낸·받은 사람, 방장
     @Transactional
-    public SettleDto.Board unmarkPaid(Long tripId, Long paymentId, Member me) {
+    public SettleDto.Board unmarkPaid(Long tripId, Member me, Long paymentId) {
         var payment = paymentRepository.findByIdAndTripId(paymentId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var mine = Stream.of(payment.getSender(), payment.getReceiver(), payment.getMarkedBy())
                 .anyMatch(m -> m.getId().equals(me.getId()));
-        if (!mine && !me.isHost()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var allowed = me.isHost() || mine;
+        if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         paymentRepository.delete(payment);
-        events.publishEvent(new TripChanged(tripId, "settle"));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 }

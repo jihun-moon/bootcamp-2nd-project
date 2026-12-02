@@ -53,11 +53,23 @@ public class Stay {
         this.amenities.addAll(amenities);
     }
 
+    public boolean isAddedBy(Member member) {
+        return addedBy != null && addedBy.getId().equals(member.getId());
+    }
+
+    public void updateAmenities(Set<Amenity> next) {
+        amenities.clear();
+        if (next != null) {
+            amenities.addAll(next);
+        }
+    }
+
     public void forgetAddedBy() {
         addedBy = null;
     }
 
     public Long getId() { return id; }
+    public Member getAddedBy() { return addedBy; }
     public String getTitle() { return title; }
     public String getUrl() { return url; }
     public String getImageUrl() { return imageUrl; }

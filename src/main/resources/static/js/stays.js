@@ -10,6 +10,7 @@ var PREVIEW_WAIT_MS = 700; // 손으로 치는 중에는 멈춘 뒤 한 번만 �
 var trip = null;
 var board = null;
 var previewedUrl = null; // 마지막으로 읽은 링크. 같은 링크를 두 번 읽지 않게
+var editingStayId = null; // 조건을 고치는 중인 내 숙소 id
 
 // 그룹이 원하는 정도(평균)를 숙소가 가진 조건만큼 더한다
 function groupScore(amenities) {
@@ -86,7 +87,8 @@ function stayCard(stay, rank, myVote) {
     board.surveyed > 0 ? $('<span class="rank">').text(rankText) : null));
 
   if (stay.price) card.append(priceLine(stay.price));
-  card.append(amenityChips(stay));
+  card.append(editingStayId === stay.id ? amenityEditor(stay) : amenityChips(stay));
+  if (stay.addedById === trip.meId) card.append(ownerActions(stay));
 
   var voters = stay.voterIds.map(function (id) { return memberName(trip, id); }).filter(Boolean);
   card.append($('<div class="between">').append(
@@ -96,6 +98,28 @@ function stayCard(stay, rank, myVote) {
       .attr('aria-pressed', !!mine)
       .click(function () { vote(mine ? null : stay.id); })));
   return card;
+}
+
+function ownerActions(stay) {
+  var editing = editingStayId === stay.id;
+  var editBtn = $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
+    .click(function () { editingStayId = editing ? null : stay.id; renderStays(); });
+  var deleteBtn = $('<button type="button" class="link small error">').text('지우기')
+    .click(function () { deleteStay(stay); });
+  return $('<div class="between">').append(
+    $('<span class="muted small">').text('내가 올림'),
+    $('<div class="row">').append(editBtn, deleteBtn));
+}
+
+function amenityEditor(stay) {
+  var box = $('<div class="toggles">');
+  board.amenities.forEach(function (amenity) {
+    var has = stay.amenities.indexOf(amenity.key) >= 0;
+    $('<button type="button" class="toggle">').attr('aria-pressed', has).text(amenity.label)
+      .click(function () { toggleAmenity(stay, amenity.key, !has); })
+      .appendTo(box);
+  });
+  return box;
 }
 
 // 숙소에 있는 조건. 모두 꼭 원하는 조건이 이 숙소에 없으면 "없음"으로 따로 짚어 준다
@@ -203,6 +227,28 @@ function vote(stayId) {
   api('PUT', '/api/trips/' + tripId + '/votes/' + trip.meId, { stayId: stayId })
     .fail(function (xhr) { if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.'); })
     .always(function () { loadBoard().done(function () { delight($('#stay-list .btn.primary')); }); });
+}
+
+// PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
+function toggleAmenity(stay, key, checked) {
+  showNotice('');
+  var next = stay.amenities.filter(function (existing) { return existing !== key; });
+  if (checked) next.push(key);
+  api('PATCH', '/api/trips/' + tripId + '/stays/' + stay.id, { amenities: next })
+    .fail(function (xhr) { if (xhr.status !== 401) showNotice('조건을 고치지 못했어요. 다시 눌러 주세요.'); })
+    .always(loadBoard);
+}
+
+// DELETE: /api/trips/1/stays/3
+function deleteStay(stay) {
+  if (!confirm('"' + stay.title + '" 숙소를 지울까요? 받은 표도 같이 지워져요.')) return;
+  showNotice('');
+  api('DELETE', '/api/trips/' + tripId + '/stays/' + stay.id).done(function () {
+    if (editingStayId === stay.id) editingStayId = null;
+    showToast('숙소를 지웠어요.');
+  }).fail(function (xhr) {
+    if (xhr.status !== 401) showNotice('숙소를 지우지 못했어요. 다시 눌러 주세요.');
+  }).always(loadBoard);
 }
 
 // POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }

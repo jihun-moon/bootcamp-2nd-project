@@ -94,6 +94,27 @@ public class StayService {
         return new StayDto.Preview(title, imageUrl, preview.price(), Amenity.guess(text));
     }
 
+    // 숙소를 올린 본인만 조건을 고칠 수 있다
+    @Transactional
+    public StayDto.StayView update(Long tripId, Member me, Long stayId, StayDto.UpdateRequest req) {
+        var stay = requireOwnStay(tripId, me, stayId);
+        stay.updateAmenities(req.amenities());
+        var voterIds = voteRepository.findByStayId(stayId).stream()
+                .map(v -> v.getMember().getId())
+                .toList();
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
+        return StayDto.StayView.of(stay, voterIds);
+    }
+
+    // 숙소를 지우면 그 숙소에 던진 표도 같이 지운다. 올린 본인만 지울 수 있다
+    @Transactional
+    public void delete(Long tripId, Member me, Long stayId) {
+        var stay = requireOwnStay(tripId, me, stayId);
+        voteRepository.deleteByStayId(stayId);
+        stayRepository.delete(stay);
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
+    }
+
     // 한 사람 한 표라 다시 보내면 표를 옮긴다. stayId 가 null 이면 표 취소
     @Transactional
     public void vote(Long tripId, Member member, StayDto.VoteRequest req) {
@@ -119,6 +140,15 @@ public class StayService {
     public void onMemberLeaving(MemberLeaving e) {
         voteRepository.findByMemberId(e.memberId()).ifPresent(voteRepository::delete);
         stayRepository.findByAddedById(e.memberId()).forEach(Stay::forgetAddedBy);
+    }
+
+    private Stay requireOwnStay(Long tripId, Member me, Long stayId) {
+        var stay = stayRepository.findByIdAndTripId(stayId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (!stay.isAddedBy(me)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return stay;
     }
 
     // 조건마다 설문 점수의 평균과 가장 낮은 점수. 아무도 답하지 않은 조건은 뺀다

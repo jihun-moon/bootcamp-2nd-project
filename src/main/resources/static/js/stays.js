@@ -6,6 +6,11 @@ var MAX_SCORE = 5;
 var SPLIT_SCORE = 1; // 누가 이 점수를 줬으면 평균이 높아도 "의견 갈림"
 var MUST_MIN_SCORE = 4;  // 가장 낮게 준 사람도 이 점수 이상이면 모두 꼭 원하는 조건
 var PREVIEW_WAIT_MS = 700; // 손으로 치는 중에는 멈춘 뒤 한 번만 링크를 읽는다
+var SVG_NS = 'http://www.w3.org/2000/svg';
+var RADAR_CX = 180;
+var RADAR_CY = 132;
+var RADAR_RADIUS = 78;
+var MIN_RADAR_AXES = 3;
 
 var trip = null;
 var board = null;
@@ -28,10 +33,96 @@ function isHttps(url) {
   return !!url && url.startsWith('https://');
 }
 
+function svgEl(tag, attrs) {
+  var el = document.createElementNS(SVG_NS, tag);
+  Object.keys(attrs || {}).forEach(function (key) { el.setAttribute(key, attrs[key]); });
+  return el;
+}
+
+function radarAngle(i, count) {
+  return -Math.PI / 2 + (2 * Math.PI * i) / count;
+}
+
+function radarPoint(i, count, val) {
+  var dist = (val / MAX_SCORE) * RADAR_RADIUS;
+  var angle = radarAngle(i, count);
+  return [RADAR_CX + dist * Math.cos(angle), RADAR_CY + dist * Math.sin(angle)];
+}
+
+function radarPolygon(values) {
+  return values.map(function (val, i) {
+    var pt = radarPoint(i, values.length, val);
+    return pt[0].toFixed(1) + ',' + pt[1].toFixed(1);
+  }).join(' ');
+}
+
+function drawRadarGrid(svg, items) {
+  for (var step = 1; step <= MAX_SCORE; step++) {
+    var ring = items.map(function () { return step; });
+    svg.appendChild(svgEl('polygon', {
+      points: radarPolygon(ring), fill: 'none', stroke: 'var(--line)',
+      'stroke-width': step === MAX_SCORE ? '1.5' : '1'
+    }));
+  }
+  items.forEach(function (amenity, i) {
+    var end = radarPoint(i, items.length, MAX_SCORE);
+    svg.appendChild(svgEl('line', {
+      x1: RADAR_CX, y1: RADAR_CY, x2: end[0].toFixed(1), y2: end[1].toFixed(1),
+      stroke: 'var(--line)', 'stroke-width': '1'
+    }));
+    var labelPt = radarPoint(i, items.length, MAX_SCORE + 0.85);
+    var cos = Math.cos(radarAngle(i, items.length));
+    var anchor = 'middle';
+    if (Math.abs(cos) >= 0.2) anchor = cos > 0 ? 'start' : 'end';
+    var split = board.preferences[amenity.key].min <= SPLIT_SCORE;
+    var text = svgEl('text', {
+      x: labelPt[0].toFixed(1), y: (labelPt[1] + 4).toFixed(1), 'text-anchor': anchor,
+      fill: split ? 'var(--error)' : 'var(--ink)', 'font-size': '11.5', 'font-weight': split ? '600' : '400'
+    });
+    text.textContent = amenity.label;
+    svg.appendChild(text);
+  });
+}
+
+function drawRadarLayer(svg, values, color, dashed) {
+  var attrs = {
+    points: radarPolygon(values), fill: color, 'fill-opacity': dashed ? '0.12' : '0.22',
+    stroke: color, 'stroke-width': '2'
+  };
+  if (dashed) attrs['stroke-dasharray'] = '4 3';
+  svg.appendChild(svgEl('polygon', attrs));
+  values.forEach(function (val, i) {
+    var pt = radarPoint(i, values.length, val);
+    svg.appendChild(svgEl('circle', {
+      cx: pt[0].toFixed(1), cy: pt[1].toFixed(1), r: dashed ? '3' : '3.5', fill: color
+    }));
+  });
+}
+
+// 평균(바깥 실선)과 최솟값(안쪽 점선)을 두 겹으로 그려 의견이 갈린 조건이 한눈에 보이게 한다
+function renderRadar() {
+  var svg = document.getElementById('pref-radar');
+  if (!svg) return;
+  while (svg.firstChild) svg.removeChild(svg.firstChild);
+  var items = board.amenities.filter(function (amenity) { return board.preferences[amenity.key]; });
+  var enough = board.surveyed > 0 && items.length >= MIN_RADAR_AXES;
+  $(svg).prop('hidden', !enough);
+  if (!enough) return;
+
+  var avgValues = items.map(function (item) { return board.preferences[item.key].avg; });
+  var minValues = items.map(function (item) { return board.preferences[item.key].min; });
+  drawRadarGrid(svg, items);
+  drawRadarLayer(svg, avgValues, 'var(--accent)', false);
+  drawRadarLayer(svg, minValues, 'var(--warn)', true);
+}
+
 function renderPreferences() {
-  $('#pref-empty').prop('hidden', board.surveyed > 0);
-  $('#pref-note').prop('hidden', board.surveyed === 0)
-    .text('설문 ' + board.surveyed + '명 · 막대는 평균, 세로선은 가장 낮게 준 사람의 점수(5점 만점)');
+  var hasSurvey = board.surveyed > 0;
+  $('#pref-empty').prop('hidden', hasSurvey);
+  $('#pref-note').prop('hidden', !hasSurvey)
+    .text('설문 ' + board.surveyed + '명 · 실선(막대)은 평균, 점선(세로선)은 가장 낮게 준 사람의 점수(5점 만점)');
+  $('#pref-view').prop('hidden', !hasSurvey);
+  renderRadar();
   var list = $('#pref-bars').empty();
   board.amenities.forEach(function (amenity) {
     var pref = board.preferences[amenity.key];

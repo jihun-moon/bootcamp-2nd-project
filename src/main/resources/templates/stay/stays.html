@@ -9,7 +9,11 @@
       <h2>우리 그룹이 중요하게 보는 것</h2>
       <p id="pref-empty" class="muted small">설문이 모이면 보여요.</p>
       <p id="pref-note" class="muted small" hidden></p>
-      <ul id="pref-bars" class="stack"></ul>
+      <div id="pref-view" class="row wrap" hidden>
+        <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
+             style="flex:1 1 260px; width:100%; max-width:360px; height:auto; display:block; margin:0 auto"></svg>
+        <ul id="pref-bars" class="stack" style="flex: 1 1 260px; min-width: 0;"></ul>
+      </div>
     </section>
 
     <!-- 숙소마다 카드 한 장(넓은 표는 휴대폰에서 옆으로 밀어야 한다). 그룹 취향 점수 높은 순 -->

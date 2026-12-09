@@ -17,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -194,5 +196,12 @@ class StayControllerTest {
 
         mvc.perform(get("/api/trips/1/stays").session(minji))
                 .andExpect(jsonPath("$.stays", empty()));
+    }
+
+    @Test
+    void 숙소_화면에_그룹_취향_방사형_차트가_들어간다() throws Exception {
+        mvc.perform(get("/trips/1/stays").session(minji))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("id=\"pref-radar\"")));
     }
 }

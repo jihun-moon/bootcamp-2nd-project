@@ -2,15 +2,18 @@ package com.tripmate.component;
 
 import org.springframework.stereotype.Component;
 
+import javax.net.ssl.SNIHostName;
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -27,6 +30,9 @@ public class LinkPreview {
     // description 은 저장하지 않고 조건 낱말 찾기(Amenity.guess)에만 쓴다
     public record Result(String title, String imageUrl, String description, Integer price) {
         public static final Result EMPTY = new Result(null, null, null, null);
+    }
+
+    record HttpReply(int status, String location, String body) {
     }
 
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
@@ -50,63 +56,26 @@ public class LinkPreview {
     private static final Map<String, Pattern> ATTRS = Map.of(
             "property", attrPattern("property"), "name", attrPattern("name"), "content", attrPattern("content"));
 
-    // 리다이렉트는 직접 따라간다. 자동으로 따라가면 공개 주소가 내부 주소로 넘겨도 검사를 건너뛴다
-    private final HttpClient client = HttpClient.newBuilder()
-            .connectTimeout(TIMEOUT)
-            .followRedirects(HttpClient.Redirect.NEVER)
-            .build();
-
     // 미리보기는 있으면 좋은 것이다. 못 가져오면 빈 값을 주고 숙소는 그대로 저장한다
     public Result fetch(String url) {
         try {
             var uri = URI.create(url);
             for (var hop = 0; hop <= MAX_REDIRECTS; hop++) {
                 uri = placePage(uri);
-                requirePublic(uri);
-                // 카톡·슬랙 미리보기처럼 "compatible; 이름" 꼴로 우리라고 밝힌다. 브라우저인 척하지 않는다
-                var request = HttpRequest.newBuilder(uri).timeout(TIMEOUT)
-                        .header("User-Agent", "Mozilla/5.0 (compatible; TripMate-LinkPreview/1.0)")
-                        .header("Accept-Language", "ko-KR,ko;q=0.9").GET().build();
-                var response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-                try (var body = response.body()) {
-                    var location = response.headers().firstValue("location");
-                    var status = response.statusCode();
-                    var redirected = status >= 300 && status < 400;
-                    if (redirected && location.isPresent()) {
-                        uri = uri.resolve(location.get());
-                        continue;
-                    }
-                    if (status != 200) return Result.EMPTY;
-                    var html = readWithin(body);
-                    return html == null ? Result.EMPTY : parse(html, uri);
+                var address = requirePublic(uri);
+                var reply = sendGet(uri, address);
+                var redirected = reply.status() >= 300 && reply.status() < 400;
+                if (redirected && reply.location() != null) {
+                    uri = uri.resolve(reply.location());
+                    continue;
                 }
+                if (reply.status() != 200) return Result.EMPTY;
+                return parse(reply.body(), uri);
             }
         } catch (IOException | IllegalArgumentException e) {
             return Result.EMPTY;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
         return Result.EMPTY;
-    }
-
-    // HttpRequest.timeout 은 응답 머리까지만 잰다. 본문을 1바이트씩 천천히 보내는 서버면 readNBytes 가 끝없이 붙잡혀
-    // 요청 스레드가 하나씩 묶인다. 읽기를 따로 돌려 TIMEOUT 이 지나면 버리고, 호출한 쪽 try 가 스트림을 닫아 읽기도 풀린다
-    private static String readWithin(InputStream body) {
-        var read = CompletableFuture.supplyAsync(() -> {
-            try {
-                return new String(body.readNBytes(MAX_BYTES), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                return null;
-            }
-        });
-        try {
-            return read.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException | ExecutionException e) {
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
-        }
     }
 
     // 카카오맵 공유 링크(kko.to)는 map.kakao.com/?itemId=123 으로 넘어간다. 그 주소는 미리보기 태그가 없는 지도 화면이라
@@ -117,15 +86,16 @@ public class LinkPreview {
         return item.find() ? URI.create("https://place.map.kakao.com/" + item.group(1)) : uri;
     }
 
-    // shortcut: 검사한 뒤 HttpClient 가 DNS 를 다시 찾으므로 DNS 리바인딩은 못 막는다. 공개 서비스로 열면 검사한 IP 로 직접 붙게 바꾼다
-    static void requirePublic(URI uri) throws IOException {
+    // DNS 리바인딩을 막으려 검사에 통과한 공인 IP 를 돌려주고, 연결할 때 DNS 를 다시 찾지 않고 이 IP 로 직접 붙는다
+    static InetAddress requirePublic(URI uri) throws IOException {
         var scheme = uri.getScheme();
         if (!"http".equals(scheme) && !"https".equals(scheme)) throw new IllegalArgumentException("http(s) 만");
         if (uri.getHost() == null) throw new IllegalArgumentException("호스트 없음");
         // 내부 관리 포트(8080, 6379 등)를 두드리는 데 쓰이지 않게 웹 기본 포트만
         var port = uri.getPort();
         if (port != -1 && port != 80 && port != 443) throw new IllegalArgumentException("포트");
-        for (var address : InetAddress.getAllByName(uri.getHost())) {
+        var addresses = InetAddress.getAllByName(uri.getHost());
+        for (var address : addresses) {
             var bytes = address.getAddress();
             var ipv6UniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
             // 100.64.0.0/10 공유 주소. 일부 클라우드는 여기에 메타데이터 서버를 둔다(100.100.100.200)
@@ -133,6 +103,30 @@ public class LinkPreview {
             var local = address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
                     || address.isAnyLocalAddress() || address.isMulticastAddress();
             if (local || ipv6UniqueLocal || sharedAddress) throw new IllegalArgumentException("내부 주소");
+        }
+        return addresses[0];
+    }
+
+    // 리다이렉트도 직접 따라가고, 호스트 이름 대신 이미 검사한 IP(address)로 소켓을 바로 연다
+    static HttpReply sendGet(URI uri, InetAddress address) throws IOException {
+        try (var socket = openSocket(uri, address)) {
+            var path = (uri.getRawPath() == null || uri.getRawPath().isEmpty()) ? "/" : uri.getRawPath();
+            if (uri.getRawQuery() != null) path += "?" + uri.getRawQuery();
+            var hostHeader = (uri.getPort() == -1) ? uri.getHost() : uri.getHost() + ":" + uri.getPort();
+            // 카톡·슬랙 미리보기처럼 "compatible; 이름" 꼴로 우리라고 밝힌다. 브라우저인 척하지 않는다
+            var request = "GET " + path + " HTTP/1.1\r\n"
+                    + "Host: " + hostHeader + "\r\n"
+                    + "User-Agent: Mozilla/5.0 (compatible; TripMate-LinkPreview/1.0)\r\n"
+                    + "Accept: text/html\r\n"
+                    + "Accept-Language: ko-KR,ko;q=0.9\r\n"
+                    + "Connection: close\r\n\r\n";
+
+            var out = socket.getOutputStream();
+            out.write(request.getBytes(StandardCharsets.UTF_8));
+            out.flush();
+
+            var raw = readWithin(socket.getInputStream());
+            return (raw == null) ? new HttpReply(0, null, "") : parseReply(raw);
         }
     }
 
@@ -176,6 +170,93 @@ public class LinkPreview {
         return lowest;
     }
 
+    // 예약 사이트 제목은 "가평 BROOK5(브룩5), 남이섬·가평읍, 가평 - 여기어때 특가" 꼴이다. 카드에는 숙소 이름만 있으면 된다.
+    // 끝의 " - 사이트 이름"·" | 사이트 이름"을 떼고, 쉼표 뒤 지역 설명도 뗀다. 다 떼어 비면 원래 제목을 쓴다
+    static String shortTitle(String title) {
+        if (title == null) return null;
+        var name = title;
+        for (var sep : new String[]{" - ", " | ", " : "}) {
+            var at = name.lastIndexOf(sep);
+            if (at > 0) name = name.substring(0, at);
+        }
+        var comma = name.indexOf(", ");
+        if (comma > 0) name = name.substring(0, comma);
+        return name.isBlank() ? title : name.strip();
+    }
+
+    private static Socket openSocket(URI uri, InetAddress address) throws IOException {
+        var https = "https".equals(uri.getScheme());
+        var defaultPort = https ? 443 : 80;
+        var port = (uri.getPort() != -1) ? uri.getPort() : defaultPort;
+        var timeoutMs = (int) TIMEOUT.toMillis();
+        var raw = new Socket();
+        try {
+            raw.connect(new InetSocketAddress(address, port), timeoutMs);
+            raw.setSoTimeout(timeoutMs);
+            if (!https) return raw;
+
+            var factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+            var ssl = (SSLSocket) factory.createSocket(raw, uri.getHost(), port, true);
+            var params = ssl.getSSLParameters();
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+            if (!uri.getHost().startsWith("[")) {
+                params.setServerNames(List.of(new SNIHostName(uri.getHost())));
+            }
+            ssl.setSSLParameters(params);
+            ssl.startHandshake();
+            return ssl;
+        } catch (IOException e) {
+            raw.close();
+            throw e;
+        }
+    }
+
+    private static HttpReply parseReply(String raw) {
+        var split = raw.indexOf("\r\n\r\n");
+        if (split < 0) return new HttpReply(0, null, "");
+
+        var lines = raw.substring(0, split).split("\r\n");
+        var status = parseStatus(lines[0].split(" ", 3));
+        String location = null;
+        for (var i = 1; i < lines.length; i++) {
+            var colon = lines[i].indexOf(':');
+            if (colon > 0 && lines[i].substring(0, colon).trim().equalsIgnoreCase("location")) {
+                location = lines[i].substring(colon + 1).trim();
+                break;
+            }
+        }
+        return new HttpReply(status, location, raw.substring(split + 4));
+    }
+
+    private static int parseStatus(String[] statusParts) {
+        if (statusParts.length < 2) return 0;
+        try {
+            return Integer.parseInt(statusParts[1]);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    // 본문을 1바이트씩 천천히 보내는 서버면 readNBytes 가 끝없이 붙잡혀 요청 스레드가 하나씩 묶인다.
+    // 읽기를 따로 돌려 TIMEOUT 이 지나면 버리고, 호출한 쪽 try 가 소켓을 닫아 읽기도 풀린다
+    private static String readWithin(InputStream body) {
+        var read = CompletableFuture.supplyAsync(() -> {
+            try {
+                return new String(body.readNBytes(MAX_BYTES), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                return null;
+            }
+        });
+        try {
+            return read.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException | ExecutionException e) {
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
     private static Pattern attrPattern(String name) {
         return Pattern.compile("\\b" + name + "\\s*=\\s*(\"([^\"]*)\"|'([^']*)')", Pattern.CASE_INSENSITIVE);
     }
@@ -192,20 +273,6 @@ public class LinkPreview {
                 .replace("&lt;", "<").replace("&gt;", ">").strip();
         if (cleaned.isEmpty()) return null;
         return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) : cleaned;
-    }
-
-    // 예약 사이트 제목은 "가평 BROOK5(브룩5), 남이섬·가평읍, 가평 - 여기어때 특가" 꼴이다. 카드에는 숙소 이름만 있으면 된다.
-    // 끝의 " - 사이트 이름"·" | 사이트 이름"을 떼고, 쉼표 뒤 지역 설명도 뗀다. 다 떼어 비면 원래 제목을 쓴다
-    static String shortTitle(String title) {
-        if (title == null) return null;
-        var name = title;
-        for (var sep : new String[]{" - ", " | ", " : "}) {
-            var at = name.lastIndexOf(sep);
-            if (at > 0) name = name.substring(0, at);
-        }
-        var comma = name.indexOf(", ");
-        if (comma > 0) name = name.substring(0, comma);
-        return name.isBlank() ? title : name.strip();
     }
 
     // 화면에 <img src> 로 넣으니 http(s) 만 남긴다. javascript:, data: 같은 것은 버린다

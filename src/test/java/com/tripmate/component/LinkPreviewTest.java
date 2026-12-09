@@ -1,10 +1,14 @@
 package com.tripmate.component;
 
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -65,5 +69,26 @@ class LinkPreviewTest {
         var result = LinkPreview.parse(html, URI.create("https://stay.example.com/"));
         assertThat(result.title()).isEqualTo("강변 펜션");
         assertThat(result.imageUrl()).isNull();
+    }
+
+    @Test
+    void DNS를_다시_찾지_않고_검사한_IP로_직접_연결한다() throws Exception {
+        var server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/stay", exchange -> {
+            var bytes = "<title>직접 연결한 숙소</title>".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        try {
+            var port = server.getAddress().getPort();
+            var uri = URI.create("http://unresolvable.invalid:" + port + "/stay");
+            var reply = LinkPreview.sendGet(uri, InetAddress.getLoopbackAddress());
+            assertThat(reply.status()).isEqualTo(200);
+            assertThat(LinkPreview.parse(reply.body(), uri).title()).isEqualTo("직접 연결한 숙소");
+        } finally {
+            server.stop(0);
+        }
     }
 }

@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.ExpectedCount;
 import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -12,7 +13,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.jsonPath;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -127,5 +130,37 @@ class ExternalClientTest {
         assertThat(client.gasoline()).isEqualTo(new FuelPriceClient.Price(1854, "오피넷 전국 평균"));
         assertThat(new FuelPriceClient(restTemplate, mapper, "unset", 1700).gasoline())
                 .isEqualTo(new FuelPriceClient.Price(1700, "어림값"));
+    }
+
+    @Test
+    void Claude_는_키_판_대체_모델을_머리글과_본문에_실어_부른다() {
+        server.expect(requestTo("https://api.anthropic.com/v1/messages"))
+                .andExpect(header("x-api-key", "test-key"))
+                .andExpect(header("anthropic-version", "2026-10-21"))
+                .andExpect(header("anthropic-beta", "server-side-fallback-2026-07-01"))
+                .andExpect(jsonPath("$.model").value("claude-opus-5-5"))
+                .andExpect(jsonPath("$.fallbacks").value("default"))
+                .andRespond(withSuccess("""
+                        { "stop_reason": "end_turn", "content": [
+                          { "type": "thinking", "thinking": "" }, { "type": "text", "text": " 안녕하세요 " } ] }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "claude-opus-5-5");
+
+        var reply = client.send(2L, client.newRequest());
+
+        assertThat(ClaudeClient.textOf(reply)).isEqualTo("안녕하세요");
+        assertThat(new ClaudeClient(restTemplate, JsonMapper.builder().build(), "unset", "m").enabled()).isFalse();
+    }
+
+    @Test
+    void Claude_는_한_사람이_한_시간에_30번까지() {
+        server.expect(ExpectedCount.times(30), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m");
+
+        for (int i = 0; i < 30; i++) client.send(2L, client.newRequest());
+
+        assertThatThrownBy(() -> client.send(2L, client.newRequest())).isInstanceOf(ResponseStatusException.class);
+        server.verify();
     }
 }

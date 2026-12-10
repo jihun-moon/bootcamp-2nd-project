@@ -88,3 +88,7 @@ tripmate:
   fuel:
     default-price: 1700
     km-per-liter: 12
+  # 방 비서·여행 유형에 쓰는 Claude. 키가 없으면 비서는 안내만, 유형은 설문 규칙으로만 나온다
+  ai:
+    key: ${ANTHROPIC_API_KEY:unset}
+    model: ${AI_MODEL:claude-opus-5-5}

@@ -9,6 +9,8 @@
 | 초대·참여 | 카톡 링크 하나. 친구는 이름만 쓰고 바로(손님), 카카오로 이으면 다른 기기에서도 나로. 다음 날 같은 휴대폰은 저절로 로그인 |
 | 날짜 맞추기 | 각자 되는 날을 누르면 겹친 날과 2박·1박·당일 후보 셋. 방장이 한 번에 정한다. 안 누른 사람은 누구나 "콕 찌르기" |
 | 설문 → 역할 추천 | 1분 설문으로 운전·총무·장보기를 정하고, 카드마다 근거("차 있음 +4")를 보여 준다. 손으로 옮긴 카드가 없으면 늦게 온 사람도 저절로 다시 짠다 |
+| 나의 여행 유형 | 설문 끝에 MBTI 처럼 유형 하나("즉흥 모험가"). 기본은 설문 규칙 9가지, AI 키가 있으면 답과 "꼭 하고 싶은 것" 한 줄을 읽고 그 사람만의 이름을 짓는다. "단톡에 자랑하기" 글 끝에 설문 링크가 붙는다 |
+| 방 비서(AI) | 방 화면 어디서나 "물어보기". "내가 할 일", "아직 설문 안 한 사람", "우리한테 맞는 숙소", "나 얼마 보내", "단톡 공지 써 줘"에 이 방 정보만 읽고 답한다. 읽기만 하고 정하는 건 투표·보드에서 사람이 한다 |
 | 실시간 역할 보드 | 카드를 옮기면 같은 방 사람들 화면에도 바로 바뀐다. 둘이 동시에 옮기면 늦은 쪽은 409. 결과는 여행지 사진·역할 사진이 든 그림 카드로 단톡방에 |
 | 방 규칙 | 운전자 기름값, 전날 불참 예약금, 술값. 정산 계산에 그대로 들어간다 |
 | 회비 | 1인 얼마를 총무에게 미리 걷고 "냈어요" 한 번. 다녀오면 남은 회비를 돌려주거나 모자란 만큼 더 걷는 줄이 정산에 저절로 나온다 |
@@ -55,7 +57,10 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로) | 코드가 틀리면 404 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping` | | 박재현 |
-| 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}}` | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
+| 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
+| 나의 여행 유형 | POST | `/api/trips/{id}/members/{memberId}/survey/type` | 200 `{"name": "즉흥 모험가", "line": "...", "tags": ["밖 활동", "즉흥"], "ai": false}`(ai=false 면 설문 규칙 9가지, AI 가 실패해도 이것) | 남의 것 403, 설문 전 404, 한 사람 한 시간 AI 30번 넘음 429 | 문지훈 |
+| 방 비서 켜짐 | GET | `/api/trips/{id}/assistant` | 200 `{"enabled": true}`(AI 키가 없으면 false, 화면은 안내만) | 방 사람이 아니면 403 | 문지훈 |
+| 방 비서에게 묻기 | POST | `/api/trips/{id}/assistant` | 200 `{"answer": "민지 님은 장보기 담당이라 ...", "message": null}`(키가 없으면 answer null + message)<br>요청 `{"question": "나 뭐 챙겨?", "history": [{"question": "...", "answer": "..."}]}`(앞 문답 3개까지, 서버는 저장하지 않음). Claude 가 읽기 전용 도구 7개(방 개요·날짜·역할·숙소·장보기·정산·여행 유형과 하고 싶은 것)를 골라 부른다. 초대 코드·이동 제약·출발 동네는 보내지 않는다 | 질문이 비거나 300자 넘음 400, 한 사람 한 시간 30번 넘음 429, AI 가 응답 못 함 503 | 문지훈 |
 | 설문 보기 | GET | `/api/trips/{id}/members/{memberId}/survey` | 200 설문(본인·방장이 아니면 `mobilityLimited` 칸이 빠진다) | 설문 전이면 404 | 문지훈 |
 | 역할 보드 | GET | `/api/trips/{id}/roles` | 200 `{"roles": [...], "assignments": [{"roleId": 4, "memberId": 2, "reasons": ["차 있음 +4"], "version": 0}]}` | | 문지훈 |
 | 역할 추천 | POST | `/api/trips/{id}/roles/recommend` | 200 새 보드(손으로 옮긴 것도 다시 짠다) | 방장이 아니면 403 | 문지훈 |
@@ -128,17 +133,18 @@ API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤
 | DB | Spring Data JPA · H2(로컬) / PostgreSQL(배포) |
 | 로그인 | Spring Security + 카카오 OAuth2, 세션 쿠키 |
 | 실시간 | SSE(`SseEmitter`) |
+| AI | Claude 메시지 API 를 RestTemplate 으로(SDK 없이, `ClaudeClient`). 모델 `claude-opus-5-5`(`AI_MODEL` 로 바꿈), 키가 없으면 꺼진다 |
 
 ```
 src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 이름으로 시작한다
-  controller/  15  화면(XxxPageController)·JSON(XxxController)
-  service/     17  계산·트랜잭션(XxxService), 기능 사이 이벤트
+  controller/  16  화면(XxxPageController)·JSON(XxxController)
+  service/     19  계산·트랜잭션(XxxService), 기능 사이 이벤트
   repository/  16  DB(Spring Data JPA)
   entity/      24  표마다 하나와 칸에 쓰는 enum
-  dto/          8  기능마다 XxxDto 하나(record)
-  component/    7  바깥 부르기·권한 확인·SSE 부품
+  dto/          9  기능마다 XxxDto 하나(record)
+  component/    8  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE 부품
   config/       4  보안·RestTemplate·409 처리(GlobalExceptionHandler)
-  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues, 김현수 Stay·Vote·LinkPreview
+  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude, 김현수 Stay·Vote·LinkPreview
 src/main/resources/
   application.yaml  설정(비밀값은 secrets.properties·환경변수)
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
@@ -210,7 +216,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 178개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 193개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 
@@ -245,6 +251,13 @@ main 에서 새 가지 → PR → 리뷰 1명 → 합치기. main 은 보호돼 
 
 ```properties
 OPINET_KEY=오피넷 오픈 API 키
+```
+
+방 비서와 AI 여행 유형은 Claude API 키가 있을 때만 켜진다. 없으면 비서 창은 안내만, 유형은 설문 규칙 9가지로 나온다.
+키는 [Claude Console](https://platform.claude.com) 에서 만든다. 질문과 방 정보가 미국(Anthropic)으로 가니 배포 전에 개인정보 처리방침에 국외 이전을 적는다.
+
+```properties
+ANTHROPIC_API_KEY=Claude API 키
 ```
 
 카카오 개발자 콘솔의 Redirect URI 는 `http://localhost:8080/login/oauth2/code/kakao` 다.

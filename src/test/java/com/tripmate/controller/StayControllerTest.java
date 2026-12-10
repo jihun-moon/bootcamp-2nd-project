@@ -255,4 +255,32 @@ class StayControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("id=\"pref-radar\"")));
     }
+
+    @Test
+    void 방장이_숙소를_결정하면_투표가_마감되고_방장만_결정할_수_있다() throws Exception {
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\" }");
+        var jaehyun = TestLogin.as(mvc, "재현");
+
+        mvc.perform(put("/api/trips/1/stays/chosen").session(minji)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"stayId\": " + stayId + " }"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(put("/api/trips/1/stays/chosen").session(jaehyun)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"stayId\": " + stayId + " }"))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/trips/1/stays").session(minji))
+                .andExpect(jsonPath("$.stays[0].chosen").value(true));
+
+        vote(doyun, 3, stayId).andExpect(status().isConflict());
+
+        mvc.perform(put("/api/trips/1/stays/chosen").session(jaehyun)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"stayId\": null }"))
+                .andExpect(status().isNoContent());
+
+        vote(doyun, 3, stayId).andExpect(status().isNoContent());
+    }
 }

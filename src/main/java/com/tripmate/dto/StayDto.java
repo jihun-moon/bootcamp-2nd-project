@@ -49,6 +49,10 @@ public final class StayDto {
     public record VoteRequest(Long stayId) {
     }
 
+    // { "stayId": 3 }   stayId null = 마감 풀기(방장만)
+    public record ChooseRequest(Long stayId) {
+    }
+
     // amenities 는 칸 순서와 한글 이름. 화면(stays.js)이 이름을 따로 들고 있지 않게 여기서 준다
     public record Board(List<AmenityView> amenities, Map<Amenity, Preference> preferences, int surveyed,
             List<StayView> stays) {
@@ -62,12 +66,12 @@ public final class StayDto {
     }
 
     public record StayView(Long id, Long addedById, String title, String url, String imageUrl, Integer price,
-            Set<Amenity> amenities, List<Long> voterIds) {
+            boolean chosen, Set<Amenity> amenities, List<Long> voterIds) {
 
         public static StayView of(Stay stay, List<Long> voterIds) {
             var addedById = (stay.getAddedBy() == null) ? null : stay.getAddedBy().getId();
             return new StayView(stay.getId(), addedById, stay.getTitle(), stay.getUrl(), stay.getImageUrl(),
-                    stay.getPrice(), Set.copyOf(stay.getAmenities()), voterIds);
+                    stay.getPrice(), stay.isChosen(), Set.copyOf(stay.getAmenities()), voterIds);
         }
     }
 }

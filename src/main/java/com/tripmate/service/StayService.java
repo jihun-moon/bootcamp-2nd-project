@@ -142,9 +142,12 @@ public class StayService {
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
 
-    // 한 사람 한 표라 다시 보내면 표를 옮긴다. stayId 가 null 이면 표 취소
+    // 한 사람 한 표라 다시 보내면 표를 옮긴다. 방장이 숙소를 결정해 마감했으면 409 로 막는다
     @Transactional
     public void vote(Long tripId, Member member, StayDto.VoteRequest req) {
+        if (stayRepository.existsByTripIdAndChosenTrue(tripId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
         var current = voteRepository.findByMemberId(member.getId());
         if (req.stayId() == null) {
             current.ifPresent(voteRepository::delete);
@@ -152,6 +155,20 @@ public class StayService {
             var stay = stayRepository.findByIdAndTripId(req.stayId(), tripId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             current.ifPresentOrElse(vote -> vote.changeTo(stay), () -> voteRepository.save(new Vote(member, stay)));
+        }
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
+    }
+
+    // 방장이 숙소 하나를 최종 결정하면 투표가 마감된다. stayId 를 null 로 보내면 마감을 풀고 다시 투표받는다
+    @Transactional
+    public void choose(Long tripId, StayDto.ChooseRequest req) {
+        Stay target = null;
+        if (req.stayId() != null) {
+            target = stayRepository.findByIdAndTripId(req.stayId(), tripId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        }
+        for (var stay : stayRepository.findByTripIdOrderById(tripId)) {
+            stay.choose(target != null && stay.getId().equals(target.getId()));
         }
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }

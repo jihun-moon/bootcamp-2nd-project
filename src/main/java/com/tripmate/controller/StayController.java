@@ -60,6 +60,14 @@ public class StayController {
         return ResponseEntity.noContent().build();
     }
 
+    // PUT: /api/trips/1/stays/chosen  { "stayId": 3 }   방장만. null 이면 마감 풀기
+    @PutMapping("/stays/chosen")
+    public ResponseEntity<Void> chooseStay(@PathVariable Long tripId, @RequestBody StayDto.ChooseRequest req) {
+        tripAccess.requireHost(tripId);
+        stayService.choose(tripId, req);
+        return ResponseEntity.noContent().build();
+    }
+
     // PUT: /api/trips/1/votes/2  { "stayId": 3 }   본인 표만. 다시 보내면 표를 옮기고 null 이면 취소
     @PutMapping("/votes/{memberId}")
     public ResponseEntity<Void> vote(@PathVariable Long tripId, @PathVariable Long memberId,

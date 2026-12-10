@@ -140,23 +140,35 @@ function renderPreferences() {
   });
 }
 
-// 그룹 취향 점수가 높은 순으로 카드를 그린다. 1등은 테를 칠해 "지금 가장 맞는 곳"이 바로 보이게
+function renderChosenBanner(chosenStay) {
+  $('#chosen-banner').prop('hidden', !chosenStay);
+  if (!chosenStay) return;
+  $('#chosen-title').text(chosenStay.title);
+  $('#btn-reopen').prop('hidden', !findMe(trip).host);
+}
+
+// 그룹 취향 점수가 높은 순으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
 function renderStays() {
-  var myVote = board.stays.find(function (s) { return s.voterIds.indexOf(trip.meId) >= 0; });
+  var chosenStay = board.stays.find(function (stay) { return stay.chosen; });
+  var closed = !!chosenStay;
+  renderChosenBanner(chosenStay);
+
+  var myVote = board.stays.find(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
   var ranked = board.stays.slice().sort(function (a, b) {
-    return groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
+    var chosenDiff = (b.chosen ? 1 : 0) - (a.chosen ? 1 : 0);
+    return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
   $('#stay-count').text(ranked.length ? ranked.length + '곳 · 내 표 ' + (myVote ? '1' : '0') + '/1' : '');
-  renderNudge($('#vote-nudge'), trip, notVotedNames(myVote), '숙소 표를 안 냈어요', '숙소 하나만 골라 줘요', '/stays');
+  renderNudge($('#vote-nudge'), trip, notVotedNames(myVote, closed), '숙소 표를 안 냈어요', '숙소 하나만 골라 줘요', '/stays');
 
   var list = $('#stay-list').empty();
-  ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote)); });
+  ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
 }
 
-// 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다
-function notVotedNames(myVote) {
-  if (board.stays.length < 2 || !myVote) return [];
+// 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다. 마감됐으면 숨긴다
+function notVotedNames(myVote, closed) {
+  if (closed || board.stays.length < 2 || !myVote) return [];
   var voted = new Set();
   board.stays.forEach(function (stay) {
     stay.voterIds.forEach(function (id) { voted.add(id); });
@@ -165,42 +177,67 @@ function notVotedNames(myVote) {
     .map(function (m) { return m.name; });
 }
 
-function stayCard(stay, rank, myVote) {
+function stayCard(stay, rank, myVote, closed) {
   var mine = myVote && myVote.id === stay.id;
-  var card = $('<li class="box stay">').toggleClass('best', rank === 0 && board.surveyed > 0);
+  var highlight = stay.chosen || (!closed && rank === 0 && board.surveyed > 0);
+  var card = $('<li class="box stay">').toggleClass('best', highlight);
   if (isHttps(stay.imageUrl)) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
   }
 
   var title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url)
     .text(stay.title + ' ↗');
-  var rankText = (rank + 1) + '위 · ' + groupScore(stay.amenities).toFixed(1) + '점';
-  card.append($('<div class="between">').append(title,
-    board.surveyed > 0 ? $('<span class="rank">').text(rankText) : null));
+  card.append($('<div class="between">').append(title, stayBadge(stay, rank)));
 
   if (stay.price) card.append(priceLine(stay.price));
   card.append(editingStayId === stay.id ? amenityEditor(stay) : amenityChips(stay));
-  if (stay.addedById === trip.meId) card.append(ownerActions(stay));
+  var actions = cardActions(stay);
+  if (actions) card.append(actions);
 
   var voters = stay.voterIds.map(function (id) { return memberName(trip, id); }).filter(Boolean);
   card.append($('<div class="between">').append(
     $('<span class="muted small">').text(voters.length ? voters.join(', ') : '아직 표 없음'),
     $('<button type="button" class="btn">').toggleClass('primary', !!mine)
+      .prop('disabled', closed)
       .text(mine ? '내 표 ✓ ' + stay.voterIds.length : '투표 ' + stay.voterIds.length)
       .attr('aria-pressed', !!mine)
       .click(function () { vote(mine ? null : stay.id); })));
   return card;
 }
 
-function ownerActions(stay) {
-  var editing = editingStayId === stay.id;
-  var editBtn = $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
-    .click(function () { editingStayId = editing ? null : stay.id; renderStays(); });
-  var deleteBtn = $('<button type="button" class="link small error">').text('지우기')
-    .click(function () { deleteStay(stay); });
+function stayBadge(stay, rank) {
+  if (stay.chosen) {
+    var chosenText = '최종 결정';
+    if (board.surveyed > 0) chosenText += ' · ' + groupScore(stay.amenities).toFixed(1) + '점';
+    return $('<span class="rank">').text(chosenText);
+  }
+  if (board.surveyed === 0) return null;
+  return $('<span class="rank">').text((rank + 1) + '위 · ' + groupScore(stay.amenities).toFixed(1) + '점');
+}
+
+function cardActions(stay) {
+  var isOwner = stay.addedById === trip.meId;
+  var host = findMe(trip).host;
+  if (!isOwner && !host) return null;
+
+  var buttons = $('<div class="row wrap">');
+  if (isOwner) {
+    var editing = editingStayId === stay.id;
+    $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
+      .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
+      .appendTo(buttons);
+    $('<button type="button" class="link small error">').text('지우기')
+      .click(function () { deleteStay(stay); })
+      .appendTo(buttons);
+  }
+  if (host) {
+    $('<button type="button" class="link small">').text(stay.chosen ? '결정 취소' : '이 숙소로 결정')
+      .click(function () { chooseStay(stay.chosen ? null : stay.id); })
+      .appendTo(buttons);
+  }
   return $('<div class="between">').append(
-    $('<span class="muted small">').text('내가 올림'),
-    $('<div class="row">').append(editBtn, deleteBtn));
+    $('<span class="muted small">').text(isOwner ? '내가 올림' : ''),
+    buttons);
 }
 
 function amenityEditor(stay) {
@@ -335,8 +372,21 @@ function loadBoard() {
 function vote(stayId) {
   showNotice('');
   api('PUT', '/api/trips/' + tripId + '/votes/' + trip.meId, { stayId: stayId })
-    .fail(function (xhr) { if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.'); })
+    .fail(function (xhr) {
+      if (xhr.status === 409) showNotice('투표가 마감되어 더 이상 바꿀 수 없어요.');
+      else if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.');
+    })
     .always(function () { loadBoard().done(function () { delight($('#stay-list .btn.primary')); }); });
+}
+
+// PUT: /api/trips/1/stays/chosen  { "stayId": 3 }   방장만. null 이면 마감 풀기
+function chooseStay(stayId) {
+  showNotice('');
+  api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
+    showToast(stayId ? '최종 숙소를 정하고 투표를 마감했어요.' : '투표 마감을 풀었어요.');
+  }).fail(function (xhr) {
+    if (xhr.status !== 401) showNotice('방장만 숙소를 결정할 수 있어요.');
+  }).always(loadBoard);
 }
 
 // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
@@ -390,6 +440,7 @@ function addStay(e) {
 
 $(function () {
   $('#stay-form').submit(addStay);
+  $('#btn-reopen').click(function () { chooseStay(null); });
   // 붙여 넣으면 바로, 손으로 치면 멈춘 뒤 읽는다
   var typing = null;
   $('#stay-url').on('paste', function () { setTimeout(previewLink, 0); })

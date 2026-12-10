@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.KakaoMapClient;
 import com.tripmate.component.LinkPreview;
 import com.tripmate.component.ShareText;
 import com.tripmate.dto.StayDto;
@@ -7,6 +8,7 @@ import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Stay;
 import com.tripmate.entity.SurveyAnswer;
+import com.tripmate.entity.Trip;
 import com.tripmate.entity.Vote;
 import com.tripmate.repository.StayRepository;
 import com.tripmate.repository.SurveyAnswerRepository;
@@ -27,6 +29,7 @@ import java.util.IntSummaryStatistics;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,16 +43,18 @@ public class StayService {
     private final VoteRepository voteRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final LinkPreview linkPreview;
+    private final KakaoMapClient kakaoMapClient;
     private final ApplicationEventPublisher events;
 
     public StayService(TripRepository tripRepository, StayRepository stayRepository, VoteRepository voteRepository,
                        SurveyAnswerRepository surveyAnswerRepository, LinkPreview linkPreview,
-                       ApplicationEventPublisher events) {
+                       KakaoMapClient kakaoMapClient, ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.stayRepository = stayRepository;
         this.voteRepository = voteRepository;
         this.surveyAnswerRepository = surveyAnswerRepository;
         this.linkPreview = linkPreview;
+        this.kakaoMapClient = kakaoMapClient;
         this.events = events;
     }
 
@@ -70,28 +75,50 @@ public class StayService {
         if (stayRepository.countByTripId(tripId) >= MAX_STAYS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "숙소는 " + MAX_STAYS + "개까지 올릴 수 있어요");
         }
-        var shared = ShareText.of(req.url());
-        var preview = linkPreview.fetch(shared.url());
-        var title = firstNonBlank(req.title(), preview.title(), shared.name(), hostOf(shared.url()));
-        var imageUrl = httpsImage(preview.imageUrl());
+        var link = readLink(tripId, req.url(), req.title());
+        var title = firstNonBlank(req.title(), link.title(), hostOf(link.url()));
         // 가격 칸을 비우고 올렸으면(미리보기 전에 눌렀으면) 링크가 알려 준 값을 쓴다
-        var price = (req.price() != null) ? req.price() : preview.price();
+        var price = (req.price() != null) ? req.price() : link.price();
         var amenities = (req.amenities() == null) ? EnumSet.noneOf(Amenity.class) : req.amenities();
 
         var trip = tripRepository.getReferenceById(tripId);
-        var stay = stayRepository.save(new Stay(trip, member, title, shared.url(), imageUrl, price, amenities));
+        var stay = stayRepository.save(new Stay(trip, member, title, link.url(), link.imageUrl(), price, amenities));
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
         return StayDto.StayView.of(stay, List.of());
     }
 
-    // 링크를 붙여 넣자마자 이름·사진과 소개 글에서 찾은 조건을 돌려준다. 사람은 칠해진 조건이 맞는지만 보고 올린다
-    public StayDto.Preview preview(StayDto.PreviewRequest req) {
-        var shared = ShareText.of(req.url());
-        var preview = linkPreview.fetch(shared.url());
-        var imageUrl = httpsImage(preview.imageUrl());
-        var title = (preview.title() != null) ? preview.title() : shared.name();
-        var text = Objects.toString(title, "") + " " + Objects.toString(preview.description(), "");
-        return new StayDto.Preview(title, imageUrl, preview.price(), Amenity.guess(text));
+    // 링크를 붙여 넣자마자 이름·사진과 소개 글에서 찾은 조건을 돌려준다. 사람은 칠해진 조건이 맞는지만 보고 올린다.
+    // 이름을 적은 뒤 다시 부르면(title) 미리보기를 막는 사이트라도 그 이름으로 사진을 찾는다
+    public StayDto.Preview preview(Long tripId, StayDto.PreviewRequest req) {
+        var link = readLink(tripId, req.url(), req.title());
+        return new StayDto.Preview(link.title(), link.imageUrl(), link.price(), link.amenities(), link.photoFromMap());
+    }
+
+    // 사이트마다 따로 맞추지 않고 어느 링크든 같은 차례로 채운다.
+    //   이름  링크 페이지(구조화 데이터 → og 태그 → <title>) → 앱 공유 글의 이름 → 사람이 적은 이름
+    //   사진  링크 페이지 → 없으면 그 이름으로 카카오맵 숙소를 찾아 대표 사진(지역이 맞고 이름이 겹칠 때만)
+    //   조건  이름과 페이지의 소개 글·시설 목록에서 낱말로
+    private LinkRead readLink(Long tripId, String pasted, String typedName) {
+        var shared = ShareText.of(pasted);
+        var page = linkPreview.fetch(shared.url());
+        var title = (page.title() != null) ? page.title() : shared.name();
+        var imageUrl = httpsImage(page.imageUrl());
+
+        var photoFromMap = false;
+        var searchName = firstNonBlankOrNull(typedName, title);
+        if (imageUrl == null && searchName != null) {
+            var region = tripRepository.findById(tripId).map(Trip::getDestination).orElse(null);
+            imageUrl = kakaoMapClient.findStay(searchName, region)
+                    .map(stay -> httpsImage(linkPreview.fetch(stay.pageUrl()).imageUrl()))
+                    .orElse(null);
+            photoFromMap = imageUrl != null;
+        }
+        var guessText = Objects.toString(title, "") + " " + Objects.toString(page.hints(), "");
+        return new LinkRead(shared.url(), title, imageUrl, page.price(), Amenity.guess(guessText), photoFromMap);
+    }
+
+    private record LinkRead(String url, String title, String imageUrl, Integer price, Set<Amenity> amenities,
+            boolean photoFromMap) {
     }
 
     // 숙소를 올린 본인만 조건을 고칠 수 있다
@@ -176,10 +203,15 @@ public class StayService {
     }
 
     private static String firstNonBlank(String... values) {
+        var found = firstNonBlankOrNull(values);
+        return (found != null) ? found : "숙소";
+    }
+
+    private static String firstNonBlankOrNull(String... values) {
         for (var value : values) {
             if (value != null && !value.isBlank()) return value.strip();
         }
-        return "숙소";
+        return null;
     }
 
     // 화면이 <img src> 에 그대로 넣으니 https 만 받는다. http 사진은 https 화면에서 막히고 오가는 길에 바뀔 수 있다.

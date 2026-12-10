@@ -14,7 +14,8 @@ var MIN_RADAR_AXES = 3;
 
 var trip = null;
 var board = null;
-var previewedUrl = null; // 마지막으로 읽은 링크. 같은 링크를 두 번 읽지 않게
+var previewedKey = null; // 마지막으로 읽은 링크와 이름. 같은 것을 두 번 읽지 않게
+var previewHasPhoto = false; // 사진을 찾았으면 이름을 고쳐도 다시 읽지 않는다
 var editingStayId = null; // 조건을 고치는 중인 내 숙소 id
 
 // 그룹이 원하는 정도(평균)를 숙소가 가진 조건만큼 더한다
@@ -268,19 +269,24 @@ function pickedAmenities() {
   return $('#stay-amenities .toggle[aria-pressed="true"]').map(function () { return $(this).data('key'); }).get();
 }
 
-// POST: /api/trips/1/stays/preview  { "url": "https://..." 또는 앱 공유 글 }
-// -> { "title", "imageUrl", "price", "amenities": ["DETACHED"] }
-// 링크를 붙여 넣으면 바로 읽어 이름·사진을 보이고, 소개 글에서 찾은 조건을 칠해 둔다. 사람이 이미 고친 칸은 건드리지 않는다
+// POST: /api/trips/1/stays/preview  { "url": "https://..." 또는 앱 공유 글, "title": "브룩5" }
+// -> { "title", "imageUrl", "price", "amenities": ["DETACHED"], "photoFromMap": false }
+// 링크를 붙여 넣으면 바로 읽어 이름·사진을 보이고, 소개 글에서 찾은 조건을 칠해 둔다. 사람이 이미 고친 칸은 건드리지 않는다.
+// 이름 칸에 적힌 것도 같이 보낸다. 미리보기를 막는 사이트면 서버가 그 이름으로 카카오맵에서 사진을 찾는다
 function previewLink() {
   var url = $('#stay-url').val().trim();
-  if (!/https?:\/\/\S+\.\S+/.test(url) || url === previewedUrl) return;
-  previewedUrl = url;
+  var name = $('#stay-title').val().trim();
+  var key = url + '\n' + name;
+  if (!/https?:\/\/\S+\.\S+/.test(url) || key === previewedKey) return;
+  previewedKey = key;
+  previewHasPhoto = false;
   $('#stay-preview').prop('hidden', false);
   $('#preview-photo').prop('hidden', true);
   $('#preview-status').text('링크 읽는 중…');
-  api('POST', '/api/trips/' + tripId + '/stays/preview', { url: url }).done(function (preview) {
+  api('POST', '/api/trips/' + tripId + '/stays/preview', { url: url, title: name || null }).done(function (preview) {
     if ($('#stay-url').val().trim() !== url) return; // 읽는 사이 다른 링크로 바꿨으면 버린다
-    if (isHttps(preview.imageUrl)) $('#preview-photo').attr('src', preview.imageUrl).prop('hidden', false);
+    previewHasPhoto = isHttps(preview.imageUrl);
+    if (previewHasPhoto) $('#preview-photo').attr('src', preview.imageUrl).prop('hidden', false);
     if (preview.title && !$('#stay-title').val()) $('#stay-title').val(preview.title);
     if (preview.price && !$('#stay-price').val()) $('#stay-price').val(preview.price);
     preview.amenities.forEach(function (key) {
@@ -288,18 +294,31 @@ function previewLink() {
     });
     $('#preview-status').text(previewMessage(preview));
   }).fail(function () {
-    previewedUrl = null;
+    previewedKey = null;
     $('#preview-status').text('링크를 읽지 못했어요. 그래도 올릴 수 있어요.');
   });
 }
 
+// 이름을 적거나 고치면, 링크가 사진을 못 준 경우에만 그 이름으로 다시 찾는다
+function previewByName() {
+  if (!previewHasPhoto) previewLink();
+}
+
+// 무엇을 어디서 찾았는지 그대로 말한다. 카카오맵 사진은 이름으로 찾은 것이라 따로 밝힌다
 function previewMessage(preview) {
+  if (!preview.title && !preview.imageUrl) {
+    return '이 사이트는 링크로 정보를 안 보여 줘요. 아래에 숙소 이름을 적으면 사진을 찾아 올게요.';
+  }
   var found = [];
+  if (preview.title) found.push('이름');
+  if (preview.imageUrl && !preview.photoFromMap) found.push('사진');
   if (preview.price) found.push('오늘 1박 ' + preview.price.toLocaleString('ko-KR') + '원');
   if (preview.amenities.length) found.push('조건 ' + preview.amenities.length + '개');
-  if (found.length) return '링크에서 찾아 채웠어요: ' + found.join(' · ') + '. 가격은 날짜마다 달라요. 틀리면 고쳐 주세요.';
-  if (preview.title) return '이름과 사진을 가져왔어요. 있는 조건만 눌러 주세요.';
-  return '이 사이트는 정보를 안 보여 줘요. 이름과 조건만 적어 주세요.';
+  var message = found.length ? '링크에서 찾아 채웠어요: ' + found.join(' · ') + '.' : '';
+  if (preview.photoFromMap) message += ' 사진은 카카오맵에서 이름이 같은 숙소로 찾았어요.';
+  else if (!preview.imageUrl) message += ' 사진은 못 찾았어요.';
+  if (preview.price) message += ' 가격은 날짜마다 달라요.';
+  return (message + ' 틀린 곳은 고쳐 주세요.').trim();
 }
 
 // GET: /api/trips/1/stays  -> { "amenities": [...], "preferences": {...}, "surveyed": 3, "stays": [...] }
@@ -356,7 +375,8 @@ function addStay(e) {
     $('#stay-form')[0].reset();
     $('#stay-amenities .toggle').attr('aria-pressed', false);
     $('#stay-preview').prop('hidden', true);
-    previewedUrl = null;
+    previewedKey = null;
+    previewHasPhoto = false;
     showToast('숙소를 올렸어요. 친구들 화면에도 바로 보여요.');
     loadBoard();
   }).fail(function (xhr) {
@@ -374,6 +394,7 @@ $(function () {
   var typing = null;
   $('#stay-url').on('paste', function () { setTimeout(previewLink, 0); })
     .on('input', function () { clearTimeout(typing); typing = setTimeout(previewLink, PREVIEW_WAIT_MS); });
+  $('#stay-title').on('change', previewByName);
 
   loadTrip(tripId).done(function (res) {
     trip = res;

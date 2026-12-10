@@ -35,13 +35,13 @@ public class StayController {
         return ResponseEntity.status(HttpStatus.CREATED).body(stayService.add(tripId, me, req));
     }
 
-    // POST: /api/trips/1/stays/preview  { "url": "https://..." }
+    // POST: /api/trips/1/stays/preview  { "url": "https://...", "title": "브룩5" }
     // url 에 공유 글을 통째로 넣어도 된다: "[카카오맵] 가평펜션 ... https://kko.to/x"
     @PostMapping("/stays/preview")
     public ResponseEntity<StayDto.Preview> preview(@PathVariable Long tripId,
             @Valid @RequestBody StayDto.PreviewRequest req) {
         tripAccess.requireMember(tripId);
-        return ResponseEntity.ok(stayService.preview(req));
+        return ResponseEntity.ok(stayService.preview(tripId, req));
     }
 
     // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }

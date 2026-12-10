@@ -28,13 +28,17 @@ public final class StayDto {
             Set<Amenity> amenities) {
     }
 
-    // POST /api/trips/1/stays/preview  { "url": "https://..." }
-    public record PreviewRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url) {
+    // POST /api/trips/1/stays/preview  { "url": "https://...", "title": "브룩5" }
+    // title 은 사람이 적은 숙소 이름(없어도 된다). 링크가 사진을 안 주면 이 이름으로 카카오맵에서 찾는다
+    public record PreviewRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url,
+            @Size(max = 200) String title) {
     }
 
-    // -> { "title": "가평 숲속 독채", "imageUrl": "https://...", "price": 238000, "amenities": ["DETACHED", "PRIVATE_BBQ"] }
-    // price 는 링크가 알려 준 1박 가격(원). 날짜마다 달라 "링크 기준"으로만 보인다. imageUrl 은 https 만(아니면 null)
-    public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities) {
+    // -> { "title": "가평 숲속 독채", "imageUrl": "https://...", "price": 238000,
+    //      "amenities": ["DETACHED", "PRIVATE_BBQ"], "photoFromMap": false }
+    // price 는 링크가 알려 준 1박 가격(원). 날짜마다 달라 "링크 기준"으로만 보인다. imageUrl 은 https 만(아니면 null).
+    // photoFromMap 은 사진을 링크가 아니라 카카오맵의 같은 이름 숙소에서 가져왔다는 뜻(화면이 "다르면 알려 달라"고 쓴다)
+    public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities, boolean photoFromMap) {
     }
 
     // { "amenities": ["DETACHED", "HEATED_POOL"] }

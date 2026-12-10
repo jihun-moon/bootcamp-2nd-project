@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.component.KakaoMapClient;
 import com.tripmate.component.LinkPreview;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,11 +16,16 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Optional;
+
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,7 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 예시 방(id 1). 2 민지, 3 도윤. 링크 미리보기는 바깥 사이트에 나가지 않게 가짜로 바꾼다
+// 예시 방(id 1, 가평). 2 민지, 3 도윤. 링크 미리보기와 카카오맵은 바깥에 나가지 않게 가짜로 바꾼다
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
@@ -41,6 +47,9 @@ class StayControllerTest {
 
     @MockitoBean
     LinkPreview linkPreview;
+
+    @MockitoBean
+    KakaoMapClient kakaoMapClient;
 
     MockHttpSession minji;
     MockHttpSession doyun;
@@ -94,6 +103,48 @@ class StayControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.title").value("강변 펜션"))
                 .andExpect(jsonPath("$.url").value("https://naver.me/5abc"));
+    }
+
+    @Test
+    void 링크가_사진을_주면_카카오맵은_부르지_않는다() throws Exception {
+        mvc.perform(post("/api/trips/1/stays/preview").session(minji).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"url\": \"https://stay.example.com/1\" }"))
+                .andExpect(jsonPath("$.imageUrl").value("https://img.example.com/a.jpg"))
+                .andExpect(jsonPath("$.photoFromMap").value(false));
+        verify(kakaoMapClient, never()).findStay(any(), any());
+    }
+
+    @Test
+    void 미리보기를_막는_사이트는_적은_이름으로_카카오맵_사진을_찾는다() throws Exception {
+        var blocked = "https://nol.yanolja.com/stay/domestic/1";
+        when(linkPreview.fetch(blocked)).thenReturn(LinkPreview.Result.EMPTY);
+        when(kakaoMapClient.findStay("빌라코지", "가평"))
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("99", "가평 빌라코지", "경기 가평군 청평면")));
+        when(linkPreview.fetch("https://place.map.kakao.com/99"))
+                .thenReturn(new LinkPreview.Result("가평 빌라코지", "https://img.kakao.example/v.jpg", null, null));
+
+        mvc.perform(post("/api/trips/1/stays/preview").session(minji).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"url\": \"" + blocked + "\", \"title\": \"빌라코지\" }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl").value("https://img.kakao.example/v.jpg"))
+                .andExpect(jsonPath("$.photoFromMap").value(true));
+
+        // 미리보기 없이 바로 올려도 같은 길로 사진이 붙는다
+        addStay("{ \"url\": \"" + blocked + "\", \"title\": \"빌라코지\" }");
+        mvc.perform(get("/api/trips/1/stays").session(doyun))
+                .andExpect(jsonPath("$.stays[0].title").value("빌라코지"))
+                .andExpect(jsonPath("$.stays[0].imageUrl").value("https://img.kakao.example/v.jpg"));
+    }
+
+    @Test
+    void 이름도_사진도_없으면_빈_미리보기() throws Exception {
+        when(linkPreview.fetch(anyString())).thenReturn(LinkPreview.Result.EMPTY);
+        mvc.perform(post("/api/trips/1/stays/preview").session(minji).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"url\": \"https://www.agoda.com/ko-kr/x/hotel/y.html\" }"))
+                .andExpect(jsonPath("$.title").doesNotExist())
+                .andExpect(jsonPath("$.imageUrl").doesNotExist())
+                .andExpect(jsonPath("$.photoFromMap").value(false));
+        verify(kakaoMapClient, never()).findStay(any(), any());
     }
 
     @Test

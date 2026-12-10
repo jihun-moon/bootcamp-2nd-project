@@ -65,7 +65,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 역할 지우기 | DELETE | `/api/trips/{id}/roles/{roleId}` | 204 (그 역할에 있던 사람은 미배정으로) | 방장이 아니면 403, 역할이 없으면 404 | 문지훈 |
 | 역할 카드 옮기기 | PATCH | `/api/trips/{id}/roles/assignments/{memberId}` | 200 보드<br>요청 `{"roleId": 4, "version": 0}` (roleId null = 미배정) | 그 사이 누가 옮겼으면(version 다름) 409 | 문지훈 |
 | 숙소 목록·그룹 취향 | GET | `/api/trips/{id}/stays` | 200 `{"amenities": [...], "preferences": {"DETACHED": {"avg": 4.5, "min": 3}}, "surveyed": 3, "stays": [...]}` | | 김현수 |
-| 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | 200 `{"title": "가평 무지개 독채펜션", "imageUrl": "https://...", "price": 238640, "amenities": ["DETACHED"]}`(사진은 https 만, 아니면 null)<br>요청 `{"url": "https://..."}` 또는 지도 앱 공유 글 통째(`"[카카오맵] 가평 숲속펜션 ... https://kko.to/x"`), 이름은 공유 글에서 꺼낸다 | 글 안에 `http(s)://` 링크가 하나도 없으면 400 | 김현수 |
+| 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | 200 `{"title": "가평 무지개 독채펜션", "imageUrl": "https://...", "price": 238640, "amenities": ["DETACHED"], "photoFromMap": false}`(사진은 https 만, 아니면 null)<br>요청 `{"url": "https://...", "title": "브룩5"}` 또는 지도 앱 공유 글 통째(`"[카카오맵] 가평 숲속펜션 ... https://kko.to/x"`), 이름은 공유 글에서 꺼낸다. 사이트마다 따로 맞추지 않고 이름은 숙소 구조화 데이터(schema.org) → og 태그 → `<title>` → 공유 글 → 적은 `title` 차례, 사진이 없으면 그 이름으로 카카오맵 숙박 장소를 찾아 대표 사진을 쓴다(`photoFromMap: true`, 방 지역에 있고 이름이 겹칠 때만) | 글 안에 `http(s)://` 링크가 하나도 없으면 400 | 김현수 |
 | 숙소 올리기 | POST | `/api/trips/{id}/stays` | 201 숙소<br>요청 `{"url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"]}` | 링크나 공유 글 안에 `http(s)://` 링크가 없거나 가격이 음수면 400, 숙소가 30개 넘으면 400 | 김현수 |
 | 숙소 조건 고치기 | PATCH | `/api/trips/{id}/stays/{stayId}` | 200 숙소<br>요청 `{"amenities": ["DETACHED", "HEATED_POOL"]}` | 올린 본인이 아니면 403, 숙소가 없으면 404 | 김현수 |
 | 숙소 지우기 | DELETE | `/api/trips/{id}/stays/{stayId}` | 204 (그 숙소에 던진 표도 같이 지워진다) | 올린 본인이 아니면 403, 숙소가 없으면 404 | 김현수 |
@@ -210,7 +210,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 167개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 178개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 

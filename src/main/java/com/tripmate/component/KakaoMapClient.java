@@ -11,11 +11,13 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
-// 카카오 로컬(동네 이름 → 좌표)과 카카오모빌리티 길찾기(좌표 → 거리·시간·통행료).
+// 카카오 로컬(동네 이름 → 좌표, 숙소 이름 → 장소 페이지)과 카카오모빌리티 길찾기(좌표 → 거리·시간·통행료).
 // 둘 다 로그인에 쓰는 같은 REST API 키로 부른다. 콘솔에서 카카오맵·길찾기를 켜 둬야 한다.
 // 이동 근거는 있으면 좋은 것이라 키가 없거나 실패하면 빈 값을 주고 화면은 그대로 둔다
 @Component
@@ -26,6 +28,11 @@ public class KakaoMapClient {
             "https://dapi.kakao.com/v2/local/search/address.json?query={query}&size=1";
     private static final String KEYWORD_URL =
             "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&size=1";
+    // AD5 = 숙박. 펜션 이름이 식당·카페와 겹쳐도 숙소만 나온다
+    private static final String STAY_URL =
+            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=5";
+    private static final Pattern STAY_WORDS = Pattern.compile(
+            "펜션|풀빌라|독채|민박|호텔|모텔|리조트|콘도|게스트하우스|글램핑|캠핑장|카라반|한옥|스테이|하우스|빌라");
     private static final String DIRECTIONS_URL =
             "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=true";
     // 동네 이름 기억 칸. 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
@@ -43,6 +50,18 @@ public class KakaoMapClient {
     // 좌표가 글자("127.5096")로 와도 Jackson 이 double 로 바꿔 담는다
     @JsonIgnoreProperties(ignoreUnknown = true)
     record Places(List<Point> documents) {
+    }
+
+    // { "documents": [ { "id": "175882170", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍 ..." } ] }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Stay(String id, @JsonProperty("place_name") String name,
+            @JsonProperty("address_name") String address) {
+        // 장소 소개 페이지. og:image 에 대표 사진이 있다
+        public String pageUrl() { return "https://place.map.kakao.com/" + id; }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Stays(List<Stay> documents) {
     }
 
     // { "routes": [ { "result_code": 0,
@@ -93,6 +112,52 @@ public class KakaoMapClient {
             }
         }
         return Optional.empty();
+    }
+
+    // 링크가 사진을 안 줄 때(야놀자·네이버처럼 미리보기를 막는 곳) 이름으로 같은 숙소를 찾아 사진을 빌려 온다.
+    // "가평 브룩5" 처럼 방 지역을 붙여 먼저 찾고, 없으면 이름만으로. 이름이 서로 안 겹치면 다른 숙소라 버린다
+    // (틀린 사진은 없는 사진보다 나쁘다). 지역이 주소에 든 것을 먼저 고른다
+    public Optional<Stay> findStay(String name, String region) {
+        if (name == null || name.isBlank()) return Optional.empty();
+        var hasRegion = region != null && !region.isBlank() && !name.contains(region.strip());
+        var queries = hasRegion ? List.of(region.strip() + " " + name.strip(), name.strip()) : List.of(name.strip());
+        for (var query : queries) {
+            var found = get(STAY_URL, Stays.class, query)
+                    .map(Stays::documents)
+                    .flatMap(stays -> pickStay(stays, name, region));
+            if (found.isPresent()) return found;
+        }
+        return Optional.empty();
+    }
+
+    static Optional<Stay> pickStay(List<Stay> stays, String name, String region) {
+        if (stays == null) return Optional.empty();
+        var wanted = simple(name, region);
+        var same = stays.stream()
+                .filter(stay -> stay.id() != null && stay.name() != null)
+                .filter(stay -> sameName(simple(stay.name(), region), wanted))
+                .toList();
+        if (region != null && !region.isBlank()) {
+            var inRegion = same.stream()
+                    .filter(stay -> stay.address() != null && stay.address().contains(region.strip()))
+                    .findFirst();
+            if (inRegion.isPresent()) return inRegion;
+        }
+        return same.stream().findFirst();
+    }
+
+    // "브룩5" 와 "BROOK5(브룩5)" 처럼 흔한 낱말을 뺀 이름을 한쪽이 품으면 같은 숙소로 본다. 두 글자 아래는 너무 흔해서 안 본다
+    private static boolean sameName(String found, String wanted) {
+        var shorter = Math.min(found.length(), wanted.length());
+        return shorter >= 2 && (found.contains(wanted) || wanted.contains(found));
+    }
+
+    // 지역 이름, 숙소 종류 낱말(펜션·풀빌라 따위), 띄어쓰기·괄호·기호를 빼고 소문자로.
+    // "가평 BROOK5(브룩5) 풀빌라" → "brook5브룩5". 안 빼면 "펜션" 만 같아도 같은 숙소로 잘못 본다
+    private static String simple(String text, String region) {
+        var name = text.toLowerCase(Locale.ROOT);
+        if (region != null && !region.isBlank()) name = name.replace(region.strip().toLowerCase(Locale.ROOT), "");
+        return STAY_WORDS.matcher(name).replaceAll("").replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     // result_code 가 0 이 아니면(출발·도착이 너무 가깝거나 길이 없음) 길을 못 찾은 것이다

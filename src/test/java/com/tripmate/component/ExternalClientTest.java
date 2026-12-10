@@ -8,6 +8,7 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -70,6 +71,37 @@ class ExternalClientTest {
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         assertThat(client.find("가평")).isEqualTo(Optional.empty());
         server.verify();
+    }
+
+    @Test
+    void 숙소_이름에_방_지역을_붙여_숙박_장소만_찾는다() {
+        server.expect(requestTo(startsWith("https://dapi.kakao.com/v2/local/search/keyword.json")))
+                .andExpect(requestTo(org.hamcrest.Matchers.containsString("category_group_code=AD5")))
+                .andRespond(withSuccess("""
+                        { "documents": [
+                          { "id": "1", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍" },
+                          { "id": "2", "place_name": "브룩5", "address_name": "경기 가평군 가평읍 금대리" } ] }
+                        """, MediaType.APPLICATION_JSON));
+
+        var stay = new KakaoMapClient(restTemplate, "test-key").findStay("BROOK5(브룩5)", "가평");
+
+        assertThat(stay.map(KakaoMapClient.Stay::pageUrl)).contains("https://place.map.kakao.com/2");
+    }
+
+    @Test
+    void 숙소_종류_낱말만_같으면_다른_숙소로_본다() {
+        var stays = List.of(new KakaoMapClient.Stay("1", "가평펜션", "경기 가평군"),
+                new KakaoMapClient.Stay("2", "하늘 풀빌라", "경기 가평군"));
+
+        assertThat(KakaoMapClient.pickStay(stays, "가평 숲속펜션", "가평")).isEmpty();
+    }
+
+    @Test
+    void 이름이_같은_숙소가_여럿이면_방_지역에_있는_것을_고른다() {
+        var stays = List.of(new KakaoMapClient.Stay("1", "솔향기펜션", "강원 강릉시"),
+                new KakaoMapClient.Stay("2", "솔향기펜션", "경기 가평군 북면"));
+
+        assertThat(KakaoMapClient.pickStay(stays, "솔향기 펜션", "가평").map(KakaoMapClient.Stay::id)).contains("2");
     }
 
     @Test

@@ -22,6 +22,11 @@
       <h2>마지막! 숙소에서 신경 쓰이는 것만</h2>
       <p class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 후보를 고를 때 그룹 점수로 쓰여요.</p>
       <ul id="preferences" class="stack"></ul>
+      <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
+      <label class="stack tight">
+        <span class="small">이번 여행에서 꼭 하고 싶은 것 <span class="muted">(안 적어도 돼요)</span></span>
+        <input type="text" id="wish" maxlength="60" placeholder="예: 새벽에 별 보기, 고기 굽기 담당">
+      </label>
       <p id="save-error" class="error" hidden>저장하지 못했어요. 다시 눌러 주세요.</p>
       <div class="between">
         <button type="button" class="link btn-back">← 이전</button>
@@ -33,6 +38,18 @@
     <section id="step-saved" class="box stack" hidden>
       <h2 id="saved-title"></h2>
       <p class="muted">답은 언제든 다시 고칠 수 있어요. 방장이 추천을 다시 받으면 바뀐 답이 들어가요.</p>
+      <!-- 나의 여행 유형. 설문 규칙 9가지가 기본이고, AI 가 켜져 있으면 답과 하고 싶은 것을 읽고 내 이름으로 다시 짓는다 -->
+      <div id="travel-type" class="type-card stack tight" hidden>
+        <p class="muted small">나의 여행 유형</p>
+        <h3 id="type-name"></h3>
+        <p id="type-line"></p>
+        <p id="type-tags" class="type-tags"></p>
+        <div class="row wrap">
+          <button type="button" id="btn-type-share" class="btn">단톡에 자랑하기</button>
+          <button type="button" id="btn-type-again" class="link" hidden>다른 이름으로 다시 짓기</button>
+        </div>
+        <p id="type-note" class="hint"></p>
+      </div>
       <div class="row wrap">
         <a th:href="@{/trips/{id}/roles(id=${tripId})}" class="btn primary">역할 보드 보기</a>
         <a th:href="@{/trips/{id}/stays(id=${tripId})}" class="btn">숙소 투표하기</a>

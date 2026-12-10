@@ -69,6 +69,24 @@
     <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'">장보기</a>
   </nav>
   <p id="notice" class="notice" hidden></p>
+  <!-- 방 비서(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->
+  <button type="button" id="btn-assistant" class="assistant-fab" aria-controls="assistant" aria-expanded="false">물어보기</button>
+  <section id="assistant" class="assistant" hidden aria-label="방 비서">
+    <div class="between">
+      <strong>방 비서</strong>
+      <button type="button" id="assistant-close" class="link">닫기</button>
+    </div>
+    <p class="hint">이 방의 날짜·역할·숙소·장보기·정산을 읽고 답해요. 정하는 건 투표와 보드에서 여러분이 해요.</p>
+    <div id="assistant-log" class="assistant-log" aria-live="polite"></div>
+    <div id="assistant-chips" class="chips" hidden></div>
+    <form id="assistant-form" class="row" hidden>
+      <input type="text" id="assistant-input" maxlength="300" placeholder="무엇이든 물어보세요" aria-label="질문">
+      <button type="submit" id="assistant-send" class="btn primary">묻기</button>
+    </form>
+    <p id="assistant-off" class="muted small" hidden>AI 키가 아직 없어서 방 비서가 쉬고 있어요.</p>
+    <p class="muted small">질문과 이 방 정보(이름·역할·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고 AI(Anthropic, 미국)로 보내져요. 대화는 저장하지 않아요.</p>
+  </section>
+  <script th:src="@{/js/assistant.js}" defer></script>
 </header>
 
 </body>

@@ -32,6 +32,8 @@ public class Stay {
     // 1박 가격(원). 링크의 구조화 데이터에서 읽어 채우고 올린 사람이 고칠 수 있다. 모르면 null
     private Integer price;
 
+    private boolean chosen;
+
     // 크롤링 대신 올린 사람이 체크한다. 그래서 정해진 목록(enum) 안에서만 고른다
     @ElementCollection
     @CollectionTable(name = "stay_amenity")
@@ -64,6 +66,10 @@ public class Stay {
         }
     }
 
+    public void choose(boolean chosen) {
+        this.chosen = chosen;
+    }
+
     public void forgetAddedBy() {
         addedBy = null;
     }
@@ -74,5 +80,6 @@ public class Stay {
     public String getUrl() { return url; }
     public String getImageUrl() { return imageUrl; }
     public Integer getPrice() { return price; }
+    public boolean isChosen() { return chosen; }
     public Set<Amenity> getAmenities() { return amenities; }
 }

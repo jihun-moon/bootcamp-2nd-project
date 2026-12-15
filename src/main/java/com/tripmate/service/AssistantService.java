@@ -48,7 +48,7 @@ public class AssistantService {
         TOOLS.put("trip_overview", "방 이름·지역·여행 날짜·참여자(설문 했는지, 방장, 술 마시는지)·방 규칙·모이는 곳·방 뽑기 결과");
         TOOLS.put("dates", "날짜 맞추기 판: 누가 어느 날 되는지, 몇 명이 답했는지");
         TOOLS.put("role_board", "역할 보드: 역할(운전·총무·장보기 등)마다 맡은 사람과 추천 근거, 할 일");
-        TOOLS.put("stays", "숙소 후보: 이름·링크·가격·조건·표, 그룹 취향(조건별 평균·최솟값)");
+        TOOLS.put("stays", "숙소 후보: 이름·링크·가격·조건·표, 방장이 최종 결정한 숙소(chosen), 그룹 취향(조건별 평균·최솟값)");
         TOOLS.put("shopping", "장보기: 사야 할 것과 양, 누가 사기로 했는지, 쓴 돈과 1인 몫");
         TOOLS.put("settlement", "정산: 먼저 낸 돈, 누가 누구에게 얼마 보낼지, 회비(얼마·누구에게·낸 사람)");
         TOOLS.put("group_wishes", "참여자마다 설문으로 나온 여행 유형과 '이번 여행에서 꼭 하고 싶은 것'");

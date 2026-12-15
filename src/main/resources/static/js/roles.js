@@ -42,6 +42,7 @@ function render() {
   var box = $('#board').empty();
   var isHost = findMe(trip).host;
   renderShortage(isHost);
+  renderWait(isHost);
   $('#btn-card').prop('hidden', !board.assignments.length);
   columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
 
@@ -49,6 +50,27 @@ function render() {
   // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
   $('#btn-recommend').prop('hidden', !isHost).toggleClass('primary', !board.assignments.length)
     .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
+}
+
+// 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 누가 남았고 언제 정해지는지 알려 준다
+// 예) 설문 6/8명. 예린·시우가 끝나면 역할이 저절로 정해져요.
+function renderWait(isHost) {
+  var waiting = !board.assignments.length;
+  $('#board-wait').prop('hidden', !waiting);
+  if (!waiting) return;
+
+  var left = trip.members.filter(function (m) { return !m.surveyDone; });
+  var done = trip.members.length - left.length;
+  var text;
+  if (left.length) {
+    var names = left.map(function (m) { return m.name; }).join('·');
+    text = '설문 ' + done + '/' + trip.members.length + '명. ' + names + ' 님이 끝나면 역할이 저절로 정해져요.';
+    if (isHost) text += ' 기다리지 않으려면 위 "설문으로 추천받기"를 눌러요.';
+  } else {
+    text = isHost ? '설문이 다 모였어요. 위 "설문으로 추천받기"를 눌러 역할을 정해요.'
+      : '설문이 다 모였어요. 방장이 추천을 받으면 역할이 정해져요.';
+  }
+  $('#board-wait').text(text);
 }
 
 // 역할 칸 하나: 이름·필수·정원, 할 일, 사람 카드. 카드를 끌어다 놓으면 이 칸으로 옮긴다(PC)
@@ -63,14 +85,16 @@ function columnSection(col, isHost) {
   }
 
   var section = $('<section class="column">')
-    .toggleClass('empty-required', role.required && col.cards.length === 0)
+    .toggleClass('empty-required', role.required && col.cards.length === 0 && board.assignments.length > 0)
     .append(title);
   if (role.tasks.length) section.append($('<p class="muted small">').text(role.tasks.join(' · ')));
 
   var list = $('<ul class="stack">').appendTo(section);
   col.cards.forEach(function (c) { list.append(memberCard(c)); });
   if (!col.cards.length && role.id !== UNASSIGNED) {
-    list.append($('<li class="muted small">').text(role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요'));
+    var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
+    if (!board.assignments.length) emptyText = '설문이 모이면 들어가요';
+    list.append($('<li class="muted small">').text(emptyText));
   }
 
   section.on('dragover', function (e) { e.preventDefault(); });

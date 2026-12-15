@@ -24,7 +24,7 @@ function render() {
   var lastGroup = null;
   board.items.forEach(function (item) {
     if (item.group !== lastGroup) {
-      list.append($('<li class="shop-group">').text(item.group));
+      list.append(groupHeader(item.group));
       lastGroup = item.group;
     }
     var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
@@ -38,6 +38,38 @@ function render() {
   $('#shop-spent').text(board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
   $('#shop-who').text(claimed + '/' + board.items.length + '줄 맡음'
     + (claimed < board.items.length ? ' · 안 맡은 줄은 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
+}
+
+// 묶음 이름. 안 맡은 줄이 둘 이상이면 "다 내가 살게"로 한 번에 맡는다(장보기 담당이 열다섯 번 누르지 않게)
+function groupHeader(group) {
+  var header = $('<li class="shop-group between">').append($('<span>').text(group));
+  var open = board.items.filter(function (i) { return i.group === group && !i.buyerId; });
+  if (open.length >= 2) {
+    var label = open[0].bring ? '다 내가 챙길게' : '다 내가 살게';
+    $('<button type="button" class="link small">').text(label + '(' + open.length + ')')
+      .click(function () { claimAll(open, $(this)); })
+      .appendTo(header);
+  }
+  return header;
+}
+
+// 줄마다 PUT 을 차례로 보낸다. 그사이 남이 먼저 맡은 줄(409)은 건너뛴다
+function claimAll(items, button) {
+  button.prop('disabled', true);
+  var skipped = 0;
+  var chain = $.Deferred().resolve().promise();
+  items.forEach(function (item) {
+    chain = chain.then(function () {
+      return api('PUT', itemUrl(item), { amount: null }).then(applyBoard, function () {
+        skipped += 1;
+        return $.Deferred().resolve().promise();
+      });
+    });
+  });
+  chain.then(function () {
+    if (skipped) showToast(skipped + '줄은 방금 다른 사람이 맡았어요.');
+    loadBoard();
+  });
 }
 
 // 방장은 −/+ 로 바꾸고, 참여자는 읽기만

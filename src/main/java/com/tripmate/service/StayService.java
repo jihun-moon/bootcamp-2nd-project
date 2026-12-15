@@ -121,7 +121,7 @@ public class StayService {
             boolean photoFromMap) {
     }
 
-    // 숙소를 올린 본인만 조건을 고칠 수 있다
+    // 숙소를 올린 본인과 방장만 조건을 고칠 수 있다
     @Transactional
     public StayDto.StayView update(Long tripId, Member me, Long stayId, StayDto.UpdateRequest req) {
         var stay = requireOwnStay(tripId, me, stayId);
@@ -133,7 +133,7 @@ public class StayService {
         return StayDto.StayView.of(stay, voterIds);
     }
 
-    // 숙소를 지우면 그 숙소에 던진 표도 같이 지운다. 올린 본인만 지울 수 있다
+    // 숙소를 지우면 그 숙소에 던진 표도 같이 지운다. 올린 본인과 방장만 지울 수 있다
     @Transactional
     public void delete(Long tripId, Member me, Long stayId) {
         var stay = requireOwnStay(tripId, me, stayId);
@@ -172,7 +172,8 @@ public class StayService {
     private Stay requireOwnStay(Long tripId, Member me, Long stayId) {
         var stay = stayRepository.findByIdAndTripId(stayId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (!stay.isAddedBy(me)) {
+        // 올린 사람이 나가면 올린 사람 칸이 비어 아무도 못 고친다. 그래서 방장도 고치고 지울 수 있게 한다
+        if (!stay.isAddedBy(me) && !me.isHost()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return stay;

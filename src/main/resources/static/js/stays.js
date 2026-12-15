@@ -180,7 +180,8 @@ function stayCard(stay, rank, myVote) {
 
   if (stay.price) card.append(priceLine(stay.price));
   card.append(editingStayId === stay.id ? amenityEditor(stay) : amenityChips(stay));
-  if (stay.addedById === trip.meId) card.append(ownerActions(stay));
+  // 올린 사람이 나간 숙소도 정리할 수 있게 방장에게도 보인다
+  if (stay.addedById === trip.meId || findMe(trip).host) card.append(ownerActions(stay));
 
   var voters = stay.voterIds.map(function (id) { return memberName(trip, id); }).filter(Boolean);
   card.append($('<div class="between">').append(
@@ -199,7 +200,7 @@ function ownerActions(stay) {
   var deleteBtn = $('<button type="button" class="link small error">').text('지우기')
     .click(function () { deleteStay(stay); });
   return $('<div class="between">').append(
-    $('<span class="muted small">').text('내가 올림'),
+    $('<span class="muted small">').text(stay.addedById === trip.meId ? '내가 올림' : '방장이라 고칠 수 있음'),
     $('<div class="row">').append(editBtn, deleteBtn));
 }
 

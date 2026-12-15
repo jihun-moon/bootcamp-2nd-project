@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.component.TripAccess;
 import com.tripmate.dto.SettleDto;
+import com.tripmate.service.SettlePhotoService;
 import com.tripmate.service.SettleService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -13,10 +14,12 @@ import org.springframework.web.bind.annotation.*;
 public class SettleController {
 
     private final SettleService settleService;
+    private final SettlePhotoService photoService;
     private final TripAccess tripAccess;
 
-    public SettleController(SettleService settleService, TripAccess tripAccess) {
+    public SettleController(SettleService settleService, SettlePhotoService photoService, TripAccess tripAccess) {
         this.settleService = settleService;
+        this.photoService = photoService;
         this.tripAccess = tripAccess;
     }
 
@@ -64,6 +67,15 @@ public class SettleController {
             @Valid @RequestBody SettleDto.ExpenseRequest req) {
         var me = tripAccess.requireMember(tripId);
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.addExpense(tripId, me, req));
+    }
+
+    // POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }   영수증 사진을 읽어 금액·종류·가게 이름만 돌려준다.
+    // 적지는 않는다. 화면이 칸을 채우고 사람이 "적기"를 누른다. AI 키가 없으면 503
+    @PostMapping("/expenses/photo")
+    public ResponseEntity<SettleDto.PhotoRead> readPhoto(@PathVariable Long tripId,
+            @Valid @RequestBody SettleDto.Photo photo) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(photoService.read(me.getId(), photo.image()));
     }
 
     // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }   보냈어요/받았어요(보낸·받은 사람, 방장)

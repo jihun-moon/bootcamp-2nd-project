@@ -35,6 +35,9 @@
       </div>
       <form id="settle-form" class="stack settle-form">
         <p class="strong">내가 먼저 낸 돈 적기</p>
+        <!-- AI 키가 있을 때만 보인다(settle.js). 사진을 고르면 금액·종류·가게 이름이 칸에 채워지고, 사람이 보고 "적기"를 누른다 -->
+        <button type="button" id="settle-photo" class="btn block" hidden>영수증 사진으로 채우기</button>
+        <input type="file" id="settle-photo-file" accept="image/*" hidden>
         <div id="settle-kind" class="segmented" role="group" aria-label="무엇에 냈나"></div>
         <div class="row">
           <input id="settle-amount" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="금액(원)" aria-label="금액(원)" required>

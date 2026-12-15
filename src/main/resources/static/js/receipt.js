@@ -239,8 +239,10 @@ function loadReceipt(trip) {
     });
 }
 
-// 2탄 방이 이미 있으면 새로 열지 않고 그 방으로
+// 2탄은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 2탄 방이 이미 있으면 새로 열지 않고 그 방으로
 function showNextTrip(trip) {
+  var ended = trip.endDate && daysFromToday(trip.endDate) < 0;
+  $('.again').prop('hidden', !ended && !trip.nextTripId);
   if (!trip.nextTripId) return;
   $('.again h2').text('2탄 방이 열려 있어요');
   $('#btn-next-trip').text('2탄 방으로').off('click').click(function () { location.href = '/trips/' + trip.nextTripId; });

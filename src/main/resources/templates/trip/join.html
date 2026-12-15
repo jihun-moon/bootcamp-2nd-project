@@ -7,6 +7,8 @@
   <!-- 친구가 초대 링크를 누르면 가장 먼저 보는 화면이라 차가운 로그인 대신 "같이 가자"는 사진. Unsplash 무료 사진(unsplash.com/photos/Z2k2Yod4vCY) -->
   <img class="cover" th:src="@{/img/photo/friends.jpg}" alt="햇살 아래 함께 웃는 친구들" width="1200" height="600">
   <h1 th:text="${ogTitle} ?: '여행방 초대'">여행방 초대</h1>
+  <!-- 카톡 미리보기와 같은 한 줄("8명 중 5명 벌써 했어요"). 친구가 이미 했다는 걸 보면 이름 칸을 채울 마음이 생긴다 -->
+  <p class="strong" th:if="${ogDescription}" th:text="${ogDescription}"></p>
   <p id="message" class="muted">방에 들어가는 중…</p>
   <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
   <form id="guest-form" class="stack guest-form" hidden>

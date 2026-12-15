@@ -3,7 +3,9 @@ package com.tripmate.dto;
 import com.tripmate.entity.ShoppingItem;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import java.util.List;
 
@@ -16,14 +18,26 @@ public final class ShoppingDto {
     // { "people": 8, "nights": 2, "drinkers": 6, "meatGrams": 300,
     //   "items": [{ "key": "PORK_BELLY", "label": "삼겹살", "group": "고기", "quantity": "3.4kg",
     //               "buyerId": 2, "buyerName": "민지", "amount": 52000 }],
+    //   "extras": [{ "id": 3, "label": "마시멜로", "quantity": "2봉", "bring": false, "addedById": 2, ... }],
     //   "spent": 52000, "perPerson": 6500 }
-    public record Board(int people, int nights, int drinkers, int meatGrams, List<Item> items, int spent,
-            int perPerson) {
+    // extras 는 방 사람이 직접 더한 줄. spent 에 같이 들어간다
+    public record Board(int people, int nights, int drinkers, int meatGrams, List<Item> items, List<Extra> extras,
+            int spent, int perPerson) {
     }
 
     // bring 이 true 면 사는 게 아니라 챙겨 가는 줄("내가 챙길게", 쓴 돈 없음)
     public record Item(ShoppingItem key, String label, String group, String quantity, Long buyerId,
             String buyerName, Integer amount, boolean bring) {
+    }
+
+    // 직접 더한 줄. 정해진 줄(Item)과 같은 칸에 id·더한 사람만 더 있다. group 은 늘 "직접 더한 것"
+    public record Extra(Long id, String label, String group, String quantity, Long buyerId, String buyerName,
+            Integer amount, boolean bring, Long addedById) {
+    }
+
+    // POST /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }   quantity 는 몰라도 된다
+    public record ExtraRequest(@NotBlank @Size(max = 20) String label, @Size(max = 10) String quantity,
+            boolean bring) {
     }
 
     // PUT /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   drinkers null = 각자 고른 "술 마셔요"로 센다

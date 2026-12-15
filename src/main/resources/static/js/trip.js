@@ -144,8 +144,10 @@ function loadProgress(notYet) {
   var settle = api('GET', base + '/settlement');
   // $.when 은 ajax 마다 [값, 상태, xhr] 를 넘겨서 [0] 으로 값을 꺼낸다
   $.when(roles, stays, shop, settle).done(function (rolesRes, staysRes, shopRes, settleRes) {
-    renderMyTodo(rolesRes[0], staysRes[0].stays, shopRes[0].items, settleRes[0]);
-    var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopRes[0].items);
+    // 정해진 줄과 방 사람이 직접 더한 줄을 같이 센다
+    var shopLines = shopRes[0].items.concat(shopRes[0].extras);
+    renderMyTodo(rolesRes[0], staysRes[0].stays, shopLines, settleRes[0]);
+    var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
     var list = $('#progress').empty();
     steps.forEach(function (step) {
       var mark = $('<span class="progress-mark" aria-hidden="true">').text(step.done ? '✓' : '');

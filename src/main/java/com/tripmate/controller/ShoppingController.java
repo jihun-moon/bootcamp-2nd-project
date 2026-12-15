@@ -5,6 +5,7 @@ import com.tripmate.dto.ShoppingDto;
 import com.tripmate.entity.ShoppingItem;
 import com.tripmate.service.ShoppingService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -49,5 +50,36 @@ public class ShoppingController {
     public ResponseEntity<ShoppingDto.Board> release(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
         var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(shoppingService.release(tripId, me, item));
+    }
+
+    // POST: /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }   방 사람 누구나
+    // 정해진 목록에 없는 것을 더한다. 방마다 30줄까지(넘으면 409)
+    @PostMapping("/extras")
+    public ResponseEntity<ShoppingDto.Board> addExtra(@PathVariable Long tripId,
+            @Valid @RequestBody ShoppingDto.ExtraRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(shoppingService.addExtra(tripId, me, req));
+    }
+
+    // PUT: /api/trips/1/shopping/extras/3  { "amount": null }   직접 더한 줄 "내가 살게"(산 뒤엔 amount). 남이 맡았으면 409
+    @PutMapping("/extras/{extraId}")
+    public ResponseEntity<ShoppingDto.Board> claimExtra(@PathVariable Long tripId, @PathVariable Long extraId,
+            @Valid @RequestBody ShoppingDto.ClaimRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.claimExtra(tripId, me, extraId, req));
+    }
+
+    // DELETE: /api/trips/1/shopping/extras/3/claim   맡은 사람이나 방장이 내려놓기
+    @DeleteMapping("/extras/{extraId}/claim")
+    public ResponseEntity<ShoppingDto.Board> releaseExtra(@PathVariable Long tripId, @PathVariable Long extraId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.releaseExtra(tripId, me, extraId));
+    }
+
+    // DELETE: /api/trips/1/shopping/extras/3   더한 사람이나 방장이 줄 빼기. 누가 맡은 줄이면 409
+    @DeleteMapping("/extras/{extraId}")
+    public ResponseEntity<ShoppingDto.Board> removeExtra(@PathVariable Long tripId, @PathVariable Long extraId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.removeExtra(tripId, me, extraId));
     }
 }

@@ -12,6 +12,11 @@ function applyBoard(res) {
   render();
 }
 
+// 정해진 줄(items)과 직접 더한 줄(extras)을 한 목록으로. 직접 더한 줄은 id 가 있다
+function allLines() {
+  return board.items.concat(board.extras);
+}
+
 // "8명 · 2박"
 function basisText() {
   return board.people + '명 · ' + (board.nights ? board.nights + '박' : '당일');
@@ -22,7 +27,7 @@ function render() {
   renderPlan();
   var list = $('#shop-list').empty();
   var lastGroup = null;
-  board.items.forEach(function (item) {
+  allLines().forEach(function (item) {
     if (item.group !== lastGroup) {
       list.append(groupHeader(item.group));
       lastGroup = item.group;
@@ -34,18 +39,21 @@ function render() {
     row.append(claimPart(item));
     list.append(row);
   });
-  var claimed = board.items.filter(function (i) { return i.buyerId; }).length;
+  var lines = allLines();
+  var claimed = lines.filter(function (i) { return i.buyerId; }).length;
   $('#shop-spent').text(board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
-  $('#shop-who').text(claimed + '/' + board.items.length + '줄 맡음'
-    + (claimed < board.items.length ? ' · 안 맡은 줄은 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
+  $('#shop-who').text(claimed + '/' + lines.length + '줄 맡음'
+    + (claimed < lines.length ? ' · 안 맡은 줄은 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
 }
 
 // 묶음 이름. 안 맡은 줄이 둘 이상이면 "다 내가 살게"로 한 번에 맡는다(장보기 담당이 열다섯 번 누르지 않게)
 function groupHeader(group) {
   var header = $('<li class="shop-group between">').append($('<span>').text(group));
-  var open = board.items.filter(function (i) { return i.group === group && !i.buyerId; });
+  var open = allLines().filter(function (i) { return i.group === group && !i.buyerId; });
   if (open.length >= 2) {
-    var label = open[0].bring ? '다 내가 챙길게' : '다 내가 살게';
+    // 직접 더한 것은 살 것과 챙길 것이 섞일 수 있다
+    var bring = open.filter(function (i) { return i.bring; }).length;
+    var label = bring === open.length ? '다 내가 챙길게' : (bring ? '다 내가 맡을게' : '다 내가 살게');
     $('<button type="button" class="link small">').text(label + '(' + open.length + ')')
       .click(function () { claimAll(open, $(this)); })
       .appendTo(header);
@@ -104,8 +112,13 @@ function changePlan(key, value) {
 // 줄 오른쪽: 아무도 안 맡았으면 "내가 살게"(챙겨 갈 것은 "내가 챙길게"), 남이 맡았으면 이름, 내가 맡았으면 쓴 돈 칸과 내려놓기
 function claimPart(item) {
   if (!item.buyerId) {
-    return $('<button type="button" class="btn">').text(item.bring ? '내가 챙길게' : '내가 살게')
+    var take = $('<button type="button" class="btn">').text(item.bring ? '내가 챙길게' : '내가 살게')
       .click(function () { claim(item); });
+    // 직접 더한 줄은 더한 사람과 방장이 뺄 수 있다(아무도 안 맡았을 때만)
+    var canRemove = item.id && (item.addedById === trip.meId || findMe(trip).host);
+    if (!canRemove) return take;
+    var remove = $('<button type="button" class="link small">').text('빼기').click(function () { removeExtra(item); });
+    return $('<div class="row">').append(remove, take);
   }
   if (item.buyerId !== trip.meId) return othersPart(item);
   // 챙겨 갈 것은 돈이 안 드니 내려놓기만
@@ -137,7 +150,8 @@ function releaseButton(item, label) {
 }
 
 function itemUrl(item) {
-  return '/api/trips/' + tripId + '/shopping/items/' + item.key;
+  var base = '/api/trips/' + tripId + '/shopping/';
+  return item.id ? base + 'extras/' + item.id : base + 'items/' + item.key;
 }
 
 // PUT: /api/trips/1/shopping/items/PORK_BELLY  { "amount": null }   맡기. 남이 먼저 맡았으면 409
@@ -162,26 +176,68 @@ function saveAmount(item, amount) {
 }
 
 // DELETE: /api/trips/1/shopping/items/PORK_BELLY   내려놓기(맡은 사람이나 방장)
+// DELETE: /api/trips/1/shopping/extras/3/claim   직접 더한 줄은 맡은 것만 내려놓는 주소가 따로다
 function release(item) {
-  api('DELETE', itemUrl(item)).done(applyBoard);
+  api('DELETE', item.id ? itemUrl(item) + '/claim' : itemUrl(item)).done(applyBoard);
+}
+
+// POST: /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }
+function addExtra(e) {
+  e.preventDefault();
+  var label = $('#extra-label').val().trim();
+  if (!label) {
+    $('#extra-label').focus();
+    return;
+  }
+  var bring = $('#extra-kind [aria-pressed="true"]').data('bring') === true;
+  var button = $(this).find('button[type="submit"]').prop('disabled', true);
+  var body = { label: label, quantity: $('#extra-qty').val().trim() || null, bring: bring };
+  api('POST', '/api/trips/' + tripId + '/shopping/extras', body).done(function (res) {
+    applyBoard(res);
+    $('#extra-label, #extra-qty').val('');
+    showToast('"' + label + '" 더했어요. 목록 "직접 더한 것"에 있어요.');
+  }).fail(function (xhr) {
+    if (xhr.status === 409) showToast('직접 더한 줄은 30줄까지예요.');
+  }).always(function () { button.prop('disabled', false); });
+}
+
+// DELETE: /api/trips/1/shopping/extras/3   더한 사람·방장. 누가 맡은 줄이면 409
+function removeExtra(item) {
+  api('DELETE', itemUrl(item)).done(function (res) {
+    applyBoard(res);
+    showToast('"' + item.label + '" 뺐어요.');
+  }).fail(function (xhr) {
+    if (xhr.status === 409) {
+      showToast('방금 누가 맡았어요. 먼저 내려놓아야 뺄 수 있어요.');
+      loadBoard();
+    }
+  });
 }
 
 // 카톡 글: 줄마다 양과 맡은 사람. 안 맡은 줄은 "누가?"로 남겨 단톡방에서 손 들게
 function shareList() {
   var lines = ['[' + trip.title + '] 장보기 (' + basisText() + ')'];
-  board.items.forEach(function (i) { lines.push('· ' + i.label + ' ' + i.quantity + ' · ' + (i.buyerName || '누가?')); });
+  allLines().forEach(function (i) {
+    lines.push('· ' + i.label + (i.quantity ? ' ' + i.quantity : '') + ' · ' + (i.buyerName || '누가?'));
+  });
   lines.push('맡을 사람은 여기서 "내가 살게"·"내가 챙길게" ' + location.origin + '/join/' + trip.inviteCode);
   shareText(lines.join('\n'), '장보기 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // GET: /api/trips/1/shopping
 // -> { "people", "nights", "drinkers", "meatGrams", "spent", "perPerson",
-//      "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }] }
+//      "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }],
+//      "extras": [{ "id", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount", "addedById" }] }
 function loadBoard() {
   return api('GET', '/api/trips/' + tripId + '/shopping').done(applyBoard);
 }
 
 $(function () {
+  $('#extra-form').on('submit', addExtra);
+  $('#extra-kind button').click(function () {
+    $('#extra-kind button').attr('aria-pressed', false);
+    $(this).attr('aria-pressed', true);
+  });
   $('#btn-shop-share').text(shareLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
   loadTrip(tripId).done(function (res) {
     trip = res;

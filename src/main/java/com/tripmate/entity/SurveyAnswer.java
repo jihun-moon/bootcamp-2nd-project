@@ -49,6 +49,10 @@ public class SurveyAnswer {
     @Column(name = "score")
     private Map<Amenity, Integer> preferences = new EnumMap<>(Amenity.class);
 
+    // "이번 여행에서 꼭 하고 싶은 것" 한 줄(없어도 된다). 여행 유형과 방 비서가 읽는다
+    @Column(length = 60)
+    private String wish;
+
     protected SurveyAnswer() {
     }
 
@@ -57,7 +61,8 @@ public class SurveyAnswer {
     }
 
     public void update(ActivityStyle activity, PlanningStyle planning, boolean hasCar, boolean separateDeparture,
-                       String departure, boolean mobilityLimited, Set<Chore> avoid, Map<Amenity, Integer> preferences) {
+                       String departure, boolean mobilityLimited, Set<Chore> avoid,
+                       Map<Amenity, Integer> preferences, String wish) {
         this.activity = activity;
         this.planning = planning;
         this.hasCar = hasCar;
@@ -68,6 +73,7 @@ public class SurveyAnswer {
         this.avoid.addAll(avoid);
         this.preferences.clear();
         this.preferences.putAll(preferences);
+        this.wish = wish;
         member.finishSurvey();
     }
 
@@ -80,4 +86,5 @@ public class SurveyAnswer {
     public boolean isMobilityLimited() { return mobilityLimited; }
     public Set<Chore> getAvoid() { return avoid; }
     public Map<Amenity, Integer> getPreferences() { return preferences; }
+    public String getWish() { return wish; }
 }

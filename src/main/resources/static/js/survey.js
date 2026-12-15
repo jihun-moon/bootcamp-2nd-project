@@ -244,7 +244,7 @@ function renderPreferences() {
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   $('#save-error').prop('hidden', true);
-  var body = $.extend({}, answers, { preferences: preferences });
+  var body = $.extend({}, answers, { preferences: preferences, wish: $('#wish').val().trim() || null });
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/survey', body)
     .done(showSaved)
     .fail(function () { $('#save-error').prop('hidden', false); })
@@ -261,6 +261,7 @@ function loadMySurvey() {
       mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || []
     };
     $.extend(preferences, survey.preferences);
+    $('#wish').val(survey.wish || '');
   });
 }
 
@@ -286,6 +287,42 @@ function showSaved() {
   $('#saved-title').text(me.name + '님 설문을 저장했어요');
   $('#progress').css('width', '100%');
   $('#step-saved').prop('hidden', false);
+  loadTravelType();
+}
+
+// POST: /api/trips/1/members/2/survey/type  -> { "name": "즉흥 모험가", "line": "...", "tags": ["밖 활동"], "ai": true }
+// AI 가 쓰는 동안 몇 초 걸려서 카드 자리를 먼저 열어 둔다
+var travelType = null;
+function loadTravelType() {
+  $('#travel-type').prop('hidden', false);
+  $('#type-name').text('유형 짓는 중…');
+  $('#type-line, #type-tags, #type-note').text('');
+  $('#btn-type-share, #btn-type-again').prop('disabled', true);
+  api('POST', '/api/trips/' + tripId + '/members/' + me.id + '/survey/type').done(function (type) {
+    travelType = type;
+    $('#type-name').text(type.name);
+    $('#type-line').text(type.line);
+    $('#type-tags').text(type.tags.map(function (tag) { return '#' + tag; }).join(' '));
+    $('#type-note').text(type.ai ? 'AI 가 내 답과 하고 싶은 것을 읽고 지었어요. 누를 때마다 조금씩 달라요.'
+        : '설문 답(쉬기·놀기 × 계획 정도)으로 정한 9가지 유형 중 하나예요.');
+    $('#btn-type-again').prop('hidden', !type.ai);
+  }).fail(function () {
+    $('#type-name').text('유형을 못 지었어요');
+    $('#type-note').text('조금 뒤 "다른 이름으로 다시 짓기"를 눌러 주세요.');
+    $('#btn-type-again').prop('hidden', false);
+  }).always(function () {
+    $('#btn-type-share').prop('disabled', !travelType);
+    $('#btn-type-again').prop('disabled', false);
+  });
+}
+
+// 단톡방에 올리면 아직 설문 안 한 친구가 링크를 누르고 들어온다
+function shareTravelType() {
+  if (!travelType) return;
+  var text = '나의 여행 유형은 "' + travelType.name + '"\n' + travelType.line + '\n'
+      + travelType.tags.map(function (tag) { return '#' + tag; }).join(' ') + '\n\n'
+      + trip.title + ' 설문 1분이면 너도 나와 → ' + location.origin + '/trips/' + tripId + '/survey';
+  shareText(text, '자랑 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 $(function () {
@@ -300,5 +337,7 @@ $(function () {
 
   $('.btn-back').click(function () { goToStep(step - 1); });
   $('#btn-save').click(saveSurvey);
+  $('#btn-type-share').click(shareTravelType);
+  $('#btn-type-again').click(loadTravelType);
   $('#btn-restart').click(function () { goToStep(0); });
 });

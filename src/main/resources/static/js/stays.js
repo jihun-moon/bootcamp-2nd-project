@@ -221,7 +221,8 @@ function cardActions(stay) {
   if (!isOwner && !host) return null;
 
   var buttons = $('<div class="row wrap">');
-  if (isOwner) {
+  // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다
+  if (isOwner || host) {
     var editing = editingStayId === stay.id;
     $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
       .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
@@ -236,7 +237,7 @@ function cardActions(stay) {
       .appendTo(buttons);
   }
   return $('<div class="between">').append(
-    $('<span class="muted small">').text(isOwner ? '내가 올림' : ''),
+    $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장이라 고칠 수 있음'),
     buttons);
 }
 

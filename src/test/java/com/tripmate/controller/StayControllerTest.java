@@ -250,6 +250,27 @@ class StayControllerTest {
     }
 
     @Test
+    void 올린_사람이_나가도_방장은_숙소를_고치고_지울_수_있다() throws Exception {
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\" }");
+        mvc.perform(delete("/api/trips/1/members/2").session(minji)).andExpect(status().isNoContent());
+        var jaehyun = TestLogin.as(mvc, "재현");
+
+        mvc.perform(patch("/api/trips/1/stays/" + stayId).session(doyun)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"amenities\": [] }"))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/trips/1/stays/" + stayId).session(jaehyun)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"amenities\": [\"HEATED_POOL\"] }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.amenities", containsInAnyOrder("HEATED_POOL")));
+
+        mvc.perform(delete("/api/trips/1/stays/" + stayId).session(jaehyun))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 숙소_화면에_그룹_취향_방사형_차트가_들어간다() throws Exception {
         mvc.perform(get("/trips/1/stays").session(minji))
                 .andExpect(status().isOk())

@@ -3,6 +3,7 @@ package com.tripmate.controller;
 import com.tripmate.component.TripAccess;
 import com.tripmate.dto.SurveyDto;
 import com.tripmate.service.SurveyService;
+import com.tripmate.service.SurveyTypeService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,10 +14,13 @@ public class SurveyController {
 
     private final TripAccess tripAccess;
     private final SurveyService surveyService;
+    private final SurveyTypeService surveyTypeService;
 
-    public SurveyController(TripAccess tripAccess, SurveyService surveyService) {
+    public SurveyController(TripAccess tripAccess, SurveyService surveyService,
+                            SurveyTypeService surveyTypeService) {
         this.tripAccess = tripAccess;
         this.surveyService = surveyService;
+        this.surveyTypeService = surveyTypeService;
     }
 
     // PUT: /api/trips/1/members/2/survey  { "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ... }
@@ -34,5 +38,12 @@ public class SurveyController {
     public ResponseEntity<SurveyDto.Response> getSurvey(@PathVariable Long tripId, @PathVariable Long memberId) {
         var viewer = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(surveyService.find(tripId, viewer, memberId));
+    }
+
+    // POST: /api/trips/1/members/2/survey/type   나의 여행 유형. 키가 있으면 AI 가 지어서 부를 때마다 조금씩 다르다(그래서 GET 이 아니다)
+    @PostMapping("/type")
+    public ResponseEntity<SurveyDto.TravelType> travelType(@PathVariable Long tripId, @PathVariable Long memberId) {
+        tripAccess.requireSelf(tripId, memberId);
+        return ResponseEntity.ok(surveyTypeService.type(tripId, memberId));
     }
 }

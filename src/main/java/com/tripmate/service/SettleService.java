@@ -13,6 +13,7 @@ import com.tripmate.repository.ExpenseRepository;
 import com.tripmate.repository.PaymentRepository;
 import com.tripmate.repository.SettleLinkRepository;
 import com.tripmate.repository.ShoppingClaimRepository;
+import com.tripmate.repository.ShoppingExtraRepository;
 import com.tripmate.repository.TripRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -48,6 +49,7 @@ public class SettleService {
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
     private final ShoppingClaimRepository claimRepository;
+    private final ShoppingExtraRepository extraRepository;
     private final PaymentRepository paymentRepository;
     private final SettleLinkRepository linkRepository;
     private final DuesRepository duesRepository;
@@ -55,12 +57,13 @@ public class SettleService {
     private final ApplicationEventPublisher events;
 
     public SettleService(TripRepository tripRepository, ExpenseRepository expenseRepository,
-                         ShoppingClaimRepository claimRepository, PaymentRepository paymentRepository,
-                         SettleLinkRepository linkRepository, DuesRepository duesRepository, CarService carService,
-                         ApplicationEventPublisher events) {
+                         ShoppingClaimRepository claimRepository, ShoppingExtraRepository extraRepository,
+                         PaymentRepository paymentRepository, SettleLinkRepository linkRepository,
+                         DuesRepository duesRepository, CarService carService, ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.expenseRepository = expenseRepository;
         this.claimRepository = claimRepository;
+        this.extraRepository = extraRepository;
         this.paymentRepository = paymentRepository;
         this.linkRepository = linkRepository;
         this.duesRepository = duesRepository;
@@ -315,6 +318,14 @@ public class SettleService {
             ledger.split(buyer, claim.getAmount(), claim.getItem().isDrink() ? drinkers : members);
             lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
                     "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null));
+        }
+        // 직접 더한 줄은 무엇인지 모르니 모두가 똑같이 나눈다
+        for (var extra : extraRepository.findByTripIdOrderById(trip.getId())) {
+            if (extra.getAmount() == null || extra.getAmount() <= 0) continue;
+            var buyer = extra.getBuyer();
+            ledger.split(buyer, extra.getAmount(), members);
+            lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
+                    "장보기 · " + extra.getLabel(), extra.getAmount(), true, null));
         }
         return lines;
     }

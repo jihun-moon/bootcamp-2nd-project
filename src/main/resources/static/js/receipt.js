@@ -98,7 +98,7 @@ function addTravelLines(out, trip, travel) {
 // 장보기 줄을 더하고 1인 몫을 돌려준다. 산 사람들이 적은 쓴 돈 합 ÷ 인원(서버가 100원 단위로 올림)
 function addShoppingLine(out, shopping) {
   if (!shopping || !shopping.spent) return 0;
-  var bought = shopping.items.filter(function (i) { return i.buyerId; }).length;
+  var bought = shopping.items.concat(shopping.extras).filter(function (i) { return i.buyerId; }).length;
   out.push({ kind: 'row', left: '장보기  ' + bought + '줄', right: won(shopping.perPerson) });
   return shopping.perPerson;
 }

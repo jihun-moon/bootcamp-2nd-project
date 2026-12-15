@@ -43,6 +43,7 @@ function render() {
   var isHost = findMe(trip).host;
   renderShortage(isHost);
   renderWait(isHost);
+  renderMine();
   $('#btn-card').prop('hidden', !board.assignments.length);
   columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
 
@@ -50,6 +51,16 @@ function render() {
   // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
   $('#btn-recommend').prop('hidden', !isHost).toggleClass('primary', !board.assignments.length)
     .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
+}
+
+// 예) 나는 여행 DJ · 플레이리스트
+function renderMine() {
+  var mine = board.assignments.find(function (a) { return a.memberId === trip.meId; });
+  var role = mine && board.roles.find(function (r) { return r.id === mine.roleId; });
+  $('#board-mine').prop('hidden', !role);
+  if (!role) return;
+  var tasks = role.tasks && role.tasks.length ? ' · ' + role.tasks.join(' · ') : '';
+  $('#board-mine-text').text('나는 ' + role.title + tasks);
 }
 
 // 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 누가 남았고 언제 정해지는지 알려 준다
@@ -619,6 +630,10 @@ $(function () {
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { $('#role-editor')[0].close(); });
   $('#btn-picker-close').click(closePicker);
+  $('#board-mine-go').click(function () {
+    var card = $('#board .tag.me').closest('.member-card');
+    if (card.length) card[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   // 창 바깥(어두운 곳)을 누르면 닫는다. 창 안을 누르면 target 이 안쪽 요소라 닫히지 않는다
   $('#role-picker').on('click', function (e) { if (e.target === this) closePicker(); })
     .on('close', function () { picking = null; });

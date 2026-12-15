@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.dto.SettleDto;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -9,6 +10,9 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -66,6 +70,20 @@ class SettleLinkTest {
                 .andExpect(content().string(containsString("noindex")))
                 // 방에 들어오는 초대 코드는 이 화면에 없다(정산 링크로 방에 들어올 수 없게)
                 .andExpect(content().string(not(containsString("/join/"))));
+    }
+
+    @Test
+    void 날짜는_다른_화면처럼_요일과_박_수까지() {
+        assertThat(shared(LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 17)).period())
+                .isEqualTo("1월 15일(금) ~ 17일(일) · 2박 3일");
+        assertThat(shared(LocalDate.of(2027, 1, 30), LocalDate.of(2027, 2, 1)).period())
+                .isEqualTo("1월 30일(토) ~ 2월 1일(월) · 2박 3일");
+        assertThat(shared(LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 15)).period()).isEqualTo("1월 15일(금) 당일");
+        assertThat(shared(null, null).period()).isNull();
+    }
+
+    private static SettleDto.Shared shared(LocalDate start, LocalDate end) {
+        return new SettleDto.Shared(1L, "방", null, start, end, 0, List.of(), List.of(), List.of(), false);
     }
 
     @Test

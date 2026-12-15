@@ -9,8 +9,8 @@
     <p class="muted small">우리 여행 정산</p>
     <h1 th:text="${settle.title()}">겨울 펜션 2박 3일</h1>
     <p class="muted" th:text="${settle.destination() != null ? settle.destination() + ' · ' : ''}
-        + ${settle.startDate() != null ? #temporals.format(settle.startDate(), 'M월 d일') + ' ~ ' + #temporals.format(settle.endDate(), 'M월 d일') + ' · ' : ''}
-        + '모두 ' + ${#numbers.formatInteger(settle.total(), 1, 'COMMA')} + '원'">가평 · 1월 15일 ~ 1월 17일 · 모두 612,000원</p>
+        + ${settle.period() != null ? settle.period() + ' · ' : ''}
+        + '모두 ' + ${#numbers.formatInteger(settle.total(), 1, 'COMMA')} + '원'">가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 모두 612,000원</p>
   </div>
 
   <!-- 내 이름을 누르면 내 줄만 진하게(settle-shared.js). 고른 이름은 이 휴대폰에만 기억한다 -->

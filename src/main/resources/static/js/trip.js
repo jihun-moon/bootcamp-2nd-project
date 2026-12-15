@@ -111,7 +111,7 @@ function renderNextAction(me, notYet) {
   } else {
     $('#next-title').text('모두 설문을 끝냈어요');
     $('#next-text').text('설문으로 역할이 정해졌어요. 마음에 안 들면 보드에서 눌러 바꿀 수 있어요.');
-    actions.append(link('역할 보드', '/trips/' + tripId + '/roles', true), link('숙소 투표', '/trips/' + tripId + '/stays'),
+    actions.append(link('역할 보드', '/trips/' + tripId + '/roles', true), link('숙소', '/trips/' + tripId + '/stays'),
       link('우리 여행 영수증', '/trips/' + tripId + '/receipt'));
   }
 }
@@ -120,14 +120,16 @@ function renderNextAction(me, notYet) {
 // lastDone 은 지난번에 끝나 있던 줄 이름. 새로 끝난 줄만 튀게 한다
 var lastDone = null;
 
-// GET: /api/trips/1/roles · /api/trips/1/stays · /api/trips/1/shopping
+// GET: /api/trips/1/roles · /api/trips/1/stays · /api/trips/1/shopping · /api/trips/1/settlement
 function loadProgress(notYet) {
   var base = '/api/trips/' + tripId;
   var roles = api('GET', base + '/roles');
   var stays = api('GET', base + '/stays');
   var shop = api('GET', base + '/shopping');
+  var settle = api('GET', base + '/settlement');
   // $.when 은 ajax 마다 [값, 상태, xhr] 를 넘겨서 [0] 으로 값을 꺼낸다
-  $.when(roles, stays, shop).done(function (rolesRes, staysRes, shopRes) {
+  $.when(roles, stays, shop, settle).done(function (rolesRes, staysRes, shopRes, settleRes) {
+    renderMyTodo(rolesRes[0], staysRes[0].stays, shopRes[0].items, settleRes[0]);
     var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopRes[0].items);
     var list = $('#progress').empty();
     steps.forEach(function (step) {
@@ -149,6 +151,54 @@ function loadProgress(notYet) {
   });
 }
 
+// 내 할 일. 역할은 칸 이름만 위에, 할 일은 줄마다 그 탭으로 가는 링크. 할 게 없으면 상자째 숨긴다
+// 예) 장보기 · 고기 사기 · 술·음료  /  회비 100,000원 지우에게 보내기  /  재현에게 75,000원 보내기
+function renderMyTodo(roles, stays, items, settle) {
+  var me = findMe(trip);
+  var mine = roles.assignments.find(function (a) { return a.memberId === me.id; });
+  var role = mine && roles.roles.find(function (r) { return r.id === mine.roleId; });
+  $('#my-role').text(role ? '나는 ' + role.title : '');
+
+  var rows = myTodoRows(me, role, stays, items, settle);
+  var list = $('#my-todo-list').empty();
+  rows.forEach(function (row) {
+    var link = $('<a class="progress-row">').attr('href', '/trips/' + tripId + row.href).append(
+      $('<span class="progress-mark" aria-hidden="true">'),
+      $('<span class="strong">').text(row.title), $('<span class="muted small">').text(row.text));
+    list.append($('<li>').append(link));
+  });
+  $('#my-todo').prop('hidden', !role && !rows.length);
+}
+
+function myTodoRows(me, role, stays, items, settle) {
+  var rows = [];
+  if (role && role.tasks.length) rows.push({ title: '역할', text: role.tasks.join(' · '), href: '/roles' });
+
+  var myItems = items.filter(function (i) { return i.buyerId === me.id; });
+  var open = items.filter(function (i) { return !i.buyerId; });
+  var noAmount = myItems.filter(function (i) { return !i.bring && !i.amount; });
+  if (noAmount.length) {
+    rows.push({ title: '장보기', text: noAmount.map(function (i) { return i.label; }).join('·') + ' 사고 쓴 돈 적기',
+      href: '/shopping' });
+  }
+  if (role && role.title.indexOf('장보기') === 0 && open.length) {
+    rows.push({ title: '장보기', text: '아무도 안 맡은 줄 ' + open.length + '개 나눠 맡기', href: '/shopping' });
+  }
+
+  var dues = settle.dues;
+  if (dues && dues.pending && dues.collectorId !== me.id && dues.paidIds.indexOf(me.id) < 0) {
+    rows.push({ title: '회비', text: won(dues.amount) + ' ' + dues.collectorName + '에게 보내기', href: '' });
+  }
+  settle.transfers.filter(function (t) { return t.fromId === me.id; }).forEach(function (t) {
+    rows.push({ title: '정산', text: t.toName + '에게 ' + won(t.amount) + ' 보내기', href: '/receipt' });
+  });
+
+  var chosen = stays.some(function (stay) { return stay.chosen; });
+  var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
+  if (stays.length && !chosen && !voted) rows.push({ title: '숙소', text: '마음에 드는 곳에 한 표', href: '/stays' });
+  return rows;
+}
+
 function progressSteps(notYet, roles, stays, items) {
   var people = trip.members.length;
   var assigned = roles.assignments.length;
@@ -156,12 +206,14 @@ function progressSteps(notYet, roles, stays, items) {
   var claimed = items.filter(function (item) { return item.buyerId; }).length;
   var dateText = trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : '되는 날을 모으는 중';
   var roleText = assigned ? assigned + '명 정해짐' : '설문이 다 모이면 저절로';
+  var chosen = stays.find(function (stay) { return stay.chosen; });
   var stayText = stays.length ? stays.length + '곳 · 표 ' + votes + '/' + people : '링크를 올려 주세요';
+  if (chosen) stayText = '최종 · ' + chosen.title;
   return [
     { done: !!trip.startDate, title: '날짜', text: dateText, href: '' },
     { done: notYet.length === 0, title: '설문', text: (people - notYet.length) + '/' + people + '명', href: '/survey' },
     { done: assigned > 0, title: '역할', text: roleText, href: '/roles' },
-    { done: votes > 0 && votes >= Math.ceil(people / 2), title: '숙소', text: stayText, href: '/stays' },
+    { done: !!chosen || (votes > 0 && votes >= Math.ceil(people / 2)), title: '숙소', text: stayText, href: '/stays' },
     { done: claimed === items.length, title: '장보기', text: claimed + '/' + items.length + '줄 맡음', href: '/shopping' }
   ];
 }

@@ -19,11 +19,9 @@
     <!-- 정해진 목록에 없는 것(마시멜로, 튜브)을 직접 더한다. 누구나, 방마다 30줄까지. 더하면 위 목록 "직접 더한 것"에 붙는다 -->
     <form id="extra-form" class="box stack">
       <p class="strong">목록에 없는 것 더하기</p>
-      <div class="row">
-        <input type="text" id="extra-label" maxlength="20" placeholder="예: 마시멜로, 튜브" aria-label="더할 것" required
-               style="flex: 1; min-width: 0;">
-        <input type="text" id="extra-qty" maxlength="10" placeholder="양(예: 2봉)" aria-label="양"
-               style="flex: 0 0 40%; min-width: 0;">
+      <div class="row extra-fields">
+        <input type="text" id="extra-label" maxlength="20" placeholder="예: 마시멜로, 튜브" aria-label="더할 것" required>
+        <input type="text" id="extra-qty" maxlength="10" placeholder="양(예: 2봉)" aria-label="양">
       </div>
       <div class="between wrap">
         <div id="extra-kind" class="segmented" role="group" aria-label="사는 것인지 챙겨 가는 것인지">

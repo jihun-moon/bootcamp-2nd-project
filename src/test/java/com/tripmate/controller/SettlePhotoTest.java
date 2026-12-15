@@ -1,0 +1,145 @@
+package com.tripmate.controller;
+
+import com.tripmate.TestLogin;
+import com.tripmate.component.ClaudeClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+import java.util.Base64;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 영수증 사진 읽기. Claude 는 가짜로 바꾸고, 읽은 값을 거르는지와 정산에 바로 적지 않는지 본다. 예시 방(id 1), 2 민지
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class SettlePhotoTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    // JPEG 는 FF D8 로 시작한다. 내용은 가짜라 Claude 가짜만 읽는다
+    private static final String JPEG =
+            Base64.getEncoder().encodeToString(new byte[]{(byte) 0xFF, (byte) 0xD8, 1, 2, 3, 4});
+
+    @Autowired
+    MockMvc mvc;
+
+    @MockitoBean
+    ClaudeClient claude;
+
+    MockHttpSession minji;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        when(claude.enabled()).thenReturn(true);
+        when(claude.newRequest()).thenAnswer(call -> JSON.createObjectNode());
+        minji = TestLogin.as(mvc, "민지");
+    }
+
+    private ResultActions send(String image) throws Exception {
+        return mvc.perform(post("/api/trips/1/expenses/photo").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"image\": \"" + image + "\" }"));
+    }
+
+    private void claudeReads(String json) {
+        var reply = JSON.createObjectNode();
+        reply.put("stop_reason", "end_turn");
+        reply.putArray("content").addObject().put("type", "text").put("text", json);
+        when(claude.send(anyLong(), any())).thenReturn(reply);
+    }
+
+    @Test
+    void 사진을_읽어_금액_종류_가게만_돌려주고_정산에는_안_적는다() throws Exception {
+        claudeReads("{ \"amount\": 64000, \"kind\": \"FUEL\", \"memo\": \"GS칼텍스 가평점\" }");
+        var before = mvc.perform(get("/api/trips/1/settlement").session(minji)).andReturn().getResponse()
+                .getContentAsString();
+
+        send(JPEG).andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(64000))
+                .andExpect(jsonPath("$.kind").value("FUEL"))
+                .andExpect(jsonPath("$.memo").value("GS칼텍스 가평점"));
+
+        var after = mvc.perform(get("/api/trips/1/settlement").session(minji)).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(after).isEqualTo(before);
+    }
+
+    @Test
+    void 사진은_JPEG_로_보내고_읽기_틀을_정해_묻는다() throws Exception {
+        claudeReads("{ \"amount\": 12000, \"kind\": \"FOOD\", \"memo\": \"\" }");
+
+        send(JPEG).andExpect(status().isOk());
+
+        var sent = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).send(anyLong(), sent.capture());
+        var image = sent.getValue().path("messages").get(0).path("content").get(0);
+        assertThat(image.path("source").path("media_type").asString()).isEqualTo("image/jpeg");
+        assertThat(image.path("source").path("data").asString()).isEqualTo(JPEG);
+        var format = sent.getValue().path("output_config").path("format");
+        assertThat(format.path("type").asString()).isEqualTo("json_schema");
+        assertThat(format.path("schema").path("properties").path("kind").path("enum")).hasSize(5);
+    }
+
+    @Test
+    void 이상한_값은_걸러_금액_0_종류_기타로() throws Exception {
+        claudeReads("{ \"amount\": 999999999, \"kind\": \"CASINO\", \"memo\": \"" + "가".repeat(60) + "\" }");
+
+        send(JPEG).andExpect(status().isOk())
+                .andExpect(jsonPath("$.amount").value(0))
+                .andExpect(jsonPath("$.kind").value("OTHER"))
+                .andExpect(jsonPath("$.memo").value("가".repeat(40)));
+    }
+
+    @Test
+    void 거절하면_못_읽은_것으로() throws Exception {
+        var reply = JSON.createObjectNode();
+        reply.put("stop_reason", "refusal");
+        reply.putArray("content");
+        when(claude.send(anyLong(), any())).thenReturn(reply);
+
+        send(JPEG).andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(0));
+    }
+
+    @Test
+    void JPEG_가_아니면_부르지_않고_400() throws Exception {
+        var png = Base64.getEncoder().encodeToString(new byte[]{(byte) 0x89, 'P', 'N', 'G', 1, 2});
+
+        send(png).andExpect(status().isBadRequest());
+        send("%%%%").andExpect(status().isBadRequest());
+        verify(claude, never()).send(anyLong(), any());
+    }
+
+    @Test
+    void 키가_없으면_503() throws Exception {
+        when(claude.enabled()).thenReturn(false);
+
+        send(JPEG).andExpect(status().isServiceUnavailable());
+        verify(claude, never()).send(anyLong(), any());
+    }
+
+    @Test
+    void 방_사람이_아니면_못_보낸다() throws Exception {
+        mvc.perform(post("/api/trips/1/expenses/photo").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"image\": \"" + JPEG + "\" }")).andExpect(status().isUnauthorized());
+    }
+}

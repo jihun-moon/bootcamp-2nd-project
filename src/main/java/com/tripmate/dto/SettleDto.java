@@ -2,6 +2,7 @@ package com.tripmate.dto;
 
 import com.tripmate.entity.ExpenseKind;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
@@ -19,6 +20,15 @@ public final class SettleDto {
     // 낸 사람은 요청한 본인. sharerIds 가 null·빈 값이면 기본(모두·규칙대로), 고르면 그 사람들끼리만
     public record ExpenseRequest(@NotNull ExpenseKind kind, @Size(max = 40) String memo,
             @Positive @Max(100_000_000) int amount, @Size(max = 100) Set<Long> sharerIds) {
+    }
+
+    // POST /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }   화면이 줄인 JPEG 를 base64 로(앞의 data: 는 뗀다)
+    // 1600px·화질 0.85 로 줄이면 보통 300KB 안팎이라 넉넉히 2MB 까지
+    public record Photo(@NotBlank @Size(max = 2_000_000) String image) {
+    }
+
+    // { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스 가평점" }   못 읽으면 amount 0
+    public record PhotoRead(int amount, String kind, String memo) {
     }
 
     // GET /api/trips/1/settlement

@@ -262,11 +262,64 @@ function addExpense(e) {
     .always(function () { button.prop('disabled', false); });
 }
 
+// 영수증 사진: 줄여서 JPEG 로 보내고, 읽은 값으로 칸만 채운다.
+// 적기는 사람이 누른다(AI 가 틀린 숫자가 바로 나뉘지 않게)
+// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }  ->  { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
+var PHOTO_MAX_SIDE = 1600;
+
+function readReceiptPhoto() {
+  var file = this.files[0];
+  this.value = '';   // 같은 사진을 다시 골라도 change 가 뜨게
+  if (!file) return;
+  var button = $('#settle-photo').prop('disabled', true).text('사진 읽는 중…');
+  shrinkPhoto(file)
+    .then(function (image) { return api('POST', '/api/trips/' + tripId + '/expenses/photo', { image: image }); })
+    .then(fillFromPhoto, function (xhr) {
+      if (xhr && xhr.status === 401) return;
+      var tooMany = xhr && xhr.status === 429;
+      showNotice(tooMany ? '사진 읽기는 한 시간에 30번까지예요. 금액을 직접 적어 주세요.'
+        : '이 사진은 읽지 못했어요. 금액을 직접 적어 주세요.');
+    })
+    .always(function () { button.prop('disabled', false).text('영수증 사진으로 채우기'); });
+}
+
+// 휴대폰 사진은 4000px 이 넘어 몇 MB 다. 긴 변 1600px 로 줄이면 글자는 읽히고 300KB 안팎이 된다
+function shrinkPhoto(file) {
+  return $.when(createImageBitmap(file)).then(function (bitmap) {
+    var scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  });
+}
+
+function fillFromPhoto(read) {
+  if (!read.amount) {
+    showToast('금액을 못 읽었어요. 직접 적어 주세요.');
+    $('#settle-amount').focus();
+    return;
+  }
+  settleKind = read.kind;
+  drawSettleKinds();
+  $('#settle-amount').val(read.amount);
+  if (read.memo) $('#settle-memo').val(read.memo);
+  $('#settle-amount').focus();
+  showToast(won(read.amount) + ' 읽었어요. 맞으면 "적기"를 눌러 주세요.');
+}
+
 function initSettle(trip) {
   settleTrip = trip;
   drawSettleKinds();
   $('#settle-who').click(toggleSharers);
   $('#settle-form').on('submit', addExpense);
+  $('#settle-photo').click(function () { $('#settle-photo-file').click(); });
+  $('#settle-photo-file').on('change', readReceiptPhoto);
+  // 사진 읽기는 AI 키가 있을 때만. 없으면 단추를 아예 안 보여 준다(눌러 보고 "꺼져 있어요"를 보는 것보다 낫다)
+  api('GET', '/api/trips/' + tripId + '/assistant').done(function (res) {
+    $('#settle-photo').prop('hidden', !res.enabled);
+  });
   $('#btn-settle-share').text(shareLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
     shareText(settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
   });

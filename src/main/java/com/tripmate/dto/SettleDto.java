@@ -8,7 +8,10 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
+import java.time.format.TextStyle;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 public final class SettleDto {
@@ -75,6 +78,21 @@ public final class SettleDto {
     // 로그인 없이 보는 정산(/s/{code}). 방 화면의 판에서 사람별 몫(balances)·규칙은 빼고 보낼 줄·낸 돈·끝난 줄만
     public record Shared(Long tripId, String title, String destination, LocalDate startDate, LocalDate endDate,
             int total, List<Line> lines, List<Transfer> transfers, List<Paid> payments, boolean duesPending) {
+
+        // 다른 화면(common.js formatPeriod)과 같은 꼴: "1월 15일(금) ~ 17일(일) · 2박 3일", 하루면 "1월 15일(금) 당일"
+        public String period() {
+            if (startDate == null) return null;
+            var start = startDate.getMonthValue() + "월 " + dayOf(startDate);
+            if (endDate == null || endDate.equals(startDate)) return start + " 당일";
+            var nights = ChronoUnit.DAYS.between(startDate, endDate);
+            var endMonth = endDate.getMonthValue() == startDate.getMonthValue() ? "" : endDate.getMonthValue() + "월 ";
+            return start + " ~ " + endMonth + dayOf(endDate) + " · " + nights + "박 " + (nights + 1) + "일";
+        }
+
+        private static String dayOf(LocalDate date) {
+            var weekday = date.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.KOREAN);
+            return date.getDayOfMonth() + "일(" + weekday + ")";
+        }
     }
 
     // PUT /api/trips/1/settlement/link -> { "code": "Qm9vdGNhbXAtMi10cmlw" }  주소는 /s/{code}

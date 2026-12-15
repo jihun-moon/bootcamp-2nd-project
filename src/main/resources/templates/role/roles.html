@@ -24,6 +24,11 @@
     </div>
     <!-- 아직 아무도 배정되지 않았을 때: 누가 남았는지, 언제 정해지는지. 빈 칸 경고만 보면 고장 난 줄 안다 -->
     <p id="board-wait" class="box strong" hidden></p>
+    <!-- 내 역할 한 줄. 휴대폰에서는 칸이 일곱 개 넘게 세로로 쌓여 내 카드를 찾으려면 한참 내려가야 해서 -->
+    <div id="board-mine" class="box between wrap" hidden>
+      <span id="board-mine-text" class="strong"></span>
+      <button type="button" id="board-mine-go" class="link small">내 카드로</button>
+    </div>
     <!-- 역할 칸들. roles.js 가 그린다 -->
     <div id="board" class="board"></div>
 

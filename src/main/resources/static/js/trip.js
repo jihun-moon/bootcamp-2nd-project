@@ -119,6 +119,21 @@ function renderNextAction(me, notYet) {
 // 준비 체크 다섯 줄. 역할·숙소·장보기는 각 API 를 한 번씩 읽는다(방 화면이 바뀔 때마다 SSE 로 다시).
 // lastDone 은 지난번에 끝나 있던 줄 이름. 새로 끝난 줄만 튀게 한다
 var lastDone = null;
+// 다 끝난 준비 체크는 접어 둔다. 사람이 한 번 펼치면 실시간으로 다시 그려도 펼친 채로
+var progressOpen = false;
+
+// 다섯 줄이 다 ✓ 면 "영수증 뽑기"만 남기고 접는다. 휴대폰에서 아래 상자(차 나누기·방 뽑기)까지 덜 내려가게
+function foldProgress(list, count) {
+  var rows = list.children().slice(0, count).prop('hidden', true);
+  var open = $('<button type="button" class="link small">').text(count + '가지 다 됐어요 · 펼쳐 보기')
+    .attr('aria-expanded', false)
+    .click(function () {
+      progressOpen = true;
+      rows.prop('hidden', false);
+      $(this).closest('li').remove();
+    });
+  list.prepend($('<li>').append(open));
+}
 
 // GET: /api/trips/1/roles · /api/trips/1/stays · /api/trips/1/shopping · /api/trips/1/settlement
 function loadProgress(notYet) {
@@ -147,6 +162,7 @@ function loadProgress(notYet) {
       var receipt = $('<a class="btn primary block">').attr('href', '/trips/' + tripId + '/receipt')
         .text('우리 여행 영수증 뽑기');
       list.append($('<li>').append(receipt));
+      if (!progressOpen) foldProgress(list, steps.length);
     }
   });
 }

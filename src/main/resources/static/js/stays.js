@@ -107,7 +107,8 @@ function renderRadar() {
   while (svg.firstChild) svg.removeChild(svg.firstChild);
   var items = board.amenities.filter(function (amenity) { return board.preferences[amenity.key]; });
   var enough = board.surveyed > 0 && items.length >= MIN_RADAR_AXES;
-  $(svg).prop('hidden', !enough);
+  // SVG 는 hidden 프로퍼티가 없어 .prop 로는 안 숨는다(빈 칸 260px 이 남았다). 속성으로 단다
+  svg.toggleAttribute('hidden', !enough);
   if (!enough) return;
 
   var avgValues = items.map(function (item) { return board.preferences[item.key].avg; });
@@ -382,6 +383,13 @@ function vote(stayId) {
 
 // PUT: /api/trips/1/stays/chosen  { "stayId": 3 }   방장만. null 이면 마감 풀기
 function chooseStay(stayId) {
+  // 표가 덜 모였는데 정하면 남은 사람은 표를 못 낸다. 실수로 누른 것이 아닌지 한 번 묻는다
+  var voted = new Set();
+  board.stays.forEach(function (stay) { stay.voterIds.forEach(function (id) { voted.add(id); }); });
+  var notVoted = trip.members.length - voted.size;
+  if (stayId && notVoted > 0 && !confirm('아직 ' + notVoted + '명이 표를 안 냈어요. 지금 정하면 투표가 마감돼요. 정할까요?')) {
+    return;
+  }
   showNotice('');
   api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
     showToast(stayId ? '최종 숙소를 정하고 투표를 마감했어요.' : '투표 마감을 풀었어요.');

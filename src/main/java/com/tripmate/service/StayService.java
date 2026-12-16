@@ -22,7 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.IntSummaryStatistics;
@@ -30,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,6 +42,8 @@ public class StayService {
 
     // 숙소마다 서버가 바깥 페이지를 한 번 읽고 보드는 숙소를 전부 읽는다. 끝없이 늘지 않게 막는다
     private static final int MAX_STAYS = 30;
+    // 링크 읽기는 우리 서버가 바깥 사이트에 대신 접속하는 일이다. 한 방에서 한 시간에 이만큼까지만(붙여 넣기 몇 번이면 넉넉하다)
+    private static final int LINK_READS_PER_HOUR = 60;
 
     private final TripRepository tripRepository;
     private final StayRepository stayRepository;
@@ -45,6 +52,7 @@ public class StayService {
     private final LinkPreview linkPreview;
     private final KakaoMapClient kakaoMapClient;
     private final ApplicationEventPublisher events;
+    private final Map<Long, Deque<Instant>> recentLinkReads = new ConcurrentHashMap<>();
 
     public StayService(TripRepository tripRepository, StayRepository stayRepository, VoteRepository voteRepository,
                        SurveyAnswerRepository surveyAnswerRepository, LinkPreview linkPreview,
@@ -94,11 +102,25 @@ public class StayService {
         return new StayDto.Preview(link.title(), link.imageUrl(), link.price(), link.amenities(), link.photoFromMap());
     }
 
+    // 지난 한 시간 동안 이 방에서 링크를 읽은 횟수를 세고, 넘으면 429
+    private void countLinkRead(Long tripId) {
+        var since = Instant.now().minus(Duration.ofHours(1));
+        var times = recentLinkReads.computeIfAbsent(tripId, id -> new ArrayDeque<>());
+        synchronized (times) {
+            while (!times.isEmpty() && times.peekFirst().isBefore(since)) times.pollFirst();
+            if (times.size() >= LINK_READS_PER_HOUR) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "링크를 너무 자주 읽었어요. 잠시 뒤에 다시 붙여 주세요");
+            }
+            times.addLast(Instant.now());
+        }
+    }
+
     // 사이트마다 따로 맞추지 않고 어느 링크든 같은 차례로 채운다.
     //   이름  링크 페이지(구조화 데이터 → og 태그 → <title>) → 앱 공유 글의 이름 → 사람이 적은 이름
     //   사진  링크 페이지 → 없으면 그 이름으로 카카오맵 숙소를 찾아 대표 사진(지역이 맞고 이름이 겹칠 때만)
     //   조건  이름과 페이지의 소개 글·시설 목록에서 낱말로
     private LinkRead readLink(Long tripId, String pasted, String typedName) {
+        countLinkRead(tripId);
         var shared = ShareText.of(pasted);
         var page = linkPreview.fetch(shared.url());
         var title = (page.title() != null) ? page.title() : shared.name();

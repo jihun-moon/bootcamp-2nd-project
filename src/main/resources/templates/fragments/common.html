@@ -7,6 +7,9 @@
 <head th:fragment="head(title)">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <!-- 우리 화면에 밝은·어두운 판이 다 있다고 알린다. 없으면 삼성 인터넷·크롬 "웹페이지 다크 모드"가 이미 어두운 화면을 한 번 더
+       뒤집어, 사진이 어둡게 눌리고 카카오 로그인 노란 단추가 갈색으로 바랜다(12-16 휴대폰 캡처) -->
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0e7c72">
   <title th:text="${title} + ' | TripMate'">TripMate</title>
   <!-- 정산 받는 링크처럼 이름·금액이 든 공개 화면은 검색에 안 잡히게 -->

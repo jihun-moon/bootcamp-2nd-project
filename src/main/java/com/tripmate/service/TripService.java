@@ -34,6 +34,8 @@ public class TripService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MAX_GUESTS = 30;
+    // 한 사람이 방장인 진행 중 방(안 끝난 방). 친구 모임 몇 개면 넉넉하고, 같은 방을 끝없이 찍어 내는 것은 막는다
+    private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
 
     private static final Set<String> PAY_LINK_HOSTS = Set.of("toss.me", "qr.kakaopay.com", "link.kakaopay.com");
@@ -65,7 +67,7 @@ public class TripService {
         return TripDto.Response.of(trip, me, next);
     }
 
-    // 같은 멤버로 다음 여행. 계정 있는 참여자를 그대로 옮기고 방 규칙도 잇는다. 누른 사람이 새 방 방장이고 날짜는 다시 맞춘다.
+    // 같은 멤버로 다음 여행. 계정 있는 참여자를 그대로 옮기고 방 규칙도 잇는다. 방장은 그대로이고 날짜는 다시 맞춘다.
     // 이미 누가 만들었으면 새로 만들지 않고 그 방으로 보낸다(그 사이 들어온 사람이면 그 방에 넣어 준다)
     @Transactional
     public TripDto.Next openNextTrip(Long tripId, AppUser user) {
@@ -92,6 +94,10 @@ public class TripService {
         if (user.isGuest()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "카카오로 시작하면 방을 만들 수 있어요");
         // 날짜는 나중에 정해도 된다. 둘 다 적었을 때만 차례를 본다
         if (req.startDate() != null && req.endDate() != null) checkPeriod(req.startDate(), req.endDate());
+        if (memberRepository.countOpenTripsHostedBy(user.getId(), LocalDate.now()) >= MAX_OPEN_TRIPS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "진행 중인 방은 " + MAX_OPEN_TRIPS + "개까지 만들 수 있어요. 안 쓰는 방을 지우고 다시 만들어 주세요");
+        }
         var trip = new Trip(req.title(), req.destination(), req.startDate(), req.endDate());
         var me = trip.addMember(user, user.getNickname(), true);
         tripRepository.save(trip);
@@ -390,12 +396,19 @@ public class TripService {
 
     private TripDto.Next createNext(Long tripId, AppUser user) {
         var trip = findTrip(tripId);
-        var next = trip.nextTrip();
         var me = memberOf(trip.getMembers(), user);
         if (me == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        next.addMember(user, me.getName(), true);
+        // 다녀온 뒤에만. 2탄에서 바로 3탄, 4탄을 열어 친구들 "내 여행방"을 빈 방으로 채우지 못하게.
+        // 날짜는 오늘 이후로만 고를 수 있어서(saveDates·checkPeriod) 다음 방도 실제로 다녀와야 또 열린다
+        if (trip.getEndDate() == null || !trip.getEndDate().isBefore(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다녀온 뒤에 2탄 방을 열 수 있어요");
+        }
+        // 방장은 지난 방 방장 그대로. 누른 사람이 방장을 가져가 사람을 빼거나 방 이름을 바꾸지 못하게
+        var host = trip.getMembers().stream().filter(Member::isHost).findFirst().orElse(me);
+        var next = trip.nextTrip();
+        next.addMember(host.getUser(), host.getName(), true);
         trip.getMembers().stream()
-                .filter(m -> m.getUser() != null && m != me)
+                .filter(m -> m.getUser() != null && m != host)
                 .forEach(m -> next.addMember(m.getUser(), m.getName(), false));
         tripRepository.save(next);
         roleRepository.saveAll(Role.defaultsFor(next));

@@ -17,6 +17,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     @EntityGraph(attributePaths = {"payer", "sharerIds"})
     List<Expense> findByTripIdOrderById(Long tripId);
 
+    // select count(*) from expense where trip_id = ?   한 방에 쌓이는 줄 수 상한(SettleService)
+    long countByTripId(Long tripId);
+
     // select ... from expense where id = ? and trip_id = ?
     Optional<Expense> findByIdAndTripId(Long id, Long tripId);
 

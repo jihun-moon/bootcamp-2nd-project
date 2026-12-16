@@ -75,10 +75,11 @@ public class ClaudeClient {
         return body;
     }
 
-    // 새 질문 하나. memberId 는 한 시간 한도를 세는 데만 쓴다. 실패하면 RestClientException 이 그대로 올라간다
-    public JsonNode send(Long memberId, ObjectNode body) {
+    // 새 질문 하나. userId 는 한 시간 한도를 세는 데만 쓴다. 방 자리(member)가 아니라 계정으로 센다:
+    // 방마다 따로 세면 방 20개에 앉은 한 사람이 한 시간에 20배를 써서 하루 토큰을 다 태울 수 있다. 실패하면 RestClientException 이 그대로 올라간다
+    public JsonNode send(Long userId, ObjectNode body) {
         checkDailyTokens();
-        limit(memberId);
+        limit(userId);
         return sendMore(body);
     }
 
@@ -100,8 +101,8 @@ public class ClaudeClient {
     }
 
     // 이번 한 시간에 더 할 수 있는 질문 수(화면에 보인다)
-    public int left(Long memberId) {
-        var times = recent.get(memberId);
+    public int left(Long userId) {
+        var times = recent.get(userId);
         if (times == null) return PER_HOUR;
         var since = Instant.now().minus(WINDOW);
         synchronized (times) {
@@ -143,10 +144,10 @@ public class ClaudeClient {
         return out.toString().strip();
     }
 
-    private void limit(Long memberId) {
+    private void limit(Long userId) {
         var now = Instant.now();
         forgetOld(now);
-        var times = recent.computeIfAbsent(memberId, id -> new ArrayDeque<>());
+        var times = recent.computeIfAbsent(userId, id -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(WINDOW))) times.pollFirst();
             if (times.size() >= PER_HOUR) {

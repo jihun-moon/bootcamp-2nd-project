@@ -2,7 +2,9 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.entity.Trip;
+import com.tripmate.repository.TripRepository;
 import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +12,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -28,6 +32,9 @@ class NextTripTest {
     @Autowired
     MockMvc mvc;
 
+    @Autowired
+    TripRepository tripRepository;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private long nextOf(String who, int status) throws Exception {
@@ -36,8 +43,15 @@ class NextTripTest {
         return JSON.readTree(body).path("tripId").asLong();
     }
 
+    // 2탄은 다녀온 뒤에만 열린다. 지난 날짜는 API 로 못 넣어서 시험에서 방을 끝난 여행으로 바꿔 둔다
+    @BeforeEach
+    void 다녀온_여행으로() {
+        var today = LocalDate.now();
+        tripRepository.findById(1L).orElseThrow().updatePeriod(today.minusDays(5), today.minusDays(3));
+    }
+
     @Test
-    void 누른_사람이_방장이고_8명이_그대로_들어간다() throws Exception {
+    void 누른_사람이_아니라_지난_방장이_방장이고_8명이_그대로_들어간다() throws Exception {
         mvc.perform(put("/api/trips/1/rules").session(TestLogin.as(mvc, "재현"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"driverPaysFuel\": false, \"refundNoShow\": true, \"drinksSeparate\": true }"));
@@ -46,7 +60,7 @@ class NextTripTest {
 
         mvc.perform(get("/api/trips/" + id).session(TestLogin.as(mvc, "민지")))
                 .andExpect(jsonPath("$.members.length()").value(8))
-                .andExpect(jsonPath("$.members[0].name").value("민지"))
+                .andExpect(jsonPath("$.members[0].name").value("재현"))
                 .andExpect(jsonPath("$.members[0].host").value(true))
                 .andExpect(jsonPath("$.members[1].host").value(false))
                 .andExpect(jsonPath("$.members[0].surveyDone").value(false))
@@ -96,5 +110,20 @@ class NextTripTest {
         assertThat(Trip.sequelOf("가평 2박 3일 2탄")).isEqualTo("가평 2박 3일 3탄");
         assertThat(Trip.sequelOf("MT 9탄")).isEqualTo("MT 10탄");
         assertThat(Trip.sequelOf("가".repeat(100))).hasSize(100);
+    }
+
+    @Test
+    void 다녀오기_전에는_2탄을_못_연다() throws Exception {
+        var today = LocalDate.now();
+        tripRepository.findById(1L).orElseThrow().updatePeriod(today.plusDays(3), today.plusDays(5));
+        nextOf("민지", 400);
+    }
+
+    @Test
+    void 이어_연_방에서_바로_또_열어_방을_찍어_내지_못한다() throws Exception {
+        var second = nextOf("민지", 201);
+        // 2탄은 날짜가 비어 있어 아직 다녀오지 않은 방이다
+        mvc.perform(post("/api/trips/" + second + "/next").session(TestLogin.as(mvc, "민지")))
+                .andExpect(status().isBadRequest());
     }
 }

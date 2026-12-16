@@ -1,0 +1,63 @@
+package com.tripmate.controller;
+
+import com.tripmate.TestLogin;
+import com.tripmate.entity.Expense;
+import com.tripmate.entity.ExpenseKind;
+import com.tripmate.repository.ExpenseRepository;
+import com.tripmate.repository.TripRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Set;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 한 사람이 끝없이 눌러 방이나 줄을 쌓지 못하게 둔 상한. 보통 쓰는 양보다 넉넉하다
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class TripLimitTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    TripRepository tripRepository;
+
+    @Autowired
+    ExpenseRepository expenseRepository;
+
+    @Test
+    void 진행_중인_방은_한_사람이_20개까지_만든다() throws Exception {
+        var session = TestLogin.as(mvc, "방찍기");
+        for (int i = 0; i < 20; i++) {
+            mvc.perform(post("/api/trips").session(session).contentType(MediaType.APPLICATION_JSON)
+                    .content("{ \"title\": \"방 " + i + "\" }")).andExpect(status().isCreated());
+        }
+        mvc.perform(post("/api/trips").session(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"title\": \"하나 더\" }")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 쓴_돈은_한_방에_300줄까지_적는다() throws Exception {
+        var trip = tripRepository.findWithMembersById(1L).orElseThrow();
+        var payer = trip.getMembers().get(0);
+        var expenses = new ArrayList<Expense>();
+        for (int i = 0; i < 300; i++) {
+            expenses.add(new Expense(trip, payer, ExpenseKind.FUEL, null, 1000, Set.of()));
+        }
+        expenseRepository.saveAll(expenses);
+
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"FUEL\", \"amount\": 1000 }"))
+                .andExpect(status().isBadRequest());
+    }
+}

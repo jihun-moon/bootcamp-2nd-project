@@ -43,6 +43,9 @@ public class SettleService {
     private static final int WON_UNIT = Money.WON_UNIT;
     // 장보기 줄은 지출 종류(ExpenseKind)가 아니라서 화면이 가를 이름을 따로 둔다
     private static final String SHOPPING_KIND = "SHOPPING";
+    // 한 방에 적을 수 있는 쓴 돈·보냈어요 줄. 8명이 2박 3일에 많아야 수십 줄이라 넉넉하고, 끝없이 눌러 정산 화면을 망가뜨리는 것은 막는다
+    private static final int MAX_EXPENSES = 300;
+    private static final int MAX_PAYMENTS = 300;
 
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
@@ -110,6 +113,9 @@ public class SettleService {
 
     @Transactional
     public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+        if (expenseRepository.countByTripId(tripId) >= MAX_EXPENSES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 방에 " + MAX_EXPENSES + "줄까지 적을 수 있어요");
+        }
         var trip = findTrip(tripId);
         var memo = req.memo() == null ? null : req.memo().strip();
         // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
@@ -189,6 +195,9 @@ public class SettleService {
     // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다)
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
+        if (paymentRepository.countByTripId(tripId) >= MAX_PAYMENTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 방에 " + MAX_PAYMENTS + "번까지 누를 수 있어요");
+        }
         var trip = findTrip(tripId);
         var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

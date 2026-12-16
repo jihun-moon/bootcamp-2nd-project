@@ -3,11 +3,22 @@ package com.tripmate.repository;
 import com.tripmate.entity.Member;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
+
+    // select count(*) from member m join trip t on t.id = m.trip_id
+    //  where m.user_id = ? and m.host and not m.departed and (t.end_date is null or t.end_date >= ?)
+    @Query("""
+            select count(m) from Member m
+            where m.user.id = :userId and m.host = true and (m.departed is null or m.departed = false)
+              and (m.trip.endDate is null or m.trip.endDate >= :today)""")
+    long countOpenTripsHostedBy(@Param("userId") Long userId, @Param("today") LocalDate today);
 
     // 다른 방 참여자 id 를 넣어도 통과하지 않게 방까지 같이 본다
     // select ... from member where id = ? and trip_id = ?

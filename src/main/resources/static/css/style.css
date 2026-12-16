@@ -165,9 +165,10 @@ button { font: inherit; cursor: pointer; }
 .btn.block:active:not(:disabled) { transform: scale(0.99); }
 a.progress-row:active, .tabs a:active { background: var(--surface-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-/* 카카오 로그인: 공식 그림을 가운데 두고 같은 노랑 바탕만 좌우로 늘린다(가이드의 확장 규칙). 둥글기는 공식 그림과 같은 8 */
-.kakao-login { display: flex; justify-content: center; align-items: center; height: 46px; border-radius: 8px; background: var(--kakao); }
-.kakao-login img { display: block; max-width: 100%; height: 46px; }
+/* 카카오 로그인: 가이드의 직접 만드는 단추. 바탕 #FEE500, 말풍선 검정, 글자 검정 85%. 그림을 얹지 않아 다크 모드가 칠해도 한 덩이다 */
+.kakao-login { display: flex; justify-content: center; align-items: center; gap: 8px; height: 48px; border-radius: 12px;
+  background: var(--kakao); color: rgb(0 0 0 / 0.85); font-size: var(--fs-md); font-weight: 600; text-decoration: none; }
+.kakao-symbol { width: 18px; height: 18px; fill: #000; flex: none; }
 .kakao-login:active { transform: scale(0.97); }
 .btn.plain { border-color: transparent; background: none; color: var(--muted); }
 .btn.danger { color: var(--error); }

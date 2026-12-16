@@ -146,7 +146,7 @@ class ExternalClientTest {
                         """, MediaType.APPLICATION_JSON));
         var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "claude-opus-5-5");
 
-        var reply = client.send(2L, client.newRequest());
+        var reply = client.send(2L, client.newRequest(100, "시험"));
 
         assertThat(ClaudeClient.textOf(reply)).isEqualTo("안녕하세요");
         assertThat(new ClaudeClient(restTemplate, JsonMapper.builder().build(), "unset", "m").enabled()).isFalse();
@@ -158,9 +158,9 @@ class ExternalClientTest {
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
         var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m");
 
-        for (int i = 0; i < 30; i++) client.send(2L, client.newRequest());
+        for (int i = 0; i < 30; i++) client.send(2L, client.newRequest(100, "시험"));
 
-        assertThatThrownBy(() -> client.send(2L, client.newRequest())).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> client.send(2L, client.newRequest(100, "시험"))).isInstanceOf(ResponseStatusException.class);
         server.verify();
     }
 }

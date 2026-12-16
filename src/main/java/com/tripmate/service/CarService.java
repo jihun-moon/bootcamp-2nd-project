@@ -124,13 +124,8 @@ public class CarService {
     // 나간 사람이 고른 차, 그 사람 차를 고른 사람(다시 저절로 나뉜다), 그 사람 차의 태우는 곳을 지운다
     @EventListener
     public void onMemberLeaving(MemberLeaving e) {
-        rideRepository.findByMemberTripId(e.tripId()).stream()
-                .filter(ride -> ride.getMember().getId().equals(e.memberId())
-                        || (ride.getDriver() != null && ride.getDriver().getId().equals(e.memberId())))
-                .forEach(rideRepository::delete);
-        meetRepository.findByDriverTripId(e.tripId()).stream()
-                .filter(m -> m.getDriver().getId().equals(e.memberId()))
-                .forEach(meetRepository::delete);
+        rideRepository.deleteAll(rideRepository.findByMemberIdOrDriverId(e.memberId(), e.memberId()));
+        meetRepository.findByDriverId(e.memberId()).ifPresent(meetRepository::delete);
     }
 
     @EventListener

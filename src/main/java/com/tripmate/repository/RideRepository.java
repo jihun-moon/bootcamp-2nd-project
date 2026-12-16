@@ -15,4 +15,8 @@ public interface RideRepository extends JpaRepository<Ride, Long> {
 
     // select ... from ride where member_id = ?
     Optional<Ride> findByMemberId(Long memberId);
+
+    // 나간 사람이 고른 차와 그 사람 차를 고른 줄
+    // select ... from ride where member_id = ? or driver_id = ?
+    List<Ride> findByMemberIdOrDriverId(Long memberId, Long driverId);
 }

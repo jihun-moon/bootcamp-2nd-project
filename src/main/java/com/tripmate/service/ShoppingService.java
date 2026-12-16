@@ -26,7 +26,6 @@ import java.util.stream.Collectors;
 public class ShoppingService {
 
     // 1인 몫은 100원 단위로 올린다(회비 걷을 때 그대로 쓰게)
-    private static final int WON_UNIT = 100;
     // 직접 더한 줄은 방마다 30줄까지. 정해진 목록이 15줄이라 넉넉하고, 장난으로 수백 줄을 넣지 못하게
     private static final int MAX_EXTRAS = 30;
     private static final String EXTRA_GROUP = "직접 더한 것";
@@ -71,7 +70,7 @@ public class ShoppingService {
         var extras = extraRepository.findByTripIdOrderById(tripId).stream().map(ShoppingService::extraOf).toList();
         var spent = claimByItem.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum()
                 + extras.stream().mapToInt(e -> e.amount() == null ? 0 : e.amount()).sum();
-        var perPerson = people == 0 ? 0 : roundUpToHundred(spent / (double) people);
+        var perPerson = people == 0 ? 0 : Money.roundUpToHundred(spent / (double) people);
         return new ShoppingDto.Board(people, nights, drinkers, meatGrams, items, extras, spent, perPerson);
     }
 
@@ -181,10 +180,6 @@ public class ShoppingService {
         extraRepository.findByBuyerId(e.memberId()).stream()
                 .filter(extra -> extra.getAmount() == null || extra.getAmount() == 0)
                 .forEach(ShoppingExtra::release);
-    }
-
-    private static int roundUpToHundred(double won) {
-        return (int) (Math.ceil(won / WON_UNIT) * WON_UNIT);
     }
 
     private static ShoppingDto.Extra extraOf(ShoppingExtra extra) {

@@ -342,11 +342,27 @@ function loadTrip(tripId) {
 // 화면은 onChange 에서 API 로 다시 읽는다. 끊겼다 다시 붙으면 화면이 만든 'all' 을 넘긴다
 var SILENCE_LIMIT_MS = 40000;  // 서버는 15초마다 ping. 이보다 오래 조용하면 끊긴 것으로 본다
 var SILENCE_CHECK_MS = 10000;
+// 한 사람이 여러 줄을 한 번에 맡으면 알림이 줄 수만큼 연달아 온다. 잠깐 모아 한 번만 다시 읽는다
+var CHANGE_GATHER_MS = 300;
 
 function listen(tripId, onChange) {
   var source = null;
   var lastSeen = Date.now();
   var opened = false;
+  var gathered = [];
+  var gatherTimer = null;
+
+  // 0.3초 안에 온 알림을 하나로. 종류가 여럿이면 'all'. 방이 지워진 것은 기다리지 않고 바로
+  function changed(kind) {
+    if (kind === 'deleted') { onChange(kind); return; }
+    if (gathered.indexOf(kind) < 0) gathered.push(kind);
+    clearTimeout(gatherTimer);
+    gatherTimer = setTimeout(function () {
+      var kinds = gathered;
+      gathered = [];
+      onChange(kinds.length === 1 ? kinds[0] : 'all');
+    }, CHANGE_GATHER_MS);
+  }
 
   function connect() {
     if (source) source.close();
@@ -355,13 +371,13 @@ function listen(tripId, onChange) {
     source.onopen = function () {
       lastSeen = Date.now();
       // 다시 붙은 것이면 끊긴 사이 바뀐 것을 놓쳤을 수 있어 한 번 새로 읽는다
-      if (opened) onChange('all');
+      if (opened) changed('all');
       opened = true;
     };
     source.addEventListener('ping', function () { lastSeen = Date.now(); });
     source.addEventListener('change', function (e) {
       lastSeen = Date.now();
-      onChange(e.data);
+      changed(e.data);
     });
   }
 

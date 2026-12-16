@@ -67,9 +67,7 @@ public class SettlePhotoService {
     // { "system": "...", "messages": [ { "role": "user", "content": [ 사진, "이 영수증을 읽어 줘" ] } ],
     //   "output_config": { "format": { "type": "json_schema", "schema": { amount, kind, memo } } } }
     private ObjectNode request(String jpegBase64) {
-        var body = claude.newRequest();
-        body.put("max_tokens", 1000);
-        body.put("system", SYSTEM);
+        var body = claude.newRequest(1000, SYSTEM);
         var config = body.putObject("output_config");
         config.put("effort", "low");
         var format = config.putObject("format");

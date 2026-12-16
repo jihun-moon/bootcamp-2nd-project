@@ -54,8 +54,12 @@ public class ClaudeClient {
         return !UNSET.equals(key) && !key.isBlank();
     }
 
-    public ObjectNode newRequest() {
-        return jsonMapper.createObjectNode();
+    // 요청마다 다른 것은 답 길이 상한과 시스템 글뿐이라 둘을 받아 머리를 채운다
+    public ObjectNode newRequest(int maxTokens, String system) {
+        var body = jsonMapper.createObjectNode();
+        body.put("max_tokens", maxTokens);
+        body.put("system", system);
+        return body;
     }
 
     // memberId 는 한 시간 한도를 세는 데만 쓴다. 실패하면 RestClientException 이 그대로 올라간다

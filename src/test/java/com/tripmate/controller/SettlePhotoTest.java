@@ -21,7 +21,9 @@ import java.util.Base64;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,7 +54,9 @@ class SettlePhotoTest {
     @BeforeEach
     void setUp() throws Exception {
         when(claude.enabled()).thenReturn(true);
-        when(claude.newRequest()).thenAnswer(call -> JSON.createObjectNode());
+        // 진짜 newRequest 처럼 답 길이 상한과 시스템 글을 넣은 요청을 돌려준다
+        when(claude.newRequest(anyInt(), anyString())).thenAnswer(call -> JSON.createObjectNode()
+                .put("max_tokens", call.<Integer>getArgument(0)).put("system", call.<String>getArgument(1)));
         minji = TestLogin.as(mvc, "민지");
     }
 

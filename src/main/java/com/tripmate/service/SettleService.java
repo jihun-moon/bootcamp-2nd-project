@@ -40,9 +40,7 @@ import java.util.stream.Stream;
 @Service
 public class SettleService {
 
-    private static final int WON_UNIT = 100;
-    // 소수 셈 오차(34.000000001)로 100원이 한 번 더 붙지 않게 올리기 전에 아주 작은 값을 뺀다
-    private static final double ROUNDING_SLACK = 1e-9;
+    private static final int WON_UNIT = Money.WON_UNIT;
     // 장보기 줄은 지출 종류(ExpenseKind)가 아니라서 화면이 가를 이름을 따로 둔다
     private static final String SHOPPING_KIND = "SHOPPING";
 
@@ -452,15 +450,11 @@ public class SettleService {
 
     private static void send(Remaining from, Remaining to, List<SettleDto.Transfer> out) {
         var amount = Math.min(to.left, from.left);
-        var won = roundUpToHundred(amount);
+        var won = Money.roundUpToHundred(amount);
         if (won > 0) out.add(new SettleDto.Transfer(from.member.getId(), nameOf(from.member),
                 to.member.getId(), nameOf(to.member), won, to.member.getPayLink()));
         to.left -= amount;
         from.left -= amount;
-    }
-
-    private static int roundUpToHundred(double won) {
-        return (int) (Math.ceil(won / WON_UNIT - ROUNDING_SLACK) * WON_UNIT);
     }
 
     private Trip findTrip(Long tripId) {

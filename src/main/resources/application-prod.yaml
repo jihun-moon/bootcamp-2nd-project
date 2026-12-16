@@ -1,0 +1,23 @@
+# 배포(prod 프로필): SPRING_PROFILES_ACTIVE=prod 로 띄운다. application.yaml 위에 이 값만 덮는다
+spring:
+  # 메모리 H2 는 끄면 방이 다 사라진다. 배포에서는 Postgres 주소가 없으면 뜨지 않게 기본값을 두지 않는다
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      # 표를 몰래 바꾸지 않게 기본은 검사만 한다. 처음 올릴 때와 칸을 더한 PR 을 올릴 때만 DDL_AUTO=update 로 한 번 띄운다
+      ddl-auto: ${DDL_AUTO:validate}
+  h2:
+    console:
+      enabled: false
+
+server:
+  servlet:
+    session:
+      cookie:
+        # https 로만 쿠키가 간다
+        secure: true
+  # 앞단 프록시(Render·클라우드 부하분산기)가 https 를 풀고 넘겨도 카카오 redirect-uri 가 https 로 나오게
+  forward-headers-strategy: framework

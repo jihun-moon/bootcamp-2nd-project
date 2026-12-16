@@ -218,10 +218,33 @@ public class TripService {
         if (trip.getMembers().size() == 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "혼자 남은 방은 나갈 수 없어요");
         }
-        events.publishEvent(new MemberLeaving(tripId, memberId));
+        departAndTell(trip, member);
+    }
+
+    // 나가기와 탈퇴가 같이 쓴다. 방장이 나가면 Trip.departMember 가 남은 사람에게 방장을 넘긴다
+    private void departAndTell(Trip trip, Member member) {
+        events.publishEvent(new MemberLeaving(trip.getId(), member.getId()));
         trip.departMember(member);
-        events.publishEvent(new MemberLeft(tripId));
-        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        events.publishEvent(new MemberLeft(trip.getId()));
+        events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
+    }
+
+    // 탈퇴할 때 그 사람이 있던 방을 정리한다(AuthService.withdraw).
+    // 혼자 있던 방은 지우고, 아니면 나가기와 같게 설문·표·맡은 것을 지운다.
+    // 정산에 이름이 남아야 다른 사람 셈이 안 깨져서 자리(이름)는 두고 계정 연결과 송금 링크만 끊는다
+    @Transactional
+    public void leaveAllTrips(AppUser user) {
+        for (var member : memberRepository.findByUserId(user.getId())) {
+            var trip = member.getTrip();
+            if (!member.isDeparted() && trip.getMembers().size() == 1) {
+                delete(trip.getId());
+                continue;
+            }
+            if (!member.isDeparted()) departAndTell(trip, member);
+            member.changePayLink(null);
+            member.reassign(null);
+        }
+        memberRepository.flush();
     }
 
     // 술 마시나 바꾸기. 장보기 술 양과 정산(규칙 "술값은 마신 사람만")이 다시 센다

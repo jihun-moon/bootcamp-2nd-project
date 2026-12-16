@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,4 +38,7 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     // 방 목록에 인원·설문 수를 같이 보여 주려고 참여자까지 한 번에 읽는다
     @EntityGraph(attributePaths = "members")
     List<Trip> findByIdIn(List<Long> ids);
+
+    // select * from trip where end_date < ?   끝난 지 오래된 방 지우기(TripCleanup)
+    List<Trip> findByEndDateBefore(LocalDate date);
 }

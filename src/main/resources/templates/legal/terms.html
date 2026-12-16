@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/common :: head('이용약관')}"></head>
+<body>
+<header th:replace="~{fragments/common :: siteHeader(false)}"></header>
+<main class="page narrow stack loose legal">
+  <div class="stack">
+    <h1>이용약관</h1>
+    <p class="muted">시행 2026년 12월 16일. 짧게 적었어요.</p>
+  </div>
+
+  <section class="stack">
+    <h2>무엇을 해 주나요</h2>
+    <p>여럿이 가는 여행에서 날짜·역할·숙소·장보기·회비·정산을 같이 정하게 도와요. 무료예요.</p>
+  </section>
+
+  <section class="stack">
+    <h2>돈은 TripMate 를 거치지 않아요</h2>
+    <p>"누가 누구에게 얼마"는 적은 금액과 방 규칙으로 셈한 값이에요. 실제로 돈을 보내고 받는 것은 토스·카카오페이 같은 송금 서비스에서 각자 해요. TripMate 는 돈을 맡거나 옮기지 않고, 송금 단추는 받는 사람이 적은 링크를 열어 줄 뿐이에요. 보내기 전에 받는 사람과 금액을 확인해 주세요.</p>
+  </section>
+
+  <section class="stack">
+    <h2>추천은 참고용이에요</h2>
+    <p>역할·숙소·장보기 양·교통비·기름값은 설문과 공공 정보로 어림한 값이에요. 기름값을 못 받아 오면 어림값으로 셈하고 화면에 그렇게 적어요. 정하는 것은 방 사람들이에요.</p>
+  </section>
+
+  <section class="stack">
+    <h2>지켜 주세요</h2>
+    <ul class="stack tight">
+      <li>남의 이름이나 계정으로 들어오지 않아요</li>
+      <li>송금 링크에는 본인 토스·카카오페이 링크만 적어요</li>
+      <li>초대 링크는 같이 가는 사람에게만 보내요</li>
+    </ul>
+  </section>
+
+  <section class="stack">
+    <h2>바뀌면</h2>
+    <p>약관이나 개인정보처리방침이 바뀌면 시행 7일 전에 이 화면에 알려요.</p>
+    <p><a class="link" th:href="@{/privacy}">개인정보처리방침</a></p>
+  </section>
+</main>
+</body>
+</html>

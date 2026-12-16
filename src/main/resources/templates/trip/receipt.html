@@ -58,11 +58,18 @@
         <input type="file" id="settle-photo-file" accept="image/*" hidden>
         <div id="settle-kind" class="segmented" role="group" aria-label="무엇에 냈나"></div>
         <div id="settle-quick" class="toggles" role="group" aria-label="자주 적는 것"></div>
-        <div class="row">
-          <input id="settle-amount" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="금액(원)" aria-label="금액(원)" required>
-          <button type="submit" class="btn">적기</button>
+        <!-- 칸 안 글만 두면 숫자를 치는 순간 "원"이 사라져서 보이는 라벨을 둔다 -->
+        <div class="stack tight">
+          <label for="settle-amount">금액 (원)</label>
+          <div class="row">
+            <input id="settle-amount" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="예: 32000" required>
+            <button type="submit" class="btn">적기</button>
+          </div>
         </div>
-        <input id="settle-memo" type="text" maxlength="40" placeholder="메모(예: 숲속 독채 잔금, 주유 + 톨비)" aria-label="메모">
+        <div class="stack tight">
+          <label for="settle-memo">메모 <span class="muted">(안 적어도 돼요)</span></label>
+          <input id="settle-memo" type="text" maxlength="40" placeholder="예: 숲속 독채 잔금, 주유 + 톨비">
+        </div>
         <!-- 나눌 사람: 기본은 모두(규칙대로). 커플 저녁·개인 간식처럼 일부만일 때만 펼쳐 뺀다 -->
         <button type="button" id="settle-who" class="link small settle-who" aria-expanded="false">나눌 사람: 모두</button>
         <div id="settle-sharers" class="toggles" hidden></div>

@@ -138,7 +138,7 @@ function renderPreferences() {
       .append($('<div class="min-line">').css('left', percentOf(pref.min)));
     $('<li class="pref-row">')
       .append($('<span>').text(amenity.label), bar,
-        $('<span class="small">').toggleClass('error', split).text(split ? '의견 갈림' : pref.avg.toFixed(1) + '점'))
+        $('<span class="small">').toggleClass('warn-text', split).text(split ? '의견 갈림' : pref.avg.toFixed(1) + '점'))
       .appendTo(list);
   });
 }
@@ -162,6 +162,8 @@ function renderStays() {
     return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
+  // 숙소가 없을 때만 올리기가 이 화면의 할 일이다. 있으면 내 표(채움)가 할 일이라 테두리 단추로
+  $('#btn-add').toggleClass('primary', !ranked.length);
   var myVotes = myVote ? 1 : 0;
   var countText = ranked.length ? ranked.length + '곳 · 내 표 ' + myVotes + '/1' : '';
   $('#stay-count').text(countText);

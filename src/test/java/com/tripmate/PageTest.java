@@ -31,7 +31,8 @@ class PageTest {
         // 체험 방은 로그인 없이 열린다
         mvc.perform(get("/demo")).andExpect(status().isOk()).andExpect(view().name("trip/demo"))
                 .andExpect(content().string(containsString("체험 방이에요")));
-        mvc.perform(get("/join/abc123")).andExpect(content().string(containsString("data-invite-code=\"abc123\"")));
+        mvc.perform(get("/join/abc123")).andExpect(content().string(containsString("data-invite-code=\"abc123\"")))
+                .andExpect(content().string(containsString("data-invite-found=\"false\"")));
     }
 
     @Test

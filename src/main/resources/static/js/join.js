@@ -9,6 +9,7 @@ function enterTrip(res) {
 function wrongLink() {
   $('#message').text('초대 링크가 맞지 않아요. 방장에게 링크를 다시 받아 주세요.').prop('hidden', false);
   $('#guest-form').prop('hidden', true);
+  $('#wrong-home').prop('hidden', false);
 }
 
 function askName() {
@@ -50,5 +51,7 @@ $(function () {
   // 카카오로 시작하면 로그인 뒤 이 초대 화면으로 돌아와 바로 들어간다
   $('#guest-kakao').on('click', function () { rememberReturnPath(location.pathname); });
   $('#guest-form').on('submit', joinAsGuest);
-  joinIfLoggedIn();
+  // 서버가 이미 없는 코드라고 알려 줬으면 이름 칸을 열지 않는다
+  if ($('body').data('invite-found') === false) wrongLink();
+  else joinIfLoggedIn();
 });

@@ -46,8 +46,11 @@ function render() {
   renderMine();
   $('#btn-card').prop('hidden', !board.assignments.length);
   columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
-
-  $('#btn-add-role').prop('hidden', !isHost);
+  // 역할 더하기는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾였다
+  if (isHost) {
+    var add = $('<button type="button" class="link">').text('+ 역할 더하기').click(function () { openEditor(null); });
+    box.append($('<section class="column dashed add-role">').append(add));
+  }
   // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
   $('#btn-recommend').prop('hidden', !isHost).toggleClass('primary', !board.assignments.length)
     .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
@@ -628,7 +631,6 @@ $(function () {
   $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
   $('#btn-copy').text(shareLabel('글로 보내기', '글로 복사하기')).click(copyResult);
   $('#btn-travel').click(loadTravel);
-  $('#btn-add-role').click(function () { openEditor(null); });
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { $('#role-editor')[0].close(); });

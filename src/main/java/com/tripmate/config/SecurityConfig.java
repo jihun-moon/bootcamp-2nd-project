@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
+import org.springframework.boot.web.server.servlet.CookieSameSiteSupplier;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,10 +28,19 @@ import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.web.filter.OncePerRequestFilter;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
 import java.time.Duration;
+import java.util.Set;
 import java.util.UUID;
 import javax.sql.DataSource;
 
@@ -41,11 +51,16 @@ public class SecurityConfig {
 
     private static final String REMEMBER_COOKIE = "tm_remember";
     private static final Duration REMEMBER_FOR = Duration.ofDays(60);
+    // 우리 화면의 jQuery 가 같은 사이트 요청에 늘 붙이는 머리글. 다른 사이트의 form 은 못 붙이고, 다른 사이트 스크립트가 붙이면 CORS 사전 요청에서 막힌다
+    private static final String AJAX_HEADER = "X-Requested-With";
+    private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS");
 
     // 스크립트는 우리 서버와 jQuery CDN 만. 화면에 끼어든 <script> 는 돌지 않는다(XSS 를 한 겹 더 막음).
     // 글꼴·스타일은 cdnjs(Pretendard), 숙소 사진은 예약 사이트 https 주소라 img 는 https 전체.
     // style 'unsafe-inline' 은 jQuery .css() 와 막대 너비 같은 style 속성 때문. 스크립트에는 주지 않는다
-    private static final String CSP = "default-src 'self'; script-src 'self' https://ajax.googleapis.com; "
+    private static final String CSP = "default-src 'self'; "
+            // 호스트 전체를 열면 같은 곳의 옛 AngularJS 로 CSP 를 우회할 수 있어 쓰는 jQuery 파일 하나만 연다
+            + "script-src 'self' https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js; "
             + "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; "
             + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
             + "form-action 'self'";
@@ -82,15 +97,23 @@ public class SecurityConfig {
         return services;
     }
 
+    // 기억 쿠키에도 SameSite=Lax 를 붙인다. application.yaml 의 same-site 는 세션 쿠키에만 붙어서,
+    // 이것이 없으면 Firefox·Safari 는 다른 사이트의 POST 에 기억 쿠키를 실어 보내 로그인된 채로 요청이 들어온다
+    @Bean
+    CookieSameSiteSupplier rememberCookieSameSite() {
+        return CookieSameSiteSupplier.ofLax().whenHasName(REMEMBER_COOKIE);
+    }
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, KakaoUserService kakaoUserService,
             RememberMeServices rememberMeServices, PersistentTokenRepository tokens,
             ApplicationEventPublisher events) throws Exception {
         var paths = PathPatternRequestMatcher.withDefaults();
         http
-                // 세션 쿠키가 SameSite=Lax 라 다른 사이트의 POST 에는 쿠키가 안 붙고, API 는 JSON 만 받아
-                // 다른 사이트 스크립트는 CORS 사전 요청에서 막힌다. 그래서 CSRF 토큰을 따로 두지 않는다
+                // 쿠키가 SameSite=Lax 이고, /api 를 바꾸는 요청은 X-Requested-With 머리글이 있어야 받는다(apiFromOurPages).
+                // 다른 사이트의 form 은 이 머리글을 못 붙이고 스크립트는 CORS 사전 요청에서 막힌다. 그래서 CSRF 토큰을 따로 두지 않는다
                 .csrf(AbstractHttpConfigurer::disable)
+                .addFilterBefore(apiFromOurPages(), LogoutFilter.class)
                 // 화면(Thymeleaf)은 누구나 열 수 있고, 데이터는 화면의 jQuery 가 /api 로 읽는다. 로그인 검사는 /api 에서 한다
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/options").permitAll()
@@ -115,6 +138,22 @@ public class SecurityConfig {
                         .logoutRequestMatcher(paths.matcher(HttpMethod.POST, "/api/logout"))
                         .logoutSuccessHandler((req, res, a) -> res.setStatus(HttpStatus.NO_CONTENT.value())));
         return http.build();
+    }
+
+    // 몸통 없는 POST(초대 링크 새로 만들기, 초대 코드로 들어가기 같은 것)는 JSON 검사(415)에 안 걸리므로 머리글로 한 번 더 막는다
+    private static OncePerRequestFilter apiFromOurPages() {
+        return new OncePerRequestFilter() {
+            @Override
+            protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+                    throws IOException, ServletException {
+                var changesData = req.getRequestURI().startsWith("/api/") && !SAFE_METHODS.contains(req.getMethod());
+                if (changesData && req.getHeader(AJAX_HEADER) == null) {
+                    res.sendError(HttpStatus.FORBIDDEN.value());
+                    return;
+                }
+                chain.doFilter(req, res);
+            }
+        };
     }
 
     // DB 화면(/h2-console). 로컬에서 H2_CONSOLE=true 로 켰을 때만 이 길이 생긴다(배포에서는 꺼져 있어 주소가 없다).

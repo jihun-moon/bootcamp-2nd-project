@@ -1,10 +1,12 @@
 package com.tripmate.component;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 // 앱 공유 글을 그대로 붙여 넣어도 링크와 이름이 나오는지. 글 꼴은 2026-11-21 각 앱 공유 단추로 확인한 것
 class ShareTextTest {
@@ -67,5 +69,11 @@ class ShareTextTest {
         var result = LinkPreview.parse(kakao, URI.create("https://place.map.kakao.com/12345565"));
         assertThat(result.title()).isEqualTo("가평펜션");
         assertThat(result.imageUrl()).isEqualTo("https://img1.kakaocdn.net/a.jpg");
+    }
+
+    @Test
+    void 링크가_없으면_붙여_넣은_글을_주소로_남기지_않는다() {
+        assertThatThrownBy(() -> ShareText.of("javascript:alert(1)//https://가"))
+                .isInstanceOf(ResponseStatusException.class);
     }
 }

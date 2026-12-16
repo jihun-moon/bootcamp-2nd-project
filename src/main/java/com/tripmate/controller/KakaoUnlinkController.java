@@ -34,7 +34,7 @@ public class KakaoUnlinkController {
     @RequestMapping(value = "/kakao/unlink", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<Void> unlink(@RequestHeader(value = "Authorization", required = false) String authorization,
             @RequestParam("user_id") String userId) {
-        if (UNSET.equals(adminKey)) {
+        if (adminKey.isBlank() || UNSET.equals(adminKey)) {
             return ResponseEntity.notFound().build();
         }
         if (!sameText(authorization, "KakaoAK " + adminKey)) {

@@ -22,7 +22,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -76,12 +75,12 @@ class AssistantTest {
         ask("{ \"question\": \"나 뭐 해?\" }").andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").doesNotExist())
                 .andExpect(jsonPath("$.message").isNotEmpty());
-        verify(claude, never()).send(anyLong(), any());
+        verify(claude, never()).send(any(), any());
     }
 
     @Test
     void 도구를_부르면_이_방_정보를_붙여_다시_묻고_글로_답한다() throws Exception {
-        when(claude.send(anyLong(), any())).thenReturn(reply("""
+        when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "tool_use", "content": [
                   { "type": "thinking", "thinking": "", "signature": "sig" },
                   { "type": "tool_use", "id": "t1", "name": "shopping", "input": {} },
@@ -95,7 +94,7 @@ class AssistantTest {
                 .andExpect(jsonPath("$.answer").value("삼겹살 3.4kg 를 사면 돼요."));
 
         // 질문 하나는 사람 한도에서 한 번만 센다. 도구 결과를 붙인 두 번째는 sendMore
-        verify(claude, times(1)).send(anyLong(), any());
+        verify(claude, times(1)).send(any(), any());
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
@@ -118,7 +117,7 @@ class AssistantTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": 100000, \"collectorId\": 3 }"))
                 .andExpect(status().isOk());
         mvc.perform(put("/api/trips/1/dues/paid/2").session(minji)).andExpect(status().isOk());
-        when(claude.send(anyLong(), any())).thenReturn(reply("""
+        when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t1", "name": "settlement", "input": {} } ] }
                 """));
         when(claude.sendMore(any())).thenReturn(reply("""
@@ -138,7 +137,7 @@ class AssistantTest {
 
     @Test
     void 앞의_문답을_같이_보내_이어_묻는다() throws Exception {
-        when(claude.send(anyLong(), any())).thenReturn(reply("""
+        when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
                 """));
 
@@ -148,7 +147,7 @@ class AssistantTest {
                 """).andExpect(status().isOk());
 
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).send(anyLong(), bodies.capture());
+        verify(claude).send(any(), bodies.capture());
         var messages = bodies.getValue().path("messages");
         assertThat(messages).hasSize(3);
         assertThat(messages.get(1).path("role").asString()).isEqualTo("assistant");
@@ -157,7 +156,7 @@ class AssistantTest {
 
     @Test
     void 거절하면_정해진_말로_답한다() throws Exception {
-        when(claude.send(anyLong(), any())).thenReturn(reply("""
+        when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "refusal", "content": [] }
                 """));
 
@@ -170,18 +169,18 @@ class AssistantTest {
         var toolOnly = """
                 { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t", "name": "dates", "input": {} } ] }
                 """;
-        when(claude.send(anyLong(), any())).thenAnswer(call -> reply(toolOnly));
+        when(claude.send(any(), any())).thenAnswer(call -> reply(toolOnly));
         when(claude.sendMore(any())).thenAnswer(call -> reply(toolOnly));
 
         ask("{ \"question\": \"날짜?\" }").andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value(containsString("좁혀")));
-        verify(claude, times(1)).send(anyLong(), any());
+        verify(claude, times(1)).send(any(), any());
         verify(claude, times(3)).sendMore(any());
     }
 
     @Test
     void 앞의_긴_답은_줄여서_보낸다() throws Exception {
-        when(claude.send(anyLong(), any())).thenReturn(reply("""
+        when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
                 """));
 
@@ -189,13 +188,14 @@ class AssistantTest {
                 + "가".repeat(1000) + "\" } ] }").andExpect(status().isOk());
 
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).send(anyLong(), bodies.capture());
+        verify(claude).send(any(), bodies.capture());
         assertThat(bodies.getValue().path("messages").get(1).path("content").asString()).hasSize(401);
     }
 
     @Test
     void 남은_질문_수를_알려_준다() throws Exception {
-        when(claude.left(2L)).thenReturn(7);
+        when(claude.left(any())).thenReturn(7);
+        when(claude.perHour()).thenReturn(ClaudeClient.PER_HOUR);
 
         mvc.perform(get("/api/trips/1/assistant").session(minji))
                 .andExpect(jsonPath("$.left").value(7))

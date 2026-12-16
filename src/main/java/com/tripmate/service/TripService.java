@@ -325,7 +325,7 @@ public class TripService {
 
     // 같은 사람이 다른 브라우저(카톡 안 브라우저 → 크롬)로 다시 들어오면 새 손님 자리 "민지(2)"가 생긴다.
     // 방장이 "같은 사람"이라고 누르면 새 자리의 계정을 원래 자리로 옮기고 새 자리는 나감 처리한다.
-    // 남인 척 막기: 방장만, 원래 자리가 손님일 때만(카카오 계정 자리는 카카오로 로그인하면 돼서 옮기지 않는다)
+    // 남인 척 막기: 방장만, 새 자리와 원래 자리가 둘 다 손님일 때만(카카오 계정 자리는 카카오로 로그인하면 돼서 옮기지 않는다)
     @Transactional
     public TripDto.Response mergeMember(Long tripId, Member me, Long copyId, Long intoId) {
         tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -333,7 +333,7 @@ public class TripService {
         var copy = memberOf(trip, copyId);
         var original = memberOf(trip, intoId);
         var originalHasNoAccount = original.isGuest() || original.isNameOnly();
-        if (copy == original || copy.isHost() || copy.getUser() == null || !originalHasNoAccount) {
+        if (copy == original || copy.isHost() || !copy.isGuest() || !originalHasNoAccount) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "합칠 수 없는 자리예요");
         }
         var account = copy.getUser();

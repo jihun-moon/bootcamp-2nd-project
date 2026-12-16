@@ -201,6 +201,7 @@ public class TripController {
     @PostMapping("/invites/{inviteCode}/guest")
     public ResponseEntity<TripDto.Joined> joinAsGuest(@PathVariable String inviteCode,
             @Valid @RequestBody TripDto.GuestRequest req, HttpServletRequest request, HttpServletResponse response) {
+        guestService.countAttempt(request);
         tripService.checkGuestRoom(inviteCode);
         var user = guestService.signIn(req.name(), request, response);
         return ResponseEntity.ok(tripService.join(user, inviteCode));

@@ -3,6 +3,7 @@ package com.tripmate.service;
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.dto.SettleDto;
 import com.tripmate.entity.ExpenseKind;
+import com.tripmate.entity.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -38,13 +39,13 @@ public class SettlePhotoService {
         this.jsonMapper = jsonMapper;
     }
 
-    public SettleDto.PhotoRead read(Long userId, String jpegBase64) {
+    public SettleDto.PhotoRead read(Member me, String jpegBase64) {
         if (!claude.enabled()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "사진 읽기가 꺼져 있어요. 금액을 직접 적어 주세요");
         }
         requireJpeg(jpegBase64);
         try {
-            var reply = claude.send(userId, request(jpegBase64));
+            var reply = claude.send(me, request(jpegBase64));
             if ("refusal".equals(reply.path("stop_reason").asString())) return new SettleDto.PhotoRead(0, "OTHER", "");
             var read = jsonMapper.readValue(ClaudeClient.textOf(reply), SettleDto.PhotoRead.class);
             return tidy(read);

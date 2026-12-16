@@ -84,7 +84,7 @@ public class AssistantService {
     }
 
     public AssistantDto.Status status(Member me) {
-        return new AssistantDto.Status(claude.enabled(), claude.left(me.getUser().getId()), ClaudeClient.PER_HOUR);
+        return new AssistantDto.Status(claude.enabled(), claude.left(me), claude.perHour());
     }
 
     // 도구를 부르면 결과를 붙여 다시 보내고, 글로 답하면 끝. MAX_ROUNDS 를 넘기면 그만 묻는다
@@ -103,7 +103,7 @@ public class AssistantService {
             for (int round = 0; round < MAX_ROUNDS; round++) {
                 // 질문 하나를 한 번으로 센다. 도구 결과를 붙여 다시 묻는 차례는 사람 한도에서 빼고 하루 토큰만 센다
                 var body = request(messages);
-                var reply = round == 0 ? claude.send(me.getUser().getId(), body) : claude.sendMore(body);
+                var reply = round == 0 ? claude.send(me, body) : claude.sendMore(body);
                 var stop = reply.path("stop_reason").asString();
                 if ("refusal".equals(stop)) return new AssistantDto.Reply(REFUSED, null);
                 if (!"tool_use".equals(stop)) return new AssistantDto.Reply(ClaudeClient.textOf(reply), null);

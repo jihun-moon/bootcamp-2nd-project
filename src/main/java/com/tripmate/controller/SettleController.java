@@ -75,7 +75,7 @@ public class SettleController {
     public ResponseEntity<SettleDto.PhotoRead> readPhoto(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.Photo photo) {
         var me = tripAccess.requireMember(tripId);
-        return ResponseEntity.ok(photoService.read(me.getUser().getId(), photo.image()));
+        return ResponseEntity.ok(photoService.read(me, photo.image()));
     }
 
     // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }   보냈어요/받았어요(보낸·받은 사람, 방장)

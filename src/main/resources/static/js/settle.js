@@ -319,7 +319,8 @@ function addExpense(e) {
 
 // 영수증 사진: 줄여서 JPEG 로 보내고, 읽은 값으로 칸만 채운다.
 // 적기는 사람이 누른다(AI 가 틀린 숫자가 바로 나뉘지 않게)
-// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }  ->  { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
+// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }
+//   -> { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
 var PHOTO_MAX_SIDE = 1600;
 
 function readReceiptPhoto() {

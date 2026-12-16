@@ -43,7 +43,7 @@ JDK 17 이상만 있으면 된다. DB 는 메모리 H2 라 설치할 것이 없�
 ./gradlew bootRun
 ```
 
-서버를 다시 켜면 데이터는 처음으로 돌아간다. 로그인 없이 화면만 보려면 http://localhost:8080/demo (체험 방). 실시간은 카카오 계정 둘로 창을 두 개 띄우면 보인다.
+서버를 다시 켜면 데이터는 처음으로 돌아간다(배포는 아래 배포 절의 prod 프로필로 Postgres 에 둔다). 로그인 없이 화면만 보려면 http://localhost:8080/demo (체험 방). 실시간은 카카오 계정 둘로 창을 두 개 띄우면 보인다.
 
 DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:8080/h2-console 에서 JDBC URL `jdbc:h2:mem:tripmate`, 사용자 `sa`, 비밀번호 빈칸으로 Connect. 배포에서는 꺼져 있어 이 주소가 없다.
 

@@ -62,11 +62,6 @@
           <select id="settle-payer"></select>
         </div>
         <div id="settle-kind" class="segmented" role="group" aria-label="무엇에 냈나"></div>
-        <!-- 늦게 오거나 일찍 가는 사람이 있을 때만 보인다(settle.js). 고른 날 없던 사람은 저절로 빠진다 -->
-        <div id="settle-day-box" class="stack tight" hidden>
-          <label for="settle-day">쓴 날</label>
-          <select id="settle-day"></select>
-        </div>
         <div id="settle-quick" class="toggles" role="group" aria-label="자주 적는 것"></div>
         <!-- 칸 안 글만 두면 숫자를 치는 순간 "원"이 사라져서 보이는 라벨을 둔다 -->
         <div class="stack tight">
@@ -79,6 +74,11 @@
         <div class="stack tight">
           <label for="settle-memo">메모 <span class="muted">(안 적어도 돼요)</span></label>
           <input id="settle-memo" type="text" maxlength="40" placeholder="예: 숲속 독채 잔금, 주유 + 톨비">
+        </div>
+        <!-- 늦게 오거나 일찍 가는 사람이 있을 때만 보인다(settle.js). 고른 날 없던 사람은 나눌 사람에서 저절로 빠진다 -->
+        <div id="settle-day-box" class="stack tight" hidden>
+          <span class="small">쓴 날 <span class="muted">(안 고르면 모두 나눠요)</span></span>
+          <div id="settle-day" class="toggles" role="group" aria-label="쓴 날"></div>
         </div>
         <!-- 나눌 사람: 기본은 모두(규칙대로). 커플 저녁·개인 간식처럼 일부만일 때만 펼쳐 뺀다 -->
         <button type="button" id="settle-who" class="link small settle-who" aria-expanded="false">나눌 사람: 모두</button>

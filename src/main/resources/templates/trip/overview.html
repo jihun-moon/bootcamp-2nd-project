@@ -83,9 +83,16 @@
       <!-- 방장만(trip.js). 뺀 손님이 옛 링크로 새 이름을 써서 다시 들어오는 것까지 막고 싶을 때 -->
       <!-- 방장만(trip.js). 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다 -->
       <div class="row wrap">
-        <button type="button" id="add-name-only" class="link small" hidden>+ 링크 안 누를 사람 이름만 넣기</button>
+        <button type="button" id="add-name-only" class="link small" aria-expanded="false" hidden>+ 이름만 넣기</button>
         <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
       </div>
+      <form id="name-only-form" class="stack tight" hidden>
+        <div class="row">
+          <input id="name-only-name" type="text" maxlength="20" placeholder="예: 엄마, 막내" aria-label="이름" required>
+          <button type="submit" class="btn">넣기</button>
+        </div>
+        <p class="muted small">링크를 안 누르는 부모님·아이도 1인 금액에 들어가요. 설문·역할에서는 빠져요.</p>
+      </form>
       <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
       <div class="between">
         <p id="next-trip" class="small" hidden></p>

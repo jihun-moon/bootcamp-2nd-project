@@ -2,6 +2,7 @@
 // 영수증 화면(receipt.js)이 방을 읽은 뒤 initSettle(trip) 을 부른다. tripId 는 receipt.js 가 정한 것을 같이 쓴다
 var SETTLED_KEY_PREFIX = 'tripmate.settled.';  // "정산 끝" 도장을 이 휴대폰에서 봤는지(localStorage, 뒤에 방 번호)
 var settle = null;
+var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이라 모두 나눈다
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
 var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '주유·톨비'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
@@ -327,7 +328,7 @@ function addExpense(e) {
   var button = $(this).find('button[type="submit"]').prop('disabled', true);
   var picked = settleSharers && settleSharers.size < settleTrip.members.length ? Array.from(settleSharers) : null;
   var payerId = isRecorder(settle) ? Number($('#settle-payer').val()) : null;
-  var spentOn = $('#settle-day-box').prop('hidden') ? null : $('#settle-day').val() || null;
+  var spentOn = $('#settle-day-box').prop('hidden') ? null : settleDay;
   var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
     payerId: payerId, spentOn: spentOn };
   api('POST', '/api/trips/' + tripId + '/expenses', body)
@@ -393,15 +394,20 @@ function fillFromPhoto(read) {
 }
 
 // 늦게 오거나 일찍 가는 사람이 있을 때만 "쓴 날"을 묻는다. 없으면 날짜가 상관없어 칸을 늘리지 않는다
+// 여행 중이면 오늘이 눌린 채로 시작한다. 다녀와서 모아 적을 때는 비어 있고, 안 누르면 모두 나눈다
 function drawSettleDays() {
   var days = tripDays(settleTrip);
   var someonePartial = settleTrip.members.some(function (m) { return m.arriveOn || m.leaveOn; });
   $('#settle-day-box').prop('hidden', !days.length || !someonePartial);
-  var select = $('#settle-day').empty();
-  $('<option value="">').text('날짜 모름 (모두 나눠요)').appendTo(select);
-  days.forEach(function (day) { $('<option>').val(day).text(dayLabel(day)).appendTo(select); });
-  var todayIso = isoDate(today());
-  if (days.indexOf(todayIso) >= 0) select.val(todayIso);
+  if (days.indexOf(settleDay) < 0) settleDay = days.indexOf(isoDate(today())) >= 0 ? isoDate(today()) : null;
+  var box = $('#settle-day').empty();
+  days.forEach(function (day) {
+    $('<button type="button" class="toggle">').text(dayLabel(day)).attr('aria-pressed', day === settleDay)
+      .click(function () {
+        settleDay = settleDay === day ? null : day;   // 한 번 더 누르면 풀린다
+        drawSettleDays();
+      }).appendTo(box);
+  });
 }
 
 function initSettle(trip) {

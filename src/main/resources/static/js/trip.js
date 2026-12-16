@@ -1,6 +1,7 @@
 // 방 개요: 다음 할 일, 초대 링크, 설문 진행과 참여자. 누가 들어오거나 설문을 끝내면(SSE members) 다시 그린다
 var tripId = $('body').data('trip-id');
 var trip = null;
+var openDaysId = null;   // 날짜 칩을 펼친 사람. 다시 그려도 펼친 채로 둔다
 
 var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 저장한다
 var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00'];  // 자주 모이는 시간. 모이는 곳과 차 태우는 곳이 같이 쓴다
@@ -90,7 +91,7 @@ function renderMembers(me) {
     if (member.host) name.append($('<span class="tag">').text('방장'));
     if (member.id === trip.meId) name.append($('<span class="tag me">').text('나'));
     var chip = member.nameOnly
-      ? $('<span class="chip">').text('이름만 · 돈만 같이')
+      ? $('<span class="chip">').text('이름만 · 정산에만')
       : $('<span class="chip">').toggleClass('on', member.surveyDone).text(member.surveyDone ? '설문 완료' : '설문 전');
     var info = $('<div>').append(name, chip, daysControl(me, member));
     var row = $('<li class="row">').append(avatar(member.name, member.imageUrl), info).appendTo(list);
@@ -110,7 +111,14 @@ function renderMembers(me) {
         .attr('aria-label', member.name + ' 님 빼기').click(function () { removeMember(member, false); }));
     }
   });
-  $('#add-name-only').prop('hidden', !me.host).off('click').click(addNameOnly);
+  $('#add-name-only').prop('hidden', !me.host).off('click').click(function () {
+    var opening = $('#name-only-form').prop('hidden');
+    $('#name-only-form').prop('hidden', !opening);
+    $(this).attr('aria-expanded', String(opening));
+    if (opening) $('#name-only-name').focus();
+  });
+  $('#name-only-form').prop('hidden', !me.host || $('#add-name-only').attr('aria-expanded') !== 'true')
+    .off('submit').on('submit', addNameOnly);
   // 혼자 남은 방은 나갈 수 없다(서버도 막는다)
   var alone = appMembersOf(trip).length < 2;
   $('#leave-trip').prop('hidden', alone).off('click').click(function () { removeMember(me, true); });
@@ -142,19 +150,20 @@ function daysControl(me, member) {
   var canEdit = days.length && (member.id === me.id || (me.host && member.nameOnly));
   if (!canEdit) return text ? $('<span class="muted small member-days">').text(text) : null;
   var box = $('<div class="member-days">');
-  var toggle = $('<button type="button" class="link small">').text(text || '늦게 와요 · 일찍 가요')
-    .attr('aria-expanded', 'false').appendTo(box);
-  var form = $('<div class="row wrap" hidden>').appendTo(box);
-  var arrive = daySelect(days, member.arriveOn, '처음부터 와요', ' 와요');
-  var leave = daySelect(days, member.leaveOn, '끝까지 있어요', '까지 있어요');
-  var save = $('<button type="button" class="btn small">').text('저장');
-  form.append(arrive, leave, save);
+  var toggle = $('<button type="button" class="link small muted">').text(text || '늦게 와요 · 일찍 가요')
+    .attr('aria-expanded', String(openDaysId === member.id)).appendTo(box);
+  var panel = $('<div class="stack tight days-panel">').prop('hidden', openDaysId !== member.id).appendTo(box);
+  var arrive = member.arriveOn || days[0];
+  var leave = member.leaveOn || days[days.length - 1];
+  panel.append($('<span class="muted small">').text('오는 날'),
+    dayChips(days, arrive, function (day) { saveDays(member, day, day > leave ? day : leave, days); }),
+    $('<span class="muted small">').text('가는 날'),
+    dayChips(days, leave, function (day) { saveDays(member, day < arrive ? day : arrive, day, days); }));
   toggle.click(function () {
-    var opening = form.prop('hidden');
-    form.prop('hidden', !opening);
-    toggle.attr('aria-expanded', String(opening));
+    openDaysId = openDaysId === member.id ? null : member.id;
+    panel.prop('hidden', openDaysId !== member.id);
+    toggle.attr('aria-expanded', String(openDaysId === member.id));
   });
-  save.click(function () { saveDays(member, arrive.val() || null, leave.val() || null); });
   return box;
 }
 
@@ -166,35 +175,38 @@ function daysText(member) {
   return parts.join(' · ');
 }
 
-function daySelect(days, chosen, wholeLabel, suffix) {
-  var select = $('<select class="small">').attr('aria-label', wholeLabel);
-  $('<option value="">').text(wholeLabel).appendTo(select);
-  days.forEach(function (day) { $('<option>').val(day).text(dayLabel(day) + suffix).appendTo(select); });
-  return select.val(chosen || '');
+// 날마다 칩 하나. 누르면 바로 저장한다(저장 단추를 따로 두지 않는다)
+function dayChips(days, chosen, onPick) {
+  var row = $('<div class="toggles" role="group">');
+  days.forEach(function (day) {
+    $('<button type="button" class="toggle">').text(dayLabel(day)).attr('aria-pressed', day === chosen)
+      .click(function () { if (day !== chosen) onPick(day); }).appendTo(row);
+  });
+  return row;
 }
 
 // PUT: /api/trips/1/members/2/days  { "arriveOn": "2027-01-16", "leaveOn": null }
-function saveDays(member, arriveOn, leaveOn) {
-  api('PUT', '/api/trips/' + tripId + '/members/' + member.id + '/days', { arriveOn: arriveOn, leaveOn: leaveOn })
-    .done(function (res) {
-      showToast(arriveOn || leaveOn ? '정했어요. 없는 날 쓴 돈은 저절로 빼고 나눠요.' : '처음부터 끝까지 함께로 바꿨어요.');
-      render(res);
-    })
-    .fail(function (xhr) {
-      if (xhr.status === 400) showToast('오는 날이 가는 날보다 뒤예요. 다시 골라 주세요.');
-    });
+// 첫날 오고 끝날 가는 것은 "처음부터 끝까지"라 null 로 보낸다(날짜가 바뀌어도 그대로 맞게)
+function saveDays(member, arrive, leave, days) {
+  var body = { arriveOn: arrive === days[0] ? null : arrive, leaveOn: leave === days[days.length - 1] ? null : leave };
+  api('PUT', '/api/trips/' + tripId + '/members/' + member.id + '/days', body).done(function (res) {
+    var whole = !body.arriveOn && !body.leaveOn;
+    showToast(whole ? '처음부터 끝까지 함께로 바꿨어요.' : '정했어요. 없는 날 쓴 밥·술값은 저절로 빼고 나눠요.');
+    render(res);
+  });
 }
 
 // POST: /api/trips/1/members  { "name": "할머니" }   방장만. 링크를 안 누를 사람도 1인 금액에 넣는다
-function addNameOnly() {
-  var name = window.prompt('링크를 안 누를 사람의 이름을 적어 주세요(예: 할머니, 막내).\n'
-    + '설문·역할에서는 빠지고 1인 금액·정산에만 들어가요. 나중에 본인이 들어오면 "같은 사람"으로 합치면 돼요.');
-  if (name === null || !name.trim()) return;
-  api('POST', '/api/trips/' + tripId + '/members', { name: name.trim() }).done(function (res) {
-    showToast(name.trim() + ' 님을 넣었어요. 1인 금액을 다시 나눴어요.');
+function addNameOnly(e) {
+  e.preventDefault();
+  var name = $('#name-only-name').val().trim();
+  if (!name) return;
+  api('POST', '/api/trips/' + tripId + '/members', { name: name }).done(function (res) {
+    $('#name-only-name').val('');
+    showToast(name + ' 님을 넣었어요. 1인 금액을 다시 나눴어요.');
     render(res);
   }).fail(function (xhr) {
-    if (xhr.status === 400) showToast('이름을 20자 안으로 적어 주세요.');
+    if (xhr.status === 400) showToast('이름을 1~20자로 적어 주세요.');
     if (xhr.status === 429) showToast('이름만 넣는 사람은 한 방에 10명까지예요.');
   });
 }

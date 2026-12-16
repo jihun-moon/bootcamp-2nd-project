@@ -19,7 +19,7 @@
       </div>
       <div class="stack">
         <button type="button" id="btn-receipt-share" class="btn primary big block">카톡으로 영수증 보내기</button>
-        <p class="muted small center">휴대폰은 그림으로 바로 보내고, PC 는 그림을 저장해요.</p>
+        <p class="muted small center">휴대폰은 그림으로 바로 보내고, PC는 그림을 저장해요.</p>
       </div>
     </div>
     <!-- 다녀와서 정산: 먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지가 바로 나온다. 송금은 각자 토스·카카오페이로(우리는 돈을 만지지 않는다) -->
@@ -74,6 +74,11 @@
         <div class="stack tight">
           <label for="settle-memo">메모 <span class="muted">(안 적어도 돼요)</span></label>
           <input id="settle-memo" type="text" maxlength="40" placeholder="예: 숲속 독채 잔금, 주유 + 톨비">
+        </div>
+        <!-- 늦게 오거나 일찍 가는 사람이 있을 때만 보인다(settle.js). 고른 날 없던 사람은 나눌 사람에서 저절로 빠진다 -->
+        <div id="settle-day-box" class="stack tight" hidden>
+          <span class="small">쓴 날 <span class="muted">(안 고르면 모두 나눠요)</span></span>
+          <div id="settle-day" class="toggles" role="group" aria-label="쓴 날"></div>
         </div>
         <!-- 나눌 사람: 기본은 모두(규칙대로). 커플 저녁·개인 간식처럼 일부만일 때만 펼쳐 뺀다 -->
         <button type="button" id="settle-who" class="link small settle-who" aria-expanded="false">나눌 사람: 모두</button>

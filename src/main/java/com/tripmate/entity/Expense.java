@@ -2,6 +2,7 @@ package com.tripmate.entity;
 
 import jakarta.persistence.*;
 
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -26,6 +27,9 @@ public class Expense {
     private String memo;
     private int amount;
 
+    // 쓴 날(여행 중 며칠째). 비면 날짜 모름이라 늦게 온 사람도 같이 나눈다
+    private LocalDate spentOn;
+
     // 이 돈을 나눌 사람(참여자 id). 비어 있으면 기본(모두, 규칙이 켜지면 기름값은 운전자 빼고·술은 마신 사람끼리).
     // 커플 동반, 일부만 간 저녁, 개인 간식처럼 "이건 이 사람들만"일 때만 고른다
     @ElementCollection
@@ -45,6 +49,11 @@ public class Expense {
         if (sharerIds != null) this.sharerIds.addAll(sharerIds);
     }
 
+    public void changeSpentOn(LocalDate spentOn) {
+        this.spentOn = spentOn;
+    }
+
+    public LocalDate getSpentOn() { return spentOn; }
     public Long getId() { return id; }
     public Member getPayer() { return payer; }
     public ExpenseKind getKind() { return kind; }

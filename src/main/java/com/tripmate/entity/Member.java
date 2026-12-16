@@ -38,6 +38,10 @@ public class Member {
     // departed 처럼 기존 행에 더하는 열이라 null 을 허용한다. 운영 DB 에는 schema-postgres.sql 이 열을 더한다
     private Boolean kicked;
 
+    // 늦게 오는 날·일찍 가는 날. 비면 처음부터 끝까지 함께. 그 밖의 날 쓴 돈(밥·술·기름값)은 기본으로 안 나눈다
+    private LocalDate arriveOn;
+    private LocalDate leaveOn;
+
     // 받을 돈이 있을 때 보내는 사람이 바로 누르는 송금 링크(토스 toss.me, 카카오페이 송금코드). 계좌번호는 받지 않는다.
     // 걸러 담는 것은 TripService.checkedPayLink
     @Column(length = 200)
@@ -82,6 +86,10 @@ public class Member {
     // 이름만 쓰고 들어온 손님. 방장이 될 수 없다
     public boolean isGuest() { return user != null && user.isGuest(); }
 
+    // 방장이 이름만 넣은 사람(할머니·아이처럼 링크를 안 누르는 사람). 계정이 없고 돈만 같이 나눈다.
+    // 나중에 본인이 링크로 들어오면 방장이 "같은 사람" 합치기로 이 자리에 계정을 붙인다
+    public boolean isNameOnly() { return user == null; }
+
     // 설문 답은 SurveyService 가 지운다. 표시도 같이 내려야 다시 들어왔을 때 설문을 다시 받는다
     void depart() {
         departed = true;
@@ -99,6 +107,20 @@ public class Member {
 
     public void markKicked() {
         kicked = true;
+    }
+
+    public void changeDays(LocalDate arriveOn, LocalDate leaveOn) {
+        this.arriveOn = arriveOn;
+        this.leaveOn = leaveOn;
+    }
+
+    public LocalDate getArriveOn() { return arriveOn; }
+    public LocalDate getLeaveOn() { return leaveOn; }
+
+    // 그날 아직 안 왔거나 벌써 갔다. 날짜를 모르는 돈(day 가 null)은 늘 함께로 본다
+    public boolean isAwayOn(LocalDate day) {
+        if (day == null) return false;
+        return (arriveOn != null && day.isBefore(arriveOn)) || (leaveOn != null && day.isAfter(leaveOn));
     }
 
     public void changeDrinks(boolean drinks) {

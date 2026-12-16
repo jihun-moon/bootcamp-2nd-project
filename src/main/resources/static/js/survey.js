@@ -31,7 +31,7 @@ var CHORES = [
 var AMENITIES = [
   { key: 'DETACHED', label: '독채' }, { key: 'PRIVATE_BBQ', label: '개별 바베큐' },
   { key: 'HEATED_POOL', label: '온수풀' }, { key: 'KARAOKE', label: '노래방' },
-  { key: 'ROOMS_3_PLUS', label: '방 3개 이상' }, { key: 'BATHS_2_PLUS', label: '화장실 2개' },
+  { key: 'ROOMS_3_PLUS', label: '방 3개 이상' }, { key: 'BATHS_2_PLUS', label: '화장실 2개 이상' },
   { key: 'BARRIER_FREE', label: '1층·엘리베이터' }
 ];
 
@@ -163,7 +163,7 @@ function renderDates(box) {
   var next = $('<button type="button" class="btn primary block">');
   var refresh = function () { next.text(myDates.size ? myDates.size + '일 골랐어요 · 다음' : '아직 몰라요 · 다음'); };
   var available = dateBoard ? dateBoard.available : {};
-  availabilityCalendar(cal, { mine: myDates, available: available, total: trip.members.length,
+  availabilityCalendar(cal, { mine: myDates, available: available, total: appMembersOf(trip).length,
     editable: true, onChange: refresh });
   next.click(function () {
     if (myDates.size) saveDates();
@@ -294,7 +294,7 @@ function startSurvey() {
 
 function showSaved() {
   $('#step-question, #step-preferences').prop('hidden', true);
-  $('#saved-title').text(me.name + '님 설문을 저장했어요');
+  $('#saved-title').text(me.name + ' 님 설문을 저장했어요');
   $('#progress').css('width', '100%');
   $('#step-saved').prop('hidden', false);
   loadTravelType();
@@ -315,7 +315,7 @@ function loadTravelType(again) {
     $('#type-name').text(type.name);
     $('#type-line').text(type.line);
     $('#type-tags').text(type.tags.map(function (tag) { return '#' + tag; }).join(' '));
-    $('#type-note').text(type.ai ? 'AI 가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
+    $('#type-note').text(type.ai ? 'AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
         : '설문 답(쉬기·놀기 × 계획 정도)으로 정한 9가지 유형 중 하나예요.');
     $('#btn-type-again').prop('hidden', !type.ai);
   }).fail(function () {

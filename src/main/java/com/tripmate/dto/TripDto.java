@@ -75,9 +75,10 @@ public final class TripDto {
                 if (!me.isSurveyDone()) todo.add("survey");
                 else if (trip.getStartDate() == null && me.getAvailableDates().isEmpty()) todo.add("dates");
             }
-            var surveyDone = members.stream().filter(Member::isSurveyDone).count();
+            var appMembers = trip.getAppMembers();
+            var surveyDone = appMembers.stream().filter(Member::isSurveyDone).count();
             return new Summary(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
-                    trip.getEndDate(), members.size(), surveyDone, host, todo);
+                    trip.getEndDate(), appMembers.size(), surveyDone, host, todo);
         }
     }
 
@@ -95,6 +96,10 @@ public final class TripDto {
     }
 
     // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
+    // POST /api/trips/1/members  { "name": "할머니" }   이름만 넣기(방장)
+    public record NameOnlyRequest(String name) {
+    }
+
     // 새로 만든 초대 코드. 화면이 /join/코드 로 링크를 다시 짓는다
     public record Invite(String inviteCode) {
     }
@@ -107,11 +112,12 @@ public final class TripDto {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,
-            boolean drinks, boolean guest, String payLink) {
+            boolean drinks, boolean guest, String payLink, boolean nameOnly, LocalDate arriveOn, LocalDate leaveOn) {
 
         static MemberResponse from(Member member) {
             return new MemberResponse(member.getId(), member.getName(), member.isHost(), member.isSurveyDone(),
-                    member.getImageUrl(), member.drinks(), member.isGuest(), member.getPayLink());
+                    member.getImageUrl(), member.drinks(), member.isGuest(), member.getPayLink(), member.isNameOnly(),
+                    member.getArriveOn(), member.getLeaveOn());
         }
     }
 
@@ -158,5 +164,9 @@ public final class TripDto {
 
     // PUT /api/trips/1/members/2/drinks  { "drinks": false }
     public record DrinksRequest(boolean drinks) {
+    }
+
+    // PUT /api/trips/1/members/2/days  { "arriveOn": "2026-12-20", "leaveOn": null }   비우면 처음부터 끝까지
+    public record DaysRequest(LocalDate arriveOn, LocalDate leaveOn) {
     }
 }

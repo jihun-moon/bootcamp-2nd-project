@@ -68,8 +68,8 @@ function pickDate(key) {
 function applyDates() {
   renderCalendar();
   var text;
-  if (!picked.start) text = '출발일과 도착일을 차례로 눌러 주세요.';
-  else if (!picked.end) text = formatPeriod(picked.start, null).replace(' 당일', '') + ' 출발 · 이제 도착일을 눌러 주세요';
+  if (!picked.start) text = '가는 날과 오는 날을 차례로 눌러 주세요. 당일치기는 같은 날을 두 번 눌러요.';
+  else if (!picked.end) text = formatPeriod(picked.start, null).replace(' 당일', '') + ' 가는 날 · 이제 오는 날을 눌러 주세요';
   else text = formatPeriod(picked.start, picked.end);
   $('#period').text(text).toggleClass('set', !!picked.end);
   refreshTitleAndCover();
@@ -167,7 +167,7 @@ function createTrip(form) {
     clearDraft(); // 다음에 들어왔을 때 저절로 또 만들지 않게
     // 손님(이름만 쓰고 들어온 사람)은 방을 못 만든다. 왜 안 되는지와 갈 길을 같이 보인다
     $('#form-error').text(xhr.status === 403
-      ? '이름만 쓰고 들어온 손님은 방을 만들 수 없어요. 카카오로 이으면 바로 만들 수 있어요.'
+      ? '이름만 쓰고 들어오면 방을 만들 수 없어요. 카카오로 로그인하면 바로 만들 수 있어요.'
       : '방을 만들지 못했어요. 잠시 뒤 다시 눌러 주세요.').prop('hidden', false);
     $('#btn-create').prop('disabled', false).text('방 만들고 초대 링크 받기');
   });

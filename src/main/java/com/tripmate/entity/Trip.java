@@ -99,7 +99,9 @@ public class Trip {
         member.depart();
         var rest = getMembers();
         if (!wasHost || rest.isEmpty()) return;
-        rest.stream().filter(m -> !m.isGuest()).findFirst().orElse(rest.get(0)).makeHost();
+        var appMembers = getAppMembers();
+        if (appMembers.isEmpty()) return;
+        appMembers.stream().filter(m -> !m.isGuest()).findFirst().orElse(appMembers.get(0)).makeHost();
     }
 
     // 방 이름·지역 고치기(방장). 이름이 비면 그대로 둔다
@@ -179,6 +181,9 @@ public class Trip {
 
     // 지금 방에 있는 사람. 화면·역할·숙소·장보기·인원 셈은 모두 이것만 본다
     public List<Member> getMembers() { return members.stream().filter(m -> !m.isDeparted()).toList(); }
+
+    // 앱을 여는 사람만. 이름만 넣은 사람은 돈(1인 금액·정산)에는 들고 설문·역할·날짜·방장에서는 빠진다
+    public List<Member> getAppMembers() { return getMembers().stream().filter(m -> !m.isNameOnly()).toList(); }
 
     // 나간 사람까지. 정산만 쓴다(먼저 낸 돈, 보낸 돈, 예약금 규칙)
     public List<Member> getEveryone() { return members; }

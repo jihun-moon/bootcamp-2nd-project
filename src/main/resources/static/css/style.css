@@ -764,6 +764,8 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 /* 사람 줄 오른쪽 방장 도구(방장 주기·빼기) */
 #members .member-acts { margin-left: auto; display: inline-flex; gap: 12px; }
 #members .member-acts .link { color: var(--muted); }
+#members .member-days { margin-top: 6px; }
+#members .member-days .days-panel { margin-top: 8px; }
 @media (min-width: 960px) { .ov-rename { grid-column: 1 / -1; } }
 .meet-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } /* 휴대폰에서도 네 개가 한 줄 */
 .meet-quick .toggle { padding-inline: 4px; justify-content: center; }

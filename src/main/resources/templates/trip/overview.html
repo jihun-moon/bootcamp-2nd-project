@@ -6,8 +6,8 @@
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 닫으면 이 휴대폰에서는 다시 안 뜬다 -->
   <div id="guest-band" class="guest-band" hidden>
-    <span>카카오로 이어 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
-    <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오로 잇기</a>
+    <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
+    <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오로 로그인</a>
     <button type="button" id="guest-band-close" class="link small" aria-label="닫기">닫기</button>
   </div>
   <main class="stack ov-grid">
@@ -81,7 +81,18 @@
         <button type="button" id="btn-invite" class="btn">보내기</button>
       </div>
       <!-- 방장만(trip.js). 뺀 손님이 옛 링크로 새 이름을 써서 다시 들어오는 것까지 막고 싶을 때 -->
-      <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
+      <!-- 방장만(trip.js). 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다 -->
+      <div class="row wrap">
+        <button type="button" id="add-name-only" class="link small" aria-expanded="false" hidden>+ 이름만 넣기</button>
+        <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
+      </div>
+      <form id="name-only-form" class="stack tight" hidden>
+        <div class="row">
+          <input id="name-only-name" type="text" maxlength="20" placeholder="예: 엄마, 막내" aria-label="이름" required>
+          <button type="submit" class="btn">넣기</button>
+        </div>
+        <p class="muted small">링크를 안 누르는 부모님·아이도 1인 금액에 들어가요. 설문·역할에서는 빠져요.</p>
+      </form>
       <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
       <div class="between">
         <p id="next-trip" class="small" hidden></p>
@@ -92,7 +103,7 @@
     <!-- 방·침대 뽑기: 서버가 섞고(몰래 다시 뽑아도 몇 번째인지 보인다), 화면은 이름이 잠깐 돌다 멈춘다 -->
     <section id="draw-card" class="ov-draw box stack" hidden>
       <div class="between"><h2>방·침대 뽑기</h2><span id="draw-meta" class="muted small"></span></div>
-      <p class="muted small">누가 어느 방, 누가 침대인지 공평하게. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p>
+      <p class="muted small">누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p>
       <div class="between draw-controls">
         <div class="stepper" aria-label="방 수">
           <button type="button" class="btn" id="draw-less" aria-label="방 하나 줄이기">−</button>

@@ -133,7 +133,7 @@ function othersPart(item) {
   var who = $('<span class="muted small">').text(withSubject(item.buyerName) + (item.bring ? ' 챙겨요' : ' 사요')
     + (item.amount ? ' · ' + won(item.amount) : ''));
   if (!findMe(trip).host) return who;
-  return $('<div class="row">').append(who, releaseButton(item, '풀기'));
+  return $('<div class="row">').append(who, releaseButton(item, '내려놓기'));
 }
 
 // 산 뒤 금액을 적으면 칸을 벗어날 때 저장(엔터도)
@@ -210,7 +210,7 @@ function removeExtra(item) {
     showToast('"' + item.label + '" 뺐어요.');
   }).fail(function (xhr) {
     if (xhr.status === 409) {
-      showToast('방금 누가 맡았어요. 먼저 내려놓아야 뺄 수 있어요.');
+      showToast('누가 맡은 줄이에요. 맡은 사람이 내려놓아야 지울 수 있어요.');
       loadBoard();
     }
   });

@@ -113,7 +113,7 @@ public class ClaudeClient {
     private synchronized void checkDailyTokens() {
         resetIfNewDay();
         if (usedTokens >= dailyTokens) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 AI 를 쓸 수 있는 양을 다 썼어요. 내일 다시 열려요");
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 AI를 쓸 수 있는 양을 다 썼어요. 내일 다시 열려요");
         }
     }
 

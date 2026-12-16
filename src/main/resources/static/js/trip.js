@@ -495,7 +495,9 @@ function bestDateRow(me, candidate, recommended) {
 function savePeriod(candidate) {
   var body = { startDate: candidate.start, endDate: candidate.end };
   api('PUT', '/api/trips/' + tripId + '/period', body).done(function () {
-    showToast('날짜를 정했어요. 모두의 화면에 바로 보여요.');
+    var text = '[' + trip.title + '] 날짜 정했어요: ' + formatPeriod(candidate.start, candidate.end)
+      + '\n' + location.origin + '/trips/' + tripId;
+    offerShare('날짜를 정했어요.', text);
     loadTrip(tripId).done(render);
   });
 }

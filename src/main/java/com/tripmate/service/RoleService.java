@@ -64,7 +64,7 @@ public class RoleService {
     @Transactional(readOnly = true)
     public RoleDto.Board board(Long tripId) {
         return RoleDto.Board.of(roleRepository.findByTripIdOrderById(tripId),
-                assignmentRepository.findByRoleTripIdOrderById(tripId));
+                assignmentRepository.findByRoleTripIdOrderById(tripId), noCar(tripId));
     }
 
     @Transactional
@@ -212,7 +212,7 @@ public class RoleService {
         }
         assignmentRepository.saveAll(created);
         events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
-        return RoleDto.Board.of(roles, created);
+        return RoleDto.Board.of(roles, created, noCar(tripId));
     }
 
     private static List<String> strip(List<String> tasks) {
@@ -239,6 +239,14 @@ public class RoleService {
     private Role findRole(Long tripId, Long roleId) {
         return roleRepository.findByIdAndTripId(roleId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    // 지금 있는 사람이 다 답했고 아무도 차가 없다
+    private boolean noCar(Long tripId) {
+        var surveys = surveyAnswerRepository.findByMemberTripId(tripId).stream()
+                .filter(survey -> !survey.getMember().isDeparted()).toList();
+        var memberCount = findTrip(tripId).getMembers().size();
+        return surveys.size() >= memberCount && surveys.stream().noneMatch(SurveyAnswer::isHasCar);
     }
 
     private Map<Long, SurveyAnswer> surveysByMember(Long tripId) {

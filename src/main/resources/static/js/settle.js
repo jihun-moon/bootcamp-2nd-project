@@ -26,6 +26,7 @@ function renderSettle(board) {
   var iPay = board.transfers.some(function (t) { return t.fromId === settleTrip.meId && t.toPayLink; });
   $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length).toggleClass('primary', !iPay);
   renderLines(board, me);
+  renderPayerPicker(board);
   $('#settle-rule').text(settleRulesText(board));
   renderDrinkers(board);
 }
@@ -162,12 +163,31 @@ function renderLines(board, me) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
     var label = $('<span>').text(line.payerName + ' · ' + line.label + sharedBy);
     var row = $('<li class="between">').append(label, $('<span>').text(won(line.amount)));
-    if (!line.shopping && (line.payerId === settleTrip.meId || (me && me.host))) {
+    if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
       row.append($('<button type="button" class="link small">').text('지우기').attr('aria-label', line.label + ' 지우기')
         .click(function () { deleteExpense(line); }));
     }
     list.append(row);
   });
+}
+
+// 방장·총무는 남이 낸 돈도 대신 적는다. 나머지 사람에게는 칸 자체가 없다
+function isRecorder(board) {
+  return !!board && (board.recorderIds || []).indexOf(settleTrip.meId) >= 0;
+}
+
+function renderPayerPicker(board) {
+  var box = $('#settle-payer-box').prop('hidden', !isRecorder(board));
+  if (!isRecorder(board)) return;
+  var select = $('#settle-payer');
+  var picked = Number(select.val()) || settleTrip.meId;
+  select.empty();
+  settleTrip.members.forEach(function (member) {
+    var name = member.id === settleTrip.meId ? member.name + ' (나)' : member.name;
+    select.append($('<option>').val(member.id).text(name));
+  });
+  select.val(picked);
+  box.closest('form').find('.strong').first().text('먼저 낸 돈 적기');
 }
 
 // DELETE: /api/trips/1/expenses/3
@@ -304,7 +324,9 @@ function addExpense(e) {
   }
   var button = $(this).find('button[type="submit"]').prop('disabled', true);
   var picked = settleSharers && settleSharers.size < settleTrip.members.length ? Array.from(settleSharers) : null;
-  var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked };
+  var payerId = isRecorder(settle) ? Number($('#settle-payer').val()) : null;
+  var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
+    payerId: payerId };
   api('POST', '/api/trips/' + tripId + '/expenses', body)
     .done(function (board) {
       renderSettle(board);

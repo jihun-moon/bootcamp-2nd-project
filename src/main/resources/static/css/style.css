@@ -433,6 +433,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   max-width: calc(100% - 32px); padding: 12px 16px; border-radius: var(--radius-sm);
   background: var(--ink); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--shadow);
 }
+/* 단톡에 알리기 띠: 글과 단추를 한 줄로. 단추는 어두운 띠 위에서도 보이게 밝은 바탕 */
+.share-offer { display: flex; align-items: center; gap: 12px; width: max-content; }
+.share-offer .btn { background: var(--bg); color: var(--ink); border-color: var(--bg); white-space: nowrap; }
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .sticky-cta {
@@ -793,8 +796,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .shared-settle details summary { cursor: pointer; }
 .shared-settle details[open] summary { margin-bottom: 12px; }
 
-/* 회비 카드: 받는 사람 고르기 select 를 다른 입력칸과 같은 꼴로 */
-.ov-dues select, .ov-dues input[type=number] { width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line);
+/* 회비 받는 사람·정산 낸 사람 고르기 select 를 다른 입력칸과 같은 꼴로 */
+.ov-dues select, .ov-dues input[type=number], .settle-form select { width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; margin-top: 4px; }
 
 /* 이렇게 굴러가요(실제 화면). 휴대폰: 카드를 옆으로 넘긴다. PC(960~): 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀐다 */

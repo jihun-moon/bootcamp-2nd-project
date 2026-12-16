@@ -402,7 +402,14 @@ function chooseStay(stayId) {
   }
   showNotice('');
   api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
-    showToast(stayId ? '최종 숙소를 정하고 투표를 마감했어요.' : '투표 마감을 풀었어요.');
+    var stay = board.stays.find(function (candidate) { return candidate.id === stayId; });
+    if (!stay) {
+      showToast('투표 마감을 풀었어요.');
+      return;
+    }
+    var text = '[' + trip.title + '] 숙소 정했어요: ' + stay.title + (isHttps(stay.url) ? '\n' + stay.url : '')
+      + '\n' + location.origin + '/trips/' + tripId + '/stays';
+    offerShare('최종 숙소를 정하고 투표를 마감했어요.', text);
   }).fail(function (xhr) {
     if (xhr.status !== 401) showNotice('방장만 숙소를 결정할 수 있어요.');
   }).always(loadBoard);

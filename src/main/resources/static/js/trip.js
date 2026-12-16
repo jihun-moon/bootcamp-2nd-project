@@ -171,7 +171,8 @@ function renderNextAction(me, notYet) {
     actions.append(invite, me.surveyDone ? null : link('내 설문 먼저 (1분)', '/trips/' + tripId + '/survey'));
   } else if (!me.surveyDone) {
     $('#next-title').text('내 설문부터 해요 (1분)');
-    $('#next-text').text('차가 있는지, 맡기 싫은 일, 숙소에서 중요한 것만 물어요. 답에 따라 역할이 추천돼요.');
+    var asks = isDayTrip(trip) ? '차가 있는지, 맡기 싫은 일만' : '차가 있는지, 맡기 싫은 일, 숙소에서 중요한 것만';
+    $('#next-text').text(asks + ' 물어요. 답에 따라 역할이 추천돼요.');
     actions.append(link('설문하기', '/trips/' + tripId + '/survey', true));
   } else if (notYet.length && me.host) {
     $('#next-title').text(notYet.length + '명이 아직 설문 전이에요');
@@ -180,23 +181,31 @@ function renderNextAction(me, notYet) {
       link('지금 역할 보기', '/trips/' + tripId + '/roles'));
   } else if (notYet.length) {
     $('#next-title').text('설문 고마워요!');
-    $('#next-text').text('남은 ' + notYet.length + '명이 끝나면 역할이 자동으로 정해져요. 숙소 링크는 지금 올려도 돼요.');
-    actions.append(link('숙소 올리기', '/trips/' + tripId + '/stays', true), link('역할 보드', '/trips/' + tripId + '/roles'));
+    var waitText = '남은 ' + notYet.length + '명이 끝나면 역할이 자동으로 정해져요.';
+    if (isDayTrip(trip)) {
+      $('#next-text').text(waitText);
+      actions.append(link('역할 보드', '/trips/' + tripId + '/roles', true));
+    } else {
+      $('#next-text').text(waitText + ' 숙소 링크는 지금 올려도 돼요.');
+      actions.append(link('숙소 올리기', '/trips/' + tripId + '/stays', true), link('역할 보드', '/trips/' + tripId + '/roles'));
+    }
   } else {
     $('#next-title').text('모두 설문을 끝냈어요');
     $('#next-text').text('설문으로 역할이 정해졌어요. 마음에 안 들면 보드에서 눌러 바꿀 수 있어요.');
-    actions.append(link('역할 보드', '/trips/' + tripId + '/roles', true), link('숙소', '/trips/' + tripId + '/stays'),
+    actions.append(link('역할 보드', '/trips/' + tripId + '/roles', true),
+      isDayTrip(trip) ? null : link('숙소', '/trips/' + tripId + '/stays'),
       link('우리 여행 영수증', '/trips/' + tripId + '/receipt'));
   }
 }
 
-// 준비 체크 다섯 줄. 역할·숙소·장보기는 각 API 를 한 번씩 읽는다(방 화면이 바뀔 때마다 SSE 로 다시).
+// 준비 체크 다섯 줄(당일치기는 숙소를 빼고 넷). 역할·숙소·장보기는 각 API 를 한 번씩 읽는다
+// (방 화면이 바뀔 때마다 SSE 로 다시).
 // lastDone 은 지난번에 끝나 있던 줄 이름. 새로 끝난 줄만 튀게 한다
 var lastDone = null;
 // 다 끝난 준비 체크는 접어 둔다. 사람이 한 번 펼치면 실시간으로 다시 그려도 펼친 채로
 var progressOpen = false;
 
-// 다섯 줄이 다 ✓ 면 "영수증 뽑기"만 남기고 접는다. 휴대폰에서 아래 상자(차 나누기·방 뽑기)까지 덜 내려가게
+// 줄이 다 ✓ 면 "영수증 뽑기"만 남기고 접는다. 휴대폰에서 아래 상자(차 나누기·방 뽑기)까지 덜 내려가게
 function foldProgress(list, count) {
   var rows = list.children().slice(0, count).prop('hidden', true);
   var open = $('<button type="button" class="link small">').text(count + '가지 다 됐어요 · 펼쳐 보기')
@@ -224,6 +233,8 @@ function loadProgress(notYet) {
     remindPeople = remindList(staysRes[0].stays, shopLines, settleRes[0]);
     renderRemindButton();
     var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
+    // 당일치기로 바꾸기 전에 올린 숙소가 있으면 숙소 줄과 탭을 남긴다
+    $('#tab-stays').prop('hidden', isDayTrip(trip) && !staysRes[0].stays.length);
     var list = $('#progress').empty();
     steps.forEach(function (step) {
       var mark = $('<span class="progress-mark" aria-hidden="true">').text(step.done ? '✓' : '');
@@ -316,13 +327,15 @@ function progressSteps(notYet, roles, stays, items) {
   var chosen = stays.find(function (stay) { return stay.chosen; });
   var stayText = stays.length ? stays.length + '곳 · 표 ' + votes + '/' + people : '링크를 올려 주세요';
   if (chosen) stayText = '최종 · ' + chosen.title;
+  var stayDone = !!chosen || (votes > 0 && votes >= Math.ceil(people / 2));
+  var stayStep = { done: stayDone, title: '숙소', text: stayText, href: '/stays' };
   return [
     { done: !!trip.startDate, title: '날짜', text: dateText, href: '' },
     { done: notYet.length === 0, title: '설문', text: (people - notYet.length) + '/' + people + '명', href: '/survey' },
     { done: assigned > 0, title: '역할', text: roleText, href: '/roles' },
-    { done: !!chosen || (votes > 0 && votes >= Math.ceil(people / 2)), title: '숙소', text: stayText, href: '/stays' },
+    isDayTrip(trip) && !stays.length ? null : stayStep,
     { done: claimed === items.length, title: '장보기', text: claimed + '/' + items.length + '줄 맡음', href: '/shopping' }
-  ];
+  ].filter(Boolean);
 }
 
 // 날짜 맞추기. 방에 날짜가 정해지면 숨는다
@@ -862,7 +875,8 @@ function markDues(me, memberId, on) {
 function sendInvite() {
   var rules = rulesText(trip.rules);
   var ask = trip.startDate ? '1분 설문만 해 줘' : '되는 날 누르고 1분 설문만 해 줘';
-  shareText('[' + trip.title + '] 여행방 만들었어! ' + ask + '. 운전·총무랑 숙소 같이 정하자\n'
+  var together = isDayTrip(trip) ? '운전·총무 같이 정하자' : '운전·총무랑 숙소 같이 정하자';
+  shareText('[' + trip.title + '] 여행방 만들었어! ' + ask + '. ' + together + '\n'
     + (rules ? '규칙: ' + rules + '\n' : '') + $('#invite-link').val(),
     '초대 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
@@ -877,8 +891,10 @@ var roomCount = null;
 var spinning = false;
 function renderRoomDraw() {
   var people = trip.members.length;
-  $('#draw-card').prop('hidden', people < 2);
-  if (people < 2) return;
+  // 당일치기는 잘 방이 없다
+  var noDraw = people < 2 || isDayTrip(trip);
+  $('#draw-card').prop('hidden', noDraw);
+  if (noDraw) return;
   if (roomCount === null) {
     roomCount = trip.roomDraw ? trip.roomDraw.rooms.length : Math.max(ROOMS_MIN, Math.ceil(people / PEOPLE_PER_ROOM));
   }

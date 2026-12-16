@@ -19,8 +19,9 @@
     <!-- 마지막 장: 숙소 조건. 기본은 "상관없어"라 신경 쓰이는 것만 누르면 된다 -->
     <section id="step-preferences" class="box stack" hidden>
       <p id="p-count" class="muted small"></p>
-      <h2>마지막! 숙소에서 신경 쓰이는 것만</h2>
-      <p class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 후보를 고를 때 그룹 점수로 쓰여요.</p>
+      <h2 id="pref-title">마지막! 숙소에서 신경 쓰이는 것만</h2>
+      <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
+      <p id="pref-hint" class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 후보를 고를 때 그룹 점수로 쓰여요.</p>
       <ul id="preferences" class="stack"></ul>
       <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">

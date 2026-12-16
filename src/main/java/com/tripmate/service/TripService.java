@@ -216,7 +216,7 @@ public class TripService {
     // 나가기(본인)·빼기(방장). 그 사람의 설문·역할·숙소 표·장보기 맡은 것은 각 기능이 지우고(MemberLeaving), 올린 숙소는 남긴다.
     // 그래야 숙소·교통비·장보기 1인 금액이 남은 사람 수로 다시 나뉜다. 혼자 남은 방은 나갈 수 없다
     @Transactional
-    public void leave(Long tripId, Long memberId) {
+    public void leave(Long tripId, Long memberId, boolean byHost) {
         // 같은 방 나가기를 한 줄로 세운다(TripRepository.lockById)
         tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var trip = findTrip(tripId);
@@ -225,6 +225,7 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "혼자 남은 방은 나갈 수 없어요");
         }
         departAndTell(trip, member);
+        if (byHost) member.markKicked();
     }
 
     // 나가기와 탈퇴가 같이 쓴다. 방장이 나가면 Trip.departMember 가 남은 사람에게 방장을 넘긴다
@@ -364,6 +365,15 @@ public class TripService {
         }
     }
 
+    // 초대 링크 새로 만들기(방장). 옛 링크는 404 가 된다
+    @Transactional
+    public String renewInviteCode(Long tripId) {
+        var trip = findTrip(tripId);
+        trip.renewInviteCode();
+        events.publishEvent(new TripChanged(trip.getId(), TripChanged.TRIP));
+        return trip.getInviteCode();
+    }
+
     // 초대 링크를 두 번 눌러도 참여자는 한 번만 들어간다
     @Transactional
     public TripDto.Joined join(AppUser user, String inviteCode) {
@@ -374,6 +384,8 @@ public class TripService {
         if (before == null) {
             trip.addMember(user, uniqueName(trip, user.getNickname()), false);
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
+        } else if (before.isKicked()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 뺐어요. 방장에게 물어봐 주세요");
         } else if (before.isDeparted()) {
             before.rejoin();
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));

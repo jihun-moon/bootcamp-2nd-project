@@ -64,7 +64,8 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |
-| 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로) | 코드가 틀리면 404 | 박재현 |
+| 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로, 스스로 나갔던 사람은 돌아온다) | 코드가 틀리면 404, 방장이 뺀 사람 403 | 박재현 |
+| 초대 링크 새로 만들기 | POST | `/api/trips/{id}/invite-code` | 200 `{"inviteCode": "..."}`, 옛 링크는 404 | 방장이 아니면 403 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping`. 화면은 0.3초 안에 온 알림을 모아 한 번만 다시 읽는다 | | 박재현 |
 | 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
 | 나의 여행 유형 | POST | `/api/trips/{id}/members/{memberId}/survey/type` | 200 `{"name": "즉흥 모험가", "line": "...", "tags": ["밖 활동", "즉흥"], "ai": false}`(ai=false 면 설문 규칙 9가지, AI 가 실패해도 이것). AI 가 지은 것은 저장해 두고 다음부터 AI 를 부르지 않는다. `?again=true` 면 새로 지어 저장한다 | 남의 것 403, 설문 전 404, 한 사람 한 시간 AI 20번 넘음 429 | 문지훈 |
@@ -96,7 +97,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 차 나누기 | GET / PUT | `/api/trips/{id}/cars`, `/cars/rides/{memberId}`, `/cars/{driverId}/meet` | 200 `{"cars": [{"driverName": "재현", "meetTime": "08:30", "meetPlace": "합정역", "riderIds": [3, 4]}], "separateIds": [8]}`<br>요청 `{"driverId": 1}`(null = 따로 가요), `{"time": "08:30", "place": "수원역"}` | 남의 자리는 방장만 403, 운전자가 다른 차·운전 안 하는 사람 차 400, 태우는 곳은 그 운전자·방장만 403 | 문지훈 |
 | 모일 시간·장소 | PUT | `/api/trips/{id}/meet` | 200 방(`meet: {"time": "08:00", "place": "합정역 2번 출구"}`), 하루 전부터 방 머리에 "내일 08:00 · 합정역 2번 출구" | 방장이 아니면 403, 장소 40자 넘으면 400 | 문지훈 |
 | 같은 멤버로 다음 여행 | POST | `/api/trips/{id}/next` | 201 `{"tripId": 7, "created": true, "memberCount": 8}` (이미 있으면 200 같은 방) | 방에 없으면 404, 손님이면 403, 아직 다녀오기 전이면 400, 동시에 겹치면 409 | 문지훈 |
-| 나가기·빼기 | DELETE | `/api/trips/{id}/members/{memberId}` | 204 (설문·역할·숙소 표·장보기·정산이 같이 빠짐) | 남을 빼려는 참여자 403, 혼자 남은 방 400, 여행을 떠난 뒤 보낼 돈이 남은 사람 409(나가면 그 몫이 남은 사람에게 넘어가서) | 문지훈 |
+| 나가기·빼기 | DELETE | `/api/trips/{id}/members/{memberId}` | 204 (설문·역할·숙소 표·장보기·정산이 같이 빠짐) | 남을 빼려는 참여자 403, 혼자 남은 방 400, 여행을 떠난 뒤 보낼 돈이 남은 사람 409(나가면 그 몫이 남은 사람에게 넘어가서). 방장이 뺀 사람은 같은 초대 링크로 다시 못 들어온다 | 문지훈 |
 | 장보기 | GET / PUT / DELETE | `/api/trips/{id}/shopping`, `/shopping/plan`, `/shopping/items/{item}` | 200 `{"people": 8, "items": [...], "extras": [...], "spent": 52000, "perPerson": 6500}` | 남이 맡은 줄 409, 범위 밖 400 | 문지훈 |
 | 장보기 직접 더한 줄 | POST / PUT / DELETE | `/api/trips/{id}/shopping/extras`, `/extras/{extraId}`, `/extras/{extraId}/claim` | 201 / 200 장보기 판<br>요청 `{"label": "마시멜로", "quantity": "2봉", "bring": false}`(양은 몰라도 됨). 맡기·쓴 돈은 PUT `{"amount": 16000}`, 정산에서 모두가 똑같이 나눈다 | 이름 비거나 20자 넘음 400, 30줄 넘음·남이 맡은 줄·맡은 줄 빼기 409, 줄 빼기는 더한 사람·방장 아니면 403 | 문지훈 |
 | 송금 링크 | PUT | `/api/trips/{id}/members/{memberId}/pay-link` | 200 방(`members[].payLink`), 정산 `transfers[].toPayLink` 에 실린다<br>요청 `{"payLink": "toss.me/minji"}`, 토스아이디만(`"minji"`)이나 링크가 든 글도 된다(빈 값은 지우기) | 본인이 아니면 403, `toss.me`·`qr.kakaopay.com`·`link.kakaopay.com` 의 https 주소가 아니면 400 | 문지훈 |
@@ -190,7 +191,7 @@ erDiagram
     TRIP ||--o| SETTLE_LINK : "정산 받는 링크"
 ```
 
-방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다.
+방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다. 방장이 뺀 사람은 `member.kicked` 도 서서 옛 초대 링크로 다시 못 들어온다.
 한 사람 한 표, 한 방 한 번 참여 같은 규칙은 DB 유일 제약으로도 막고, 역할 카드처럼 여럿이 같이 고치는 곳은 `@Version` 으로 409 를 준다.
 
 ### 역할 추천
@@ -232,7 +233,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 243개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 248개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 
@@ -287,7 +288,7 @@ ANTHROPIC_API_KEY=Claude API 키
 | 환경 변수 | 값 |
 |---|---|
 | `DB_URL` · `DB_USER` · `DB_PASSWORD` | PostgreSQL 주소와 계정 (`jdbc:postgresql://호스트:5432/tripmate`) |
-| `DDL_AUTO` | 기본 `validate`(표 검사만). 처음 올릴 때와 칸을 더한 PR 을 올릴 때만 `update` 로 한 번 띄운다 |
+| `DDL_AUTO` | 기본 `validate`(표 검사만). 빈 DB 에 처음 올릴 때만 `update` 로 한 번 띄운다. 그 뒤 더한 칸은 `schema-postgres.sql` 이 뜰 때마다 먼저 더해서(`ADD COLUMN IF NOT EXISTS`) 손댈 것이 없다 |
 | `KAKAO_CLIENT_ID` · `KAKAO_CLIENT_SECRET` | 카카오 로그인·지도·길찾기 |
 | `KAKAO_ADMIN_KEY` | 카카오 콘솔 [앱] > [어드민 키]의 대표 어드민 키. 콘솔 [앱] > [웹훅] > [연결 해제 웹훅]에 `{서버 주소}/kakao/unlink` 를 넣으면, 카카오 쪽에서 연결을 끊은 사람을 우리도 지운다. 없으면 웹훅이 꺼진다 |
 | `TRIPMATE_REMEMBER_KEY` | 로그인 기억 쿠키 서명 값. 아무 긴 글자. 없으면 켤 때마다 바뀐다 |

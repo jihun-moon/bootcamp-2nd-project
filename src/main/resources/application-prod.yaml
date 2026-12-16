@@ -12,6 +12,11 @@ spring:
   h2:
     console:
       enabled: false
+  # 칸을 더한 PR 마다 DDL_AUTO 를 손으로 켜지 않게, 더하기만 하는 ALTER 를 schema-postgres.sql 에 두고 뜰 때 먼저 돌린다
+  sql:
+    init:
+      mode: always
+      platform: postgres
 
 server:
   # Railway 는 띄울 포트를 PORT 로 알려 준다. 없으면 8080

@@ -95,6 +95,10 @@ public final class TripDto {
     }
 
     // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
+    // 새로 만든 초대 코드. 화면이 /join/코드 로 링크를 다시 짓는다
+    public record Invite(String inviteCode) {
+    }
+
     public record Joined(Long tripId) {
     }
 

@@ -141,6 +141,8 @@ function shareImage(blob, fileName, text, savedMessage) {
   if (CAN_SHARE && navigator.canShare && navigator.canShare({ files: [file] })) {
     return navigator.share({ files: [file], text: text }).catch(function () { /* 공유 창을 닫은 것 */ });
   }
+  // 카톡 안 브라우저는 내려받기를 조용히 무시한다. "저장했어요"가 거짓말이 되지 않게 그림을 띄우고 길게 눌러 저장하게 한다
+  if (/KAKAOTALK/i.test(navigator.userAgent)) return showImageToSave(blob);
   var link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = fileName;
@@ -148,6 +150,18 @@ function shareImage(blob, fileName, text, savedMessage) {
   // 내려받기가 시작된 뒤에 그림 주소를 풀어 메모리를 돌려준다
   setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
   showToast(savedMessage);
+}
+
+// 그림을 화면 가득 띄운다. blob 주소는 길게 눌러도 저장이 안 되는 곳이 있어 data 주소로 바꿔 쓴다
+function showImageToSave(blob) {
+  var reader = new FileReader();
+  reader.onload = function () {
+    var sheet = $('<div class="save-sheet" role="dialog" aria-label="그림 저장">');
+    var close = $('<button type="button" class="btn">').text('닫기').click(function () { sheet.remove(); });
+    sheet.append($('<p class="strong">').text('그림을 길게 눌러 저장한 뒤 단톡방에 올려 주세요.'),
+      $('<img alt="저장할 그림">').attr('src', reader.result), close).appendTo('body');
+  };
+  reader.readAsDataURL(blob);
 }
 
 // 아직 안 한 사람 콕 찌르기. 방장만이 아니라 누구나 누른다(챙기는 일이 한 사람에게 몰리지 않게).

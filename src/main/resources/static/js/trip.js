@@ -56,6 +56,7 @@ function render(res) {
   var done = trip.members.length - notYet.length;
 
   $('#invite-link').val(location.origin + '/join/' + trip.inviteCode);
+  $('#renew-invite').prop('hidden', !me.host);
   var photo = tripPhoto(trip.destination, trip.startDate);
   var cover = $('.ov-cover img');
   if (photo && cover.attr('src') !== photo.src) cover.attr({ src: photo.src, alt: photo.alt });
@@ -1051,11 +1052,22 @@ function deleteTrip() {
   api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 지웠어요.'); });
 }
 
+// POST: /api/trips/1/invite-code   옛 링크는 더는 안 열린다. 새 링크는 방 사람에게 다시 보내야 해서 한 번 묻는다
+function renewInvite() {
+  if (!window.confirm('초대 링크를 새로 만들까요? 지금 링크는 더는 안 열려요. 아직 안 들어온 친구에게는 새 링크를 다시 보내 주세요.')) return;
+  api('POST', '/api/trips/' + tripId + '/invite-code').done(function (res) {
+    trip.inviteCode = res.inviteCode;
+    $('#invite-link').val(location.origin + '/join/' + res.inviteCode);
+    showToast('새 초대 링크를 만들었어요. 옛 링크는 이제 안 열려요.');
+  });
+}
+
 // DELETE: /api/trips/1/members/7   나가기(본인) 또는 빼기(방장). 설문·숙소 표·장보기 맡은 것도 같이 빠진다
 function removeMember(member, isSelf) {
   var ask = isSelf
     ? '이 방에서 나갈까요? 내 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
-    : member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.';
+    : member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
+      + ' 뺀 사람은 같은 초대 링크로 다시 들어오지 못해요.';
   if (!window.confirm(ask)) return;
   api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
     if (isSelf) {
@@ -1133,6 +1145,7 @@ function sendReminder() {
 
 $(function () {
   $('#btn-invite').click(sendInvite);
+  $('#renew-invite').click(renewInvite);
   $('#btn-rename').click(openRename);
   $('#rename-cancel').click(function () { $('#rename-form').prop('hidden', true); });
   $('#rename-form').on('submit', saveRename);

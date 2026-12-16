@@ -32,6 +32,10 @@ public class GuestService {
     // 링크만 있으면 누구나 손님이 될 수 있어 같은 곳(IP)에서 한 시간에 몇 번까지만 받는다. 방마다 손님 상한은 TripService.
     // 통신사 데이터는 여러 사람이 한 IP 를 나눠 써서(CGNAT) 같은 카페·같은 통신사 친구가 막히지 않게 넉넉히 둔다
     private static final int PER_IP_PER_HOUR = 40;
+    // 서버 전체 받침. 프록시가 붙이는 X-Forwarded-For 를 꾸며 IP 를 바꿔 가며 손님을 끝없이 찍어 내도 여기서 멈춘다.
+    // 친구 모임 수십 곳이 한꺼번에 몰려도 남을 만큼 넉넉하다
+    private static final int ALL_PER_HOUR = 600;
+    private static final String ALL = "*";
     private static final Duration WINDOW = Duration.ofHours(1);
     private static final int FORGET_AT = 1000;
 
@@ -48,7 +52,8 @@ public class GuestService {
 
     @Transactional
     public AppUser signIn(String name, HttpServletRequest request, HttpServletResponse response) {
-        limit(request.getRemoteAddr());
+        limit(request.getRemoteAddr(), PER_IP_PER_HOUR);
+        limit(ALL, ALL_PER_HOUR);
         var user = appUserRepository.save(AppUser.guest(name.strip()));
         var auth = UsernamePasswordAuthenticationToken.authenticated(user.getLoginId(), null,
                 AuthorityUtils.createAuthorityList("ROLE_GUEST"));
@@ -64,13 +69,13 @@ public class GuestService {
         return user;
     }
 
-    private void limit(String ip) {
+    private void limit(String key, int perHour) {
         var now = Instant.now();
         forgetOld(now);
-        var times = recent.computeIfAbsent(ip, k -> new ArrayDeque<>());
+        var times = recent.computeIfAbsent(key, k -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(WINDOW))) times.pollFirst();
-            if (times.size() >= PER_IP_PER_HOUR) {
+            if (times.size() >= perHour) {
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "잠시 뒤 다시 해 주세요");
             }
             times.addLast(now);

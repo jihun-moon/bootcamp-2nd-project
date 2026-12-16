@@ -80,6 +80,8 @@
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
         <button type="button" id="btn-invite" class="btn">보내기</button>
       </div>
+      <!-- 방장만(trip.js). 뺀 손님이 옛 링크로 새 이름을 써서 다시 들어오는 것까지 막고 싶을 때 -->
+      <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
       <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
       <div class="between">
         <p id="next-trip" class="small" hidden></p>

@@ -22,7 +22,9 @@ function renderSettle(board) {
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
   renderPayLinkForm(board);
-  $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length);
+  // 내가 토스로 보낼 줄이 있으면 그 단추가 내 할 일이라 정산 글 복사는 테두리 단추로
+  var iPay = board.transfers.some(function (t) { return t.fromId === settleTrip.meId && t.toPayLink; });
+  $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length).toggleClass('primary', !iPay);
   renderLines(board, me);
   $('#settle-rule').text(settleRulesText(board));
   renderDrinkers(board);

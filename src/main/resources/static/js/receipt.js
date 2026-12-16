@@ -246,6 +246,8 @@ function loadReceipt(trip) {
 function showNextTrip(trip) {
   var ended = trip.endDate && daysFromToday(trip.endDate) < 0;
   $('.again').prop('hidden', !ended && !trip.nextTripId);
+  // 다녀온 뒤 이 화면의 할 일은 정산이라 맨 위 영수증 보내기는 테두리 단추로 낮춘다
+  $('#btn-receipt-share').toggleClass('primary', !ended);
   if (!trip.nextTripId) return;
   $('.again h2').text('2탄 방이 열려 있어요');
   $('#btn-next-trip').text('2탄 방으로').off('click').click(function () { location.href = '/trips/' + trip.nextTripId; });

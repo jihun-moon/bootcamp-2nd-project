@@ -144,11 +144,15 @@ function renderDeparture(box) {
       $(this).attr('aria-pressed', true);
     }).appendTo(departureGroup);
   });
-  var next = $('<button type="button" class="btn primary block">').text('다음').click(function () {
+  var next = $('<button type="button" class="btn primary block">').click(function () {
     answers.departure = field.val().trim() || null;
     goToStep(step + 1);
   });
+  // 날짜 장("3일 골랐어요 · 다음")처럼 단추가 지금 무엇이 넘어가는지 말한다
+  var refresh = function () { next.text(field.val().trim() ? '다음' : '출발 동네 건너뛰기'); };
+  field.on('input', refresh);
   field.on('keydown', function (e) { if (e.key === 'Enter') next.click(); });
+  refresh();
   box.append(field, departureGroup, next);
   if (!answers.departure) field.trigger('focus');
 }
@@ -182,7 +186,8 @@ function renderAvoid(box) {
   var chips = $('<div class="toggles">');
   var next = $('<button type="button" class="btn primary block">');
   var refresh = function () {
-    next.text(picked.length || mobility ? '다음' : '빼 줄 것 없어요');
+    var count = picked.length + (mobility ? 1 : 0);
+    next.text(count ? count + '개 뺐어요 · 다음' : '빼 줄 것 없어요');
   };
   CHORES.forEach(function (chore) {
     var pressed = picked.indexOf(chore.value) >= 0;

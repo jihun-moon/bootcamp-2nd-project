@@ -16,7 +16,9 @@
     <fieldset class="stack">
       <legend class="strong">어디로?</legend>
       <div id="regions" class="toggles"></div>
-      <input type="text" id="destination" maxlength="100" aria-label="지역 직접 입력" placeholder="예: 홍천 (길찾기·교통비 계산에 써요)" hidden>
+      <input type="text" id="destination" maxlength="100" aria-label="지역 직접 입력" aria-describedby="destination-hint" placeholder="예: 홍천" hidden>
+      <!-- 쓰임을 칸 안에 두면 치기 시작할 때 사라져서 칸 아래 한 줄로. 칸이 숨으면 같이 숨는다(style.css) -->
+      <p id="destination-hint" class="muted small destination-hint">길찾기·교통비 계산에 써요</p>
     </fieldset>
 
     <fieldset class="stack">
@@ -30,9 +32,12 @@
       <input type="text" id="title" maxlength="100" placeholder="우리 여행">
     </label>
     <p id="form-error" class="error" hidden></p>
-    <button type="submit" id="btn-create" class="btn primary big block">방 만들고 초대 링크 받기</button>
-    <!-- 누르자마자 카카오 화면이 뜨면 처음 온 사람이 놀란다. 로그인 안 했을 때만 미리 한 줄(trip-new.js) -->
-    <p id="host-login-note" class="muted small center" hidden>방장만 카카오로 한 번 로그인해요. 고른 건 그대로 남고, 친구들은 이름만 쓰고 들어와요.</p>
+    <!-- 휴대폰에서는 고르는 동안 늘 아래에 붙어 있다(처음엔 1,253px 아래라 첫 화면에 안 보였다). 폼 끝에 오면 제자리 -->
+    <div class="form-cta stack">
+      <!-- 누르자마자 카카오 화면이 뜨면 처음 온 사람이 놀란다. 로그인 안 했을 때만 미리 한 줄(trip-new.js) -->
+      <p id="host-login-note" class="muted small center" hidden>방장만 카카오로 한 번 로그인해요. 고른 건 그대로 남고, 친구들은 이름만 쓰고 들어와요.</p>
+      <button type="submit" id="btn-create" class="btn primary big block">방 만들고 초대 링크 받기</button>
+    </div>
   </form>
 </main>
 <script th:src="@{/js/dates.js}"></script>

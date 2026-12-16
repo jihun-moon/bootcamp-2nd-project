@@ -55,6 +55,8 @@ class PageTest {
         mvc.perform(get("/manifest.json")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("\"standalone\"")));
         mvc.perform(get("/img/icon-512.png")).andExpect(status().isOk());
+        // SVG 아이콘을 줘도 카톡 인앱 브라우저 등은 /favicon.ico 를 따로 찾는다
+        mvc.perform(get("/favicon.ico")).andExpect(status().isOk());
     }
 
     @Test

@@ -223,7 +223,11 @@ function levelOf(score) {
 }
 
 function renderPreferences() {
-  var list = $('#preferences').empty();
+  var dayTrip = isDayTrip(trip);
+  $('#pref-title').text(dayTrip ? '마지막! 한 가지만 더' : '마지막! 숙소에서 신경 쓰이는 것만');
+  $('#pref-hint').prop('hidden', dayTrip);
+  var list = $('#preferences').empty().prop('hidden', dayTrip);
+  if (dayTrip) return;
   AMENITIES.forEach(function (amenity) {
     var group = $('<div class="segmented" role="group">').attr('aria-label', amenity.label);
     LEVELS.forEach(function (level) {

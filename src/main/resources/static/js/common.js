@@ -291,6 +291,12 @@ function findMe(trip) {
   return findMember(trip, trip.meId);
 }
 
+// 당일치기면 숙소·방 뽑기가 필요 없다. 날짜를 아직 안 정했으면 모르니 false
+// 예) isDayTrip({ startDate: '2027-01-15', endDate: '2027-01-15' }) -> true
+function isDayTrip(trip) {
+  return !!trip.startDate && trip.startDate === trip.endDate;
+}
+
 // 예) memberName(trip, 3) -> '민지'   방에 없는 사람이면 빈 글
 function memberName(trip, id) {
   var member = findMember(trip, id);
@@ -312,6 +318,9 @@ function loadTrip(tripId) {
     $('#trip-title').text(trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
+    // 당일치기는 숙소 탭을 숨긴다. 숙소 화면에 와 있으면 그대로 둔다
+    var staysTab = $('#tab-stays');
+    staysTab.prop('hidden', isDayTrip(trip) && !staysTab.hasClass('active'));
   }).fail(function (xhr) {
     if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
   });

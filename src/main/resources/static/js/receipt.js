@@ -28,7 +28,7 @@ function buildLines(trip, roleBoard, stays, travel, shopping) {
 
   var total = addStayLine(out, trip, stays) + addTravelLines(out, trip, travel) + addShoppingLine(out, shopping);
   if (total) out.push({ kind: 'total', left: '1인 합계', right: won(total) });
-  else out.push({ kind: 'note', left: '숙소 가격과 운전이 정해지면 1인 합계가 찍혀요' });
+  else out.push({ kind: 'note', left: (isDayTrip(trip) ? '운전' : '숙소 가격과 운전') + '이 정해지면 1인 합계가 찍혀요' });
 
   var rules = rulesText(trip.rules);
   if (rules) {

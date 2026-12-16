@@ -57,20 +57,23 @@ public class SurveyTypeService {
     public record Wish(Long memberId, String name, String travelType, String wish) {
     }
 
-    // 설문에서 읽어 둔 것. AI 를 기다리는 동안 DB 연결을 붙잡지 않게 읽기를 먼저 끝낸다
-    private record Read(SurveyDto.TravelType base, String facts) {
+    // 설문에서 읽어 둔 것. AI 를 기다리는 동안 DB 연결을 붙잡지 않게 읽기를 먼저 끝낸다.
+    // saved 는 전에 AI 가 지어 둔 유형(없으면 null)
+    private record Read(SurveyDto.TravelType base, String facts, SurveyDto.TravelType saved) {
     }
 
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final ClaudeClient claude;
     private final JsonMapper jsonMapper;
     private final TransactionTemplate readOnly;
+    private final TransactionTemplate write;
 
     public SurveyTypeService(SurveyAnswerRepository surveyAnswerRepository, ClaudeClient claude,
                              JsonMapper jsonMapper, TransactionTemplate transactionTemplate) {
         this.surveyAnswerRepository = surveyAnswerRepository;
         this.claude = claude;
         this.jsonMapper = jsonMapper;
+        this.write = transactionTemplate;
         this.readOnly = new TransactionTemplate(transactionTemplate.getTransactionManager());
         this.readOnly.setReadOnly(true);
     }
@@ -79,15 +82,25 @@ public class SurveyTypeService {
         return BASE.get(activity + "/" + planning);
     }
 
-    // 설문을 한 본인만 부른다(컨트롤러가 막는다). AI 가 실패해도 기본 유형으로 답한다
-    public SurveyDto.TravelType type(Long tripId, Long memberId) {
+    // 설문을 한 본인만 부른다(컨트롤러가 막는다). 지어 둔 유형이 있으면 AI 를 부르지 않고 그대로 준다.
+    // again 이면("다른 이름으로 다시 짓기") 새로 짓는다. AI 가 실패해도 기본 유형으로 답한다
+    public SurveyDto.TravelType type(Long tripId, Long memberId, boolean again) {
         var read = readOnly.execute(status -> read(tripId, memberId));
+        if (read.saved() != null && !again) return read.saved();
         if (!claude.enabled()) return read.base();
         try {
-            return askAi(memberId, read);
-        } catch (RestClientException | JacksonException e) {
+            var type = askAi(memberId, read);
+            if (type.ai()) keep(memberId, type);
+            return type;
+        } catch (RestClientException | JacksonException | ResponseStatusException e) {
+            // AI 가 못 답하거나 한도(429)에 걸려도 카드는 설문 규칙 유형으로 나온다
             return read.base();
         }
+    }
+
+    private void keep(Long memberId, SurveyDto.TravelType type) {
+        write.executeWithoutResult(status -> surveyAnswerRepository.findByMemberId(memberId)
+                .ifPresent(survey -> survey.keepType(type.name(), type.line(), type.tags())));
     }
 
     @Transactional(readOnly = true)
@@ -103,7 +116,9 @@ public class SurveyTypeService {
                 .filter(answer -> answer.getMember().getTrip().getId().equals(tripId))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var base = baseType(survey.getActivity(), survey.getPlanning());
-        return new Read(base, facts(survey, base));
+        var saved = survey.getTypeName() == null ? null
+                : new SurveyDto.TravelType(survey.getTypeName(), survey.getTypeLine(), survey.getTypeTags(), true);
+        return new Read(base, facts(survey, base), saved);
     }
 
     private SurveyDto.TravelType askAi(Long memberId, Read read) {
@@ -161,8 +176,9 @@ public class SurveyTypeService {
         return new SurveyDto.TravelType(name, line, List.of(tags), false);
     }
 
+    // 태그를 줄바꿈으로 이어 저장하니 줄바꿈은 빈칸으로 바꾼다
     private static String cut(String text, int max) {
-        var stripped = text == null ? "" : text.strip();
+        var stripped = text == null ? "" : text.replaceAll("\\s+", " ").strip();
         return stripped.length() <= max ? stripped : stripped.substring(0, max);
     }
 

@@ -92,3 +92,5 @@ tripmate:
   ai:
     key: ${ANTHROPIC_API_KEY:unset}
     model: ${AI_MODEL:claude-opus-5-5}
+    # 서버 전체가 하루(한국 날짜)에 쓰는 토큰 상한. 넘으면 내일까지 비서는 429, 유형은 설문 규칙으로만
+    daily-tokens: ${AI_DAILY_TOKENS:1000000}

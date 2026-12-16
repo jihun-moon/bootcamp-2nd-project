@@ -19,11 +19,11 @@ public class AssistantController {
         this.tripAccess = tripAccess;
     }
 
-    // GET: /api/trips/1/assistant   방 비서가 켜져 있는지(AI 키가 있는지)
+    // GET: /api/trips/1/assistant   방 비서가 켜져 있는지(AI 키가 있는지), 이번 한 시간에 몇 번 더 물을 수 있는지
     @GetMapping
     public ResponseEntity<AssistantDto.Status> status(@PathVariable Long tripId) {
-        tripAccess.requireMember(tripId);
-        return ResponseEntity.ok(assistantService.status());
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(assistantService.status(me));
     }
 
     // POST: /api/trips/1/assistant  { "question": "아직 설문 안 한 사람 누구야?", "history": [] }   방 사람 누구나

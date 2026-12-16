@@ -40,10 +40,12 @@ public class SurveyController {
         return ResponseEntity.ok(surveyService.find(tripId, viewer, memberId));
     }
 
-    // POST: /api/trips/1/members/2/survey/type   나의 여행 유형. 키가 있으면 AI 가 지어서 부를 때마다 조금씩 다르다(그래서 GET 이 아니다)
+    // POST: /api/trips/1/members/2/survey/type          나의 여행 유형. 처음이면 AI 가 지어 저장하고, 다음부터는 저장한 것
+    // POST: /api/trips/1/members/2/survey/type?again=true "다른 이름으로 다시 짓기". 새로 지어 저장한다(그래서 GET 이 아니다)
     @PostMapping("/type")
-    public ResponseEntity<SurveyDto.TravelType> travelType(@PathVariable Long tripId, @PathVariable Long memberId) {
+    public ResponseEntity<SurveyDto.TravelType> travelType(@PathVariable Long tripId, @PathVariable Long memberId,
+                                                           @RequestParam(defaultValue = "false") boolean again) {
         tripAccess.requireSelf(tripId, memberId);
-        return ResponseEntity.ok(surveyTypeService.type(tripId, memberId));
+        return ResponseEntity.ok(surveyTypeService.type(tripId, memberId, again));
     }
 }

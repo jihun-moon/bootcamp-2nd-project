@@ -13,8 +13,9 @@ public final class AssistantDto {
     private AssistantDto() {
     }
 
-    // GET /api/trips/1/assistant   { "enabled": true }   false 면 화면은 질문 칸 대신 안내만 보인다
-    public record Status(boolean enabled) {
+    // GET /api/trips/1/assistant   { "enabled": true, "left": 18, "perHour": 20 }
+    // enabled 가 false 면 화면은 질문 칸 대신 안내만 보인다. left 는 이번 한 시간에 더 물을 수 있는 수
+    public record Status(boolean enabled, int left, int perHour) {
     }
 
     // POST /api/trips/1/assistant

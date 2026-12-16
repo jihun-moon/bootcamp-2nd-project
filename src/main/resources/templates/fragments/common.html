@@ -73,20 +73,34 @@
   <p id="notice" class="notice" hidden></p>
   <!-- 방 비서(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->
   <button type="button" id="btn-assistant" class="assistant-fab" aria-controls="assistant" aria-expanded="false">물어보기</button>
-  <section id="assistant" class="assistant" hidden aria-label="방 비서">
-    <div class="between">
-      <strong>방 비서</strong>
-      <button type="button" id="assistant-close" class="link">닫기</button>
+  <div id="assistant-scrim" class="assistant-scrim" hidden></div>
+  <section id="assistant" class="assistant" hidden role="dialog" aria-labelledby="assistant-title">
+    <div class="assistant-head">
+      <div>
+        <strong id="assistant-title">방 비서</strong>
+        <p id="assistant-left" class="muted small">이 방 정보만 읽고 답해요</p>
+      </div>
+      <button type="button" id="assistant-new" class="btn small" hidden>새 대화</button>
+      <button type="button" id="assistant-close" class="btn small" aria-label="방 비서 닫기">닫기</button>
     </div>
-    <p class="hint">이 방의 날짜·역할·숙소·장보기·정산을 읽고 답해요. 정하는 건 투표와 보드에서 여러분이 해요.</p>
-    <div id="assistant-log" class="assistant-log" aria-live="polite"></div>
-    <div id="assistant-chips" class="chips" hidden></div>
-    <form id="assistant-form" class="row" hidden>
-      <input type="text" id="assistant-input" maxlength="300" placeholder="무엇이든 물어보세요" aria-label="질문">
-      <button type="submit" id="assistant-send" class="btn primary">묻기</button>
+    <div id="assistant-log" class="assistant-log" aria-live="polite">
+      <div id="assistant-hello" class="assistant-hello">
+        <p>날짜·역할·숙소·장보기·정산을 읽고 답해요. 정하는 건 투표와 보드에서 여러분이 해요.</p>
+        <p class="muted small">아래에서 골라 누르거나 직접 물어보세요.</p>
+      </div>
+    </div>
+    <div id="assistant-chips" class="chips assistant-chips" hidden></div>
+    <form id="assistant-form" class="assistant-form" hidden>
+      <textarea id="assistant-input" rows="1" maxlength="300" placeholder="무엇이든 물어보세요" aria-label="질문"
+                enterkeyhint="send"></textarea>
+      <button type="submit" id="assistant-send" class="btn primary" disabled>묻기</button>
     </form>
-    <p id="assistant-off" class="muted small" hidden>AI 키가 아직 없어서 방 비서가 쉬고 있어요.</p>
-    <p class="muted small">질문과 이 방 정보(이름·역할·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고 AI(Anthropic, 미국)로 보내져요. 대화는 저장하지 않아요.</p>
+    <p id="assistant-off" class="assistant-off" hidden>AI 키가 아직 없어서 방 비서가 쉬고 있어요. 화면의 탭에서 바로 확인해 주세요.</p>
+    <details class="assistant-privacy">
+      <summary>AI 로 보내는 것</summary>
+      <p>질문과 이 방 정보(이름·역할·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고
+        AI(Anthropic, 미국)로 보내져요. 서버는 대화를 저장하지 않고, 이 창의 대화는 브라우저 탭을 닫으면 사라져요.</p>
+    </details>
   </section>
   <script th:src="@{/js/assistant.js}" defer></script>
 </header>

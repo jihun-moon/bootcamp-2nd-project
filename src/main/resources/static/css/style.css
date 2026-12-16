@@ -129,11 +129,13 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .rows > li:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* 입력 */
-input[type=text], input[type=url], input[type=date], input[type=number], textarea.paste-box {
+input[type=text], input[type=url], input[type=date], input[type=number], textarea.paste-box, .assistant-form textarea {
   width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--ink); font: inherit;
 }
-input:focus, textarea.paste-box:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+input:focus, textarea.paste-box:focus, .assistant-form textarea:focus {
+  border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft);
+}
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
 .row > input { flex: 1; }
 label { display: block; color: var(--muted); font-size: var(--fs-sm); flex: 1; }
@@ -191,7 +193,8 @@ p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
   .cta .btn.ghost:hover { background: rgb(255 255 255 / 0.22); border-color: #fff; }
   .quiz label.chip:hover:not(:has(input:checked)) { border-color: var(--line-strong); }
   .shared-settle details summary:hover { color: var(--accent); }
-  input:hover:not(:focus), select:hover:not(:focus), textarea.paste-box:hover:not(:focus) { border-color: var(--line-strong); }
+  input:hover:not(:focus), select:hover:not(:focus), textarea.paste-box:hover:not(:focus),
+  .assistant-form textarea:hover:not(:focus) { border-color: var(--line-strong); }
 }
 .choice {
   min-height: 52px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -1053,28 +1056,62 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant {
   position: fixed; z-index: 41; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom));
-  width: min(400px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 120px));
+  width: min(420px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 120px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-.assistant[hidden] { display: none; }
-.assistant-log { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
-.assistant-log:empty { display: none; }
-.bubble { max-width: 90%; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
-.bubble.me { align-self: flex-end; background: var(--accent); border-color: transparent; color: var(--accent-ink); }
-.bubble.ai { align-self: flex-start; background: var(--surface-2); }
-.bubble.wait { align-self: flex-start; color: var(--muted); }
-.assistant form input { flex: 1; min-width: 0; }
+.assistant[hidden], .assistant-scrim[hidden] { display: none; }
+/* PC 에서는 뒤 화면을 그대로 보며 묻게 가림막을 두지 않는다. 휴대폰 시트에서만 바깥을 눌러 닫는다 */
+.assistant-scrim { display: none; }
+.assistant-head { display: flex; align-items: flex-start; gap: 8px; }
+.assistant-head > div { flex: 1; min-width: 0; }
+.assistant-head p { margin: 4px 0 0; }
+.assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+.assistant-hello { margin: auto 0 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
+.assistant-hello[hidden] { display: none; }
+.assistant-hello p { margin: 0; }
+.assistant-hello p + p { margin-top: 8px; }
+.bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--radius); font-size: var(--fs-sm); line-height: 1.5; }
+.bubble-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.bubble.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink);
+  border-bottom-right-radius: var(--radius-sm); }
+.bubble.ai { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: var(--radius-sm); }
+.bubble.wait { align-self: flex-start; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.bubble-who { display: block; margin-bottom: 4px; color: var(--accent); font-size: var(--fs-xs); font-weight: 600; }
+.bubble-actions { display: flex; gap: 16px; margin-top: 8px; }
+.typing { display: inline-flex; gap: 4px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  animation: typing 1s infinite var(--ease); }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: 0.6; } }
+/* 처음에는 질문 고르기를 다 보이고, 대화가 시작되면 한 줄로 접어 옆으로 밀어 본다(대화 칸이 좁아지지 않게) */
+.assistant:has(.bubble) .assistant-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+.assistant-chips .chip { flex: none; min-height: var(--tap); }
+.assistant-chips .chip:disabled { opacity: 0.5; cursor: default; }
+.assistant-form { display: flex; align-items: flex-end; gap: 8px; }
+/* 다른 입력칸과 같은 꼴(위 "입력" 규칙)에 여러 줄만 더한다. 한 줄일 때 높이가 단추(44px)와 같게 줄 높이를 맞춘다 */
+.assistant-form textarea { flex: 1; width: auto; min-width: 0; max-height: 120px; resize: none; line-height: 26px;
+  overflow-y: auto; }
+.assistant-form textarea::placeholder { color: var(--muted); }
+.assistant-form .btn { flex: none; }
+.assistant-off { margin: auto 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
+.assistant-privacy { color: var(--muted); font-size: var(--fs-xs); }
+.assistant-privacy summary { cursor: pointer; }
+.assistant-privacy p { margin: 8px 0 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 비서 질문 단추만. 그냥 .chip 으로 두면 숙소 조건 칩(누르지 않는 것)까지 알약·손가락 모양이 됐다 */
 .chips .chip {
   padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-pill);
   background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer;
 }
-@media (hover: hover) { .chips .chip:hover { border-color: var(--accent); } }
+@media (hover: hover) { .chips .chip:not(:disabled):hover { border-color: var(--accent); } }
 @media (max-width: 599px) {
-  .assistant { left: 0; right: 0; bottom: 0; width: auto; max-height: 85dvh; border-radius: var(--radius) var(--radius) 0 0;
+  .assistant { left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; border-radius: var(--radius) var(--radius) 0 0;
     padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .assistant-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgb(16 24 40 / 0.4); }
 }
 
 /* 설문 끝 "나의 여행 유형" 카드 */

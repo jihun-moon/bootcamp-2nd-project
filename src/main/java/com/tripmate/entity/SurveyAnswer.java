@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -53,6 +54,15 @@ public class SurveyAnswer {
     @Column(length = 60)
     private String wish;
 
+    // AI 가 지은 여행 유형. 화면을 열 때마다 새로 지으면 AI 비용이 나가서 한 번 지은 것을 두고 쓴다.
+    // 설문을 다시 하거나 "다른 이름으로 다시 짓기"를 누를 때만 새로 짓는다. 태그는 줄바꿈으로 이어 둔다
+    @Column(length = 20)
+    private String typeName;
+    @Column(length = 100)
+    private String typeLine;
+    @Column(length = 40)
+    private String typeTags;
+
     protected SurveyAnswer() {
     }
 
@@ -74,7 +84,15 @@ public class SurveyAnswer {
         this.preferences.clear();
         this.preferences.putAll(preferences);
         this.wish = wish;
+        // 답이 바뀌었을 수 있으니 지어 둔 유형은 버리고 다음에 새로 짓는다
+        keepType(null, null, List.of());
         member.finishSurvey();
+    }
+
+    public void keepType(String name, String line, List<String> tags) {
+        this.typeName = name;
+        this.typeLine = line;
+        this.typeTags = tags.isEmpty() ? null : String.join("\n", tags);
     }
 
     public Member getMember() { return member; }
@@ -87,4 +105,7 @@ public class SurveyAnswer {
     public Set<Chore> getAvoid() { return avoid; }
     public Map<Amenity, Integer> getPreferences() { return preferences; }
     public String getWish() { return wish; }
+    public String getTypeName() { return typeName; }
+    public String getTypeLine() { return typeLine; }
+    public List<String> getTypeTags() { return typeTags == null ? List.of() : List.of(typeTags.split("\n")); }
 }

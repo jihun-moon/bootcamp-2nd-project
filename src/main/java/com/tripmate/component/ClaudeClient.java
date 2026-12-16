@@ -1,5 +1,7 @@
 package com.tripmate.component;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -15,6 +17,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.Map;
@@ -22,17 +26,20 @@ import java.util.concurrent.ConcurrentHashMap;
 
 // Claude 메시지 API(https://api.anthropic.com/v1/messages)를 부른다.
 // 스택 표에 없는 SDK 를 들이지 않고 카카오·오피넷처럼 RestTemplate 으로 JSON 을 주고받는다.
-// 키가 없으면 enabled() 가 false 라 부르는 쪽이 규칙으로만 답하고 화면은 그대로 돈다
+// 키가 없으면 enabled() 가 false 라 부르는 쪽이 규칙으로만 답하고 화면은 그대로 돈다.
+// 돈이 드는 호출이라 둘로 막는다: 한 사람이 한 시간에 부르는 수, 서버 전체가 하루에 쓰는 토큰
 @Component
 public class ClaudeClient {
 
+    private static final Logger log = LoggerFactory.getLogger(ClaudeClient.class);
     private static final String UNSET = "unset";
     private static final String URL = "https://api.anthropic.com/v1/messages";
     private static final String API_VERSION = "2026-10-21";
     // 안전 분류기가 거절하면 서버가 다른 모델로 같은 요청을 한 번 더 돌린다
     private static final String FALLBACK_BETA = "server-side-fallback-2026-07-01";
-    // 한 사람이 한 시간에 부를 수 있는 수. 돈이 드는 호출이라 넘치면 429
-    private static final int PER_HOUR = 30;
+    // 한 사람이 한 시간에 할 수 있는 질문 수. 넘치면 429. 방 비서가 한 질문 안에서 도구를 부르며 더 보내는 것은 안 센다
+    public static final int PER_HOUR = 20;
+    private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
     private static final Duration WINDOW = Duration.ofHours(1);
     private static final int FORGET_AT = 1000;
 
@@ -40,14 +47,20 @@ public class ClaudeClient {
     private final JsonMapper jsonMapper;
     private final String key;
     private final String model;
+    private final long dailyTokens;
     private final Map<Long, Deque<Instant>> recent = new ConcurrentHashMap<>();
+    // 오늘(한국 날짜) 쓴 토큰. 날짜가 바뀌면 0 부터
+    private LocalDate usedOn = LocalDate.now(KOREA);
+    private long usedTokens;
 
     public ClaudeClient(@Qualifier("aiRestTemplate") RestTemplate restTemplate, JsonMapper jsonMapper,
-                        @Value("${tripmate.ai.key}") String key, @Value("${tripmate.ai.model}") String model) {
+                        @Value("${tripmate.ai.key}") String key, @Value("${tripmate.ai.model}") String model,
+                        @Value("${tripmate.ai.daily-tokens}") long dailyTokens) {
         this.restTemplate = restTemplate;
         this.jsonMapper = jsonMapper;
         this.key = key;
         this.model = model;
+        this.dailyTokens = dailyTokens;
     }
 
     public boolean enabled() {
@@ -62,9 +75,16 @@ public class ClaudeClient {
         return body;
     }
 
-    // memberId 는 한 시간 한도를 세는 데만 쓴다. 실패하면 RestClientException 이 그대로 올라간다
+    // 새 질문 하나. memberId 는 한 시간 한도를 세는 데만 쓴다. 실패하면 RestClientException 이 그대로 올라간다
     public JsonNode send(Long memberId, ObjectNode body) {
+        checkDailyTokens();
         limit(memberId);
+        return sendMore(body);
+    }
+
+    // 같은 질문 안에서 이어 보내는 것(방 비서가 도구 결과를 붙여 다시 묻는 차례). 사람 한도는 안 세고 하루 토큰만 본다
+    public JsonNode sendMore(ObjectNode body) {
+        checkDailyTokens();
         body.put("model", model);
         body.put("fallbacks", "default");
         var headers = new HttpHeaders();
@@ -74,7 +94,44 @@ public class ClaudeClient {
         headers.set("anthropic-beta", FALLBACK_BETA);
         var text = restTemplate.postForObject(URL, new HttpEntity<>(jsonMapper.writeValueAsString(body), headers),
                 String.class);
-        return jsonMapper.readTree(text);
+        var reply = jsonMapper.readTree(text);
+        addUsage(reply.path("usage"));
+        return reply;
+    }
+
+    // 이번 한 시간에 더 할 수 있는 질문 수(화면에 보인다)
+    public int left(Long memberId) {
+        var times = recent.get(memberId);
+        if (times == null) return PER_HOUR;
+        var since = Instant.now().minus(WINDOW);
+        synchronized (times) {
+            return PER_HOUR - (int) times.stream().filter(time -> time.isAfter(since)).count();
+        }
+    }
+
+    private synchronized void checkDailyTokens() {
+        resetIfNewDay();
+        if (usedTokens >= dailyTokens) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 AI 를 쓸 수 있는 양을 다 썼어요. 내일 다시 열려요");
+        }
+    }
+
+    // 캐시에서 읽은 입력은 값이 1/10 이라 빼고, 새로 읽은 입력·캐시에 쓴 입력·답을 센다
+    private synchronized void addUsage(JsonNode usage) {
+        resetIfNewDay();
+        var before = usedTokens;
+        usedTokens += usage.path("input_tokens").asLong() + usage.path("cache_creation_input_tokens").asLong()
+                + usage.path("output_tokens").asLong();
+        if (before < dailyTokens && usedTokens >= dailyTokens) {
+            log.warn("AI 하루 토큰 한도 {} 를 다 써서 내일까지 AI 를 쉰다", dailyTokens);
+        }
+    }
+
+    private void resetIfNewDay() {
+        var today = LocalDate.now(KOREA);
+        if (today.equals(usedOn)) return;
+        usedOn = today;
+        usedTokens = 0;
     }
 
     // 응답의 text 블록만 이어 붙인다. thinking·tool_use 블록은 건너뛴다
@@ -93,7 +150,8 @@ public class ClaudeClient {
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(WINDOW))) times.pollFirst();
             if (times.size() >= PER_HOUR) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "한 시간에 " + PER_HOUR + "번까지 물을 수 있어요");
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "한 시간에 " + PER_HOUR + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
             }
             times.addLast(now);
         }

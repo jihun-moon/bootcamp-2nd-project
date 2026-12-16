@@ -242,6 +242,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 /* 사이트 머리(첫 화면·로그인 등 방 밖 화면) */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
 .site-header .inner { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* 글자 링크와 채운 단추가 8px 로 붙으면 한 덩이처럼 보여서 띄운다. 로그인은 손가락으로 누를 만큼 자리를 준다 */
+.site-header nav { gap: 16px; }
+.site-header #header-login { padding: 10px 4px; }
 .logo { display: inline-flex; align-items: center; gap: 8px; min-height: var(--tap); font-weight: 700; font-size: var(--fs-lg); letter-spacing: -0.02em; }
 .logo .wordmark span { color: var(--accent); }
 

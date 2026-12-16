@@ -1,8 +1,12 @@
 package com.tripmate.controller;
 
 import com.tripmate.component.CurrentUser;
+import com.tripmate.service.AuthService;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -15,11 +19,13 @@ public class AuthController {
     private static final String UNSET = "unset";
 
     private final CurrentUser currentUser;
+    private final AuthService authService;
     private final boolean kakaoReady;
 
-    public AuthController(CurrentUser currentUser,
+    public AuthController(CurrentUser currentUser, AuthService authService,
             @Value("${spring.security.oauth2.client.registration.kakao.client-id}") String kakaoClientId) {
         this.currentUser = currentUser;
+        this.authService = authService;
         this.kakaoReady = !UNSET.equals(kakaoClientId);
     }
 
@@ -34,6 +40,14 @@ public class AuthController {
     public ResponseEntity<Me> me() {
         var user = currentUser.get();
         return ResponseEntity.ok(new Me(user.getId(), user.getNickname(), user.isGuest()));
+    }
+
+    // DELETE: /api/me   탈퇴. 지운 뒤 세션과 로그인 기억 쿠키를 끊는다(logout 이 RememberMeServices 까지 부른다)
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> withdraw(HttpServletRequest request) throws ServletException {
+        authService.withdraw(currentUser.get());
+        request.logout();
+        return ResponseEntity.noContent().build();
     }
 
     // GET: /api/auth/options   로그인 화면이 어떤 버튼을 보여 줄지 고른다

@@ -26,6 +26,7 @@
 | 콕 알리기 | 방장이 단톡에 보내는 알림 글을 사람마다 남은 것만(설문·숙소 표·장보기 쓴 돈·회비·정산) 적고 그 화면 주소를 붙여 만든다 |
 | 같은 사람 합치기 | 카톡 안 브라우저로 들어왔다가 크롬으로 다시 오면 생기는 "민재(2)"를 방장이 "같은 사람" 한 번으로 원래 손님 자리에 합친다 |
 | 2탄 방 | 다녀온 뒤 같은 사람·같은 규칙으로 다음 여행 방을 한 번에 |
+| 개인정보·탈퇴 | 개인정보처리방침(받는 것·쓰는 곳·두는 기간·밖으로 보내는 곳)과 이용약관. 탈퇴하면 혼자 있던 방은 지우고 같이 있던 방은 나가기(방장이면 넘김), 계정·로그인 기억은 지운다. 끝난 지 1년 지난 방은 매일 새벽 4시에 저절로 지운다 |
 | 소개 페이지 | 첫 화면 휴대폰은 겨울 펜션 계획으로 시끄러운 단톡방, 바로 아래 실제 앱을 24초 동안 눌러 가는 영상, 실제 화면 열 장(PC 는 단계를 누르면 바뀜, 휴대폰은 옆으로 넘김), 카톡 투표 VS TripMate, 다른 앱 비교는 자주 묻는 것에 접어 둠. 첫 문구는 새로고침마다 바뀐다. PC·휴대폰 웹앱(홈 화면에 추가) |
 
 카톡은 투표와 1/N 을 한다. TripMate 는 왜 그 사람이 그 역할인지, 우리 규칙대로 누가 누구에게 얼마인지를 보여 준다.
@@ -56,6 +57,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 로그인 버튼 고르기 | GET | `/api/auth/options` | 200 `{"kakao": true}` | | 박재현 |
 | 내 정보 | GET | `/api/me` | 200 `{"id": 2, "nickname": "민지", "guest": false}` | 로그인 안 했으면 401 | 박재현 |
 | 로그아웃 | POST | `/api/logout` | 204 | | 박재현 |
+| 탈퇴 | DELETE | `/api/me` | 204, 세션·로그인 기억 쿠키도 끊는다 | 로그인 안 했으면 401 | 문지훈 |
 | 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비면 400, 손님이면 403 | 박재현 |
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
@@ -124,6 +126,7 @@ API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤
 | 장보기 | `/trips/{id}/shopping` | 문지훈 |
 | 영수증·정산 | `/trips/{id}/receipt` | 문지훈 |
 | 정산 받는 링크(로그인 없이) | `/s/{code}` | 문지훈 |
+| 개인정보처리방침(탈퇴 단추) · 이용약관 | `/privacy` · `/terms` | 문지훈 |
 
 ## 구조
 
@@ -147,16 +150,16 @@ API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤
 
 ```
 src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 이름으로 시작한다
-  controller/  16  화면(XxxPageController)·JSON(XxxController)
-  service/     19  계산·트랜잭션(XxxService), 기능 사이 이벤트
-  repository/  16  DB(Spring Data JPA)
-  entity/      24  표마다 하나와 칸에 쓰는 enum
+  controller/  17  화면(XxxPageController)·JSON(XxxController)
+  service/     21  계산·트랜잭션(XxxService), 기능 사이 이벤트
+  repository/  17  DB(Spring Data JPA)
+  entity/      25  표마다 하나와 칸에 쓰는 enum
   dto/          9  기능마다 XxxDto 하나(record)
-  component/    8  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE 부품
+  component/    9  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE 부품
   config/       4  보안·RestTemplate·409 처리(GlobalExceptionHandler)
-  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude, 김현수 Stay·Vote·LinkPreview
+  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude·Legal·TripCleanup·AuthService(탈퇴), 김현수 Stay·Vote·LinkPreview
 src/main/resources/
-  application.yaml  설정(비밀값은 secrets.properties·환경변수)
+  application.yaml  설정(비밀값은 secrets.properties·환경변수), application-prod.yaml 배포 때 덮는 값
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
   static/      js/(화면마다 하나 + common.js), css/style.css
 ```
@@ -227,7 +230,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 216개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 221개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 탈퇴, 오래된 방 지우기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 
@@ -265,7 +268,7 @@ OPINET_KEY=오피넷 오픈 API 키
 ```
 
 방 비서, AI 여행 유형, 영수증 사진 읽기는 Claude API 키가 있을 때만 켜진다. 없으면 비서 창은 안내만, 유형은 설문 규칙 9가지로 나온다.
-키는 [Claude Console](https://platform.claude.com) 에서 만든다. 질문과 방 정보가 미국(Anthropic)으로 가니 배포 전에 개인정보 처리방침에 국외 이전을 적는다.
+키는 [Claude Console](https://platform.claude.com) 에서 만든다. 질문과 방 정보가 미국(Anthropic)으로 가서 `/privacy` 의 "밖으로 보내는 것"에 적어 두었다. 보내는 것이 바뀌면 그 화면도 고친다.
 
 ```properties
 ANTHROPIC_API_KEY=Claude API 키
@@ -273,3 +276,19 @@ ANTHROPIC_API_KEY=Claude API 키
 
 카카오 개발자 콘솔의 Redirect URI 는 `http://localhost:8080/login/oauth2/code/kakao` 다.
 배포할 때는 `{배포 주소}/login/oauth2/code/kakao` 를 하나 더 넣는다.
+카카오 콘솔의 개인정보처리방침 칸에는 `{배포 주소}/privacy` 를 넣는다.
+
+## 배포
+
+`SPRING_PROFILES_ACTIVE=prod` 로 띄우면 `application-prod.yaml` 이 덮인다. DB 주소가 없으면 뜨지 않는다(메모리 H2 로 몰래 뜨면 끌 때 방이 다 사라져서).
+
+| 환경 변수 | 값 |
+|---|---|
+| `DB_URL` · `DB_USER` · `DB_PASSWORD` | PostgreSQL 주소와 계정 (`jdbc:postgresql://호스트:5432/tripmate`) |
+| `DDL_AUTO` | 기본 `validate`(표 검사만). 처음 올릴 때와 칸을 더한 PR 을 올릴 때만 `update` 로 한 번 띄운다 |
+| `KAKAO_CLIENT_ID` · `KAKAO_CLIENT_SECRET` | 카카오 로그인·지도·길찾기 |
+| `TRIPMATE_REMEMBER_KEY` | 로그인 기억 쿠키 서명 값. 아무 긴 글자. 없으면 켤 때마다 바뀐다 |
+| `OPINET_KEY` · `ANTHROPIC_API_KEY` | 있으면 켜진다 |
+
+prod 에서는 쿠키가 https 로만 가고(`secure`), 앞단 프록시의 `X-Forwarded-*` 를 믿어 카카오 redirect-uri 가 https 로 나온다. H2 화면은 꺼진다.
+서버 한 대 기준이다. 실시간(SSE) 연결 목록과 손님 참여 횟수 셈이 서버 메모리에 있어서, 여러 대로 늘리면 Redis 같은 것으로 옮겨야 한다.

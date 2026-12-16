@@ -69,4 +69,10 @@ class PageTest {
             mvc.perform(get("/img/tour/" + shot + ".webp")).andExpect(status().isOk());
         }
     }
+
+    @Test
+    void 첫_화면_위쪽에_다시_온_사람이_들어올_로그인_길이_있다() throws Exception {
+        var html = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("id=\"header-login\"").contains("href=\"/login\"");
+    }
 }

@@ -45,6 +45,8 @@
   <div class="inner">
     <a th:replace="~{fragments/common :: logo}"></a>
     <nav class="row" th:if="${cta}">
+      <!-- 다시 온 사람이 방 주소를 찾지 않고 들어오는 문. 로그인돼 있으면 home.js 가 "내 여행방"으로 바꾼다 -->
+      <a id="header-login" th:href="@{/login}" class="link">로그인</a>
       <a th:href="@{/trips/new}" class="btn primary">우리 방 만들기</a>
     </nav>
   </div>

@@ -28,11 +28,11 @@ public class TripCleanup {
     @Scheduled(cron = "0 0 4 * * *", zone = "Asia/Seoul")
     public void deleteOldTrips() {
         var before = LocalDate.now().minusYears(KEEP_YEARS);
-        for (var trip : tripRepository.findByEndDateBefore(before)) {
+        for (var tripId : tripRepository.findIdsByEndDateBefore(before)) {
             try {
-                tripService.delete(trip.getId());
+                tripService.delete(tripId);
             } catch (RuntimeException e) {
-                log.warn("오래된 방 {} 을 못 지웠다: {}", trip.getId(), e.getMessage());
+                log.warn("오래된 방 {} 을 못 지웠다: {}", tripId, e.getMessage());
             }
         }
     }

@@ -33,6 +33,7 @@ public class GuestService {
     // 통신사 데이터는 여러 사람이 한 IP 를 나눠 써서(CGNAT) 같은 카페·같은 통신사 친구가 막히지 않게 넉넉히 둔다
     private static final int PER_IP_PER_HOUR = 40;
     private static final Duration WINDOW = Duration.ofHours(1);
+    private static final int FORGET_AT = 1000;
 
     private final AppUserRepository appUserRepository;
     private final RememberMeServices rememberMeServices;
@@ -65,6 +66,7 @@ public class GuestService {
 
     private void limit(String ip) {
         var now = Instant.now();
+        forgetOld(now);
         var times = recent.computeIfAbsent(ip, k -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(WINDOW))) times.pollFirst();
@@ -73,5 +75,15 @@ public class GuestService {
             }
             times.addLast(now);
         }
+    }
+
+    // 한 번 부르고 다시 안 오는 사람 줄이 서버 메모리에 끝없이 쌓이지 않게, 줄이 많아지면 한 시간 넘게 조용한 줄을 지운다
+    private void forgetOld(Instant now) {
+        if (recent.size() < FORGET_AT) return;
+        recent.values().removeIf(times -> {
+            synchronized (times) {
+                return times.isEmpty() || times.peekLast().isBefore(now.minus(WINDOW));
+            }
+        });
     }
 }

@@ -58,7 +58,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 내 정보 | GET | `/api/me` | 200 `{"id": 2, "nickname": "민지", "guest": false}` | 로그인 안 했으면 401 | 박재현 |
 | 로그아웃 | POST | `/api/logout` | 204 | | 박재현 |
 | 탈퇴 | DELETE | `/api/me` | 204, 세션·로그인 기억 쿠키도 끊는다 | 로그인 안 했으면 401 | 문지훈 |
-| 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비면 400, 손님이면 403 | 박재현 |
+| 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비거나 도착일이 출발일보다 앞이면 400, 손님이면 403 | 박재현 |
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |

@@ -62,13 +62,13 @@
   <h1 id="trip-title">불러오는 중…</h1>
   <p id="trip-meta" class="muted"></p>
   <nav class="tabs">
-    <a th:href="@{/trips/{id}(id=${tripId})}" th:classappend="${tab == 'overview'} ? 'active'">개요</a>
-    <a th:href="@{/trips/{id}/survey(id=${tripId})}" th:classappend="${tab == 'survey'} ? 'active'">설문</a>
-    <a th:href="@{/trips/{id}/roles(id=${tripId})}" th:classappend="${tab == 'roles'} ? 'active'">역할</a>
-    <a id="tab-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" th:classappend="${tab == 'stays'} ? 'active'">숙소</a>
-    <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'">장보기</a>
+    <a th:href="@{/trips/{id}(id=${tripId})}" th:classappend="${tab == 'overview'} ? 'active'" th:attr="aria-current=${tab == 'overview'} ? 'page'">개요</a>
+    <a th:href="@{/trips/{id}/survey(id=${tripId})}" th:classappend="${tab == 'survey'} ? 'active'" th:attr="aria-current=${tab == 'survey'} ? 'page'">설문</a>
+    <a th:href="@{/trips/{id}/roles(id=${tripId})}" th:classappend="${tab == 'roles'} ? 'active'" th:attr="aria-current=${tab == 'roles'} ? 'page'">역할</a>
+    <a id="tab-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" th:classappend="${tab == 'stays'} ? 'active'" th:attr="aria-current=${tab == 'stays'} ? 'page'">숙소</a>
+    <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">장보기</a>
     <!-- 먼저 낸 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
-    <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'">정산</a>
+    <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'" th:attr="aria-current=${tab == 'receipt'} ? 'page'">정산</a>
   </nav>
   <p id="notice" class="notice" hidden></p>
   <!-- 방 비서(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->

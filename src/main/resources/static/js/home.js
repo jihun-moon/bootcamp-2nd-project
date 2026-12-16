@@ -428,29 +428,31 @@ function drawQuizCard(role) {
 function drawCardPhoto(ctx, photo, role) {
   drawCover(ctx, photo, 0, 0, CARD_W, CARD_PHOTO_H);
   drawPhotoShade(ctx, CARD_W, CARD_PHOTO_H, CARD_SHADE_H);
-  cardText(ctx, '600 44px', '#ffffff', '나는 여행 가면', CARD_PHOTO_H - 200);
-  cardText(ctx, '800 84px', '#ffffff', role.name, CARD_PHOTO_H - 90);
+  cardText(ctx, '나는 여행 가면', CARD_PHOTO_H - 200, { font: '600 44px', color: '#ffffff' });
+  cardText(ctx, role.name, CARD_PHOTO_H - 90, { font: '800 84px', color: '#ffffff' });
 }
 
 // 사진 아래: 한마디·설명·짝꿍, 바닥에 이름과 주소
 function drawCardText(ctx, role) {
   var photoBottom = CARD_PHOTO_H;
   var mate = QUIZ_ROLES.find(function (r) { return r.key === role.mate; });
-  cardText(ctx, '800 60px', IMAGE_COLORS.ink, role.line, photoBottom + 140);
+  cardText(ctx, role.line, photoBottom + 140, { font: '800 60px', color: IMAGE_COLORS.ink });
   ctx.fillStyle = IMAGE_COLORS.muted;
   ctx.font = '400 40px ' + IMAGE_FONT;
   wrapWords(ctx, role.desc, CARD_W - CARD_PAD * 2).forEach(function (line, i) {
     ctx.fillText(line, CARD_PAD, photoBottom + 230 + i * CARD_LINE_H);
   });
-  cardText(ctx, '700 40px', IMAGE_COLORS.accent, '찰떡 짝꿍  ' + mate.name, photoBottom + 470);
-  cardText(ctx, '800 44px', IMAGE_COLORS.ink, 'TripMate', CARD_H - 120);
-  cardText(ctx, '400 34px', IMAGE_COLORS.muted, '너는 무슨 역할형? → ' + location.host + '/#quiz', CARD_H - 66);
+  cardText(ctx, '찰떡 짝꿍  ' + mate.name, photoBottom + 470, { font: '700 40px', color: IMAGE_COLORS.accent });
+  cardText(ctx, 'TripMate', CARD_H - 120, { font: '800 44px', color: IMAGE_COLORS.ink });
+  var quizLink = '너는 무슨 역할형? → ' + location.host + '/#quiz';
+  cardText(ctx, quizLink, CARD_H - 66, { font: '400 34px', color: IMAGE_COLORS.muted });
 }
 
 // 왼쪽 맞춤 한 줄. 넘치면 카드 폭 안으로 줄인다
-function cardText(ctx, weightSize, color, text, baseline) {
-  ctx.font = weightSize + ' ' + IMAGE_FONT;
-  ctx.fillStyle = color;
+// style: { font: '600 44px', color: '#ffffff' }
+function cardText(ctx, text, baseline, style) {
+  ctx.font = style.font + ' ' + IMAGE_FONT;
+  ctx.fillStyle = style.color;
   ctx.fillText(text, CARD_PAD, baseline, CARD_W - CARD_PAD * 2);
 }
 

@@ -114,7 +114,7 @@ class RoleEditTest {
     }
 
     @Test
-    void 역할은_12개까지() throws Exception {
+    void 역할은_12개를_넘기면_더할_수_없다() throws Exception {
         for (var i = 0; i < 6; i++) add(host, DISHES).andExpect(status().isCreated());
         add(host, DISHES).andExpect(status().isBadRequest());
     }

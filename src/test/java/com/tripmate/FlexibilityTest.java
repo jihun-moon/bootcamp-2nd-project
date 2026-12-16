@@ -105,7 +105,7 @@ class FlexibilityTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"rooms\": 4 }"))
                 .andReturn().getResponse().getContentAsString());
         var sizes = new ArrayList<Integer>();
-        draw.get("roomDraw").get("rooms").forEach(r -> sizes.add(r.size()));
+        draw.get("roomDraw").get("rooms").forEach(drawn -> sizes.add(drawn.size()));
         assertThat(sizes).containsExactlyInAnyOrder(4, 4, 4, 3);
     }
 

@@ -15,7 +15,8 @@ function pickStay(stays) {
   return ranked[0] || null;
 }
 
-function buildLines(trip, roleBoard, stays, travel, shopping) {
+// parts: 역할 보드, 숙소 목록, 교통비(못 찾았으면 null), 장보기. 영수증 화면이 한 번에 읽어 넘긴다
+function buildLines(trip, parts) {
   var people = trip.members.length;
   var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ');
   var out = [];
@@ -23,10 +24,11 @@ function buildLines(trip, roleBoard, stays, travel, shopping) {
   out.push({ kind: 'meta', left: trip.title });
   out.push({ kind: 'meta', left: meta });
   out.push({ kind: 'cut' });
-  addRoleLines(out, trip, roleBoard);
+  addRoleLines(out, trip, parts.roleBoard);
   out.push({ kind: 'cut' });
 
-  var total = addStayLine(out, trip, stays) + addTravelLines(out, trip, travel) + addShoppingLine(out, shopping);
+  var total = addStayLine(out, trip, parts.stays) + addTravelLines(out, trip, parts.travel)
+    + addShoppingLine(out, parts.shopping);
   if (total) out.push({ kind: 'total', left: '1인 합계', right: won(total) });
   else out.push({ kind: 'note', left: (isDayTrip(trip) ? '운전' : '숙소 가격과 운전') + '이 정해지면 1인 합계가 찍혀요' });
 
@@ -234,7 +236,8 @@ function loadReceipt(trip) {
     .done(function (roles, stays, travelData, shopping) {
       // message 가 오면 길을 못 찾은 것이라 교통 줄을 뺀다
       var usableTravel = (travelData && travelData.message) ? null : travelData;
-      receiptLines = buildLines(trip, roles[0], stays[0].stays, usableTravel, shopping[0]);
+      var parts = { roleBoard: roles[0], stays: stays[0].stays, travel: usableTravel, shopping: shopping[0] };
+      receiptLines = buildLines(trip, parts);
       renderReceipt();
     });
 }

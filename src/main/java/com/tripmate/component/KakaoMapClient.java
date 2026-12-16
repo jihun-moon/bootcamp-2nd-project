@@ -103,9 +103,12 @@ public class KakaoMapClient {
         var cached = places.get(key);
         if (cached != null) return Optional.of(cached);
         for (var url : List.of(ADDRESS_URL, KEYWORD_URL)) {
-            var found = get(url, Places.class, key);
-            if (found.isPresent() && found.get().documents() != null && !found.get().documents().isEmpty()) {
-                var point = found.get().documents().get(0);
+            var point = get(url, Places.class, key)
+                    .map(Places::documents)
+                    .filter(documents -> documents != null && !documents.isEmpty())
+                    .map(documents -> documents.get(0))
+                    .orElse(null);
+            if (point != null) {
                 if (places.size() >= CACHE_SIZE) places.clear();
                 places.put(key, point);
                 return Optional.of(point);

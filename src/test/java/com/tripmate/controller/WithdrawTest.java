@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.component.TripCleanup;
+import com.tripmate.entity.Member;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.Test;
@@ -69,7 +70,7 @@ class WithdrawTest {
     void 방장이_탈퇴하면_남은_사람에게_방장이_넘어간다() throws Exception {
         mvc.perform(delete("/api/me").session(TestLogin.as(mvc, "재현"))).andExpect(status().isNoContent());
 
-        var hosts = tripRepository.findById(1L).orElseThrow().getMembers().stream().filter(m -> m.isHost()).toList();
+        var hosts = tripRepository.findById(1L).orElseThrow().getMembers().stream().filter(Member::isHost).toList();
         assertThat(hosts).hasSize(1);
         assertThat(hosts.get(0).getName()).isNotEqualTo("재현");
     }

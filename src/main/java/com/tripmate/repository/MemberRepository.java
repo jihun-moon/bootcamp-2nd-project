@@ -1,6 +1,7 @@
 package com.tripmate.repository;
 
 import com.tripmate.entity.Member;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -19,7 +20,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // select ... from member where user_id = ? order by id desc limit 50
     List<Member> findTop50ByUserIdOrderByIdDesc(Long userId);
 
-    // select ... from member where user_id = ?
+    // 탈퇴·손님 옮기기가 방마다 사람 목록을 본다. 방과 사람을 같이 읽어 방마다 따로 묻지 않게(N+1 막기)
+    // select ... from member join trip join member where member.user_id = ?
+    @EntityGraph(attributePaths = {"trip", "trip.members"})
     List<Member> findByUserId(Long userId);
 
     // select count(*) from member where survey_done = true   설문 끝낸 사람 수(TripStats)

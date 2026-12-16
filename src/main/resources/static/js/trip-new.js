@@ -48,7 +48,7 @@ function dayCell(date, todayIso) {
     .toggleClass('sat', date.getDay() === 6).toggleClass('sun', date.getDay() === 0)
     .toggleClass('today', key === todayIso)
     .toggleClass('start', key === picked.start).toggleClass('end', key === picked.end)
-    .toggleClass('between', !!(range && key > picked.start && key < picked.end))
+    .toggleClass('in-range', !!(range && key > picked.start && key < picked.end))
     .attr('aria-pressed', key === picked.start || key === picked.end);
   if (range && picked.start !== picked.end) {
     cell.toggleClass('band-right', key === picked.start).toggleClass('band-left', key === picked.end);

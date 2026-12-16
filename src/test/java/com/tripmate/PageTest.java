@@ -22,7 +22,7 @@ class PageTest {
     MockMvc mvc;
 
     @Test
-    void 로그인_전_화면() throws Exception {
+    void 로그인_전_화면은_오류_없이_열린다() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"));
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));
         mvc.perform(get("/login").param("error", "")).andExpect(content().string(containsString("카카오 로그인에 실패")));
@@ -47,7 +47,7 @@ class PageTest {
     }
 
     @Test
-    void 정적_파일() throws Exception {
+    void 정적_파일을_내려받을_수_있다() throws Exception {
         mvc.perform(get("/css/style.css")).andExpect(status().isOk());
         mvc.perform(get("/js/common.js")).andExpect(status().isOk());
         // 홈 화면에 추가(웹앱): 이름·아이콘·standalone

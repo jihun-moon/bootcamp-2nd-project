@@ -31,7 +31,7 @@ class DatePollTest {
     MockMvc mvc;
 
     private ResultActions saveDates(String name, int memberId, LocalDate... dates) throws Exception {
-        var list = String.join(",", java.util.Arrays.stream(dates).map(d -> "\"" + d + "\"").toList());
+        var list = String.join(",", java.util.Arrays.stream(dates).map(date -> "\"" + date + "\"").toList());
         return mvc.perform(put("/api/trips/1/members/" + memberId + "/dates").session(TestLogin.as(mvc, name))
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"dates\": [" + list + "] }"));
     }

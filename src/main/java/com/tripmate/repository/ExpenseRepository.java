@@ -21,6 +21,7 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     Optional<Expense> findByIdAndTripId(Long id, Long tripId);
 
     // 끝난 방 가운데 먼저 낸 돈을 한 줄이라도 적은 방 수(TripStats). 이름 규칙으로는 distinct 개수를 못 센다
+    // select count(distinct e.trip_id) from expense e join trip t where t.end_date < ?
     @Query("""
             select count(distinct e.trip.id) from Expense e
             where e.trip.endDate < :today

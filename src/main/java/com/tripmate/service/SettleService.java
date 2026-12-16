@@ -166,8 +166,8 @@ public class SettleService {
         if (payer.getId().equals(collector.getId())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "총무 몫은 이미 총무에게 있어요");
         }
-        var already = paymentRepository.findByTripIdOrderById(tripId).stream()
-                .anyMatch(payment -> isDuesFrom(payment, payer.getId(), collector));
+        var already = paymentRepository.existsByTripIdAndSenderIdAndReceiverIdAndDuesTrue(
+                tripId, payer.getId(), collector.getId());
         if (!already) {
             var marker = memberIn(trip, me.getId()).orElseThrow();
             paymentRepository.save(Payment.dues(trip, payer, collector, marker, dues.getAmount()));
@@ -182,9 +182,8 @@ public class SettleService {
         var dues = duesRepository.findByTripId(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         checkCanMarkDues(me, memberId, dues.getCollector());
-        paymentRepository.findByTripIdOrderById(tripId).stream()
-                .filter(payment -> isDuesFrom(payment, memberId, dues.getCollector()))
-                .forEach(paymentRepository::delete);
+        paymentRepository.deleteByTripIdAndSenderIdAndReceiverIdAndDuesTrue(
+                tripId, memberId, dues.getCollector().getId());
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
@@ -474,11 +473,6 @@ public class SettleService {
     }
 
     // 그 사람이 총무에게 낸 회비 줄인가
-    private static boolean isDuesFrom(Payment payment, Long payerId, Member collector) {
-        return payment.isDues() && payment.getSender().getId().equals(payerId)
-                && payment.getReceiver().getId().equals(collector.getId());
-    }
-
     private static void checkCanMarkDues(Member me, Long memberId, Member collector) {
         var allowed = me.isHost() || me.getId().equals(memberId) || me.getId().equals(collector.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

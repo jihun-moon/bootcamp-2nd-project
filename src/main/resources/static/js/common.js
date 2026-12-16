@@ -152,14 +152,15 @@ function shareImage(blob, fileName, text, savedMessage) {
 
 // 아직 안 한 사람 콕 찌르기. 방장만이 아니라 누구나 누른다(챙기는 일이 한 사람에게 몰리지 않게).
 // 이름과 그 화면 링크가 든 글을 단톡방으로. 다 했으면 줄을 숨긴다. 나는 빼고 센다(내 일은 화면이 따로 알려 준다)
-// renderNudge($('#dates-nudge'), trip, ['민지', '도윤'], '되는 날을 안 골랐어요', '되는 날만 눌러 줘요', '')
-function renderNudge(box, trip, names, state, ask, path) {
+// 예) renderNudge($('#dates-nudge'), trip, ['민지', '도윤'],
+//       { state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요', path: '' })
+function renderNudge(box, trip, names, message) {
   box.empty().prop('hidden', !names.length);
   if (!names.length) return;
-  box.append($('<span class="muted small">').text(names.join(', ') + ' 님이 아직 ' + state),
+  box.append($('<span class="muted small">').text(names.join(', ') + ' 님이 아직 ' + message.state),
     $('<button type="button" class="btn small">').text('콕 찌르기').click(function () {
-      var link = location.origin + '/trips/' + trip.id + path;
-      shareText('[' + trip.title + '] ' + names.join(', ') + ' 님 ' + ask + '\n' + link,
+      var link = location.origin + '/trips/' + trip.id + message.path;
+      shareText('[' + trip.title + '] ' + names.join(', ') + ' 님 ' + message.ask + '\n' + link,
         '콕 찌를 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
     }));
 }

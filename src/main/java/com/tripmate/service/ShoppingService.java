@@ -87,9 +87,8 @@ public class ShoppingService {
     // "내가 살게". 처음 누르면 맡고, 내가 맡은 줄이면 쓴 돈만 고친다. 남이 맡은 줄이면 409(누가 사는지는 화면이 보여 준다)
     @Transactional
     public ShoppingDto.Board claim(Long tripId, Member me, ShoppingItem item, ShoppingDto.ClaimRequest req) {
-        var existing = claimRepository.findByTripIdAndItem(tripId, item);
-        if (existing.isPresent()) {
-            var claim = existing.get();
+        var claim = claimRepository.findByTripIdAndItem(tripId, item).orElse(null);
+        if (claim != null) {
             if (!claim.getMember().getId().equals(me.getId())) throw new ResponseStatusException(HttpStatus.CONFLICT);
             claim.changeAmount(req.amount());
         } else {
@@ -190,9 +189,14 @@ public class ShoppingService {
 
     private static ShoppingDto.Extra extraOf(ShoppingExtra extra) {
         var buyer = extra.getBuyer();
+        Long buyerId = null;
+        String buyerName = null;
+        if (buyer != null) {
+            buyerId = buyer.getId();
+            buyerName = buyer.getName();
+        }
         return new ShoppingDto.Extra(extra.getId(), extra.getLabel(), EXTRA_GROUP, extra.getQuantity(),
-                buyer == null ? null : buyer.getId(), buyer == null ? null : buyer.getName(), extra.getAmount(),
-                extra.isBring(), extra.getAddedBy().getId());
+                buyerId, buyerName, extra.getAmount(), extra.isBring(), extra.getAddedBy().getId());
     }
 
     // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다

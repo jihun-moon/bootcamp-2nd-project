@@ -2,6 +2,8 @@
 var tripId = $('body').data('trip-id');
 var trip = null;
 var openDaysId = null;   // 날짜 칩을 펼친 사람. 다시 그려도 펼친 채로 둔다
+var membersOpen = false;  // 참여자 화면에서 사람 목록을 다 펼쳤는지
+var MEMBERS_SHOWN = 5;     // 참여자에게 처음 보이는 사람 수(나는 늘 보인다)
 
 var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 저장한다
 var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00'];  // 자주 모이는 시간. 모이는 곳과 차 태우는 곳이 같이 쓴다
@@ -53,6 +55,7 @@ function render(res) {
   trip = res;
   var me = findMe(trip);
   arrangeByPhase(tripPhase());
+  renderNewcomer(me);
   // 이름만 넣은 사람(할머니·아이)은 앱을 안 열어서 설문 수에서 뺀다
   var appMembers = appMembersOf(trip);
   var notYet = appMembers.filter(function (m) { return !m.surveyDone; });
@@ -83,6 +86,16 @@ function render(res) {
   renderMembers(me);
 }
 
+// 설문 전 참여자는 처음 온 사람으로 본다. 할 일(설문) 말고 방장이 정한 것들은 접어 두어 화면이 짧게 시작한다
+function renderNewcomer(me) {
+  var newcomer = !me.host && !me.surveyDone && tripPhase() === 'before';
+  var grid = $('.ov-grid').toggleClass('newcomer', newcomer);
+  $('#show-all').prop('hidden', !newcomer || grid.hasClass('show-all')).off('click').click(function () {
+    grid.addClass('show-all');
+    $(this).prop('hidden', true);
+  });
+}
+
 // 함께하는 사람. 방장은 못 오게 된 사람을 뺄 수 있다(빠진 사람이 남아 있으면 1인 금액이 다 틀린다)
 function renderMembers(me) {
   var list = $('#members').empty();
@@ -94,7 +107,8 @@ function renderMembers(me) {
       ? $('<span class="chip">').text('이름만 · 정산에만')
       : $('<span class="chip">').toggleClass('on', member.surveyDone).text(member.surveyDone ? '설문 완료' : '설문 전');
     var info = $('<div>').append(name, chip, daysControl(me, member));
-    var row = $('<li class="row">').append(avatar(member.name, member.imageUrl), info).appendTo(list);
+    var row = $('<li class="row">').toggleClass('me-row', member.id === trip.meId)
+      .append(avatar(member.name, member.imageUrl), info).appendTo(list);
     if (me.host && member.id !== me.id) {
       var acts = $('<span class="member-acts">').appendTo(row);
       // 손님·이름만 넣은 사람은 방장이 될 수 없다(서버도 막는다)
@@ -111,6 +125,7 @@ function renderMembers(me) {
         .attr('aria-label', member.name + ' 님 빼기').click(function () { removeMember(member, false); }));
     }
   });
+  foldMembers(me, list);
   $('#add-name-only').prop('hidden', !me.host).off('click').click(function () {
     var opening = $('#name-only-form').prop('hidden');
     $('#name-only-form').prop('hidden', !opening);
@@ -130,6 +145,20 @@ function renderMembers(me) {
     again.append($('<button type="button" class="link">').text('이 멤버로 2탄 방 열기 →')
       .click(function () { startNextTrip(tripId, this); }));
   }
+}
+
+// 참여자는 사람이 많으면 다섯 명만 보이고 나머지는 "N명 더 보기"로. 방장은 빼기·넘기기를 해야 해서 늘 다 보인다
+function foldMembers(me, list) {
+  var rows = list.children('li');
+  var hidden = rows.slice(MEMBERS_SHOWN).not('.me-row');
+  if (me.host || membersOpen || hidden.length < 2) return;
+  hidden.addClass('folded');
+  var more = $('<button type="button" class="link small">').text(hidden.length + '명 더 보기').click(function () {
+    membersOpen = true;
+    rows.removeClass('folded');
+    $(this).closest('li').remove();
+  });
+  list.append($('<li>').append(more));
 }
 
 // 다른 브라우저(카톡 안 → 크롬)로 다시 들어오면 "민재(2)" 같은 새 손님 자리가 생긴다. 원래 자리가 손님일 때만 짝을 찾는다
@@ -366,7 +395,7 @@ function loadProgress(me, notYet) {
 }
 
 // 내 할 일. 역할은 칸 이름만 위에, 할 일은 줄마다 그 탭으로 가는 링크. 할 게 없으면 상자째 숨긴다
-// 예) 장보기 · 고기 사기 · 술·음료  /  회비 100,000원 지우에게 보내기  /  재현에게 75,000원 보내기
+// 예) 장보기 · 고기 사기 · 술·음료  /  재현에게 75,000원 보내기
 function renderMyTodo(roles, stays, items, settle) {
   var me = findMe(trip);
   var mine = roles.assignments.find(function (a) { return a.memberId === me.id; });
@@ -413,10 +442,8 @@ function myTodoRows(role, stays, items, settle) {
     rows.push({ title: '장보기', text: '아무도 안 맡은 줄 ' + open.length + '개 나눠 맡기', href: '/shopping' });
   }
 
+  // 안 낸 회비는 바로 아래 회비 상자에 "냈어요" 단추와 같이 있어서 여기 다시 적지 않는다
   var dues = settle.dues;
-  if (dues && dues.pending && dues.collectorId !== me.id && dues.paidIds.indexOf(me.id) < 0) {
-    rows.push({ title: '회비', text: won(dues.amount) + ' ' + dues.collectorName + '에게 보내기', href: '' });
-  }
   // 회비를 걷는 중이면 정산 화면도 보낼 줄을 숨긴다(다녀와서 남은 회비로 맞춘다). 여기서도 같이
   var transfers = dues && dues.pending ? [] : settle.transfers;
   var mySends = transfers.filter(function (t) { return t.fromId === me.id; });

@@ -124,11 +124,13 @@ class PayLinkMergeTest {
     }
 
     @Test
-    void 방장이_아니거나_카카오_계정_자리로는_합칠_수_없다() throws Exception {
+    void 방장이_아니거나_카카오_계정_자리는_합칠_수_없다() throws Exception {
         var copyId = read(guest("민지"), "/api/trips/1").get("meId").asLong();
 
         merge(TestLogin.as(mvc, "도윤"), copyId, 2).andExpect(status().isForbidden());
         merge(TestLogin.as(mvc, "재현"), copyId, 2).andExpect(status().isConflict());
         merge(TestLogin.as(mvc, "재현"), 1, copyId).andExpect(status().isConflict());
+        // 카카오 계정 자리(2 민지)를 손님 자리로 옮겨 진짜 손님을 몰래 밀어내지 못한다
+        merge(TestLogin.as(mvc, "재현"), 2, copyId).andExpect(status().isConflict());
     }
 }

@@ -21,7 +21,6 @@ import tools.jackson.databind.node.ObjectNode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -81,13 +80,13 @@ class SurveyTypeTest {
         type(minji, 2).andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("즉흥 모험가"))
                 .andExpect(jsonPath("$.ai").value(false));
-        verify(claude, never()).send(anyLong(), any());
+        verify(claude, never()).send(any(), any());
     }
 
     @Test
     void AI_가_지은_이름은_카드에_맞게_자르고_이동_제약과_출발_동네는_보내지_않는다() throws Exception {
         when(claude.enabled()).thenReturn(true);
-        when(claude.send(anyLong(), any())).thenReturn(JSON.readTree("""
+        when(claude.send(any(), any())).thenReturn(JSON.readTree("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text",
                   "text": "{\\"name\\": \\"별 보는 새벽 산책러 겸 바베큐 장인\\", \\"line\\": \\"밤하늘을 좋아해요\\", \\"tags\\": [\\"별\\", \\"새벽\\", \\"바베큐\\", \\"넷째\\"]}" } ] }
                 """));
@@ -98,7 +97,7 @@ class SurveyTypeTest {
                 .andExpect(jsonPath("$.ai").value(true));
 
         var body = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).send(anyLong(), body.capture());
+        verify(claude).send(any(), body.capture());
         var facts = body.getValue().path("messages").get(0).path("content").asString();
         assertThat(facts).contains("즉흥 모험가", "새벽에 별 보기", "개별 바베큐 5점", "돈 관리");
         assertThat(facts).doesNotContain("마포", "이동");
@@ -109,7 +108,7 @@ class SurveyTypeTest {
     // AI 가 name 이라는 이름을 지어 오는 답
     private void aiNames(String name) throws Exception {
         when(claude.enabled()).thenReturn(true);
-        when(claude.send(anyLong(), any())).thenReturn(JSON.readTree("""
+        when(claude.send(any(), any())).thenReturn(JSON.readTree("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text",
                   "text": "{\\"name\\": \\"%s\\", \\"line\\": \\"밤하늘을 좋아해요\\", \\"tags\\": [\\"별\\"]}" } ] }
                 """.formatted(name)));
@@ -125,7 +124,7 @@ class SurveyTypeTest {
                 .andExpect(jsonPath("$.name").value("새벽 산책러"))
                 .andExpect(jsonPath("$.tags[0]").value("별"))
                 .andExpect(jsonPath("$.ai").value(true));
-        verify(claude, times(1)).send(anyLong(), any());
+        verify(claude, times(1)).send(any(), any());
     }
 
     @Test
@@ -146,7 +145,7 @@ class SurveyTypeTest {
     @Test
     void AI_가_실패해도_기본_유형으로_답한다() throws Exception {
         when(claude.enabled()).thenReturn(true);
-        when(claude.send(anyLong(), any())).thenThrow(new ResourceAccessException("timeout"));
+        when(claude.send(any(), any())).thenThrow(new ResourceAccessException("timeout"));
 
         type(minji, 2).andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("즉흥 모험가"))

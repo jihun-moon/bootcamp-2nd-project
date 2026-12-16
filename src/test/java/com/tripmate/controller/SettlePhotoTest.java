@@ -22,7 +22,6 @@ import java.util.Base64;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -69,7 +68,7 @@ class SettlePhotoTest {
         var reply = JSON.createObjectNode();
         reply.put("stop_reason", "end_turn");
         reply.putArray("content").addObject().put("type", "text").put("text", json);
-        when(claude.send(anyLong(), any())).thenReturn(reply);
+        when(claude.send(any(), any())).thenReturn(reply);
     }
 
     @Test
@@ -95,7 +94,7 @@ class SettlePhotoTest {
         send(JPEG).andExpect(status().isOk());
 
         var sent = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).send(anyLong(), sent.capture());
+        verify(claude).send(any(), sent.capture());
         var image = sent.getValue().path("messages").get(0).path("content").get(0);
         assertThat(image.path("source").path("media_type").asString()).isEqualTo("image/jpeg");
         assertThat(image.path("source").path("data").asString()).isEqualTo(JPEG);
@@ -119,7 +118,7 @@ class SettlePhotoTest {
         var reply = JSON.createObjectNode();
         reply.put("stop_reason", "refusal");
         reply.putArray("content");
-        when(claude.send(anyLong(), any())).thenReturn(reply);
+        when(claude.send(any(), any())).thenReturn(reply);
 
         send(JPEG).andExpect(status().isOk()).andExpect(jsonPath("$.amount").value(0));
     }
@@ -130,7 +129,7 @@ class SettlePhotoTest {
 
         send(png).andExpect(status().isBadRequest());
         send("%%%%").andExpect(status().isBadRequest());
-        verify(claude, never()).send(anyLong(), any());
+        verify(claude, never()).send(any(), any());
     }
 
     @Test
@@ -138,7 +137,7 @@ class SettlePhotoTest {
         when(claude.enabled()).thenReturn(false);
 
         send(JPEG).andExpect(status().isServiceUnavailable());
-        verify(claude, never()).send(anyLong(), any());
+        verify(claude, never()).send(any(), any());
     }
 
     @Test

@@ -91,7 +91,7 @@ public class SurveyTypeService {
         if (read.saved() != null && !again) return read.saved();
         if (!claude.enabled()) return read.base();
         try {
-            var type = askAi(me.getUser().getId(), read);
+            var type = askAi(me, read);
             if (type.ai()) keep(memberId, type);
             return type;
         } catch (RestClientException | JacksonException | ResponseStatusException e) {
@@ -123,7 +123,7 @@ public class SurveyTypeService {
         return new Read(base, facts(survey, base), saved);
     }
 
-    private SurveyDto.TravelType askAi(Long userId, Read read) {
+    private SurveyDto.TravelType askAi(Member me, Read read) {
         var body = claude.newRequest(1000, SYSTEM);
         var output = body.putObject("output_config");
         output.put("effort", "low");
@@ -138,7 +138,7 @@ public class SurveyTypeService {
         message.put("role", "user");
         message.put("content", read.facts());
 
-        var reply = claude.send(userId, body);
+        var reply = claude.send(me, body);
         if (!"end_turn".equals(reply.path("stop_reason").asString())) return read.base();
         return fromJson(jsonMapper.readTree(ClaudeClient.textOf(reply)), read.base());
     }

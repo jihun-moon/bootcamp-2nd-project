@@ -1,5 +1,8 @@
 package com.tripmate.component;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.regex.Pattern;
 
 // 앱의 "공유" 단추로 복사한 글을 그대로 붙여 넣어도 되게 링크와 숙소 이름을 뽑는다.
@@ -22,7 +25,8 @@ public record ShareText(String url, String name) {
 
     public static ShareText of(String pasted) {
         var link = URL.matcher(pasted);
-        if (!link.find()) return new ShareText(pasted.strip(), null);
+        // 링크를 못 찾으면 붙여 넣은 글을 주소로 남기지 않는다("javascript:..." 같은 글이 숙소 주소로 저장되지 않게)
+        if (!link.find()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "숙소 링크(https://...)를 찾지 못했어요");
         var url = link.group().replaceAll(TRAILING_PUNCTUATION, "");
         String name = null;
         for (var line : pasted.replace(link.group(), "\n").split("\\R")) {

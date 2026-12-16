@@ -39,6 +39,8 @@ function api(method, url, body) {
     url: url,
     type: method,
     contentType: 'application/json',
+    // jQuery 도 같은 사이트 요청에 붙이지만 서버가 이 머리글로 다른 사이트 요청을 거르므로(SecurityConfig) 적어 둔다
+    headers: { 'X-Requested-With': 'XMLHttpRequest' },
     data: body === undefined ? undefined : JSON.stringify(body)
   }).fail(function (xhr) {
     if (xhr.status === 401) goLogin();

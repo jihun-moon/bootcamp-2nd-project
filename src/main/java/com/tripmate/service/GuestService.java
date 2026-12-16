@@ -50,10 +50,14 @@ public class GuestService {
         this.rememberMeServices = rememberMeServices;
     }
 
-    @Transactional
-    public AppUser signIn(String name, HttpServletRequest request, HttpServletResponse response) {
+    // 방이 있는지 보기 전에 센다. 그래야 없는 초대 코드를 끝없이 넣어 보며 방을 찾는 것도 같은 한도에 걸린다
+    public void countAttempt(HttpServletRequest request) {
         limit(request.getRemoteAddr(), PER_IP_PER_HOUR);
         limit(ALL, ALL_PER_HOUR);
+    }
+
+    @Transactional
+    public AppUser signIn(String name, HttpServletRequest request, HttpServletResponse response) {
         var user = appUserRepository.save(AppUser.guest(name.strip()));
         var auth = UsernamePasswordAuthenticationToken.authenticated(user.getLoginId(), null,
                 AuthorityUtils.createAuthorityList("ROLE_GUEST"));

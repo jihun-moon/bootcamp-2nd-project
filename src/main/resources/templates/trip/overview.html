@@ -32,6 +32,7 @@
     </form>
     <!-- 지금 나에게 맞는 다음 할 일 하나. 처음 들어온 사람이 "여기서 뭘 하지?"를 고민하지 않게 trip.js 가 고른다 -->
     <section id="next" class="ov-next box stack">
+      <ol id="trip-steps" class="trip-steps" aria-label="여행 준비 순서"></ol>
       <h2 id="next-title"></h2>
       <p id="next-text" class="muted"></p>
       <div id="next-actions" class="row wrap"></div>
@@ -96,7 +97,7 @@
           <b id="draw-count"></b>
           <button type="button" class="btn" id="draw-more" aria-label="방 하나 늘리기">+</button>
         </div>
-        <button type="button" id="btn-draw" class="btn primary">뽑기!</button>
+        <button type="button" id="btn-draw" class="btn">뽑기!</button>
       </div>
       <ol id="draw-result" class="draw-result"></ol>
       <button type="button" id="btn-draw-share" class="btn block" hidden>결과 단톡방에 보내기</button>

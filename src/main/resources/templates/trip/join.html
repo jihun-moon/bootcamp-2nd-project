@@ -12,14 +12,24 @@
   <p id="message" class="muted">방에 들어가는 중…</p>
   <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
   <form id="guest-form" class="stack guest-form" hidden>
-    <label for="guest-name" class="strong">친구들이 알아볼 이름</label>
-    <input type="text" id="guest-name" maxlength="20" placeholder="예: 민재" autocomplete="nickname" enterkeyhint="go" required>
+    <!-- 처음 받는 사람이 "들어가면 뭘 해야 하지?"를 묻지 않게 할 일을 먼저 보인다. 방 화면의 순서 표시와 같은 모양 -->
+    <ol class="trip-steps" aria-label="들어가면 할 일">
+      <li class="now">이름 쓰기</li>
+      <li>설문 1분</li>
+      <li>끝, 역할은 저절로</li>
+    </ol>
+    <!-- 라벨과 칸은 붙이고(8px) 칸과 단추는 띄워야(16px) 무엇이 한 덩이인지 보인다 -->
+    <div class="stack tight">
+      <label for="guest-name" class="strong">친구들이 알아볼 이름</label>
+      <input type="text" id="guest-name" maxlength="20" placeholder="예: 민재" autocomplete="nickname" enterkeyhint="go" required>
+    </div>
     <button type="submit" class="btn primary big block">이름만 쓰고 바로 하기</button>
     <p id="guest-error" class="error" hidden></p>
+    <!-- 카카오는 두 번째 길이라 띄워 두고, 왜 카카오인지를 단추보다 먼저 읽게 한다 -->
+    <p class="muted small kakao-why">카카오로 시작하면 다른 기기에서도 나로 이어지고, 다음 여행 방도 만들 수 있어요.</p>
     <a id="guest-kakao" th:href="@{/oauth2/authorization/kakao}" class="kakao-login">
       <img th:src="@{/img/kakao_login_kr_large.svg}" alt="카카오 로그인" width="336" height="46">
     </a>
-    <p class="muted small">카카오로 시작하면 다른 기기에서도 나로 이어지고, 다음 여행 방도 만들 수 있어요.</p>
     <p class="muted small">들어가면 <a th:href="@{/terms}" class="link">이용약관</a>과 <a th:href="@{/privacy}" class="link">개인정보처리방침</a>에 동의한 것으로 봐요.</p>
   </form>
 </main>

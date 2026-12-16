@@ -293,3 +293,27 @@ ANTHROPIC_API_KEY=Claude API 키
 prod 에서는 쿠키가 https 로만 가고(`secure`), 앞단 프록시의 `X-Forwarded-*` 를 믿어 카카오 redirect-uri 가 https 로 나온다. H2 화면은 꺼진다.
 매일 새벽 4시 30분 로그에 운영 숫자 한 줄이 남는다(`방 120 · 설문 610/780(78%) · 정산 28/40(70%) · 2탄 6`). 들어온 사람 중 설문 끝낸 비율, 끝난 방 중 먼저 낸 돈을 적은 방 비율, 2탄 방 수다. 방·사람 수만 세고 이름은 남기지 않는다.
 서버 한 대 기준이다. 실시간(SSE) 연결 목록과 손님 참여 횟수 셈이 서버 메모리에 있어서, 여러 대로 늘리면 Redis 같은 것으로 옮겨야 한다.
+
+### Railway 에 올리기
+
+설정 파일을 따로 두지 않고 Railway 화면에서 정한다. Gradle 프로젝트라 Railway 가 알아서 `bootJar` 로 짓고 띄운다.
+
+1. New Project → Deploy from GitHub repo 로 이 저장소를 고른다. 지역은 싱가포르(아시아)
+2. 같은 프로젝트에 + New → Database → PostgreSQL 을 더한다
+3. 앱 서비스의 Variables 에 넣는다. `${{Postgres.…}}` 는 Railway 가 DB 값으로 바꿔 준다
+
+| 변수 | 값 |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `DB_URL` | `jdbc:postgresql://${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/${{Postgres.PGDATABASE}}` |
+| `DB_USER` · `DB_PASSWORD` | `${{Postgres.PGUSER}}` · `${{Postgres.PGPASSWORD}}` |
+| `DDL_AUTO` | 처음 한 번만 `update`, 표가 생기면 지운다 |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=75` (메모리 상한 안에서 힙을 잡게) |
+| `AI_MODEL` | 공개 시험 동안은 `claude-sonnet-5-5` 로 AI 비용을 줄인다 |
+| 나머지 | 위 표의 카카오·쿠키 서명·AI 키. 값은 화면에 직접 붙여 넣는다 |
+
+4. Settings → Networking → Generate Domain 으로 `https://….up.railway.app` 주소를 받는다. `PORT` 는 Railway 가 넣어 준다
+5. 카카오 콘솔에 `{주소}/login/oauth2/code/kakao`(리다이렉트 URI)와 `{주소}`(사이트 도메인), `{주소}/privacy`(개인정보처리방침)를 더한다
+6. Replicas 는 1 로 둔다(위 "서버 한 대 기준")
+
+main 에 머지하면 Railway 가 다시 짓고 올린다.

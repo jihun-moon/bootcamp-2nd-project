@@ -14,10 +14,12 @@ spring:
       enabled: false
 
 server:
+  # Railway 는 띄울 포트를 PORT 로 알려 준다. 없으면 8080
+  port: ${PORT:8080}
   servlet:
     session:
       cookie:
         # https 로만 쿠키가 간다
         secure: true
-  # 앞단 프록시(Render·클라우드 부하분산기)가 https 를 풀고 넘겨도 카카오 redirect-uri 가 https 로 나오게
+  # 앞단 프록시(Railway·클라우드 부하분산기)가 https 를 풀고 넘겨도 카카오 redirect-uri 가 https 로 나오게
   forward-headers-strategy: framework

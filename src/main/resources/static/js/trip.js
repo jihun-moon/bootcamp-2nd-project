@@ -6,6 +6,29 @@ var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 �
 var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00'];  // 자주 모이는 시간. 모이는 곳과 차 태우는 곳이 같이 쓴다
 var GUEST_BAND_KEY = 'tripmate.guest-band';  // 손님 띠를 닫았는지(localStorage)
 
+// 방장이 정할 것은 정할 때가 됐을 때만 내 할 일에 뜬다. 처음부터 다 보이면 정할 게 많아 보여서.
+// 규칙은 처음부터(한 번에 정하기가 있다), 모이는 곳은 출발 일주일 전부터. 누르면 개요의 그 상자로 내려간다
+var MEET_ASK_DAYS = 7;
+var DAY_MS = 24 * 60 * 60 * 1000;
+
+function hostRows() {
+  var rows = [];
+  if (noRuleYet()) rows.push({ title: '규칙', text: '방 규칙 셋 정하기(흔한 규칙 한 번에)', href: '#rules' });
+  if (daysUntilStart() <= MEET_ASK_DAYS && !meetText(trip.meet || {})) {
+    rows.push({ title: '모이는 곳', text: '모일 시간·장소 정하기', href: '#meet' });
+  }
+  return rows;
+}
+
+// 출발까지 며칠. 날짜가 없거나 이미 떠났으면 Infinity(물을 때가 아니다)
+function daysUntilStart() {
+  var today = isoDate(new Date());
+  if (!trip.startDate || today > trip.startDate) return Infinity;
+  var start = new Date(trip.startDate + 'T00:00:00');
+  var now = new Date(today + 'T00:00:00');
+  return Math.round((start - now) / DAY_MS);
+}
+
 // 여행 단계. 개요는 지금 단계에 쓰는 상자만 보인다(style.css 의 data-phase)
 // before: 떠나기 이틀 전까지 · soon: 떠나기 전날 · during: 여행 중 · after: 다녀온 뒤
 function tripPhase() {
@@ -246,6 +269,7 @@ function myTodoRows(me, role, stays, items, settle) {
   var rows = [];
   var phase = tripPhase();
   var after = phase === 'after';
+  if (me.host && !after) rows = rows.concat(hostRows());
   if (role && role.tasks.length && !after) rows.push({ title: '역할', text: role.tasks.join(' · '), href: '/roles' });
 
   var myItems = items.filter(function (i) { return i.buyerId === me.id; });
@@ -521,6 +545,35 @@ function renderRules(me) {
     }
     list.append(row);
   });
+  if (me.host && noRuleYet()) list.prepend($('<li>').append(commonRulesButton()));
+}
+
+// 흔한 규칙: 운전한 사람은 기름값을 빼 주고, 전날 빠지면 예약금은 안 돌려주고, 술값은 다 같이.
+// 처음 방장이 세 번 고르지 않게 한 번에 넣고, 다른 것만 눌러 바꾼다
+var COMMON_RULES = { driverPaysFuel: false, refundNoShow: false, drinksSeparate: false };
+
+function noRuleYet() {
+  return ROOM_RULES.every(function (rule) {
+    return trip.rules[rule.key] === null || trip.rules[rule.key] === undefined;
+  });
+}
+
+function commonRulesButton() {
+  var summary = rulesText(COMMON_RULES);
+  return $('<div class="stack tight">').append(
+    $('<button type="button" class="btn primary block">').text('흔한 규칙으로 한 번에 정하기').click(applyCommonRules),
+    $('<span class="muted small">').text(summary + '. 다른 것만 아래에서 바꿔요.'));
+}
+
+// PUT: /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": false }
+function applyCommonRules() {
+  var button = $(this).prop('disabled', true);
+  api('PUT', '/api/trips/' + tripId + '/rules', COMMON_RULES)
+    .done(function (res) {
+      render(res);
+      showToast('흔한 규칙으로 정했어요. 다른 것만 눌러 바꿔요.');
+    })
+    .fail(function () { button.prop('disabled', false); });
 }
 
 // 방장이 고르는 단추 묶음. 같은 걸 다시 누르면 "안 정함"으로 되돌린다

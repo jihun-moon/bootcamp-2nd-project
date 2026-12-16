@@ -30,6 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -109,6 +110,30 @@ class AssistantTest {
         assertThat(results.get(0).path("content").asString()).contains("삼겹살");
         // 초대 코드는 AI 에 보내지 않는다
         assertThat(results.get(1).path("content").asString()).contains("가평").doesNotContain("inviteCode");
+    }
+
+    @Test
+    void 회비를_걷는_중이면_정산_도구에_돌려줄_줄을_보내지_않는다() throws Exception {
+        mvc.perform(put("/api/trips/1/dues").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": 100000, \"collectorId\": 3 }"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/dues/paid/2").session(minji)).andExpect(status().isOk());
+        when(claude.send(anyLong(), any())).thenReturn(reply("""
+                { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t1", "name": "settlement", "input": {} } ] }
+                """));
+        when(claude.sendMore(any())).thenReturn(reply("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "회비를 걷는 중이에요." } ] }
+                """));
+
+        ask("{ \"question\": \"나 얼마 보내?\" }").andExpect(status().isOk());
+
+        var bodies = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).sendMore(bodies.capture());
+        var settlement = JSON.readTree(bodies.getValue().path("messages").get(2).path("content").get(0)
+                .path("content").asString());
+        assertThat(settlement.path("transfers")).isEmpty();
+        assertThat(settlement.path("balances")).isEmpty();
+        assertThat(settlement.path("dues").path("pending").asBoolean()).isTrue();
     }
 
     @Test

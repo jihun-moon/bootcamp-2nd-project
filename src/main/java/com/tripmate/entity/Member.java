@@ -34,6 +34,11 @@ public class Member {
     // null 은 안 나감(기존 행에 NOT NULL 열을 더하면 운영 DB 갱신이 실패해서 Boolean)
     private Boolean departed;
 
+    // 받을 돈이 있을 때 보내는 사람이 바로 누르는 송금 링크(토스 toss.me, 카카오페이 송금코드). 계좌번호는 받지 않는다.
+    // 걸러 담는 것은 TripService.checkedPayLink
+    @Column(length = 200)
+    private String payLink;
+
     // 날짜 맞추기: 이 사람이 되는 날. 방에 날짜가 아직 없을 때 모아서 겹치는 날을 찾는다
     @ElementCollection
     @CollectionTable(name = "member_available_date")
@@ -91,6 +96,12 @@ public class Member {
     }
 
     public boolean drinks() { return !Boolean.FALSE.equals(drinks); }
+
+    public void changePayLink(String payLink) {
+        this.payLink = payLink;
+    }
+
+    public String getPayLink() { return payLink; }
 
     public void finishSurvey() {
         surveyDone = true;

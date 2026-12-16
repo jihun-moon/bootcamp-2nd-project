@@ -455,7 +455,7 @@ public class SettleService {
         var amount = Math.min(to.left, from.left);
         var won = roundUpToHundred(amount);
         if (won > 0) out.add(new SettleDto.Transfer(from.member.getId(), nameOf(from.member),
-                to.member.getId(), nameOf(to.member), won));
+                to.member.getId(), nameOf(to.member), won, to.member.getPayLink()));
         to.left -= amount;
         from.left -= amount;
     }

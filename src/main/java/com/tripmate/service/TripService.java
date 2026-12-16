@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.net.URI;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -23,6 +24,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
 
@@ -32,6 +34,8 @@ public class TripService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MAX_GUESTS = 30;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
+
+    private static final Set<String> PAY_LINK_HOSTS = Set.of("toss.me", "qr.kakaopay.com", "link.kakaopay.com");
 
     private final TripRepository tripRepository;
     private final MemberRepository memberRepository;
@@ -219,6 +223,60 @@ public class TripService {
     public TripDto.Response updateDrinks(Long tripId, Member me, Long memberId, boolean drinks) {
         var trip = findTrip(tripId);
         memberOf(trip, memberId).changeDrinks(drinks);
+        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        return TripDto.Response.of(trip, me);
+    }
+
+    // 송금 링크 적기(본인). 받을 돈이 있을 때 보내는 사람 화면에 "토스로 보내기" 단추가 된다
+    @Transactional
+    public TripDto.Response updatePayLink(Long tripId, Member me, String payLink) {
+        var trip = findTrip(tripId);
+        memberOf(trip, me.getId()).changePayLink(checkedPayLink(payLink));
+        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        return TripDto.Response.of(trip, me);
+    }
+
+    // 아무 주소나 받으면 정산 화면이 남의 피싱 링크를 "송금" 단추로 보여 줄 수 있다. 토스·카카오페이 송금 주소만 받는다.
+    // 사람들이 "toss.me/minji" 처럼 앞을 떼고 붙여 넣어서 https:// 를 붙여 본다
+    static String checkedPayLink(String payLink) {
+        if (payLink == null || payLink.isBlank()) return null;
+        var text = payLink.strip();
+        if (!text.contains("://")) text = "https://" + text;
+        URI uri;
+        try {
+            uri = URI.create(text);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "토스·카카오페이 송금 링크만 돼요");
+        }
+        var path = uri.getPath() == null ? "" : uri.getPath();
+        // Set.of 는 null 을 물으면 터져서 주인 없는 주소(https://javascript:...)를 먼저 거른다
+        var ok = "https".equals(uri.getScheme()) && uri.getHost() != null && PAY_LINK_HOSTS.contains(uri.getHost())
+                && uri.getUserInfo() == null && uri.getPort() == -1 && path.length() > 1;
+        if (!ok) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "토스·카카오페이 송금 링크만 돼요");
+        return uri.toString();
+    }
+
+    // 같은 사람이 다른 브라우저(카톡 안 브라우저 → 크롬)로 다시 들어오면 새 손님 자리 "민지(2)"가 생긴다.
+    // 방장이 "같은 사람"이라고 누르면 새 자리의 계정을 원래 자리로 옮기고 새 자리는 나감 처리한다.
+    // 남인 척 막기: 방장만, 원래 자리가 손님일 때만(카카오 계정 자리는 카카오로 로그인하면 돼서 옮기지 않는다)
+    @Transactional
+    public TripDto.Response mergeMember(Long tripId, Member me, Long copyId, Long intoId) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
+        var copy = memberOf(trip, copyId);
+        var original = memberOf(trip, intoId);
+        if (copy == original || copy.isHost() || copy.getUser() == null || !original.isGuest()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "합칠 수 없는 자리예요");
+        }
+        var account = copy.getUser();
+        events.publishEvent(new MemberLeaving(tripId, copyId));
+        trip.departMember(copy);
+        // (방, 계정)이 한 행이라 새 자리에서 계정을 먼저 떼고 DB 에 내린 뒤 원래 자리에 붙인다
+        copy.reassign(null);
+        memberRepository.flush();
+        original.reassign(account);
+        events.publishEvent(new MemberLeft(tripId));
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         return TripDto.Response.of(trip, me);
     }

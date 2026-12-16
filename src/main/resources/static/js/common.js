@@ -309,6 +309,18 @@ function duesPot(dues) {
   return dues.collected + dues.amount;
 }
 
+// 당일치기는 숙소 탭을 숨긴다. 숙소 화면에 와 있거나 당일로 바꾸기 전에 올린 숙소가 있으면 남긴다
+// GET: /api/trips/1/stays   당일치기 방에서만 한 번 더 읽는다
+function showStaysTab(trip) {
+  var staysTab = $('#tab-stays');
+  staysTab.prop('hidden', false);
+  if (!isDayTrip(trip) || staysTab.hasClass('active')) return;
+  staysTab.prop('hidden', true);
+  api('GET', '/api/trips/' + trip.id + '/stays').done(function (res) {
+    staysTab.prop('hidden', !res.stays.length);
+  });
+}
+
 // GET: /api/trips/1   방 머리(이름·지역·날짜·인원·나)를 채우고 방 정보를 돌려준다
 function loadTrip(tripId) {
   return api('GET', '/api/trips/' + tripId).done(function (trip) {
@@ -318,9 +330,7 @@ function loadTrip(tripId) {
     $('#trip-title').text(trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
-    // 당일치기는 숙소 탭을 숨긴다. 숙소 화면에 와 있으면 그대로 둔다
-    var staysTab = $('#tab-stays');
-    staysTab.prop('hidden', isDayTrip(trip) && !staysTab.hasClass('active'));
+    showStaysTab(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
   });

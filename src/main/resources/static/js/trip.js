@@ -233,8 +233,6 @@ function loadProgress(notYet) {
     remindPeople = remindList(staysRes[0].stays, shopLines, settleRes[0]);
     renderRemindButton();
     var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
-    // 당일치기로 바꾸기 전에 올린 숙소가 있으면 숙소 줄과 탭을 남긴다
-    $('#tab-stays').prop('hidden', isDayTrip(trip) && !staysRes[0].stays.length);
     var list = $('#progress').empty();
     steps.forEach(function (step) {
       var mark = $('<span class="progress-mark" aria-hidden="true">').text(step.done ? '✓' : '');

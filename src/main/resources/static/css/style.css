@@ -262,6 +262,12 @@ label.chip { display: inline-flex; min-height: 40px; padding: 8px 12px; color: v
 .bar .min-line { position: absolute; top: -4px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
 .pref-row { display: grid; grid-template-columns: 104px 1fr 72px; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .pref-row > :last-child { text-align: right; }
+/* 개요는 여행 단계마다 지금 쓰는 상자만(trip.js tripPhase). 휴대폰에서 아래까지 덜 내려가게
+   떠나기 전: 방 뽑기는 아직 / 여행 중: 준비 체크·날짜는 지났다 / 다녀온 뒤: 정산·2탄만, 차·모이는 곳·방 뽑기는 지났다 */
+.ov-grid[data-phase="before"] #draw-card { display: none; }
+.ov-grid[data-phase="during"] :is(.ov-progress, #dates-card) { display: none; }
+.ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet) { display: none; }
+@media (min-width: 960px) { .ov-grid:is([data-phase="soon"], [data-phase="during"]) .ov-people { order: 1; } }
 #pref-view { margin-top: 12px; } /* 설명 글과 첫 막대가 붙어 있었다 */
 
 /* 역할 보드 */

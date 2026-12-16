@@ -6,9 +6,30 @@ var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 �
 var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00'];  // 자주 모이는 시간. 모이는 곳과 차 태우는 곳이 같이 쓴다
 var GUEST_BAND_KEY = 'tripmate.guest-band';  // 손님 띠를 닫았는지(localStorage)
 
+// 여행 단계. 개요는 지금 단계에 쓰는 상자만 보인다(style.css 의 data-phase)
+// before: 떠나기 이틀 전까지 · soon: 떠나기 전날 · during: 여행 중 · after: 다녀온 뒤
+function tripPhase() {
+  var today = isoDate(new Date());
+  if (!trip.startDate) return 'before';
+  if (today > trip.endDate) return 'after';
+  if (today >= trip.startDate) return 'during';
+  var dayBefore = new Date(trip.startDate + 'T00:00:00');
+  dayBefore.setDate(dayBefore.getDate() - 1);
+  return today >= isoDate(dayBefore) ? 'soon' : 'before';
+}
+
+// 여행 중·전날에는 방 뽑기를 차 나누기 바로 아래로 올린다(함께하는 사람보다 먼저)
+function arrangeByPhase(phase) {
+  $('.ov-grid').attr('data-phase', phase);
+  var draw = $('#draw-card');
+  if (phase === 'soon' || phase === 'during') draw.insertBefore('.ov-people');
+  else draw.insertAfter('.ov-people');
+}
+
 function render(res) {
   trip = res;
   var me = findMe(trip);
+  arrangeByPhase(tripPhase());
   var notYet = trip.members.filter(function (m) { return !m.surveyDone; });
   var done = trip.members.length - notYet.length;
 
@@ -77,17 +98,22 @@ function renderNextAction(me, notYet) {
   var link = function (label, href, primary) {
     return $('<a class="btn">').toggleClass('primary', !!primary).attr('href', href).text(label);
   };
-  var ended = trip.endDate && trip.endDate < isoDate(new Date());
+  var phase = tripPhase();
   if (trip.nextTripId) {
     $('#next-title').text('2탄 방이 열렸어요');
     $('#next-text').text('같은 사람, 같은 규칙으로 들어가 있어요. 되는 날만 다시 누르면 돼요.');
     actions.append(link('2탄 방으로', '/trips/' + trip.nextTripId, true), link('이번 영수증', '/trips/' + tripId + '/receipt'));
-  } else if (ended) {
+  } else if (phase === 'after') {
     $('#next-title').text('다녀왔어요? 이 멤버로 2탄');
     $('#next-text').text('사람·방 규칙은 그대로 새 방을 열어요. 초대 링크를 다시 돌릴 필요 없이 날짜만 맞추면 돼요.');
     var openNext = $('<button type="button" class="btn primary">').text('2탄 방 열기')
       .click(function () { startNextTrip(tripId, this); });
     actions.append(openNext, link('이번 영수증', '/trips/' + tripId + '/receipt'));
+  } else if (phase === 'during') {
+    $('#next-title').text('여행 중이에요');
+    $('#next-text').text('먼저 낸 돈은 그때그때 적어 두세요. 다녀오면 누가 누구에게 얼마인지 바로 나와요.');
+    actions.append(link('쓴 돈 적기', '/trips/' + tripId + '/receipt#settle-form', true),
+      link('장보기', '/trips/' + tripId + '/shopping'));
   } else if (trip.members.length === 1) {
     $('#next-title').text('먼저 친구들을 불러요');
     var how = shareLabel('누르면 카톡을 골라 바로 보낼 수 있어요.', '복사한 글을 단톡방에 붙여 넣으면 돼요.');
@@ -185,12 +211,15 @@ function renderMyTodo(roles, stays, items, settle) {
       $('<span class="strong">').text(row.title), $('<span class="muted small">').text(row.text));
     list.append($('<li>').append(link));
   });
-  $('#my-todo').prop('hidden', !role && !rows.length);
+  $('#my-todo').prop('hidden', !rows.length);
 }
 
+// 다녀온 뒤에는 돈 줄(쓴 돈 적기·회비·정산)만 남긴다. 역할은 지난 일이고, 떠난 뒤에는 숙소 표도 지난 일이다
 function myTodoRows(me, role, stays, items, settle) {
   var rows = [];
-  if (role && role.tasks.length) rows.push({ title: '역할', text: role.tasks.join(' · '), href: '/roles' });
+  var phase = tripPhase();
+  var after = phase === 'after';
+  if (role && role.tasks.length && !after) rows.push({ title: '역할', text: role.tasks.join(' · '), href: '/roles' });
 
   var myItems = items.filter(function (i) { return i.buyerId === me.id; });
   var open = items.filter(function (i) { return !i.buyerId; });
@@ -199,7 +228,7 @@ function myTodoRows(me, role, stays, items, settle) {
     rows.push({ title: '장보기', text: noAmount.map(function (i) { return i.label; }).join('·') + ' 사고 쓴 돈 적기',
       href: '/shopping' });
   }
-  if (role && role.title.indexOf('장보기') === 0 && open.length) {
+  if (role && role.title.indexOf('장보기') === 0 && open.length && !after) {
     rows.push({ title: '장보기', text: '아무도 안 맡은 줄 ' + open.length + '개 나눠 맡기', href: '/shopping' });
   }
 
@@ -210,10 +239,14 @@ function myTodoRows(me, role, stays, items, settle) {
   settle.transfers.filter(function (t) { return t.fromId === me.id; }).forEach(function (t) {
     rows.push({ title: '정산', text: t.toName + '에게 ' + won(t.amount) + ' 보내기', href: '/receipt' });
   });
+  // 받을 돈도 보여 준다. "나는 받기만 하면 되나?"를 정산 화면까지 안 가도 알게
+  settle.transfers.filter(function (t) { return t.toId === me.id; }).forEach(function (t) {
+    rows.push({ title: '받을 돈', text: t.fromName + '에게서 ' + won(t.amount), href: '/receipt' });
+  });
 
   var chosen = stays.some(function (stay) { return stay.chosen; });
   var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
-  if (stays.length && !chosen && !voted) rows.push({ title: '숙소', text: '마음에 드는 곳에 한 표', href: '/stays' });
+  if (stays.length && !chosen && !voted && (phase === 'before' || phase === 'soon')) rows.push({ title: '숙소', text: '마음에 드는 곳에 한 표', href: '/stays' });
   return rows;
 }
 

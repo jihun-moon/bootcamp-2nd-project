@@ -295,19 +295,21 @@ function showSaved() {
 }
 
 // POST: /api/trips/1/members/2/survey/type  -> { "name": "즉흥 모험가", "line": "...", "tags": ["밖 활동"], "ai": true }
+// 처음 한 번만 AI 가 짓고 서버가 저장해 둔다. again 이면 새로 짓는다.
 // AI 가 쓰는 동안 몇 초 걸려서 카드 자리를 먼저 열어 둔다
 var travelType = null;
-function loadTravelType() {
+function loadTravelType(again) {
   $('#travel-type').prop('hidden', false);
   $('#type-name').text('유형 짓는 중…');
   $('#type-line, #type-tags, #type-note').text('');
   $('#btn-type-share, #btn-type-again').prop('disabled', true);
-  api('POST', '/api/trips/' + tripId + '/members/' + me.id + '/survey/type').done(function (type) {
+  var url = '/api/trips/' + tripId + '/members/' + me.id + '/survey/type' + (again === true ? '?again=true' : '');
+  api('POST', url).done(function (type) {
     travelType = type;
     $('#type-name').text(type.name);
     $('#type-line').text(type.line);
     $('#type-tags').text(type.tags.map(function (tag) { return '#' + tag; }).join(' '));
-    $('#type-note').text(type.ai ? 'AI 가 내 답과 하고 싶은 것을 읽고 지었어요. 누를 때마다 조금씩 달라요.'
+    $('#type-note').text(type.ai ? 'AI 가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
         : '설문 답(쉬기·놀기 × 계획 정도)으로 정한 9가지 유형 중 하나예요.');
     $('#btn-type-again').prop('hidden', !type.ai);
   }).fail(function () {
@@ -342,6 +344,6 @@ $(function () {
   $('.btn-back').click(function () { goToStep(step - 1); });
   $('#btn-save').click(saveSurvey);
   $('#btn-type-share').click(shareTravelType);
-  $('#btn-type-again').click(loadTravelType);
+  $('#btn-type-again').click(function () { loadTravelType(true); });
   $('#btn-restart').click(function () { goToStep(0); });
 });

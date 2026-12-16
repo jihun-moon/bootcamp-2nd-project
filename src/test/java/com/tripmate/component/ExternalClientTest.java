@@ -144,23 +144,43 @@ class ExternalClientTest {
                         { "stop_reason": "end_turn", "content": [
                           { "type": "thinking", "thinking": "" }, { "type": "text", "text": " 안녕하세요 " } ] }
                         """, MediaType.APPLICATION_JSON));
-        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "claude-opus-5-5");
+        var json = JsonMapper.builder().build();
+        var client = new ClaudeClient(restTemplate, json, "test-key", "claude-opus-5-5", 1_000_000);
 
         var reply = client.send(2L, client.newRequest(100, "시험"));
 
         assertThat(ClaudeClient.textOf(reply)).isEqualTo("안녕하세요");
-        assertThat(new ClaudeClient(restTemplate, JsonMapper.builder().build(), "unset", "m").enabled()).isFalse();
+        assertThat(new ClaudeClient(restTemplate, json, "unset", "m", 1_000_000).enabled()).isFalse();
     }
 
     @Test
-    void Claude_는_한_사람이_한_시간에_30번까지() {
-        server.expect(ExpectedCount.times(30), requestTo("https://api.anthropic.com/v1/messages"))
+    void Claude_는_한_사람이_한_시간에_20번까지() {
+        server.expect(ExpectedCount.times(20), requestTo("https://api.anthropic.com/v1/messages"))
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
-        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m");
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
 
-        for (int i = 0; i < 30; i++) client.send(2L, client.newRequest(100, "시험"));
+        for (int i = 0; i < 20; i++) client.send(2L, client.newRequest(100, "시험"));
+        assertThat(client.left(2L)).isZero();
 
-        assertThatThrownBy(() -> client.send(2L, client.newRequest(100, "시험"))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> client.send(2L, client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
+        server.verify();
+    }
+
+    @Test
+    void 서버_전체가_하루에_쓴_토큰이_한도를_넘으면_다음_날까지_429() {
+        server.expect(ExpectedCount.once(), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        { "content": [], "usage": { "input_tokens": 600, "cache_creation_input_tokens": 300,
+                          "cache_read_input_tokens": 5000, "output_tokens": 200 } }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1000);
+
+        // 캐시에서 읽은 5000 은 안 세고 600 + 300 + 200 = 1100 이라 한도 1000 을 넘었다
+        client.send(2L, client.newRequest(100, "시험"));
+
+        assertThatThrownBy(() -> client.sendMore(client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
         server.verify();
     }
 }

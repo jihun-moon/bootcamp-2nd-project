@@ -23,7 +23,12 @@ import java.util.Map;
 @Service
 public class AssistantService {
 
-    private static final int MAX_ROUNDS = 5;
+    // 한 질문에 도구를 부르며 오가는 수. 보통 2~3번이면 끝난다
+    private static final int MAX_ROUNDS = 4;
+    // 답은 2~5문장이라 이만큼이면 넉넉하다. 길게 쓰는 만큼 돈이 나간다
+    private static final int MAX_ANSWER_TOKENS = 1200;
+    // 화면이 보내는 앞 문답은 줄여서 보낸다. 긴 앞 답을 매번 다시 읽으면 입력 토큰이 쌓인다
+    private static final int MAX_HISTORY_ANSWER = 400;
     private static final String NO_KEY = "AI 키가 아직 없어서 방 비서가 쉬고 있어요. 화면의 탭에서 바로 확인해 주세요.";
     private static final String REFUSED = "그 질문에는 답하기 어려워요. 여행 준비에 관한 걸 물어봐 주세요.";
     private static final String TOO_LONG = "답을 정리하지 못했어요. 질문을 조금 좁혀서 다시 물어봐 주세요.";
@@ -76,8 +81,8 @@ public class AssistantService {
         this.surveyTypeService = surveyTypeService;
     }
 
-    public AssistantDto.Status status() {
-        return new AssistantDto.Status(claude.enabled());
+    public AssistantDto.Status status(Member me) {
+        return new AssistantDto.Status(claude.enabled(), claude.left(me.getId()), ClaudeClient.PER_HOUR);
     }
 
     // 도구를 부르면 결과를 붙여 다시 보내고, 글로 답하면 끝. MAX_ROUNDS 를 넘기면 그만 묻는다
@@ -87,14 +92,16 @@ public class AssistantService {
         if (question.history() != null) {
             for (var turn : question.history()) {
                 addText(messages, "user", turn.question());
-                addText(messages, "assistant", turn.answer());
+                addText(messages, "assistant", shorten(turn.answer()));
             }
         }
         addText(messages, "user", askerLine(me) + "\n[질문] " + question.question().strip());
 
         try {
             for (int round = 0; round < MAX_ROUNDS; round++) {
-                var reply = claude.send(me.getId(), request(messages));
+                // 질문 하나를 한 번으로 센다. 도구 결과를 붙여 다시 묻는 차례는 사람 한도에서 빼고 하루 토큰만 센다
+                var body = request(messages);
+                var reply = round == 0 ? claude.send(me.getId(), body) : claude.sendMore(body);
                 var stop = reply.path("stop_reason").asString();
                 if ("refusal".equals(stop)) return new AssistantDto.Reply(REFUSED, null);
                 if (!"tool_use".equals(stop)) return new AssistantDto.Reply(ClaudeClient.textOf(reply), null);
@@ -111,7 +118,7 @@ public class AssistantService {
     }
 
     private ObjectNode request(ArrayNode messages) {
-        var body = claude.newRequest(4000, SYSTEM);
+        var body = claude.newRequest(MAX_ANSWER_TOKENS, SYSTEM);
         // 시스템 글·도구 목록은 늘 같아 앞부분을 캐시해 두면 도구를 부르며 여러 번 보낼 때 싸고 빠르다
         body.putObject("cache_control").put("type", "ephemeral");
         body.putObject("output_config").put("effort", "low");
@@ -172,6 +179,10 @@ public class AssistantService {
     private static String askerLine(Member me) {
         return "[묻는 사람] %s (member id %d%s) · 오늘 %s".formatted(me.getName(), me.getId(),
                 me.isHost() ? ", 방장" : "", LocalDate.now());
+    }
+
+    private static String shorten(String answer) {
+        return answer.length() <= MAX_HISTORY_ANSWER ? answer : answer.substring(0, MAX_HISTORY_ANSWER) + "…";
     }
 
     private static void addText(ArrayNode messages, String role, String text) {

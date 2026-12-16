@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -103,6 +104,43 @@ class SurveyTypeTest {
         assertThat(facts).doesNotContain("마포", "이동");
         assertThat(body.getValue().path("output_config").path("format").path("type").asString())
                 .isEqualTo("json_schema");
+    }
+
+    // AI 가 name 이라는 이름을 지어 오는 답
+    private void aiNames(String name) throws Exception {
+        when(claude.enabled()).thenReturn(true);
+        when(claude.send(anyLong(), any())).thenReturn(JSON.readTree("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text",
+                  "text": "{\\"name\\": \\"%s\\", \\"line\\": \\"밤하늘을 좋아해요\\", \\"tags\\": [\\"별\\"]}" } ] }
+                """.formatted(name)));
+    }
+
+    @Test
+    void 한_번_지은_유형은_저장해_두고_다시_열어도_AI_를_부르지_않는다() throws Exception {
+        aiNames("새벽 산책러");
+        type(minji, 2).andExpect(jsonPath("$.name").value("새벽 산책러"));
+        aiNames("다른 이름");
+
+        type(minji, 2).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("새벽 산책러"))
+                .andExpect(jsonPath("$.tags[0]").value("별"))
+                .andExpect(jsonPath("$.ai").value(true));
+        verify(claude, times(1)).send(anyLong(), any());
+    }
+
+    @Test
+    void 다시_짓기를_누르거나_설문을_다시_하면_새로_짓는다() throws Exception {
+        aiNames("새벽 산책러");
+        type(minji, 2);
+        aiNames("다른 이름");
+        mvc.perform(post("/api/trips/1/members/2/survey/type?again=true").session(minji))
+                .andExpect(jsonPath("$.name").value("다른 이름"));
+        type(minji, 2).andExpect(jsonPath("$.name").value("다른 이름"));
+
+        aiNames("설문 다시 한 이름");
+        mvc.perform(put("/api/trips/1/members/2/survey").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content(BODY)).andExpect(status().isOk());
+        type(minji, 2).andExpect(jsonPath("$.name").value("설문 다시 한 이름"));
     }
 
     @Test

@@ -115,7 +115,7 @@ public class AssistantService {
             }
             return new AssistantDto.Reply(TOO_LONG, null);
         } catch (RestClientException | JacksonException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI 가 지금 답하지 못해요");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "AI가 지금 답하지 못해요");
         }
     }
 

@@ -65,6 +65,14 @@ public class TripController {
         return ResponseEntity.status(next.created() ? HttpStatus.CREATED : HttpStatus.OK).body(next);
     }
 
+    // POST: /api/trips/1/members  { "name": "할머니" }   이름만 넣기(방장). -> 201 방
+    @PostMapping("/trips/{tripId}/members")
+    public ResponseEntity<TripDto.Response> addNameOnly(@PathVariable Long tripId,
+                                                        @RequestBody TripDto.NameOnlyRequest req) {
+        var me = tripAccess.requireHost(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(tripService.addNameOnly(tripId, me, req.name()));
+    }
+
     // POST: /api/trips/1/invite-code   초대 링크 새로 만들기(방장). -> 200 { "inviteCode": "..." }. 옛 링크는 404
     @PostMapping("/trips/{tripId}/invite-code")
     public ResponseEntity<TripDto.Invite> renewInviteCode(@PathVariable Long tripId) {
@@ -87,6 +95,14 @@ public class TripController {
             @RequestBody TripDto.DrinksRequest req) {
         var me = tripAccess.requireSelfOrHost(tripId, memberId);
         return ResponseEntity.ok(tripService.updateDrinks(tripId, me, memberId, req.drinks()));
+    }
+
+    // PUT: /api/trips/1/members/2/days  { "arriveOn": "2026-12-20", "leaveOn": null }   본인이나 방장. 늦게 오는·일찍 가는 날
+    @PutMapping("/trips/{tripId}/members/{memberId}/days")
+    public ResponseEntity<TripDto.Response> days(@PathVariable Long tripId, @PathVariable Long memberId,
+            @RequestBody TripDto.DaysRequest req) {
+        var me = tripAccess.requireSelfOrHost(tripId, memberId);
+        return ResponseEntity.ok(tripService.updateDays(tripId, me, memberId, req));
     }
 
     // PUT: /api/trips/1/members/2/pay-link  { "payLink": "https://toss.me/minji" }   본인만. 토스·카카오페이 주소가 아니면 400

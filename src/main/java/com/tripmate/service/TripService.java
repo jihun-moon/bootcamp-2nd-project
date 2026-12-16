@@ -34,6 +34,8 @@ public class TripService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int MAX_GUESTS = 30;
+    private static final int MAX_NAME_ONLY = 10;
+    private static final int MAX_NAME = 20;
     // 한 사람이 방장인 진행 중 방(안 끝난 방). 친구 모임 몇 개면 넉넉하고, 같은 방을 끝없이 찍어 내는 것은 막는다
     private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
@@ -108,7 +110,7 @@ public class TripService {
     // 날짜 맞추기 판. 날짜별로 되는 사람 id 를 모은다(8명 × 많아야 60일이라 한 번 읽어 메모리에서 센다)
     @Transactional(readOnly = true)
     public TripDto.DatesBoard dates(Long tripId) {
-        var members = findTrip(tripId).getMembers();
+        var members = findTrip(tripId).getAppMembers();
         var available = new TreeMap<LocalDate, List<Long>>();
         var responded = 0;
         for (var member : members) {
@@ -171,8 +173,9 @@ public class TripService {
         var from = memberOf(trip, host.getId());
         var to = memberOf(trip, memberId);
         if (from == to) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이미 방장이에요");
+        if (to.isNameOnly()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이름만 넣은 사람은 방장이 될 수 없어요");
         if (to.isGuest()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "손님은 방장이 될 수 없어요. 카카오로 이어 둔 사람에게 넘겨 주세요");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "손님은 방장이 될 수 없어요. 카카오로 로그인한 사람에게 넘겨 주세요");
         }
         trip.handOver(from, to);
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
@@ -221,7 +224,7 @@ public class TripService {
         tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var trip = findTrip(tripId);
         var member = memberOf(trip, memberId);
-        if (trip.getMembers().size() == 1) {
+        if (!member.isNameOnly() && trip.getAppMembers().size() == 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "혼자 남은 방은 나갈 수 없어요");
         }
         departAndTell(trip, member);
@@ -243,7 +246,7 @@ public class TripService {
     public void leaveAllTrips(AppUser user) {
         for (var member : memberRepository.findByUserId(user.getId())) {
             var trip = member.getTrip();
-            if (!member.isDeparted() && trip.getMembers().size() == 1) {
+            if (!member.isDeparted() && trip.getAppMembers().size() == 1) {
                 delete(trip.getId());
                 continue;
             }
@@ -261,6 +264,30 @@ public class TripService {
         memberOf(trip, memberId).changeDrinks(drinks);
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         return TripDto.Response.of(trip, me);
+    }
+
+    // 늦게 오는·일찍 가는 날. 여행 날짜 안에서만 받는다. 정산(SettleService)이 그 밖의 날 쓴 돈을 기본으로 안 나눈다
+    @Transactional
+    public TripDto.Response updateDays(Long tripId, Member me, Long memberId, TripDto.DaysRequest req) {
+        var trip = findTrip(tripId);
+        var arrive = req.arriveOn();
+        var leave = req.leaveOn();
+        if (trip.getStartDate() == null && (arrive != null || leave != null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "여행 날짜를 먼저 정해 주세요");
+        }
+        if (outsideTrip(trip, arrive) || outsideTrip(trip, leave)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "여행 날짜 안에서 골라 주세요");
+        }
+        if (arrive != null && leave != null && leave.isBefore(arrive)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가는 날이 오는 날보다 앞이에요");
+        }
+        memberOf(trip, memberId).changeDays(arrive, leave);
+        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        return TripDto.Response.of(trip, me);
+    }
+
+    private static boolean outsideTrip(Trip trip, LocalDate day) {
+        return day != null && (day.isBefore(trip.getStartDate()) || day.isAfter(trip.getEndDate()));
     }
 
     // 송금 링크 적기(본인). 받을 돈이 있을 때 보내는 사람 화면에 "토스로 보내기" 단추가 된다
@@ -305,7 +332,8 @@ public class TripService {
         var trip = findTrip(tripId);
         var copy = memberOf(trip, copyId);
         var original = memberOf(trip, intoId);
-        if (copy == original || copy.isHost() || copy.getUser() == null || !original.isGuest()) {
+        var originalHasNoAccount = original.isGuest() || original.isNameOnly();
+        if (copy == original || copy.isHost() || copy.getUser() == null || !originalHasNoAccount) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "합칠 수 없는 자리예요");
         }
         var account = copy.getUser();
@@ -325,7 +353,7 @@ public class TripService {
     @Transactional(readOnly = true)
     public Optional<TripDto.InvitePreview> invitePreview(String inviteCode) {
         return tripRepository.findByInviteCode(inviteCode).map(trip -> {
-            var members = trip.getMembers();
+            var members = trip.getAppMembers();
             var done = members.stream().filter(Member::isSurveyDone).count();
             var description = done > 0
                     ? members.size() + "명 중 " + done + "명 벌써 했어요" + INVITE_PITCH
@@ -420,12 +448,30 @@ public class TripService {
         var next = trip.nextTrip();
         next.addMember(host.getUser(), host.getName(), true);
         trip.getMembers().stream()
-                .filter(m -> m.getUser() != null && m != host)
+                .filter(m -> m != host)
                 .forEach(m -> next.addMember(m.getUser(), m.getName(), false));
         tripRepository.save(next);
         roleRepository.saveAll(Role.defaultsFor(next));
         events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
         return new TripDto.Next(next.getId(), true, next.getMembers().size());
+    }
+
+    // 이름만 넣기(방장). 링크를 안 누르는 할머니·아이도 1인 금액에 들어간다. 설문·역할·날짜에서는 빠진다
+    @Transactional
+    public TripDto.Response addNameOnly(Long tripId, Member me, String name) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = findTrip(tripId);
+        var plain = name == null ? "" : name.strip();
+        if (plain.isEmpty() || plain.length() > MAX_NAME) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이름을 " + MAX_NAME + "자 안으로 적어 주세요");
+        }
+        if (trip.getMembers().stream().filter(Member::isNameOnly).count() >= MAX_NAME_ONLY) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "이름만 넣은 사람이 너무 많아요");
+        }
+        trip.addMember(null, uniqueName(trip, plain), false);
+        memberRepository.flush();
+        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        return TripDto.Response.of(trip, me);
     }
 
     // 같은 이름이 이미 있으면 "민재(2)"처럼 붙인다. 손님이 남의 이름을 골라 그 사람인 척할 수 없게(새 자리로만 들어온다)
@@ -459,6 +505,6 @@ public class TripService {
     }
 
     private static void checkPeriod(LocalDate start, LocalDate end) {
-        if (end.isBefore(start)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "도착일이 출발일보다 앞이에요");
+        if (end.isBefore(start)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "오는 날이 가는 날보다 앞이에요");
     }
 }

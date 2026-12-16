@@ -81,7 +81,7 @@ function addTravelLines(out, trip, travel) {
     // 영수증은 단톡방에 그대로 올라가는 한 장이라 운전자 본인 몫(0원)이 아니라 차마다 "탄 사람 1인"을 줄로 적는다
     carLegs.forEach(function (leg) {
       var each = exemptRule && leg.perPassenger !== null ? leg.perPassenger : leg.perRider;
-      var label = '교통  ' + leg.name + ' 차 ' + (leg.riderIds.length + 1) + '명' + (exemptRule ? '(운전자 빼고)' : '');
+      var label = '교통  ' + leg.name + ' 차 ' + (leg.riderIds.length + 1) + '명' + (exemptRule ? ' · 운전자 빼고 나눔' : '');
       out.push({ kind: 'row', left: label, right: won(each) });
     });
     var myCar = carLegs.find(function (l) { return l.memberId === trip.meId || l.riderIds.indexOf(trip.meId) >= 0; });

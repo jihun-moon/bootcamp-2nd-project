@@ -181,7 +181,7 @@ function notVotedNames(myVote, closed) {
   board.stays.forEach(function (stay) {
     stay.voterIds.forEach(function (id) { voted.add(id); });
   });
-  return trip.members.filter(function (m) { return m.id !== trip.meId && !voted.has(m.id); })
+  return appMembersOf(trip).filter(function (m) { return m.id !== trip.meId && !voted.has(m.id); })
     .map(function (m) { return m.name; });
 }
 
@@ -396,7 +396,7 @@ function chooseStay(stayId) {
   // 표가 덜 모였는데 정하면 남은 사람은 표를 못 낸다. 실수로 누른 것이 아닌지 한 번 묻는다
   var voted = new Set();
   board.stays.forEach(function (stay) { stay.voterIds.forEach(function (id) { voted.add(id); }); });
-  var notVoted = trip.members.length - voted.size;
+  var notVoted = appMembersOf(trip).length - voted.size;
   if (stayId && notVoted > 0 && !confirm('아직 ' + notVoted + '명이 표를 안 냈어요. 지금 정하면 투표가 마감돼요. 정할까요?')) {
     return;
   }
@@ -457,7 +457,7 @@ function addStay(e) {
     loadBoard();
   }).fail(function (xhr) {
     if (xhr.status !== 401) showNotice(xhr.status === 400
-      ? '링크가 https:// 로 시작하는지 확인해 주세요. 숙소는 방마다 30곳까지 올릴 수 있어요.'
+      ? '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 올릴 수 있어요)'
       : '숙소를 올리지 못했어요. 다시 눌러 주세요.');
   }).always(function () {
     $('#btn-add').prop('disabled', false).text('올리기');

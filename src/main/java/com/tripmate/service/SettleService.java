@@ -130,7 +130,9 @@ public class SettleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
         }
         var payer = payerOf(trip, me, req.payerId());
-        expenseRepository.save(new Expense(trip, payer, req.kind(), memo, req.amount(), req.sharerIds()));
+        var expense = new Expense(trip, payer, req.kind(), memo, req.amount(), req.sharerIds());
+        expense.changeSpentOn(req.spentOn());
+        expenseRepository.save(expense);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
@@ -304,15 +306,23 @@ public class SettleService {
             };
             // 직접 고른 사람이 있으면 그 사람들끼리(나간 사람은 빠진다). 다 빠졌으면 기본대로
             var picked = members.stream().filter(m -> expense.getSharerIds().contains(m.getId())).toList();
-            var sharers = picked.isEmpty() ? defaultSharers : picked;
+            var sharers = picked.isEmpty() ? withoutAway(defaultSharers, expense) : picked;
 
             ledger.split(payer, expense.getAmount(), sharers);
 
-            var sharedBy = picked.isEmpty() ? null : picked.size();
+            var sharedBy = sharers.size() < defaultSharers.size() || !picked.isEmpty() ? sharers.size() : null;
             lines.add(new SettleDto.Line(expense.getId(), payer.getId(), nameOf(payer), expense.getKind().name(),
-                    labelOf(expense), expense.getAmount(), false, sharedBy));
+                    labelOf(expense), expense.getAmount(), false, sharedBy, expense.getSpentOn()));
         }
         return lines;
+    }
+
+    // 그날 아직 안 왔거나 벌써 간 사람은 뺀다. 숙소는 방을 통째로 빌려서 그대로 다 같이.
+    // 다 빠지면(날짜를 잘못 골랐을 때) 기본대로
+    private static List<Member> withoutAway(List<Member> sharers, Expense expense) {
+        if (expense.getKind() == ExpenseKind.STAY) return sharers;
+        var here = sharers.stream().filter(m -> !m.isAwayOn(expense.getSpentOn())).toList();
+        return here.isEmpty() ? sharers : here;
     }
 
     // "기름값·톨비 · 주유" 처럼 종류 뒤에 적은 글을 붙인다. 글이 없으면 종류만
@@ -361,7 +371,7 @@ public class SettleService {
             var buyer = claim.getMember();
             ledger.split(buyer, claim.getAmount(), claim.getItem().isDrink() ? drinkers : members);
             lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
-                    "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null));
+                    "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null, null));
         }
         // 직접 더한 줄은 무엇인지 모르니 모두가 똑같이 나눈다
         for (var extra : extraRepository.findByTripIdOrderById(trip.getId())) {
@@ -369,7 +379,7 @@ public class SettleService {
             var buyer = extra.getBuyer();
             ledger.split(buyer, extra.getAmount(), members);
             lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
-                    "장보기 · " + extra.getLabel(), extra.getAmount(), true, null));
+                    "장보기 · " + extra.getLabel(), extra.getAmount(), true, null, null));
         }
         return lines;
     }

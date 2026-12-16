@@ -1,4 +1,4 @@
-// 초대 링크로 들어오기. 로그인돼 있으면 바로 참여, 아니면 "이름만 쓰고 바로 하기"(손님)와 카카오로 시작.
+// 초대 링크로 들어오기. 로그인돼 있으면 바로 참여, 아니면 "이름만 쓰고 들어가기"(손님)와 카카오로 시작.
 // 들어오면 할 일(설문)로 바로 간다
 var inviteCode = encodeURIComponent($('body').data('invite-code'));
 
@@ -45,8 +45,8 @@ function joinAsGuest(e) {
   api('POST', '/api/invites/' + inviteCode + '/guest', { name: name }).done(enterTrip).fail(function (xhr) {
     button.prop('disabled', false);
     if (xhr.status === 404) wrongLink();
-    else if (xhr.status === 429) $('#guest-error').text('지금은 손님으로 들어갈 수 없어요. 카카오로 시작해 주세요.').prop('hidden', false);
-    else if (xhr.status === 400) $('#guest-error').text('이름을 20자 안으로 적어 주세요.').prop('hidden', false);
+    else if (xhr.status === 429) $('#guest-error').text('지금은 이름만으로 들어갈 수 없어요. 카카오로 시작해 주세요.').prop('hidden', false);
+    else if (xhr.status === 400) $('#guest-error').text('이름을 1~20자로 적어 주세요.').prop('hidden', false);
   });
 }
 

@@ -109,6 +109,30 @@ function formatPeriod(start, end) {
   return text + ' ~ ' + endText + ' · ' + nights + '박 ' + (nights + 1) + '일';
 }
 
+// 여행 날마다 "2027-01-15" 글자. 당일치기·날짜 미정이면 빈 목록(늦게 오고 일찍 갈 날이 없다)
+function tripDays(trip) {
+  if (!trip.startDate || !trip.endDate || trip.startDate === trip.endDate) return [];
+  var days = [];
+  for (var i = 0; i <= nightsBetween(trip.startDate, trip.endDate); i++) {
+    var day = new Date(trip.startDate + 'T00:00:00');
+    day.setDate(day.getDate() + i);
+    days.push(isoDate(day));
+  }
+  return days;
+}
+
+// Date -> "2027-01-15"(이 휴대폰 시간대 그대로. toISOString 은 UTC 라 새벽에 하루 밀린다)
+function isoDate(day) {
+  var month = String(day.getMonth() + 1).padStart(2, '0');
+  return day.getFullYear() + '-' + month + '-' + String(day.getDate()).padStart(2, '0');
+}
+
+// "2027-01-16" -> "16일(토)"
+function dayLabel(iso) {
+  var day = new Date(iso + 'T00:00:00');
+  return day.getDate() + '일(' + WEEKDAYS[day.getDay()] + ')';
+}
+
 // "08:30" -> "오전 8:30", "13:00" -> "오후 1시"
 function koreanTime(hhmm) {
   if (!hhmm) return '시간 미정';
@@ -315,6 +339,11 @@ function avatar(name, imageUrl) {
 
 // 방 사람 찾기. 화면마다 같은 find 를 다시 쓰지 않게 여기 둔다
 // 예) findMember(trip, 3) -> { id: 3, name: '민지', ... }   없으면 undefined
+// 앱을 여는 사람만. 방장이 이름만 넣은 사람(할머니·아이)은 돈만 같이 나누고 설문·투표·역할 숫자에서는 빠진다
+function appMembersOf(trip) {
+  return trip.members.filter(function (m) { return !m.nameOnly; });
+}
+
 function findMember(trip, id) {
   return trip.members.find(function (member) { return member.id === id; });
 }
@@ -460,7 +489,7 @@ function coverLine(destination, startDate, endDate, meet) {
   var at = meetText(meet);
   if (toStart === 1 && at) return '내일 ' + at;
   if (toStart > 0) return place + (destination ? '까지' : '') + ' D-' + toStart;
-  if (toStart === 0) return at ? '오늘 ' + at + '에서 만나요' : '오늘 출발! 짐 다 챙겼죠?';
+  if (toStart === 0) return at ? '오늘 ' + at + (meet.place ? '에서' : '에') + ' 만나요' : '오늘 출발! 짐 다 챙겼죠?';
   var sinceEnd = -daysFromToday(endDate || startDate);
   if (sinceEnd <= 0) return place + ' ' + (1 - toStart) + '일째';
   return place + ' 다녀온 지 ' + sinceEnd + '일';

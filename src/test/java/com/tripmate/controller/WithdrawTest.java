@@ -108,6 +108,6 @@ class WithdrawTest {
         mvc.perform(get("/privacy")).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("밖으로 보내는 것")));
         mvc.perform(get("/terms")).andExpect(status().isOk())
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("돈은 TripMate 를 거치지 않아요")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("돈은 TripMate를 거치지 않아요")));
     }
 }

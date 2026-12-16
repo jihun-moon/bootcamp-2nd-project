@@ -35,7 +35,7 @@ function settleRulesText(board) {
   var rules = [];
   if (board.driverPaysFuel === false) rules.push('기름값·톨비는 운전한 사람 빼고');
   if (board.drinksSeparate === true) rules.push('술은 마신 사람끼리');
-  if (board.refundNoShow === false) rules.push('숙소는 빠진 사람 몫까지');
+  if (board.refundNoShow === false) rules.push('숙소값은 빠진 사람도 똑같이');
   return rules.length ? '우리 규칙: ' + rules.join(', ') + ' 나눠요.' : '';
 }
 
@@ -45,7 +45,7 @@ function renderTransfers(board, me, duesPending) {
   if (duesPending) {
     var collecting = '회비 ' + won(duesPot(board.dues)) + ' 모이는 중. '
       + '다녀오면 남은 회비를 돌려주거나 모자란 만큼 더 걷는 줄이 여기 나와요. '
-      + '회비로 쓴 돈은 ' + withSubject(board.dues.collectorName) + ' 아래에 적어요.';
+      + '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 아래 "먼저 낸 돈 적기"에 적어요.';
     list.append($('<li class="muted">').text(collecting));
   } else if (!board.lines.length) {
     list.append($('<li class="muted">').text('먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지 바로 나와요.'));
@@ -93,7 +93,7 @@ function renderPayLinkForm(board) {
   var mine = findMe(settleTrip).payLink;
   var form = $('#paylink-form').prop('hidden', !receiving);
   if (!receiving) return;
-  form.find('.strong').text(mine ? '내 송금 링크' : '받을 돈이 있어요. 송금 링크를 적어 두면 바로 보내요');
+  form.find('.strong').text(mine ? '내 송금 링크' : '받을 돈이 있어요. 토스아이디를 적어 두면 친구들이 바로 보내요');
   if (!$('#paylink').is(':focus')) $('#paylink').val(mine || '');
   // 적은 링크가 내 송금 화면이 맞는지 한 번 눌러 보게
   $('#paylink-open').prop('hidden', !mine).attr('href', mine || null);
@@ -108,7 +108,7 @@ function savePayLink(e) {
     .done(function (trip) {
       $('#paylink').blur();
       settleTripChanged(trip);
-      showToast(findMe(trip).payLink ? '송금 링크를 적었어요. 보내는 사람 줄에 단추가 생겨요.' : '송금 링크를 지웠어요.');
+      showToast(findMe(trip).payLink ? '송금 링크를 적었어요. 보내는 사람 화면에 "토스로 보내기"가 떠요.' : '송금 링크를 지웠어요.');
     })
     .fail(function (xhr) {
       if (xhr.status === 400) showNotice('토스아이디나 토스·카카오페이 송금 링크만 돼요. "어디서 찾아요?"를 눌러 보세요.');
@@ -123,7 +123,7 @@ function markPaid(transfer, button) {
   api('POST', '/api/trips/' + tripId + '/payments', body)
     .done(function (board) {
       renderSettle(board);
-      showToast(transfer.fromName + ' → ' + transfer.toName + ' 끝. 남은 줄에서 뺐어요.');
+      showToast(transfer.fromName + ' → ' + transfer.toName + ' 송금 끝! 목록에서 뺐어요.');
     })
     .fail(function () { button.prop('disabled', false); });
 }
@@ -161,7 +161,8 @@ function renderLines(board, me) {
   var list = $('#settle-lines').empty();
   board.lines.forEach(function (line) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
-    var label = $('<span>').text(line.payerName + ' · ' + line.label + sharedBy);
+    var day = line.spentOn ? dayLabel(line.spentOn) + ' ' : '';
+    var label = $('<span>').text(day + line.payerName + ' · ' + line.label + sharedBy);
     var row = $('<li class="between">').append(label, $('<span>').text(won(line.amount)));
     if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
       row.append($('<button type="button" class="link small">').text('지우기').attr('aria-label', line.label + ' 지우기')
@@ -261,6 +262,7 @@ function loadSettle() {
 // 술 표시처럼 방이 바뀌었을 때 바뀐 방으로 다시 센다(SSE 로도 오지만 내 화면은 바로)
 function settleTripChanged(trip) {
   settleTrip = trip;
+  drawSettleDays();
   loadSettle();
 }
 
@@ -325,8 +327,9 @@ function addExpense(e) {
   var button = $(this).find('button[type="submit"]').prop('disabled', true);
   var picked = settleSharers && settleSharers.size < settleTrip.members.length ? Array.from(settleSharers) : null;
   var payerId = isRecorder(settle) ? Number($('#settle-payer').val()) : null;
+  var spentOn = $('#settle-day-box').prop('hidden') ? null : $('#settle-day').val() || null;
   var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
-    payerId: payerId };
+    payerId: payerId, spentOn: spentOn };
   api('POST', '/api/trips/' + tripId + '/expenses', body)
     .done(function (board) {
       renderSettle(board);
@@ -389,8 +392,21 @@ function fillFromPhoto(read) {
   showToast(won(read.amount) + ' 읽었어요. 맞으면 "적기"를 눌러 주세요.');
 }
 
+// 늦게 오거나 일찍 가는 사람이 있을 때만 "쓴 날"을 묻는다. 없으면 날짜가 상관없어 칸을 늘리지 않는다
+function drawSettleDays() {
+  var days = tripDays(settleTrip);
+  var someonePartial = settleTrip.members.some(function (m) { return m.arriveOn || m.leaveOn; });
+  $('#settle-day-box').prop('hidden', !days.length || !someonePartial);
+  var select = $('#settle-day').empty();
+  $('<option value="">').text('날짜 모름 (모두 나눠요)').appendTo(select);
+  days.forEach(function (day) { $('<option>').val(day).text(dayLabel(day)).appendTo(select); });
+  var todayIso = isoDate(today());
+  if (days.indexOf(todayIso) >= 0) select.val(todayIso);
+}
+
 function initSettle(trip) {
   settleTrip = trip;
+  drawSettleDays();
   drawSettleKinds();
   drawSettleQuick();
   $('#paylink-form').on('submit', savePayLink);

@@ -168,7 +168,7 @@ public class RoleService {
     // 다만 누가 카드를 손으로 옮겼으면 그 뜻을 지우지 않는다
     @Transactional
     public void recommendWhenAllDone(Long tripId) {
-        var members = findTrip(tripId).getMembers();
+        var members = findTrip(tripId).getAppMembers();
         var allDone = members.size() >= AUTO_RECOMMEND_MIN_MEMBERS && members.stream().allMatch(Member::isSurveyDone);
         if (!allDone) return;
 
@@ -181,7 +181,7 @@ public class RoleService {
     // 손으로 옮긴 배정까지 지우고 설문으로 처음부터 다시 짠다. 점수 규칙은 RoleScorer, 배정은 HungarianAssigner
     @Transactional
     public RoleDto.Board recommend(Long tripId) {
-        var members = findTrip(tripId).getMembers();
+        var members = findTrip(tripId).getAppMembers();
         var roles = roleRepository.findByTripIdOrderById(tripId);
         var surveys = surveysByMember(tripId);
         var slots = expandSlots(roles);
@@ -245,7 +245,7 @@ public class RoleService {
     private boolean noCar(Long tripId) {
         var surveys = surveyAnswerRepository.findByMemberTripId(tripId).stream()
                 .filter(survey -> !survey.getMember().isDeparted()).toList();
-        var memberCount = findTrip(tripId).getMembers().size();
+        var memberCount = findTrip(tripId).getAppMembers().size();
         return surveys.size() >= memberCount && surveys.stream().noneMatch(SurveyAnswer::isHasCar);
     }
 

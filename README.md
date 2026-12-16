@@ -6,7 +6,7 @@
 
 | 기능 | 하는 일 |
 |---|---|
-| 초대·참여 | 카톡 링크 하나. 친구는 이름만 쓰고 바로(손님), 카카오로 이으면 다른 기기에서도 나로. 다음 날 같은 휴대폰은 저절로 로그인. 없는 초대 코드면 이름 칸 없이 처음부터 "링크가 맞지 않아요"와 첫 화면 단추 |
+| 초대·참여 | 카톡 링크 하나. 친구는 이름만 쓰고 바로(손님), 카카오로 로그인하면 다른 기기에서도 나로. 다음 날 같은 휴대폰은 저절로 로그인. 없는 초대 코드면 이름 칸 없이 처음부터 "링크가 맞지 않아요"와 첫 화면 단추 |
 | 날짜 맞추기 | 각자 되는 날을 누르면 겹친 날과 2박·1박·당일 후보 셋. 방장이 한 번에 정한다. 안 누른 사람은 누구나 "콕 찌르기" |
 | 설문 → 역할 추천 | 1분 설문으로 운전·총무·장보기를 정하고, 카드마다 근거("차 있음 +4")를 보여 준다. 손으로 옮긴 카드가 없으면 늦게 온 사람도 저절로 다시 짠다 |
 | 나의 여행 유형 | 설문 끝에 MBTI 처럼 유형 하나("즉흥 모험가"). 기본은 설문 규칙 9가지, AI 키가 있으면 답과 "꼭 하고 싶은 것" 한 줄을 읽고 그 사람만의 이름을 짓는다. 지은 이름은 저장해 두고 설문을 다시 하거나 "다시 짓기"를 누를 때만 새로 짓는다. "단톡에 자랑하기" 글 끝에 설문 링크가 붙는다 |
@@ -65,6 +65,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로, 스스로 나갔던 사람은 돌아온다) | 코드가 틀리면 404, 방장이 뺀 사람 403 | 박재현 |
+| 이름만 넣기 | POST | `/api/trips/{id}/members` | 201 방<br>요청 `{"name": "할머니"}` (계정 없는 자리. 설문·역할·날짜에서는 빠지고 1인 금액·정산에만 들어간다. 나중에 본인이 들어오면 합치기로 이 자리에 붙인다) | 방장이 아니면 403, 빈 이름·20자 넘음 400, 한 방 10명 넘음 429 | 박재현 |
 | 초대 링크 새로 만들기 | POST | `/api/trips/{id}/invite-code` | 200 `{"inviteCode": "..."}`, 옛 링크는 404 | 방장이 아니면 403 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping`. 화면은 0.3초 안에 온 알림을 모아 한 번만 다시 읽는다 | | 박재현 |
 | 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
@@ -74,7 +75,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 설문 보기 | GET | `/api/trips/{id}/members/{memberId}/survey` | 200 설문(본인·방장이 아니면 `mobilityLimited` 칸이 빠진다) | 설문 전이면 404 | 문지훈 |
 | 역할 보드 | GET | `/api/trips/{id}/roles` | 200(다 답했는데 차 있는 사람이 없으면 운전 `required` 는 false) `{"roles": [...], "assignments": [{"roleId": 4, "memberId": 2, "reasons": ["차 있음 +4"], "version": 0}]}` | | 문지훈 |
 | 역할 추천 | POST | `/api/trips/{id}/roles/recommend` | 200 새 보드(손으로 옮긴 것도 다시 짠다) | 방장이 아니면 403 | 문지훈 |
-| 이동·회비 근거 | GET | `/api/trips/{id}/roles/travel` | 200 `{"legs": [{"name": "재현", "driver": true, "km": 62, "minutes": 70, "toll": 3200, "fuel": 8800}], "perPerson": 6000, ...}` | 키가 없으면 200 + `message` 안내 | 문지훈 |
+| 교통비 계산 | GET | `/api/trips/{id}/roles/travel` | 200 `{"legs": [{"name": "재현", "driver": true, "km": 62, "minutes": 70, "toll": 3200, "fuel": 8800}], "perPerson": 6000, ...}` | 키가 없으면 200 + `message` 안내 | 문지훈 |
 | 역할 더하기 | POST | `/api/trips/{id}/roles` | 201 보드<br>요청 `{"title": "설거지", "required": false, "capacity": 2, "tasks": ["저녁 설거지"]}` | 방장이 아니면 403, 역할이 12개 넘거나 이름이 비거나 정원이 1~8 밖이면 400 | 문지훈 |
 | 역할 고치기 | PATCH | `/api/trips/{id}/roles/{roleId}` | 200 보드<br>요청은 더하기와 같다(칸을 다 보낸다) | 방장이 아니면 403, 검사에 걸리면 400, 역할이 없으면 404 | 문지훈 |
 | 역할 지우기 | DELETE | `/api/trips/{id}/roles/{roleId}` | 204 (그 역할에 있던 사람은 미배정으로) | 방장이 아니면 403, 역할이 없으면 404 | 문지훈 |
@@ -102,6 +103,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 장보기 직접 더한 줄 | POST / PUT / DELETE | `/api/trips/{id}/shopping/extras`, `/extras/{extraId}`, `/extras/{extraId}/claim` | 201 / 200 장보기 판<br>요청 `{"label": "마시멜로", "quantity": "2봉", "bring": false}`(양은 몰라도 됨). 맡기·쓴 돈은 PUT `{"amount": 16000}`, 정산에서 모두가 똑같이 나눈다 | 이름 비거나 20자 넘음 400, 30줄 넘음·남이 맡은 줄·맡은 줄 빼기 409, 줄 빼기는 더한 사람·방장 아니면 403 | 문지훈 |
 | 송금 링크 | PUT | `/api/trips/{id}/members/{memberId}/pay-link` | 200 방(`members[].payLink`), 정산 `transfers[].toPayLink` 에 실린다<br>요청 `{"payLink": "toss.me/minji"}`, 토스아이디만(`"minji"`)이나 링크가 든 글도 된다(빈 값은 지우기) | 본인이 아니면 403, `toss.me`·`qr.kakaopay.com`·`link.kakaopay.com` 의 https 주소가 아니면 400 | 문지훈 |
 | 같은 사람 합치기 | POST | `/api/trips/{id}/members/{memberId}/merge` | 200 방(새 자리는 나감, 그 계정이 원래 자리로)<br>요청 `{"intoId": 2}` | 방장이 아니면 403, 원래 자리가 손님이 아니거나 같은 자리·방장 자리면 409 | 문지훈 |
+| 오는 날·가는 날 | PUT | `/api/trips/{id}/members/{memberId}/days` | 200 방<br>요청 `{"arriveOn": "2027-01-16", "leaveOn": null}` (비우면 처음부터 끝까지. 그 밖의 날 쓴 돈은 숙소 말고는 기본으로 안 나눈다) | 남의 것을 방장이 아닌 사람이 바꾸면 403, 여행 날짜 밖·거꾸로 400 | 박재현 |
 | 술 마셔요 표시 | PUT | `/api/trips/{id}/members/{memberId}/drinks` | 200 방<br>요청 `{"drinks": false}` (기본은 마심) | 남의 것을 방장이 아닌 사람이 바꾸면 403 | 문지훈 |
 | 누가 누구에게 얼마 | GET | `/api/trips/{id}/settlement` | 200 `{"total": 560000, "transfers": [{"fromName": "도윤", "toName": "재현", "amount": 53200}]}` | | 문지훈 |
 | 회비 정하기 | PUT | `/api/trips/{id}/dues` | 200 정산 판(`dues: {"amount": 100000, "collectorName": "도윤", "paidIds": [2], "collected": 100000, "pending": true}`)<br>요청 `{"amount": 100000, "collectorId": 3}` | 방장·지금 총무가 아니면 403, 1천 원~1천만 원 밖·방에 없는 사람 400 | 문지훈 |
@@ -109,7 +111,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 정산 받는 링크 | PUT | `/api/trips/{id}/settlement/link` | 200 `{"code": "Z5jq4fKf-iABoZdPWWGhtA"}` (없으면 만들고 있으면 그대로). 화면은 `GET /s/{code}`, 로그인 없이 보낼 줄·낸 돈·끝난 줄만 | 방 사람이 아니면 404, 틀린 코드·지운 방 404 | 문지훈 |
 | 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·이 방 사람이 아니면 400(나간 사람과의 줄은 된다) | 문지훈 |
 | 영수증 사진 읽기 | POST | `/api/trips/{id}/expenses/photo` | 200 `{"amount": 64000, "kind": "FUEL", "memo": "GS칼텍스 가평점"}`(못 읽으면 amount 0, 적지는 않음)<br>요청 `{"image": "/9j/4AAQ..."}`(화면이 긴 변 1600px JPEG 로 줄여 base64, 서버는 저장하지 않음) | JPEG 아님 400, 한 사람(계정) 한 시간 AI 20번 넘음 429, 키 없음·AI 응답 못 함 503 | 문지훈 |
-| 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리. `payerId` 를 주면 그 사람이 낸 돈, 방장·총무만. 판의 `recorderIds` 가 대신 적을 수 있는 사람) | 금액 0 이하 400, 방장·총무가 아닌데 남 이름 403, 남이 적은 것 지우기 403(방장·총무는 됨) | 문지훈 |
+| 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리. `payerId` 를 주면 그 사람이 낸 돈, 방장·총무만. 판의 `recorderIds` 가 대신 적을 수 있는 사람. `spentOn` 을 주면 그날 아직 안 왔거나 벌써 간 사람은 숙소 말고는 빠진다) | 금액 0 이하 400, 방장·총무가 아닌데 남 이름 403, 남이 적은 것 지우기 403(방장·총무는 됨) | 문지훈 |
 
 API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.
 
@@ -191,7 +193,7 @@ erDiagram
     TRIP ||--o| SETTLE_LINK : "정산 받는 링크"
 ```
 
-방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다. 방장이 뺀 사람은 `member.kicked` 도 서서 옛 초대 링크로 다시 못 들어온다.
+방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다. 방장이 뺀 사람은 `member.kicked` 도 서서 옛 초대 링크로 다시 못 들어온다. 방장이 이름만 넣은 사람은 `member.user_id` 가 비어 있다(앱을 안 여는 할머니·아이). `member.arrive_on`·`leave_on` 과 `expense.spent_on` 이 있으면 늦게 온 사람은 오기 전 쓴 밥·술·기름값을 안 나눈다.
 한 사람 한 표, 한 방 한 번 참여 같은 규칙은 DB 유일 제약으로도 막고, 역할 카드처럼 여럿이 같이 고치는 곳은 `@Version` 으로 409 를 준다.
 
 ### 역할 추천
@@ -233,7 +235,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 248개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 256개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 
@@ -263,7 +265,7 @@ main 에서 새 가지 → PR → 리뷰 1명 → 합치기. main 은 보호돼 
 
 2. 서버를 다시 켜면 로그인 화면에 카카오 버튼이 나온다
 
-역할 보드의 이동·회비 근거도 같은 `KAKAO_CLIENT_ID`(REST API 키)로 카카오 지도·길찾기를 부른다. 콘솔에서 카카오맵을 켜야 한다.
+역할 보드의 교통비 계산도 같은 `KAKAO_CLIENT_ID`(REST API 키)로 카카오 지도·길찾기를 부른다. 콘솔에서 카카오맵을 켜야 한다.
 기름값은 오피넷 키가 있으면 그날 전국 평균, 없으면 어림값(1,700원/L)이다.
 
 ```properties

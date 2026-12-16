@@ -21,7 +21,7 @@ var travelTimer = null;
 
 // 미배정까지 넣은 칸 목록. 칸마다 그 칸에 있는 카드를 같이 담는다
 function columns() {
-  var unassigned = { id: UNASSIGNED, title: '미배정', required: false, capacity: 0, tasks: [] };
+  var unassigned = { id: UNASSIGNED, title: '아직 역할 없음', required: false, capacity: 0, tasks: [] };
   return board.roles.concat([unassigned]).map(function (role) {
     return { role: role, cards: cardsIn(role.id) };
   });
@@ -31,7 +31,7 @@ function columns() {
 function cardsIn(roleId) {
   if (roleId === UNASSIGNED) {
     var assigned = board.assignments.map(function (a) { return a.memberId; });
-    return trip.members.filter(function (m) { return assigned.indexOf(m.id) < 0; })
+    return appMembersOf(trip).filter(function (m) { return assigned.indexOf(m.id) < 0; })
       .map(function (m) { return { member: m, reasons: [] }; });
   }
   return board.assignments.filter(function (a) { return a.roleId === roleId; })
@@ -73,12 +73,12 @@ function renderWait(isHost) {
   $('#board-wait').prop('hidden', !waiting);
   if (!waiting) return;
 
-  var left = trip.members.filter(function (m) { return !m.surveyDone; });
-  var done = trip.members.length - left.length;
+  var left = appMembersOf(trip).filter(function (m) { return !m.surveyDone; });
+  var done = appMembersOf(trip).length - left.length;
   var text;
   if (left.length) {
     var names = left.map(function (m) { return m.name; }).join('·');
-    text = '설문 ' + done + '/' + trip.members.length + '명. ' + names + ' 님이 끝나면 역할이 저절로 정해져요.';
+    text = '설문 ' + done + '/' + appMembersOf(trip).length + '명. ' + names + ' 님이 끝나면 역할이 저절로 정해져요.';
     if (isHost) text += ' 기다리지 않으려면 위 "설문으로 추천받기"를 눌러요.';
   } else {
     text = isHost ? '설문이 다 모였어요. 위 "설문으로 추천받기"를 눌러 역할을 정해요.'
@@ -216,7 +216,7 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 미배정으로 가요.")) return;
+  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 "아직 역할 없음" 칸으로 가요.")) return;
   api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
     $('#role-editor')[0].close();
     loadBoard();
@@ -288,7 +288,7 @@ function moveTo(memberId, roleId) {
 // 역할 자리(정원 합)보다 남는 사람 수. 0 아래면 자리가 넉넉하다
 function peopleOverSeats() {
   var slots = board.roles.reduce(function (sum, r) { return sum + r.capacity; }, 0);
-  return trip.members.length - slots;
+  return appMembersOf(trip).length - slots;
 }
 
 // 역할 자리(정원 합)보다 사람이 많으면 남는 사람이 생긴다. 방장에게만 한 번에 채우는 단추를 보인다
@@ -445,12 +445,12 @@ function resultText() {
     if (!names.length && !col.role.required) return;
     lines.push(col.role.title + ': ' + (names.length ? names.join(', ') : '(비어 있음)'));
   });
-  var notYet = trip.members.filter(function (m) { return !m.surveyDone; }).map(function (m) { return m.name; });
+  var notYet = appMembersOf(trip).filter(function (m) { return !m.surveyDone; }).map(function (m) { return m.name; });
   if (notYet.length) lines.push('설문 아직: ' + notYet.join(', '));
   if (travel && travel.perPerson !== null) lines.push(travelShareLine());
   var rules = rulesText(trip.rules);
   if (rules) lines.push('규칙: ' + rules);
-  lines.push('TripMate 에서 정했어요 ' + location.origin + '/join/' + trip.inviteCode);
+  lines.push('TripMate에서 정했어요 ' + location.origin + '/join/' + trip.inviteCode);
   return lines.join('\n');
 }
 
@@ -499,7 +499,7 @@ function fitText(ctx, text, spot, font) {
 
 function drawRoleCard() {
   var rows = columns().filter(function (col) { return col.role.id !== UNASSIGNED && col.cards.length; });
-  var unassignedCount = trip.members.length - board.assignments.length;
+  var unassignedCount = appMembersOf(trip).length - board.assignments.length;
   var height = CARD.top + 64 + rows.length * CARD.rowHeight + (unassignedCount ? 60 : 0) + 250;
   var cover = tripPhoto(trip.destination, trip.startDate);
   var headPhoto = cover ? cover.src : '/img/photo/forest-hills.jpg';

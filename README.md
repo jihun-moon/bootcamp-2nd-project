@@ -155,9 +155,9 @@ src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 
   repository/  17  DB(Spring Data JPA)
   entity/      25  표마다 하나와 칸에 쓰는 enum
   dto/          9  기능마다 XxxDto 하나(record)
-  component/    9  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE 부품
+  component/   10  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE·매일 도는 부품
   config/       4  보안·RestTemplate·409 처리(GlobalExceptionHandler)
-  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude·Legal·TripCleanup·AuthService(탈퇴), 김현수 Stay·Vote·LinkPreview
+  기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude·Legal·TripCleanup·TripStats·AuthService(탈퇴), 김현수 Stay·Vote·LinkPreview
 src/main/resources/
   application.yaml  설정(비밀값은 secrets.properties·환경변수), application-prod.yaml 배포 때 덮는 값
   templates/   화면. 기능별 폴더 + fragments/common.html(공통 머리·탭)
@@ -230,7 +230,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 221개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 탈퇴, 오래된 방 지우기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 223개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 탈퇴, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 
@@ -291,4 +291,5 @@ ANTHROPIC_API_KEY=Claude API 키
 | `OPINET_KEY` · `ANTHROPIC_API_KEY` | 있으면 켜진다 |
 
 prod 에서는 쿠키가 https 로만 가고(`secure`), 앞단 프록시의 `X-Forwarded-*` 를 믿어 카카오 redirect-uri 가 https 로 나온다. H2 화면은 꺼진다.
+매일 새벽 4시 30분 로그에 운영 숫자 한 줄이 남는다(`방 120 · 설문 610/780(78%) · 정산 28/40(70%) · 2탄 6`). 들어온 사람 중 설문 끝낸 비율, 끝난 방 중 먼저 낸 돈을 적은 방 비율, 2탄 방 수다. 방·사람 수만 세고 이름은 남기지 않는다.
 서버 한 대 기준이다. 실시간(SSE) 연결 목록과 손님 참여 횟수 셈이 서버 메모리에 있어서, 여러 대로 늘리면 Redis 같은 것으로 옮겨야 한다.

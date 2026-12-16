@@ -41,4 +41,10 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
 
     // select * from trip where end_date < ?   끝난 지 오래된 방 지우기(TripCleanup)
     List<Trip> findByEndDateBefore(LocalDate date);
+
+    // select count(*) from trip where end_date < ?   끝난 방 수(TripStats)
+    long countByEndDateBefore(LocalDate date);
+
+    // select count(*) from trip where previous_trip_id is not null   2탄 방 수(TripStats)
+    long countByPreviousTripIdNotNull();
 }

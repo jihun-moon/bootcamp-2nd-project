@@ -21,4 +21,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     // select ... from member where user_id = ?
     List<Member> findByUserId(Long userId);
+
+    // select count(*) from member where survey_done = true   설문 끝낸 사람 수(TripStats)
+    long countBySurveyDoneTrue();
 }

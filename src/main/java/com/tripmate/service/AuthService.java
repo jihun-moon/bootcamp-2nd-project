@@ -27,4 +27,11 @@ public class AuthService {
         tokens.removeUserTokens(user.getLoginId());
         appUserRepository.delete(user);
     }
+
+    // 카카오 쪽에서 연결을 끊었을 때(카카오계정 탈퇴, "연결된 서비스 관리"에서 끊기) 우리도 탈퇴로 처리한다.
+    // 카카오로만 들어오는 계정이라 연결이 끊기면 다시 쓸 길이 없다. 이미 지운 사람이면 아무것도 안 한다
+    @Transactional
+    public void withdrawKakao(String kakaoUserId) {
+        appUserRepository.findByLoginId("kakao:" + kakaoUserId).ifPresent(this::withdraw);
+    }
 }

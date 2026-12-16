@@ -82,6 +82,8 @@ tripmate:
   kakao:
     # 카카오는 로그인과 같은 REST API 키를 쓴다(콘솔에서 카카오맵·길찾기를 켜야 한다)
     rest-key: ${KAKAO_REST_KEY:${KAKAO_CLIENT_ID:unset}}
+    # 연결 해제 웹훅(/kakao/unlink)을 카카오가 보냈는지 확인하는 대표 어드민 키(콘솔 [앱] > [어드민 키]). 없으면 웹훅이 꺼진다
+    admin-key: ${KAKAO_ADMIN_KEY:unset}
   opinet:
     key: ${OPINET_KEY:unset}
   # 오피넷 키가 없을 때 쓰는 휘발유 값(원/L)과 승용차 연비(km/L). 둘 다 어림값이라 화면에 "어림값"으로 적는다

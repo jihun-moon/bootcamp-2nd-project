@@ -298,6 +298,15 @@ function renderMyTodo(roles, stays, items, settle) {
   $('#my-todo').prop('hidden', !rows.length);
 }
 
+// 다녀온 뒤 보낼 돈이 남았으면 맨 위 큰 단추를 2탄보다 송금으로. 정산이 끝나야 다음 이야기가 편하다
+function putSendFirst(transfer) {
+  $('#next-title').text(transfer.toName + '에게 ' + won(transfer.amount) + ' 보내기');
+  $('#next-text').text('보내고 나서 정산 화면에서 "보냈어요"를 눌러 주세요. 2탄 방은 그다음에 열어도 돼요.');
+  var openNext = $('<button type="button" class="btn">').text('2탄 방 열기')
+    .click(function () { startNextTrip(tripId, this); });
+  $('#next-actions').empty().append(actionLink('보낼 돈 보기', '/trips/' + tripId + '/receipt', true), openNext);
+}
+
 // 다녀온 뒤에는 돈 줄(쓴 돈 적기·회비·정산)만 남긴다. 역할은 지난 일이고, 떠난 뒤에는 숙소 표도 지난 일이다
 function myTodoRows(role, stays, items, settle) {
   var me = findMe(trip);
@@ -324,9 +333,11 @@ function myTodoRows(role, stays, items, settle) {
   }
   // 회비를 걷는 중이면 정산 화면도 보낼 줄을 숨긴다(다녀와서 남은 회비로 맞춘다). 여기서도 같이
   var transfers = dues && dues.pending ? [] : settle.transfers;
-  transfers.filter(function (t) { return t.fromId === me.id; }).forEach(function (transfer) {
+  var mySends = transfers.filter(function (t) { return t.fromId === me.id; });
+  mySends.forEach(function (transfer) {
     rows.push({ title: '정산', text: transfer.toName + '에게 ' + won(transfer.amount) + ' 보내기', href: '/receipt' });
   });
+  if (after && mySends.length && !trip.nextTripId) putSendFirst(mySends[0]);
   // 받을 돈도 보여 준다. "나는 받기만 하면 되나?"를 정산 화면까지 안 가도 알게
   transfers.filter(function (t) { return t.toId === me.id; }).forEach(function (transfer) {
     rows.push({ title: '받을 돈', text: transfer.fromName + '에게서 ' + won(transfer.amount), href: '/receipt' });
@@ -1051,7 +1062,10 @@ function removeMember(member, isSelf) {
       showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
       loadTrip(tripId).done(render);
     }
-  }).fail(function (xhr) { if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.'); });
+  }).fail(function (xhr) {
+    if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.');
+    if (xhr.status === 409) showNotice((isSelf ? '' : member.name + ' 님이 ') + '보낼 돈을 다 보낸 뒤에 나갈 수 있어요.');
+  });
 }
 
 // 방장이 단톡에 보내는 "콕 알리기". 사람마다 남은 것만 적고 끝에 그 화면 주소를 붙인다.

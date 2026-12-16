@@ -23,6 +23,8 @@ public class TripEvents {
     private static final long TIMEOUT = Duration.ofMinutes(30).toMillis();
     // 8명 방이면 사람마다 탭 몇 개라도 이 안이다. 새로고침을 반복해 연결을 쌓아도 가장 오래된 것부터 닫는다
     private static final int MAX_PER_TRIP = 40;
+    // 한 사람이 탭을 수십 개 열어 방 자리를 다 차지하면 남의 연결이 밀려난다. 넘으면 그 사람 자기 연결부터 닫는다
+    private static final int MAX_PER_MEMBER = 5;
     // 화면(common.js 의 SILENCE_LIMIT 40초)이 끊김으로 보기 전에 두 번 넘게 닿게
     private static final long PING_MILLIS = 15_000;
 
@@ -33,7 +35,12 @@ public class TripEvents {
     public SseEmitter subscribe(Long tripId, Long memberId) throws IOException {
         var emitter = new SseEmitter(TIMEOUT);
         var tripEmitters = emitters.computeIfAbsent(tripId, id -> new CopyOnWriteArraySet<>());
-        if (tripEmitters.size() >= MAX_PER_TRIP) tripEmitters.iterator().next().complete();
+        var mine = tripEmitters.stream().filter(other -> memberId.equals(owners.get(other))).toList();
+        if (mine.size() >= MAX_PER_MEMBER) {
+            mine.get(0).complete();
+        } else if (tripEmitters.size() >= MAX_PER_TRIP) {
+            tripEmitters.iterator().next().complete();
+        }
         tripEmitters.add(emitter);
         owners.put(emitter, memberId);
         Runnable forget = () -> {

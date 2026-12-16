@@ -45,7 +45,7 @@ public class SurveyController {
     @PostMapping("/type")
     public ResponseEntity<SurveyDto.TravelType> travelType(@PathVariable Long tripId, @PathVariable Long memberId,
                                                            @RequestParam(defaultValue = "false") boolean again) {
-        tripAccess.requireSelf(tripId, memberId);
-        return ResponseEntity.ok(surveyTypeService.type(tripId, memberId, again));
+        var me = tripAccess.requireSelf(tripId, memberId);
+        return ResponseEntity.ok(surveyTypeService.type(tripId, me, again));
     }
 }

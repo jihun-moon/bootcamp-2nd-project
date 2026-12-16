@@ -5,6 +5,7 @@ import com.tripmate.component.TripAccess;
 import com.tripmate.component.TripEvents;
 import com.tripmate.dto.TripDto;
 import com.tripmate.service.GuestService;
+import com.tripmate.service.SettleService;
 import com.tripmate.service.TripService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,14 +29,16 @@ public class TripController {
     private final TripAccess tripAccess;
     private final CurrentUser currentUser;
     private final GuestService guestService;
+    private final SettleService settleService;
 
     public TripController(TripService tripService, TripEvents tripEvents, TripAccess tripAccess,
-                          CurrentUser currentUser, GuestService guestService) {
+                          CurrentUser currentUser, GuestService guestService, SettleService settleService) {
         this.tripService = tripService;
         this.tripEvents = tripEvents;
         this.tripAccess = tripAccess;
         this.currentUser = currentUser;
         this.guestService = guestService;
+        this.settleService = settleService;
     }
 
     // GET: /api/trips/1
@@ -66,6 +69,7 @@ public class TripController {
     @DeleteMapping("/trips/{tripId}/members/{memberId}")
     public ResponseEntity<Void> leave(@PathVariable Long tripId, @PathVariable Long memberId) {
         tripAccess.requireSelfOrHost(tripId, memberId);
+        settleService.requireNothingToSend(tripId, memberId);
         tripService.leave(tripId, memberId);
         return ResponseEntity.noContent().build();
     }

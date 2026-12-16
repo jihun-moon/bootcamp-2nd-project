@@ -4,6 +4,7 @@ import com.tripmate.component.ClaudeClient;
 import com.tripmate.dto.SurveyDto;
 import com.tripmate.entity.ActivityStyle;
 import com.tripmate.entity.Chore;
+import com.tripmate.entity.Member;
 import com.tripmate.entity.PlanningStyle;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.repository.SurveyAnswerRepository;
@@ -84,12 +85,13 @@ public class SurveyTypeService {
 
     // 설문을 한 본인만 부른다(컨트롤러가 막는다). 지어 둔 유형이 있으면 AI 를 부르지 않고 그대로 준다.
     // again 이면("다른 이름으로 다시 짓기") 새로 짓는다. AI 가 실패해도 기본 유형으로 답한다
-    public SurveyDto.TravelType type(Long tripId, Long memberId, boolean again) {
+    public SurveyDto.TravelType type(Long tripId, Member me, boolean again) {
+        var memberId = me.getId();
         var read = readOnly.execute(status -> read(tripId, memberId));
         if (read.saved() != null && !again) return read.saved();
         if (!claude.enabled()) return read.base();
         try {
-            var type = askAi(memberId, read);
+            var type = askAi(me.getUser().getId(), read);
             if (type.ai()) keep(memberId, type);
             return type;
         } catch (RestClientException | JacksonException | ResponseStatusException e) {
@@ -121,7 +123,7 @@ public class SurveyTypeService {
         return new Read(base, facts(survey, base), saved);
     }
 
-    private SurveyDto.TravelType askAi(Long memberId, Read read) {
+    private SurveyDto.TravelType askAi(Long userId, Read read) {
         var body = claude.newRequest(1000, SYSTEM);
         var output = body.putObject("output_config");
         output.put("effort", "low");
@@ -136,7 +138,7 @@ public class SurveyTypeService {
         message.put("role", "user");
         message.put("content", read.facts());
 
-        var reply = claude.send(memberId, body);
+        var reply = claude.send(userId, body);
         if (!"end_turn".equals(reply.path("stop_reason").asString())) return read.base();
         return fromJson(jsonMapper.readTree(ClaudeClient.textOf(reply)), read.base());
     }

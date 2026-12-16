@@ -284,6 +284,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-grid[data-phase="before"] #draw-card { display: none; }
 .ov-grid[data-phase="during"] :is(.ov-progress, #dates-card) { display: none; }
 .ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet) { display: none; }
+/* 처음 온 사람(설문 전 참여자)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
+.ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, #cars-card, #draw-card) { display: none; }
+#show-all { display: block; margin: 4px auto 0; min-height: var(--tap); padding: 0 12px; }
 @media (min-width: 960px) { .ov-grid:is([data-phase="soon"], [data-phase="during"]) .ov-people { order: 1; } }
 #pref-view { margin-top: 12px; } /* 설명 글과 첫 막대가 붙어 있었다 */
 
@@ -765,6 +768,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 #members .member-acts { margin-left: auto; display: inline-flex; gap: 12px; }
 #members .member-acts .link { color: var(--muted); }
 #members .member-days { margin-top: 6px; }
+#members li.folded { display: none; }
 #members .member-days .days-panel { margin-top: 8px; }
 @media (min-width: 960px) { .ov-rename { grid-column: 1 / -1; } }
 .meet-quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } /* 휴대폰에서도 네 개가 한 줄 */

@@ -7,7 +7,8 @@
   <main class="stack">
     <section class="box">
       <h2>우리 그룹이 중요하게 보는 것</h2>
-      <p id="pref-empty" class="muted small">설문이 모이면 보여요.</p>
+      <!-- 응답이 오기 전에 "없어요"가 먼저 깜박이지 않게 처음엔 숨기고 stays.js 가 연다 -->
+      <p id="pref-empty" class="muted small" hidden>설문이 모이면 보여요.</p>
       <p id="pref-note" class="muted small" hidden></p>
       <div id="pref-view" class="row wrap" hidden>
         <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
@@ -28,7 +29,7 @@
     <section class="stack">
       <div class="between"><h2>숙소 후보</h2><span id="stay-count" class="muted small"></span></div>
       <p id="vote-nudge" class="nudge" hidden></p>
-      <p id="stay-empty" class="hint">아직 숙소가 없어요. 지도나 예약 앱에서 "공유"로 복사한 글을 아래에 붙여 넣어 주세요.</p>
+      <p id="stay-empty" class="hint" hidden>아직 숙소가 없어요. 지도나 예약 앱에서 "공유"로 복사한 글을 아래에 붙여 넣어 주세요.</p>
       <ul id="stay-list" class="stay-list"></ul>
     </section>
 
@@ -37,15 +38,21 @@
       <p class="muted small">찾은 곳에서 "공유"를 눌러 복사한 글을 그대로 붙여 넣어요. 이름·사진·조건은 알아서 채워요.</p>
       <!-- 공유 글(이름·주소·링크가 섞인 여러 줄)도 받아야 해서 textarea. input 은 붙여 넣을 때 줄바꿈을 지워 이름과 주소가 붙는다.
            링크를 뽑는 건 서버(ShareText) -->
-      <textarea id="stay-url" class="paste-box" rows="2" required maxlength="2000" autocomplete="off"
-                aria-label="숙소 링크나 공유 글" placeholder="링크나 공유 글 붙여 넣기"></textarea>
+      <!-- 칸 안 글만 두면 붙여 넣는 순간 무슨 칸인지 사라져서 보이는 라벨을 둔다 -->
+      <div class="stack tight">
+        <label for="stay-url">링크나 공유 글</label>
+        <textarea id="stay-url" class="paste-box" rows="2" required maxlength="2000" autocomplete="off"
+                  placeholder="예: [네이버 지도] 가평 OO펜션 https://naver.me/..."></textarea>
+      </div>
       <p class="muted small stay-sources">네이버 지도 · 카카오맵 · 에어비앤비 · 야놀자 · 여기어때 · 네이버 호텔 · 아고다 · 블로그 글</p>
       <!-- 링크를 읽은 결과. 사진과 이름이 보이면 맞는 링크인지 바로 안다 -->
       <div id="stay-preview" class="stay-preview" hidden>
         <img id="preview-photo" alt="" referrerpolicy="no-referrer" hidden>
         <p id="preview-status" class="muted small" aria-live="polite"></p>
       </div>
-      <input type="text" id="stay-title" maxlength="200" aria-label="숙소 이름" placeholder="이름 (비우면 링크 제목을 가져와요)">
+      <label>숙소 이름 <span class="muted">(비우면 링크 제목을 가져와요)</span>
+        <input type="text" id="stay-title" maxlength="200" placeholder="예: 가평 OO펜션">
+      </label>
       <label>1박 가격 (원, 몰라도 돼요)
         <input type="number" id="stay-price" min="0" max="100000000" step="1" inputmode="numeric" placeholder="예: 240000">
       </label>

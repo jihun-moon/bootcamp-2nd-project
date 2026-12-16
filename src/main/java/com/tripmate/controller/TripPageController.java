@@ -40,7 +40,10 @@ public class TripPageController {
     @GetMapping("/join/{inviteCode}")
     public String join(@PathVariable String inviteCode, Model model) {
         model.addAttribute("inviteCode", inviteCode);
-        tripService.invitePreview(inviteCode).ifPresent(preview -> {
+        // 없는 코드면 화면이 처음부터 "잘못된 링크"를 그린다. 전에는 이름을 내고 나서야 404 로 알았다
+        var invite = tripService.invitePreview(inviteCode);
+        model.addAttribute("inviteFound", invite.isPresent());
+        invite.ifPresent(preview -> {
             model.addAttribute("ogTitle", preview.title());
             model.addAttribute("ogDescription", preview.description());
         });

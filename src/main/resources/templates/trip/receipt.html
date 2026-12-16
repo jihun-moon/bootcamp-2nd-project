@@ -31,10 +31,19 @@
       <form id="paylink-form" class="stack paylink-form" hidden>
         <p class="strong"></p>
         <div class="row">
-          <input id="paylink" type="text" inputmode="url" maxlength="200" autocomplete="off" placeholder="toss.me/아이디 또는 카카오페이 송금 링크" aria-label="송금 링크">
+          <input id="paylink" type="text" maxlength="200" autocomplete="off" placeholder="토스아이디만 적어도 돼요 (예: minji)" aria-label="토스아이디나 송금 링크">
           <button type="submit" class="btn">저장</button>
         </div>
-        <p class="muted small">토스아이디 링크나 카카오페이 송금 링크를 붙여 넣어요. 비우고 저장하면 지워져요.</p>
+        <a id="paylink-open" class="link small" target="_blank" rel="noopener noreferrer" hidden>내 링크 열어서 맞는지 보기</a>
+        <!-- 링크를 어디서 찾는지 모르는 사람이 많다. 앱 화면 이름은 바뀔 수 있어 "쯤"으로만 안내한다 -->
+        <details class="paylink-help small">
+          <summary>어디서 찾아요?</summary>
+          <ul class="stack tight muted">
+            <li>토스: 토스 앱 전체 메뉴의 송금 쪽 "내 토스아이디". 없으면 거기서 바로 만들고, 아이디만 적으면 돼요.</li>
+            <li>카카오페이: 송금받기 링크나 코드를 공유할 때 나오는 주소(qr.kakaopay.com/…)를 통째로 붙여 넣어요. 글과 같이 붙여도 링크만 골라요.</li>
+            <li>없으면 안 적어도 돼요. 보내는 사람이 단톡에서 계좌를 물어보면 돼요.</li>
+          </ul>
+        </details>
       </form>
       <button type="button" id="btn-settle-share" class="btn primary block" hidden>정산 글 복사하기</button>
       <!-- 방 규칙이 "술값은 마신 사람만"일 때만: 누가 마셨는지 눌러 고르면 술값이 그 사람들끼리 나뉜다 -->

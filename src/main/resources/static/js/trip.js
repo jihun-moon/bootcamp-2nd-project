@@ -263,11 +263,13 @@ function myTodoRows(me, role, stays, items, settle) {
   if (dues && dues.pending && dues.collectorId !== me.id && dues.paidIds.indexOf(me.id) < 0) {
     rows.push({ title: '회비', text: won(dues.amount) + ' ' + dues.collectorName + '에게 보내기', href: '' });
   }
-  settle.transfers.filter(function (t) { return t.fromId === me.id; }).forEach(function (t) {
+  // 회비를 걷는 중이면 정산 화면도 보낼 줄을 숨긴다(다녀와서 남은 회비로 맞춘다). 여기서도 같이
+  var transfers = dues && dues.pending ? [] : settle.transfers;
+  transfers.filter(function (t) { return t.fromId === me.id; }).forEach(function (t) {
     rows.push({ title: '정산', text: t.toName + '에게 ' + won(t.amount) + ' 보내기', href: '/receipt' });
   });
   // 받을 돈도 보여 준다. "나는 받기만 하면 되나?"를 정산 화면까지 안 가도 알게
-  settle.transfers.filter(function (t) { return t.toId === me.id; }).forEach(function (t) {
+  transfers.filter(function (t) { return t.toId === me.id; }).forEach(function (t) {
     rows.push({ title: '받을 돈', text: t.fromName + '에게서 ' + won(t.amount), href: '/receipt' });
   });
 
@@ -961,6 +963,7 @@ var REMIND_PAGES = { '/survey': '설문', '/stays': '숙소 표', '/shopping': '
 function remindList(stays, items, settle) {
   var chosen = stays.some(function (stay) { return stay.chosen; });
   var dues = settle.dues;
+  var transfers = dues && dues.pending ? [] : settle.transfers;  // 회비 걷는 중에는 정산 줄이 아직 없다
   var people = [];
   trip.members.forEach(function (member) {
     var todo = [];
@@ -973,7 +976,7 @@ function remindList(stays, items, settle) {
     if (dues && dues.pending && dues.collectorId !== member.id && dues.paidIds.indexOf(member.id) < 0) {
       todo.push({ text: '회비 ' + won(dues.amount), href: '' });
     }
-    var owe = settle.transfers.filter(function (t) { return t.fromId === member.id; })
+    var owe = transfers.filter(function (t) { return t.fromId === member.id; })
       .reduce(function (sum, t) { return sum + t.amount; }, 0);
     if (owe) todo.push({ text: '정산 ' + won(owe) + ' 보내기', href: '/receipt' });
     if (todo.length) people.push({ name: member.name, todo: todo });

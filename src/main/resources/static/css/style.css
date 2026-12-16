@@ -1077,6 +1077,15 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
     padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 
+/* 여행 준비 순서(방 개요 위, 초대 화면). 지난 단계는 ✓, 지금 단계만 진하게. 휴대폰 한 줄에 넷이 들어가게 글자는 작게 */
+.trip-steps { display: flex; gap: 4px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.trip-steps li { flex: 1; min-width: 0; padding-top: 8px; border-top: 3px solid var(--line);
+  color: var(--muted); font-size: var(--fs-xs); counter-increment: step; }
+.trip-steps li::before { content: counter(step) ". "; }
+.trip-steps li.done { border-top-color: var(--accent); }
+.trip-steps li.done::before { content: "✓ "; color: var(--accent); }
+.trip-steps li.now { border-top-color: var(--accent); color: var(--ink); font-weight: 600; }
+
 /* 설문 끝 "나의 여행 유형" 카드 */
 .type-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
 .type-card h3 { margin: 0; font-size: var(--fs-xl); color: var(--accent); }

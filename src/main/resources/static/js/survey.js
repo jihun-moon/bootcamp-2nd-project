@@ -95,6 +95,7 @@ function goToStep(next) {
   $('#step-saved').prop('hidden', true);
   // 날짜 장이 빠진 방은 첫 장이 1번 칸이라 장 번호로 본다. 그보다 앞으로 가면 갈 장이 없다
   $('.btn-back').prop('hidden', at.index === 1);
+  $('#q-welcome').prop('hidden', at.index !== 1 || me.surveyDone);
   if (moved) slideIn(onPreferences ? '#step-preferences' : '#step-question', forward);
 
   if (onPreferences) {

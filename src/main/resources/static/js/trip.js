@@ -143,9 +143,25 @@ function actionLink(label, href, primary) {
   return $('<a class="btn">').toggleClass('primary', !!primary).attr('href', href).text(label);
 }
 
+// 여행 전체가 몇 단계이고 지금 어디인지. 처음 온 사람은 할 일 하나만 보면 그 뒤에 무엇이 남았는지 모른다
+var TRIP_STEPS = ['친구 부르기', '설문', '역할·숙소', '정산'];
+
+function renderTripSteps(phase, notYet) {
+  var current = 2;
+  if (phase === 'during' || phase === 'after') current = 3;
+  else if (trip.members.length === 1) current = 0;
+  else if (notYet.length) current = 1;
+  var list = $('#trip-steps').empty();
+  TRIP_STEPS.forEach(function (name, i) {
+    var item = $('<li>').text(name).toggleClass('done', i < current).appendTo(list);
+    if (i === current) item.addClass('now').attr('aria-current', 'step');
+  });
+}
+
 function renderNextAction(me, notYet) {
   var actions = $('#next-actions').empty();
   var phase = tripPhase();
+  renderTripSteps(phase, notYet);
   if (trip.nextTripId) {
     $('#next-title').text('2탄 방이 열렸어요');
     $('#next-text').text('같은 사람, 같은 규칙으로 들어가 있어요. 되는 날만 다시 누르면 돼요.');
@@ -1047,6 +1063,8 @@ function remindList(stays, items, settle) {
   var transfers = dues && dues.pending ? [] : settle.transfers;  // 회비 걷는 중에는 정산 줄이 아직 없다
   var people = [];
   trip.members.forEach(function (member) {
+    // 방장 자기 자신은 알릴 사람이 아니다. 혼자인 방에서 "1명 콕 알리기"가 떠 자기를 알리게 됐다
+    if (member.id === trip.meId) return;
     var todo = [];
     if (!member.surveyDone) todo.push({ text: '설문 1분', href: '/survey' });
     var voted = stays.some(function (stay) { return stay.voterIds.indexOf(member.id) >= 0; });

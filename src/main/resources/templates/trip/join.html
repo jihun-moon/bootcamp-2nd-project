@@ -12,6 +12,12 @@
   <p id="message" class="muted">방에 들어가는 중…</p>
   <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
   <form id="guest-form" class="stack guest-form" hidden>
+    <!-- 처음 받는 사람이 "들어가면 뭘 해야 하지?"를 묻지 않게 할 일을 먼저 보인다. 방 화면의 순서 표시와 같은 모양 -->
+    <ol class="trip-steps" aria-label="들어가면 할 일">
+      <li class="now">이름 쓰기</li>
+      <li>설문 1분</li>
+      <li>끝, 역할은 저절로</li>
+    </ol>
     <label for="guest-name" class="strong">친구들이 알아볼 이름</label>
     <input type="text" id="guest-name" maxlength="20" placeholder="예: 민재" autocomplete="nickname" enterkeyhint="go" required>
     <button type="submit" class="btn primary big block">이름만 쓰고 바로 하기</button>

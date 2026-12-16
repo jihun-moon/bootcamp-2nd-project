@@ -74,7 +74,7 @@ server:
         http-only: true
         # 배포(https)에서는 COOKIE_SECURE=true 로 쿠키가 https 로만 가게 한다. 로컬 http 에서 켜면 로그인이 안 붙는다
         secure: ${COOKIE_SECURE:false}
-  # Render 같은 곳은 앞단 프록시가 https 를 풀고 http 로 넘긴다. X-Forwarded-* 를 믿어야 카카오 redirect-uri({baseUrl})가 https 로 나온다
+  # Railway 같은 곳은 앞단 프록시가 https 를 풀고 http 로 넘긴다. X-Forwarded-* 를 믿어야 카카오 redirect-uri({baseUrl})가 https 로 나온다
   forward-headers-strategy: ${FORWARD_HEADERS:none}
 
 # 역할 보드의 이동·회비 근거. 키가 없으면 그 상자에 안내만 나오고 나머지는 그대로 돈다

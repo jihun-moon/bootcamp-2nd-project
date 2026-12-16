@@ -5,6 +5,9 @@ var settle = null;
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
 var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '주유·톨비'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
+// 여행 중에 자주 적는 것. 누르면 종류와 메모가 같이 채워져 금액만 치면 된다
+var SETTLE_QUICK = [['FUEL', '주유'], ['FUEL', '톨비'], ['FOOD', '마트'], ['FOOD', '식당'], ['FOOD', '편의점'],
+  ['OTHER', '카페']];
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
 var settleSharers = null;
 // 끝의 주소는 정산 받는 링크(/s/코드). 처음 응답 전이면 null
@@ -18,6 +21,7 @@ function renderSettle(board) {
   $('#settle-total').text(board.total ? '모두 ' + won(board.total) : '');
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
+  renderPayLinkForm(board);
   $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length);
   renderLines(board, me);
   $('#settle-rule').text(settleRulesText(board));
@@ -64,10 +68,47 @@ function transferRow(transfer, me) {
       markPaid(transfer, $(this));
     }));
   }
+  // 내가 보낼 줄이고 받는 사람이 송금 링크를 적어 뒀으면 바로 그 앱으로
+  if (transfer.fromId === meId && transfer.toPayLink) right.prepend(payButton(transfer.toPayLink));
   var mine = transfer.fromId === meId || transfer.toId === meId;
   var arrow = $('<span class="arrow" aria-hidden="true">').text(' → ');
   var who = $('<span>').append($('<b>').text(transfer.fromName), arrow, $('<b>').text(transfer.toName));
   return $('<li class="settle-row">').toggleClass('mine', mine).append(who, right);
+}
+
+// 링크는 서버가 토스(toss.me)·카카오페이 주소만 받아 둔 것이다(TripService.checkedPayLink)
+function payButton(link) {
+  var app = link.indexOf('https://toss.me/') === 0 ? '토스로' : '카카오페이로';
+  return $('<a class="btn small primary" target="_blank" rel="noopener noreferrer">').attr('href', link)
+    .text(app + ' 보내기');
+}
+
+// 받을 돈이 있는 사람에게만: 송금 링크를 적어 두면 보내는 사람 줄에 단추가 된다. "계좌 뭐야?"를 다시 묻지 않게
+function renderPayLinkForm(board) {
+  var meId = settleTrip.meId;
+  var receiving = board.transfers.some(function (t) { return t.toId === meId; });
+  var mine = findMe(settleTrip).payLink;
+  var form = $('#paylink-form').prop('hidden', !receiving);
+  if (!receiving) return;
+  form.find('.strong').text(mine ? '내 송금 링크' : '받을 돈이 있어요. 송금 링크를 적어 두면 바로 보내요');
+  if (!$('#paylink').is(':focus')) $('#paylink').val(mine || '');
+}
+
+// PUT: /api/trips/1/members/2/pay-link  { "payLink": "toss.me/minji" }   비우면 지운다
+function savePayLink(e) {
+  e.preventDefault();
+  var button = $(this).find('button').prop('disabled', true);
+  var url = '/api/trips/' + tripId + '/members/' + settleTrip.meId + '/pay-link';
+  api('PUT', url, { payLink: $('#paylink').val().trim() || null })
+    .done(function (trip) {
+      $('#paylink').blur();
+      settleTripChanged(trip);
+      showToast(findMe(trip).payLink ? '송금 링크를 적었어요. 보내는 사람 줄에 단추가 생겨요.' : '송금 링크를 지웠어요.');
+    })
+    .fail(function (xhr) {
+      if (xhr.status === 400) showNotice('토스아이디(toss.me) 링크나 카카오페이 송금 링크만 돼요.');
+    })
+    .always(function () { button.prop('disabled', false); });
 }
 
 // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }
@@ -210,6 +251,18 @@ function drawSettleKinds() {
   });
 }
 
+function drawSettleQuick() {
+  var box = $('#settle-quick').empty();
+  SETTLE_QUICK.forEach(function (quick) {
+    $('<button type="button" class="toggle">').text(quick[1]).click(function () {
+      settleKind = quick[0];
+      drawSettleKinds();
+      $('#settle-memo').val(quick[1]);
+      $('#settle-amount').focus();
+    }).appendTo(box);
+  });
+}
+
 function updateSharersLabel() {
   var all = !settleSharers || settleSharers.size === settleTrip.members.length;
   $('#settle-who').text('나눌 사람: ' + (all ? '모두' : settleSharers.size + '명만'));
@@ -312,6 +365,8 @@ function fillFromPhoto(read) {
 function initSettle(trip) {
   settleTrip = trip;
   drawSettleKinds();
+  drawSettleQuick();
+  $('#paylink-form').on('submit', savePayLink);
   $('#settle-who').click(toggleSharers);
   $('#settle-form').on('submit', addExpense);
   $('#settle-photo').click(function () { $('#settle-photo-file').click(); });

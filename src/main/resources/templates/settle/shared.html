@@ -23,7 +23,10 @@
       <li th:if="${!settle.duesPending() and settle.transfers().isEmpty()}" class="settled muted"><span th:text="${settle.payments().isEmpty() ? '보낼 돈이 없어요.' : '다 보냈어요. 이번 여행 정산 끝!'}">다 보냈어요</span></li>
       <li th:each="t : ${settle.duesPending() ? {} : settle.transfers()}" class="settle-row" th:data-from="${t.fromName()}" th:data-to="${t.toName()}">
         <span><b th:text="${t.fromName()}">민지</b><span class="arrow" aria-hidden="true"> → </span><b th:text="${t.toName()}">재현</b></span>
-        <b class="settle-amount" th:text="${#numbers.formatInteger(t.amount(), 1, 'COMMA')} + '원'">32,000원</b>
+        <span class="settle-right">
+          <a th:if="${t.toPayLink() != null}" class="btn small primary" target="_blank" rel="noopener noreferrer" th:href="${t.toPayLink()}" th:text="${#strings.startsWith(t.toPayLink(), 'https://toss.me/')} ? '토스로 보내기' : '카카오페이로 보내기'">토스로 보내기</a>
+          <b class="settle-amount" th:text="${#numbers.formatInteger(t.amount(), 1, 'COMMA')} + '원'">32,000원</b>
+        </span>
       </li>
     </ol>
     <ul class="stack small settle-paid" th:unless="${settle.payments().isEmpty()}">

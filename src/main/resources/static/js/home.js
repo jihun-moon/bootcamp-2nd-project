@@ -25,7 +25,10 @@ function shortDday(startDate, endDate) {
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
-    if (!trips.length) return;
+    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 방이 있으면 내 방 목록으로, 없으면 뺀다
+    var headerLink = $('#header-login');
+    if (!trips.length) { headerLink.remove(); return; }
+    headerLink.text('내 여행방').attr('href', '#my-trips');
     var list = $('#trip-list').empty();
     var todoCount = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });

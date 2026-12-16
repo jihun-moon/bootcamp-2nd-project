@@ -299,7 +299,7 @@ prod 에서는 쿠키가 https 로만 가고(`secure`), 앞단 프록시의 `X-F
 
 ### Railway 에 올리기
 
-설정 파일을 따로 두지 않고 Railway 화면에서 정한다. Gradle 프로젝트라 Railway 가 알아서 `bootJar` 로 짓고 띄운다.
+설정 파일을 따로 두지 않고 Railway 화면에서 정한다. 짓기는 Railway(Railpack)가 Gradle 로 알아서 하지만, 띄우는 명령은 하위 폴더(`*/build/libs`)에서 jar 를 찾아서 이 저장소에서는 못 찾는다. 그래서 띄우는 명령만 직접 넣는다(4번).
 
 1. New Project → Deploy from GitHub repo 로 이 저장소를 고른다. 지역은 싱가포르(아시아)
 2. 같은 프로젝트에 + New → Database → PostgreSQL 을 더한다
@@ -315,8 +315,11 @@ prod 에서는 쿠키가 https 로만 가고(`secure`), 앞단 프록시의 `X-F
 | `AI_MODEL` | 공개 시험 동안은 `claude-sonnet-5-5` 로 AI 비용을 줄인다 |
 | 나머지 | 위 표의 카카오·쿠키 서명·AI 키. 값은 화면에 직접 붙여 넣는다 |
 
-4. Settings → Networking → Generate Domain 으로 `https://….up.railway.app` 주소를 받는다. `PORT` 는 Railway 가 넣어 준다
-5. 카카오 콘솔에 `{주소}/login/oauth2/code/kakao`(리다이렉트 URI)와 `{주소}`(사이트 도메인), `{주소}/privacy`(개인정보처리방침)를 더한다
-6. Replicas 는 1 로 둔다(위 "서버 한 대 기준")
+이름은 손으로 친다. 2026-12-16 처음 올릴 때 이름을 붙여 넣다 끝에 탭 글자가 딸려 와서, 화면에는 같아 보이는데 짓기가 `secret KAKAO_CLIENT_SECRET not found` 로 멈췄다.
+
+4. Settings → Deploy → Custom Start Command 에 `java -jar build/libs/tripmate-0.0.1-SNAPSHOT.jar` 를 넣는다. 안 넣으면 java 사용법만 찍고 Crashed 가 된다
+5. Settings → Networking → Generate Domain 으로 `https://….up.railway.app` 주소를 받는다. 앱이 8080 에 뜨므로 포트는 8080
+6. 카카오 콘솔에 `{주소}/login/oauth2/code/kakao`(리다이렉트 URI)와 `{주소}`(사이트 도메인), `{주소}/privacy`(개인정보처리방침)를 더한다
+7. Replicas 는 1 로 둔다(위 "서버 한 대 기준")
 
 main 에 머지하면 Railway 가 다시 짓고 올린다.

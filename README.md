@@ -63,7 +63,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
 | 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 10번 넘음 429 | 박재현 |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로) | 코드가 틀리면 404 | 박재현 |
-| 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping` | | 박재현 |
+| 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping`. 화면은 0.3초 안에 온 알림을 모아 한 번만 다시 읽는다 | | 박재현 |
 | 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
 | 나의 여행 유형 | POST | `/api/trips/{id}/members/{memberId}/survey/type` | 200 `{"name": "즉흥 모험가", "line": "...", "tags": ["밖 활동", "즉흥"], "ai": false}`(ai=false 면 설문 규칙 9가지, AI 가 실패해도 이것) | 남의 것 403, 설문 전 404, 한 사람 한 시간 AI 30번 넘음 429 | 문지훈 |
 | 방 비서 켜짐 | GET | `/api/trips/{id}/assistant` | 200 `{"enabled": true}`(AI 키가 없으면 false, 화면은 안내만) | 방 사람이 아니면 403 | 문지훈 |
@@ -151,7 +151,7 @@ API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤
 ```
 src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 이름으로 시작한다
   controller/  17  화면(XxxPageController)·JSON(XxxController)
-  service/     21  계산·트랜잭션(XxxService), 기능 사이 이벤트
+  service/     22  계산·트랜잭션(XxxService), 기능 사이 이벤트, 돈 올림(Money)
   repository/  17  DB(Spring Data JPA)
   entity/      25  표마다 하나와 칸에 쓰는 enum
   dto/          9  기능마다 XxxDto 하나(record)

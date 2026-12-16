@@ -111,9 +111,7 @@ public class AssistantService {
     }
 
     private ObjectNode request(ArrayNode messages) {
-        var body = claude.newRequest();
-        body.put("max_tokens", 4000);
-        body.put("system", SYSTEM);
+        var body = claude.newRequest(4000, SYSTEM);
         // 시스템 글·도구 목록은 늘 같아 앞부분을 캐시해 두면 도구를 부르며 여러 번 보낼 때 싸고 빠르다
         body.putObject("cache_control").put("type", "ephemeral");
         body.putObject("output_config").put("effort", "low");

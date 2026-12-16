@@ -107,9 +107,7 @@ public class SurveyTypeService {
     }
 
     private SurveyDto.TravelType askAi(Long memberId, Read read) {
-        var body = claude.newRequest();
-        body.put("max_tokens", 1000);
-        body.put("system", SYSTEM);
+        var body = claude.newRequest(1000, SYSTEM);
         var output = body.putObject("output_config");
         output.put("effort", "low");
         var format = output.putObject("format");

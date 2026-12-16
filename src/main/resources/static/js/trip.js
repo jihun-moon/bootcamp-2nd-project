@@ -63,7 +63,7 @@ function render(res) {
   $('#survey-count').text('설문 ' + done + '/' + trip.members.length + '명');
   $('#survey-bar').css('width', (done / trip.members.length * 100) + '%');
   renderNextAction(me, notYet);
-  loadProgress(notYet);
+  loadProgress(me, notYet);
   renderMeet(me);
   renderRename(me);
   renderGuestBand(me);
@@ -75,7 +75,6 @@ function render(res) {
   });
   $('.ov-rules').prop('hidden', !me.host && !anyRule && $('#meet').prop('hidden'));
   loadCars(me);
-  loadDues(me);
   loadDates(me);
   renderMembers(me);
 }
@@ -228,7 +227,8 @@ function foldProgress(list, count) {
 }
 
 // GET: /api/trips/1/roles · /api/trips/1/stays · /api/trips/1/shopping · /api/trips/1/settlement
-function loadProgress(notYet) {
+// 정산 응답에 회비도 들어 있어 회비 카드도 여기서 그린다(따로 한 번 더 읽지 않게)
+function loadProgress(me, notYet) {
   var base = '/api/trips/' + tripId;
   var roles = api('GET', base + '/roles');
   var stays = api('GET', base + '/stays');
@@ -239,6 +239,7 @@ function loadProgress(notYet) {
     // 정해진 줄과 방 사람이 직접 더한 줄을 같이 센다
     var shopLines = shopRes[0].items.concat(shopRes[0].extras);
     renderMyTodo(rolesRes[0], staysRes[0].stays, shopLines, settleRes[0]);
+    drawDues(me, settleRes[0].dues);
     remindPeople = remindList(staysRes[0].stays, shopLines, settleRes[0]);
     renderRemindButton();
     var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
@@ -750,13 +751,8 @@ var DUES_QUICK = [50000, 100000, 150000, 200000];
 var DUES_DEFAULT = 100000;
 var duesEditing = false;
 
-// GET: /api/trips/1/settlement
-// -> { ..., "dues": { "amount": 100000, "collectorId": 3, "collectorName": "도윤", "paidIds": [1], "collected": 100000,
-//      "pending": true } }
-function loadDues(me) {
-  api('GET', '/api/trips/' + tripId + '/settlement').done(function (b) { drawDues(me, b.dues); });
-}
-
+// dues: 정산 응답의 { "amount": 100000, "collectorId": 3, "collectorName": "도윤", "paidIds": [1], "collected": 100000,
+//        "pending": true }
 function drawDues(me, dues) {
   var box = $('#dues-card').empty();
   if (!dues && !me.host) {

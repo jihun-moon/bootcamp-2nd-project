@@ -70,9 +70,9 @@ public class TripService {
     @Transactional
     public TripDto.Next openNextTrip(Long tripId, AppUser user) {
         if (user.isGuest()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "카카오로 시작하면 다음 여행을 열 수 있어요");
-        var existing = tripRepository.findByPreviousTripId(tripId);
-        if (existing.isPresent()) return joinExistingNext(existing.get(), user);
-        return createNext(tripId, user);
+        return tripRepository.findByPreviousTripId(tripId)
+                .map(next -> joinExistingNext(next, user))
+                .orElseGet(() -> createNext(tripId, user));
     }
 
     // 참여한 방을 최근 것부터. 방 id 를 먼저 모은 뒤 참여자와 같이 한 번에 읽는다(방마다 따로 읽지 않게)
@@ -90,6 +90,8 @@ public class TripService {
     @Transactional
     public TripDto.Response create(AppUser user, TripDto.CreateRequest req) {
         if (user.isGuest()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "카카오로 시작하면 방을 만들 수 있어요");
+        // 날짜는 나중에 정해도 된다. 둘 다 적었을 때만 차례를 본다
+        if (req.startDate() != null && req.endDate() != null) checkPeriod(req.startDate(), req.endDate());
         var trip = new Trip(req.title(), req.destination(), req.startDate(), req.endDate());
         var me = trip.addMember(user, user.getNickname(), true);
         tripRepository.save(trip);
@@ -129,9 +131,7 @@ public class TripService {
     // 방장이 후보 하나를 골라 방 날짜로 정한다. 모두의 방 머리(날짜)가 바뀐다
     @Transactional
     public TripDto.Response updatePeriod(Long tripId, Member host, TripDto.PeriodRequest req) {
-        if (req.endDate().isBefore(req.startDate())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "도착일이 출발일보다 앞이에요");
-        }
+        checkPeriod(req.startDate(), req.endDate());
         var trip = findTrip(tripId);
         trip.updatePeriod(req.startDate(), req.endDate());
         events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
@@ -347,11 +347,11 @@ public class TripService {
         if (guest == null || account == null || !guest.isGuest()) return;
         for (var guestMember : memberRepository.findByUserId(guest.getId())) {
             var trip = guestMember.getTrip();
-            var existing = trip.getEveryone().stream().filter(m -> m.belongsTo(account)).findFirst();
-            if (existing.isEmpty()) {
+            var existing = memberOf(trip.getEveryone(), account);
+            if (existing == null) {
                 guestMember.reassign(account);
             } else {
-                if (existing.get().isDeparted() && !guestMember.isDeparted()) existing.get().rejoin();
+                if (existing.isDeparted() && !guestMember.isDeparted()) existing.rejoin();
                 if (!guestMember.isDeparted()) trip.departMember(guestMember);
             }
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
@@ -364,24 +364,24 @@ public class TripService {
         var trip = tripRepository.findByInviteCode(inviteCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         // 나갔던 사람이 초대 링크로 다시 오면 그 행을 되살린다(방마다 한 사람 한 행)
-        var before = trip.getEveryone().stream().filter(m -> m.belongsTo(user)).findFirst();
-        if (before.isEmpty()) {
+        var before = memberOf(trip.getEveryone(), user);
+        if (before == null) {
             trip.addMember(user, uniqueName(trip, user.getNickname()), false);
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
-        } else if (before.get().isDeparted()) {
-            before.get().rejoin();
+        } else if (before.isDeparted()) {
+            before.rejoin();
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
         }
         return new TripDto.Joined(trip.getId());
     }
 
     private TripDto.Next joinExistingNext(Trip next, AppUser user) {
-        var myMember = next.getEveryone().stream().filter(m -> m.belongsTo(user)).findFirst();
+        var myMember = memberOf(next.getEveryone(), user);
         // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 처음 보는 사람만 넣는다
-        if (myMember.isPresent() && myMember.get().isDeparted()) {
+        if (myMember != null && myMember.isDeparted()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        if (myMember.isEmpty()) {
+        if (myMember == null) {
             next.addMember(user, user.getNickname(), false);
             events.publishEvent(new TripChanged(next.getId(), TripChanged.MEMBERS));
         }
@@ -391,8 +391,8 @@ public class TripService {
     private TripDto.Next createNext(Long tripId, AppUser user) {
         var trip = findTrip(tripId);
         var next = trip.nextTrip();
-        var me = trip.getMembers().stream().filter(m -> m.belongsTo(user)).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var me = memberOf(trip.getMembers(), user);
+        if (me == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         next.addMember(user, me.getName(), true);
         trip.getMembers().stream()
                 .filter(m -> m.getUser() != null && m != me)
@@ -421,5 +421,14 @@ public class TripService {
     private static Member memberOf(Trip trip, Long memberId) {
         return trip.getMembers().stream().filter(m -> m.getId().equals(memberId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    // 이 계정의 자리. 없으면 null
+    private static Member memberOf(List<Member> members, AppUser user) {
+        return members.stream().filter(member -> member.belongsTo(user)).findFirst().orElse(null);
+    }
+
+    private static void checkPeriod(LocalDate start, LocalDate end) {
+        if (end.isBefore(start)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "도착일이 출발일보다 앞이에요");
     }
 }

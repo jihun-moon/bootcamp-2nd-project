@@ -49,14 +49,14 @@ public class TravelService {
         if (plan.cars().isEmpty()) {
             return TravelDto.Summary.unavailable("차를 가져가는 사람이 아직 없어요. 설문에서 '차 가능'과 출발 동네를 적어 주세요.");
         }
-        var to = kakaoMapClient.find(plan.destination());
-        if (to.isEmpty()) {
+        var to = kakaoMapClient.find(plan.destination()).orElse(null);
+        if (to == null) {
             return TravelDto.Summary.unavailable("방 지역 '" + plan.destination() + "' 을 지도에서 찾지 못했어요.");
         }
 
         var price = fuelPriceClient.gasoline();
         var legs = plan.cars().stream()
-                .map(car -> leg(car, to.get(), price.wonPerLiter(), plan.riders().get(car.memberId())))
+                .map(car -> leg(car, to, price.wonPerLiter(), plan.riders().get(car.memberId())))
                 .toList();
         var driving = legs.stream().filter(l -> l.driver() && l.km() != null).toList();
 
@@ -82,12 +82,11 @@ public class TravelService {
 
     private TravelDto.Leg leg(TravelDto.Car car, KakaoMapClient.Point to, int wonPerLiter, List<Long> riders) {
         if (car.departure() == null) return TravelDto.Leg.missing(car, "설문에 출발 동네가 없어요");
-        var from = kakaoMapClient.find(car.departure());
-        if (from.isEmpty()) return TravelDto.Leg.missing(car, "출발 동네를 지도에서 찾지 못했어요");
-        var found = kakaoMapClient.drive(from.get(), to);
-        if (found.isEmpty()) return TravelDto.Leg.missing(car, "길을 찾지 못했어요");
+        var from = kakaoMapClient.find(car.departure()).orElse(null);
+        if (from == null) return TravelDto.Leg.missing(car, "출발 동네를 지도에서 찾지 못했어요");
+        var drive = kakaoMapClient.drive(from, to).orElse(null);
+        if (drive == null) return TravelDto.Leg.missing(car, "길을 찾지 못했어요");
 
-        var drive = found.get();
         var fuel = roundUpToHundred((double) drive.meters() / METERS_PER_KM / kmPerLiter * wonPerLiter);
         // 이 차 왕복을 이 차에 탄 사람끼리 나눈다. 차를 안 나눴으면(운전 칸이 비었으면) null 이고 화면은 모두 나눈 값을 쓴다
         Integer perRider = null;

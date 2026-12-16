@@ -480,14 +480,16 @@ function rolePhoto(title) {
 }
 
 // 긴 방 이름·여러 이름은 글자 크기를 줄여 맞춘다. fillText 의 maxWidth 로 폭만 줄이면 글자가 옆으로 눌린다
-function fitText(ctx, text, left, baseline, maxWidth, weight, size, minSize) {
-  while (size > minSize) {
-    ctx.font = weight + ' ' + size + 'px ' + CARD.font;
-    if (ctx.measureText(text).width <= maxWidth) break;
+// spot: 자리와 폭 { left, baseline, maxWidth }, font: 굵기와 크기 범위 { weight, size, minSize }
+function fitText(ctx, text, spot, font) {
+  var size = font.size;
+  while (size > font.minSize) {
+    ctx.font = font.weight + ' ' + size + 'px ' + CARD.font;
+    if (ctx.measureText(text).width <= spot.maxWidth) break;
     size -= 2;
   }
-  ctx.font = weight + ' ' + size + 'px ' + CARD.font;
-  ctx.fillText(text, left, baseline, maxWidth);
+  ctx.font = font.weight + ' ' + size + 'px ' + CARD.font;
+  ctx.fillText(text, spot.left, spot.baseline, spot.maxWidth);
 }
 
 function drawRoleCard() {
@@ -529,7 +531,8 @@ function drawCardHead(ctx, photo) {
   ctx.textAlign = 'left';
   ctx.font = '600 40px ' + CARD.font;
   ctx.fillText('우리 여행 역할 발표', pad, top - 170);
-  fitText(ctx, trip.title, pad, top - 82, width - pad * 2 - 200, 800, 76, 48);
+  fitText(ctx, trip.title, { left: pad, baseline: top - 82, maxWidth: width - pad * 2 - 200 },
+    { weight: 800, size: 76, minSize: 48 });
   var period = trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : null;
   var meta = [trip.destination, period, trip.members.length + '명'].filter(Boolean).join(' · ');
   ctx.font = '400 34px ' + CARD.font;
@@ -556,7 +559,7 @@ function drawCardRows(ctx, rows, photos) {
     ctx.fillText(row.role.title, tx, rowTop + 34, maxW);
     ctx.fillStyle = CARD.ink;
     var names = row.cards.map(function (card) { return card.member.name; }).join(' · ');
-    fitText(ctx, names, tx, rowTop + 96, maxW, 800, 52, 34);
+    fitText(ctx, names, { left: tx, baseline: rowTop + 96, maxWidth: maxW }, { weight: 800, size: 52, minSize: 34 });
     var reason = row.cards.map(function (card) { return card.reasons[0]; }).filter(Boolean)[0];
     if (reason) {
       ctx.fillStyle = CARD.accent;

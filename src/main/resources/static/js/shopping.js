@@ -49,11 +49,13 @@ function render() {
 // 묶음 이름. 안 맡은 줄이 둘 이상이면 "다 내가 살게"로 한 번에 맡는다(장보기 담당이 열다섯 번 누르지 않게)
 function groupHeader(group) {
   var header = $('<li class="shop-group between">').append($('<span>').text(group));
-  var open = allLines().filter(function (i) { return i.group === group && !i.buyerId; });
+  var open = allLines().filter(function (line) { return line.group === group && !line.buyerId; });
   if (open.length >= 2) {
     // 직접 더한 것은 살 것과 챙길 것이 섞일 수 있다
-    var bring = open.filter(function (i) { return i.bring; }).length;
-    var label = bring === open.length ? '다 내가 챙길게' : (bring ? '다 내가 맡을게' : '다 내가 살게');
+    var bring = open.filter(function (line) { return line.bring; }).length;
+    var label = '다 내가 살게';
+    if (bring === open.length) label = '다 내가 챙길게';
+    else if (bring) label = '다 내가 맡을게';
     $('<button type="button" class="link small">').text(label + '(' + open.length + ')')
       .click(function () { claimAll(open, $(this)); })
       .appendTo(header);

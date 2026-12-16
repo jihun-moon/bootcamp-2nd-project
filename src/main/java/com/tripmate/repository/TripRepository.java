@@ -32,15 +32,18 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     Optional<Trip> lockById(@Param("id") Long id);
 
     // 이 방에서 이어 만든 다음 여행 방(있으면 하나)
+    // select ... from trip left join member where previous_trip_id = ?
     @EntityGraph(attributePaths = "members")
     Optional<Trip> findByPreviousTripId(Long previousTripId);
 
     // 방 목록에 인원·설문 수를 같이 보여 주려고 참여자까지 한 번에 읽는다
+    // select ... from trip left join member where trip.id in (?, ?, ...)
     @EntityGraph(attributePaths = "members")
     List<Trip> findByIdIn(List<Long> ids);
 
-    // select * from trip where end_date < ?   끝난 지 오래된 방 지우기(TripCleanup)
-    List<Trip> findByEndDateBefore(LocalDate date);
+    // 끝난 지 오래된 방 지우기(TripCleanup). 지울 때는 번호만 있으면 돼서 방 전체를 읽지 않는다
+    @Query("select t.id from Trip t where t.endDate < :date")
+    List<Long> findIdsByEndDateBefore(@Param("date") LocalDate date);
 
     // select count(*) from trip where end_date < ?   끝난 방 수(TripStats)
     long countByEndDateBefore(LocalDate date);

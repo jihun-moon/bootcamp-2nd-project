@@ -100,7 +100,10 @@ class RoomRulesTest {
         var draw = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body).get("roomDraw");
         var names = new java.util.ArrayList<String>();
         var sizes = new java.util.ArrayList<Integer>();
-        for (var room : draw.get("rooms")) { sizes.add(room.size()); room.forEach(n -> names.add(n.asString())); }
+        for (var room : draw.get("rooms")) {
+            sizes.add(room.size());
+            room.forEach(name -> names.add(name.asString()));
+        }
         org.assertj.core.api.Assertions.assertThat(sizes).containsExactlyInAnyOrder(3, 3, 2);
         org.assertj.core.api.Assertions.assertThat(names).hasSize(8).doesNotHaveDuplicates();
         org.assertj.core.api.Assertions.assertThat(draw.get("by").asString()).isEqualTo("민지");

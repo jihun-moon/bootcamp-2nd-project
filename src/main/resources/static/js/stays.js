@@ -75,10 +75,12 @@ function drawRadarGrid(svg, items) {
     var cos = Math.cos(radarAngle(i, items.length));
     var anchor = 'middle';
     if (Math.abs(cos) >= 0.2) anchor = cos > 0 ? 'start' : 'end';
+    // 의견이 갈린 조건은 빨갛고 굵게
     var split = board.preferences[amenity.key].min <= SPLIT_SCORE;
+    var look = split ? { fill: 'var(--error)', weight: '600' } : { fill: 'var(--ink)', weight: '400' };
     var text = svgEl('text', {
       x: labelPt[0].toFixed(1), y: (labelPt[1] + 4).toFixed(1), 'text-anchor': anchor,
-      fill: split ? 'var(--error)' : 'var(--ink)', 'font-size': '11.5', 'font-weight': split ? '600' : '400'
+      fill: look.fill, 'font-size': '11.5', 'font-weight': look.weight
     });
     text.textContent = amenity.label;
     svg.appendChild(text);
@@ -156,12 +158,15 @@ function renderStays() {
 
   var myVote = board.stays.find(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
   var ranked = board.stays.slice().sort(function (a, b) {
-    var chosenDiff = (b.chosen ? 1 : 0) - (a.chosen ? 1 : 0);
+    var chosenDiff = Number(b.chosen) - Number(a.chosen);
     return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
-  $('#stay-count').text(ranked.length ? ranked.length + '곳 · 내 표 ' + (myVote ? '1' : '0') + '/1' : '');
-  renderNudge($('#vote-nudge'), trip, notVotedNames(myVote, closed), '숙소 표를 안 냈어요', '숙소 하나만 골라 줘요', '/stays');
+  var myVotes = myVote ? 1 : 0;
+  var countText = ranked.length ? ranked.length + '곳 · 내 표 ' + myVotes + '/1' : '';
+  $('#stay-count').text(countText);
+  renderNudge($('#vote-nudge'), trip, notVotedNames(myVote, closed),
+    { state: '숙소 표를 안 냈어요', ask: '숙소 하나만 골라 줘요', path: '/stays' });
 
   var list = $('#stay-list').empty();
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
@@ -186,8 +191,12 @@ function stayCard(stay, rank, myVote, closed) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
   }
 
-  var title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url)
-    .text(stay.title + ' ↗');
+  // 서버도 https 만 받지만, 링크로 다는 곳에서 한 번 더 본다(사진과 같게)
+  var title = $('<span class="strong">').text(stay.title);
+  if (isHttps(stay.url)) {
+    title = $('<a target="_blank" rel="noopener noreferrer" class="strong">').attr('href', stay.url)
+      .text(stay.title + ' ↗');
+  }
   card.append($('<div class="between">').append(title, stayBadge(stay, rank)));
 
   if (stay.price) card.append(priceLine(stay.price));
@@ -222,16 +231,14 @@ function cardActions(stay) {
   if (!isOwner && !host) return null;
 
   var buttons = $('<div class="row wrap">');
-  // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다
-  if (isOwner || host) {
-    var editing = editingStayId === stay.id;
-    $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
-      .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
-      .appendTo(buttons);
-    $('<button type="button" class="link small error">').text('지우기')
-      .click(function () { deleteStay(stay); })
-      .appendTo(buttons);
-  }
+  // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다(둘 다 아니면 위에서 돌아갔다)
+  var editing = editingStayId === stay.id;
+  $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
+    .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
+    .appendTo(buttons);
+  $('<button type="button" class="link small error">').text('지우기')
+    .click(function () { deleteStay(stay); })
+    .appendTo(buttons);
   if (host) {
     $('<button type="button" class="link small">').text(stay.chosen ? '결정 취소' : '이 숙소로 결정')
       .click(function () { chooseStay(stay.chosen ? null : stay.id); })
@@ -329,7 +336,8 @@ function previewLink() {
     if (preview.title && !$('#stay-title').val()) $('#stay-title').val(preview.title);
     if (preview.price && !$('#stay-price').val()) $('#stay-price').val(preview.price);
     preview.amenities.forEach(function (key) {
-      $('#stay-amenities .toggle[data-key="' + key + '"]').attr('aria-pressed', true);
+      $('#stay-amenities .toggle').filter(function () { return $(this).data('key') === key; })
+        .attr('aria-pressed', true);
     });
     $('#preview-status').text(previewMessage(preview));
   }).fail(function () {

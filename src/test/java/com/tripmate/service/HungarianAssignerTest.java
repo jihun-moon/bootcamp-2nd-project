@@ -38,7 +38,7 @@ class HungarianAssignerTest {
     }
 
     @Test
-    void 빈_표() {
+    void 빈_표면_빈_배정을_준다() {
         assertThat(HungarianAssigner.assign(new int[0][0])).isEmpty();
     }
 }

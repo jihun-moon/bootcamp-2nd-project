@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 // 출시 뒤에 볼 숫자. 예시 방(id 1)은 2027년 1월이라 아직 안 끝난 방이다
 @SpringBootTest
@@ -62,7 +63,7 @@ class TripStatsTest {
     }
 
     @Test
-    void 설문을_끝낸_사람만_설문_수에_들어가고_로그는_한_줄이다() {
+    void 설문을_끝낸_사람만_설문_수에_들어가고_로그를_남겨도_깨지지_않는다() {
         var before = tripStats.count();
         var member = memberRepository.findById(2L).orElseThrow();
         member.finishSurvey();
@@ -70,6 +71,6 @@ class TripStatsTest {
         var after = tripStats.count();
         assertThat(after.surveyed()).isEqualTo(before.surveyed() + 1);
         assertThat(after.members()).isEqualTo(before.members());
-        tripStats.logDaily();
+        assertThatCode(tripStats::logDaily).doesNotThrowAnyException();
     }
 }

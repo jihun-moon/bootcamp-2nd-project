@@ -2,12 +2,14 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.component.TripEvents;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,7 +21,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 커밋 뒤에 알림이 나가는지 보려고 일부러 @Transactional 을 걸지 않는다.
-// 배정은 끝에 미배정으로 되돌리고, 참여자 8 의 설문(차 없음)은 남는다. 다른 테스트 결과를 바꾸지 않는 값이다
+// 그래서 참여자 8 의 설문이 DB 에 남는다. 남으면 "7명이 끝낸 뒤에는 아직 배정 0" 시험이 실행 차례에 따라 깨져서
+// 시험마다 끝에 지운다
 @SpringBootTest
 @AutoConfigureMockMvc
 class TripEventsTest {
@@ -30,9 +33,18 @@ class TripEventsTest {
     // 8 시우
     MockHttpSession siwoo;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @BeforeEach
     void login() throws Exception {
         siwoo = TestLogin.as(mvc, "시우");
+    }
+
+    @AfterEach
+    void forgetSurvey() {
+        jdbc.update("delete from survey_answer where member_id = 8");
+        jdbc.update("update member set survey_done = false where id = 8");
     }
 
     @Test

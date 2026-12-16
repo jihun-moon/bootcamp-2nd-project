@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('우리 여행 영수증')}"></head>
 <body th:data-trip-id="${tripId}">
-<div class="page narrow receipt-page">
+<div class="page receipt-page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 우리 여행 영수증: 이미 모인 것(역할·숙소 표·교통비·규칙)만으로 한 장. 단톡방에 그림으로 던지라고 만든 화면 -->
   <main class="stack loose">

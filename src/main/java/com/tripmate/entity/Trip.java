@@ -126,7 +126,7 @@ public class Trip {
     public List<List<Long>> roomDrawIds() {
         if (roomDraw == null) return List.of();
         return Arrays.stream(roomDraw.split(Pattern.quote(ROOM_SEPARATOR)))
-                .map(room -> Arrays.stream(room.split(ID_SEPARATOR)).filter(id -> !id.isBlank())
+                .map(room -> Arrays.stream(room.split(ID_SEPARATOR)).filter(part -> !part.isBlank())
                         .map(Long::valueOf).toList())
                 .toList();
     }

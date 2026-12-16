@@ -19,9 +19,10 @@
   --error: #dc2626;
   --kakao: #fee500;
 
-  /* 둥글기는 두 단계만: 판(상자·창) 12, 누르는 것(단추·입력·칩) 6 */
+  /* 둥글기는 두 단계만: 판(상자·창) 12, 누르는 것(단추·입력·칩) 6. 카카오 로그인 단추만 공식 그림과 같은 8 */
   --radius: 12px;
   --radius-sm: 6px;
+  --radius-pill: 999px; /* 사진 위 작은 표(D-day·고치기·할 일 수), 진행 막대, 비서 질문 단추만. 판·보통 단추에는 쓰지 않는다 */
   --shadow: 0 8px 24px rgb(16 24 40 / 0.16); /* 떠 있는 창(시트)에만 */
   /* 움직임: 빠르게 나가서 부드럽게 멈춤(ease-out) 하나. 손에 반응하는 것은 짧게, 장면이 바뀌는 것만 조금 길게.
      transform·opacity 만 움직인다(레이아웃을 다시 계산하지 않아 60fps 가 나온다) */
@@ -31,7 +32,7 @@
   --dur-slow: 400ms;
   --tap: 44px; /* 손가락으로 누르는 것의 최소 높이(Apple HIG 44pt, WCAG 2.2 권장) */
   /* 간격(padding·margin·gap)은 4·8·12·16·20·24·32·48·64·96 만 쓴다. 20 은 휴대폰 양옆·상자 안쪽, 64·96 은 첫 화면 구역 사이.
-     휴대폰 틀 그림 속 값과 1~2px 짜리 붙임 틈은 예외 */
+     기기를 그린 것(휴대폰·노트북 틀, 단톡방 장면, 카톡 투표)의 속 값과 1~2px 짜리 붙임 틈은 예외 */
 
   /* 글자 크기는 여섯 단계만(12·14·16·20·24·32). 본문 16 이 휴대폰에서 확대 없이 읽히는 기준이다.
      첫 화면 큰 제목만 PC 에서 44 를 쓴다(--fs-hero) */
@@ -96,7 +97,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 
 /* 바깥 틀 */
 .page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; } /* 휴대폰 양옆 20: 16 은 글이 테두리에 붙어 보였다 */
-.page.narrow { max-width: 480px; }
+.page.narrow, .receipt-page { max-width: 480px; }
 .page.center { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
 
 /* 줄 맞추기 */
@@ -206,7 +207,7 @@ p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
 .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 /* 여러 개 고르기(맡기 싫은 일, 숙소에 있는 조건): 칩 전체가 눌리는 칸. 체크 상자보다 손가락에 크다 */
 .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
-.toggle { min-height: 40px; padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
 .toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .toggle:active, .segmented button:active { transform: scale(0.97); }
 /* 세 칸 단추는 바깥 상자가 overflow: hidden 이라 초점 테두리를 안쪽으로 그린다 */
@@ -223,7 +224,7 @@ p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
 .tag.me { color: var(--ink); font-weight: 600; }
 .chip { display: inline-block; padding: 4px 8px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); color: var(--muted); }
 .chip.on { background: var(--surface-2); color: var(--ink); }
-label.chip { display: inline-flex; min-height: 40px; padding: 8px 12px; color: var(--ink); font-size: var(--fs-sm); cursor: pointer; }
+label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; color: var(--ink); font-size: var(--fs-sm); cursor: pointer; }
 .chip.warn { background: var(--warn-soft); color: var(--warn); font-weight: 600; }
 
 /* 사이트 머리(첫 화면·로그인 등 방 밖 화면) */
@@ -256,10 +257,10 @@ label.chip { display: inline-flex; min-height: 40px; padding: 8px 12px; color: v
 }
 
 /* 막대 */
-.bar { position: relative; height: 12px; border-radius: 99px; background: var(--surface-2); }
+.bar { position: relative; height: 12px; border-radius: var(--radius-pill); background: var(--surface-2); }
 .bar.thin { height: 6px; }
-.bar .fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.3s; }
-.bar .min-line { position: absolute; top: -4px; width: 3px; height: 20px; border-radius: 2px; background: var(--ink); }
+.bar .fill { height: 100%; border-radius: var(--radius-pill); background: var(--accent); transition: width 0.3s; }
+.bar .min-line { position: absolute; top: -4px; width: 3px; height: 20px; border-radius: var(--radius-pill); background: var(--ink); }
 .pref-row { display: grid; grid-template-columns: 104px 1fr 72px; align-items: center; gap: 8px; font-size: var(--fs-sm); }
 .pref-row > :last-child { text-align: right; }
 /* 개요는 여행 단계마다 지금 쓰는 상자만(trip.js tripPhase). 휴대폰에서 아래까지 덜 내려가게
@@ -336,7 +337,7 @@ label.chip { display: inline-flex; min-height: 40px; padding: 8px 12px; color: v
 /* 메신저처럼 새 말이 늘 맨 아래. 위에서부터 쌓으면 화면 높이를 넘는 마지막 말이 아래로 잘린다.
    아직 안 뜬 말은 자리도 비우고, 넘치면 옛 말이 위로 밀려난다 */
 .day { text-align: center; }
-.day span { display: inline-block; padding: 3px 10px; border-radius: 99px; background: rgb(0 0 0 / 0.12); color: #fff; font-size: 11px; }
+.day span { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.12); color: #fff; font-size: 11px; }
 .msg { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; }
 /* 메신저 프로필: 둥근 네모 안 사람 실루엣(메신저 기본 그림을 베끼지 않고 우리 색으로). 실제 사진이 생기면 img 로 바꾼다 */
 .pf { width: 36px; height: 36px; border-radius: 14px; overflow: hidden; display: block; }
@@ -391,9 +392,6 @@ label.chip { display: inline-flex; min-height: 40px; padding: 8px 12px; color: v
 .quiz fieldset > .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .quiz label.chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .quiz-result { padding-top: 16px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
-.bubble { max-width: 88%; padding: 8px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--line); }
-.bubble.me { justify-self: end; background: var(--kakao); color: #191600; border-color: transparent; }
-.bubble .who { display: block; font-size: var(--fs-xs); color: var(--muted); }
 
 
 
@@ -423,12 +421,11 @@ body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom));
 
 .sticky-cta {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--bg); border-top: 1px solid var(--line);
+  background: var(--bg); border-top: 1px solid var(--line); transition: transform var(--dur-slow) var(--ease);
 }
 body:has(.sticky-cta) .site-footer { padding-bottom: 96px; }
 /* 첫 화면 단추가 보이는 동안은 숨겨 둔다(같은 단추 두 번은 광고처럼 보인다). JS 가 없으면 그냥 보인다 */
 .sticky-cta.waiting { transform: translateY(110%); }
-.sticky-cta { transition: transform var(--dur-slow) var(--ease); }
 body:has(.sticky-cta) .site-header .btn { display: none; } /* 아래 붙은 버튼과 같은 버튼이 두 번 보이지 않게 */
 
 /* 넓은 화면 */
@@ -482,24 +479,22 @@ body:has(.sticky-cta) .site-header .btn { display: none; } /* 아래 붙은 버�
   text-shadow: 0 1px 12px rgb(0 0 0 / 0.45); } /* 앞유리 햇빛 위에서도 흰 글씨가 읽히게 진하게 깔고 그림자 */
 
 /* 마지막 권유: 친구들이 모인 모닥불 사진 위에 어둡게 한 겹, 흰 글씨. 단추만 브랜드 색 */
-.cta { margin-top: 96px; padding: 96px 16px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
+.cta { position: relative; overflow: hidden; margin-top: 96px; padding: 96px 16px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
   background: linear-gradient(rgb(0 0 0 / 0.66), rgb(0 0 0 / 0.66)), url("/img/photo/bonfire.jpg") center / cover, #2a1a10; }
 .cta h2 { font-size: var(--fs-2xl); letter-spacing: -0.02em; }
 .cta .muted { color: inherit; opacity: 0.92; }
 .cta .btn { text-shadow: none; }
 body:has(.cta) .site-footer { margin-top: 0; }
 @media (min-width: 720px) {
-  .cta { margin-top: 96px; padding: 96px 24px; }
+  .cta { padding-inline: 24px; }
   .photo-band { margin-top: 96px; }
   .photo-band > img { aspect-ratio: 21 / 8; }
   .photo-band > p { padding: 96px max(24px, calc(50vw - 496px)) 48px; font-size: var(--fs-2xl); }
-  /* 자주 묻는 것: 왼쪽 제목, 오른쪽 질문 목록 */
-
-  .faq > details { grid-column: 2; }
 }
 
 /* 화면 위 사진(방 만들기·로그인·개요). 둥근 판 하나, 16:9 고정이라 사진이 늦게 와도 아래가 밀리지 않는다 */
-.cover { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); background: var(--surface-2); }
+.cover { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; object-fit: cover; border-radius: var(--radius); background: var(--surface-2);
+  transition: opacity 0.18s var(--ease); } /* 방 만들기: 지역·철을 고르면 사진이 바뀐다. 누름에 바로 반응하게 짧게 */
 
 /* 달력: 숙소 앱과 같은 꼴. 토 파랑, 일 빨강, 출발·도착 동그라미, 사이는 띠, 오늘은 점 */
 .cal { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -525,11 +520,10 @@ body:has(.cta) .site-footer { margin-top: 0; }
   /* 날짜 맞추기 칸은 겹친 정도(바탕색)를 덮지 않게 테두리로만 */
   .cal-day.avail:not(:disabled):not([aria-pressed="true"]):hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
 }
-@media (prefers-color-scheme: dark) { .cal-day.sat, .cal-week:last-child { color: #7aa7ff; } }
+@media (prefers-color-scheme: dark) { .cal-day.sat:not(:disabled), .cal-week:last-child { color: #7aa7ff; } } /* 지난 토요일은 회색 그대로 */
 .period { font-weight: 600; color: var(--muted); }
 .period.set { color: var(--accent); font-size: var(--fs-lg); }
 .cover.thin { aspect-ratio: 4 / 1; }
-.cal .cal-day:disabled { color: var(--line-strong); } /* 지난 토·일도 회색(다크 모드 파랑보다 뒤에 둬야 이긴다) */
 /* 휴대폰 폭에서는 장면을 조금 낮춰 한 화면 안에 휴대폰 전체와 아래 설명이 같이 보이게 */
 @media (max-width: 719px) { .phone-screen { height: 500px; } }
 
@@ -546,7 +540,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 
 /* 날짜 맞추기 달력: 내가 고른 날은 청록 테, 많이 겹친 날일수록 진한 바탕(4단계), 아래 작은 숫자는 되는 사람 수 */
 .cal-day.avail { display: grid; place-content: center; height: 52px; border-radius: var(--radius-sm); line-height: 1.1; }
-.cal-day.avail small { font-size: 10px; color: var(--muted); }
+.cal-day.avail small { font-size: var(--fs-xs); color: var(--muted); }
 .cal-day.avail[data-heat="1"] { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .cal-day.avail[data-heat="2"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .cal-day.avail[data-heat="3"] { background: color-mix(in srgb, var(--accent) 38%, transparent); }
@@ -565,7 +559,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 }
 
 /* 우리 여행 영수증: 다크 모드에서도 흰 종이. 점선 구분, 숫자 폭 고정, 아래 톱니 */
-.receipt { position: relative; padding: 32px 24px 48px; background: #fff; color: #1b1f24; border-radius: 4px 4px 0 0;
+.receipt { position: relative; padding: 32px 24px 48px; background: #fff; color: #1b1f24; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   font-variant-numeric: tabular-nums; box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
   -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 12px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 24px 12px repeat-x;
           mask: linear-gradient(#000 0 0) top / 100% calc(100% - 12px) no-repeat, conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / 24px 12px repeat-x; }
@@ -598,13 +592,13 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .shop-row.taken:not(.mine) { opacity: 0.7; }
 .shop-row.mine { border-color: var(--accent); }
 .shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "빼기"가 두 줄로 깨졌다 */
-.extra-fields > #extra-label { min-width: 0; }
-.extra-fields > #extra-qty { flex: 0 0 40%; min-width: 0; }
+.extra-fields > input { min-width: 0; }
+.extra-fields > input + input { flex: 0 0 40%; } /* 둘째 칸(양)은 짧게 */
 .shop-amount { width: 7.5em; }
 
 /* 영수증 프린터: 투입구(검은 막대) 아래로 종이가 22칸에 끊겨 2.2초 동안 나온다.
    부드럽게 밀면 그냥 슬라이드라, 감열 프린터처럼 steps() 로 "드르륵" 끊는다. 움직임 줄이기면 바로 다 보인다 */
-.receipt-printer { position: relative; z-index: 1; height: 16px; margin: 0 -8px; border-radius: 8px; background: #2a2e34;
+.receipt-printer { position: relative; z-index: 1; height: 16px; margin: 0 -8px; border-radius: var(--radius-sm); background: #2a2e34;
   box-shadow: inset 0 -5px 0 #0f1214, 0 4px 10px rgb(0 0 0 / 0.25); }
 .receipt-feed { margin-top: -8px; padding: 0 0 24px; overflow: hidden; }
 .receipt.printing { animation: receipt-feed 2.2s steps(22, end) both; }
@@ -614,7 +608,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .progress-list { display: grid; gap: 0; }
 .progress-row { display: grid; grid-template-columns: 28px 64px 1fr; align-items: center; gap: 8px; min-height: var(--tap); padding: 8px 0; border-top: 1px solid var(--line); color: inherit; }
 .progress-list li:first-child .progress-row { border-top: 0; }
-.progress-mark { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line-strong); border-radius: 50%; font-size: 12px; font-weight: 800; }
+.progress-mark { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line-strong); border-radius: 50%; font-size: var(--fs-xs); font-weight: 800; }
 .progress-row.done .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .progress-row.done .strong { color: var(--muted); }
 .progress-list .btn { margin-top: 12px; }
@@ -625,7 +619,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 /* 손맛 연출. 짧고 한 번만(0.3초 안팎), transform 만 움직여 버벅이지 않게 */
 .pop { animation: pop 0.32s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.12); } 70% { transform: scale(0.97); } }
-.stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: 10px;
+.stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: var(--radius);
   color: var(--error); font-size: var(--fs-xl); font-weight: 900; letter-spacing: 0.1em; transform: rotate(-12deg);
   animation: stamp 2.2s var(--ease) both; pointer-events: none; }
 @keyframes stamp { 0% { opacity: 0; transform: rotate(-12deg) scale(2.4); } 14% { opacity: 1; transform: rotate(-12deg) scale(0.92); }
@@ -637,18 +631,17 @@ body:has(.cta) .site-footer { margin-top: 0; }
 button.link { position: relative; }
 button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* 투명한 누르는 영역만. 배지(.tag) 모양도 자리도 안 바뀐다 */
 
-/* 우리 자리 세 줄: 남들은 회색, 우리만 청록 테와 굵게. 휴대폰은 위아래, 넓은 화면은 가로 세 칸 */
-
 /* 개요: 휴대폰은 위아래 한 줄. 넓은 화면은 왼쪽 "지금 할 일"(다음 할 일·준비 체크·날짜), 오른쪽 "사람과 규칙" 두 기둥.
    기둥은 서로 높이를 안 맞추니 달력이 길어도 오른쪽에 빈자리가 안 생긴다. 오른쪽은 사람이 먼저(초대가 급하다) */
 .ov-main > * + *, .ov-side > * + * { margin-top: 24px; }
 @media (min-width: 720px) { .ov-main > * + *, .ov-side > * + * { margin-top: 32px; } }
 @media (min-width: 960px) {
   .ov-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; align-items: start; }
-  .ov-grid > * + * { margin-top: 0 !important; }
+  /* 칸 사이는 grid gap 이 맡는다. 방 화면 공통 간격(.page > main.stack)과 체험 방 .stack 보다 세게 */
+  .page > main.ov-grid > * + *, .stack.ov-grid > * + * { margin-top: 0; }
   .ov-cover { grid-column: 1 / -1; }
   .ov-main, .ov-side { display: flex; flex-direction: column; gap: 32px; min-width: 0; }
-  .ov-main > *, .ov-side > * { margin-top: 0 !important; }
+  .ov-main > *, .ov-side > * { margin-top: 0; }
   .ov-people { order: -1; }
   .ov-people .grid4 { grid-template-columns: 1fr 1fr; }
 }
@@ -677,15 +670,12 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
   .quiz-body { align-content: center; padding: 24px; }
 }
 
-/* 사람 줄 끝의 "빼기": 이름 줄을 밀지 않게 오른쪽 끝에 작게 */
-
 /* 정산: 보낼 줄은 크게 한 줄씩, 내가 보내거나 받는 줄은 청록 테로 먼저 눈에 */
 .settle-list { display: grid; gap: 8px; }
-.settle-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-md); }
+.settle-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-md); }
 .settle-row .arrow { color: var(--muted); }
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
 /* 좁은 칸에서도 이름은 한 줄로. 자리가 모자라면 금액·단추가 아래 줄로 내려간다(글자 하나씩 세로로 꺾이지 않게) */
-.settle-row { flex-wrap: wrap; }
 .settle-row > span:first-child { white-space: nowrap; }
 .settle-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settle-form { padding-top: 16px; border-top: 1px solid var(--line); }
@@ -693,14 +683,12 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .settle-lines li { gap: 8px; }
 .settle-lines li > span:first-child { flex: 1; min-width: 0; }
 
-/* 방 만들기 사진: 지역·철을 고르면 그 사진으로. 사라졌다 나타나는 시간은 짧게(누름에 바로 반응하는 느낌) */
-.cover { transition: opacity 0.18s var(--ease); }
 .cover.fading { opacity: 0; }
 
 /* 방 머리 사진 위 D-day: 사진 왼쪽 아래 알약 하나. 어떤 사진 위에서도 읽히게 어두운 반투명 바탕 */
 .cover-wrap { position: relative; }
-.dday { position: absolute; left: 16px; bottom: 14px; padding: 8px 12px; border-radius: 99px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; backdrop-filter: blur(6px); }
-@media (min-width: 720px) { .dday { left: 20px; bottom: 18px; font-size: var(--fs-md); } }
+.dday { position: absolute; left: 16px; bottom: 16px; padding: 8px 12px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; backdrop-filter: blur(6px); }
+@media (min-width: 720px) { .dday { left: 20px; bottom: 20px; font-size: var(--fs-md); } }
 
 /* 내 여행방: 내가 아직 안 한 일이 있는 방은 청록 점과 한 줄로 먼저 눈에 */
 .todo-line { margin-top: 4px; color: var(--accent); font-weight: 600; }
@@ -722,7 +710,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 보낼 줄 오른쪽: 금액과 한 번 누르는 단추. 끝난 송금은 작게, 줄 긋지 않고 흐리게 */
 .settle-right { display: inline-flex; align-items: center; gap: 8px; }
-.btn.small.settle-done { min-height: 40px; padding: 8px 12px; font-size: var(--fs-sm); }
+.btn.small.settle-done { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 .settle-paid li { gap: 8px; color: var(--muted); }
 .settle-paid li > span:first-child { flex: 1; min-width: 0; }
 
@@ -735,7 +723,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .meet-stepper .meet-time { flex: 1; font-size: var(--fs-lg); }
 
 /* 방장만: 사진 오른쪽 위 "이름·지역 고치기"(D-day 알약과 같은 꼴, 반대쪽) */
-.rename { position: absolute; right: 12px; top: 12px; padding: 8px 12px; border: 0; border-radius: 99px; background: rgb(0 0 0 / 0.5); color: #fff; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; backdrop-filter: blur(6px); }
+.rename { position: absolute; right: 12px; top: 12px; padding: 8px 12px; border: 0; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.5); color: #fff; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; backdrop-filter: blur(6px); }
 /* 사람 줄 오른쪽 방장 도구(방장 주기·빼기) */
 #members .member-acts { margin-left: auto; display: inline-flex; gap: 12px; }
 #members .member-acts .link { color: var(--muted); }
@@ -772,7 +760,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); }
 .nudge[hidden] { display: none; }
-.nudge .btn.small { min-height: 40px; padding: 8px 12px; font-size: var(--fs-sm); }
+.nudge .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 
 /* 정산 받는 링크: 내 이름을 고르면 내 줄만 진하게, 나머지는 흐리게 */
 .shared-settle #who { align-items: center; }
@@ -836,9 +824,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 
 /* 마지막 권유: 휴대폰은 가운데 한 줄, PC 는 왼쪽 말 · 오른쪽 노트북+휴대폰으로 양쪽을 맞춘다 */
 /* 가운데 정렬은 그대로 두고(체험 방 끝 절 등), 첫 화면의 두 칸짜리 끝 절만 왼쪽 정렬. .cta 에 left 를 걸었더니 체험 방 끝 절 제목·단추만 왼쪽으로 가고 설명은 가운데에 남았다 */
-.cta { position: relative; overflow: hidden; }
-.cta-inner { text-align: left; }
-.cta-inner { position: relative; max-width: 1040px; margin: 0 auto; display: grid; gap: 32px; }
+.cta-inner { position: relative; text-align: left; max-width: 1040px; margin: 0 auto; display: grid; gap: 32px; }
 .cta-copy { justify-items: start; }
 .cta-copy p { margin-inline: 0; }
 .cta-actions { margin-top: 8px; }
@@ -864,7 +850,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   border-radius: 0 2px 2px 0; background: #2b2f36; }
 .device-screen { position: relative; overflow: hidden; border-radius: 11.6% / 5.4%; background: #fff; }
 /* 다이내믹 아일랜드 */
-.device-screen::before { content: ""; position: absolute; z-index: 3; top: 2.4cqw; left: 50%; width: 30%; height: 7.6cqw; transform: translateX(-50%); border-radius: 99px; background: #050506; }
+.device-screen::before { content: ""; position: absolute; z-index: 3; top: 2.4cqw; left: 50%; width: 30%; height: 7.6cqw; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
 .device-status { display: flex; justify-content: space-between; align-items: center; height: 11.5cqw; padding: 1.2cqw 7.5cqw 0 9cqw; background: #fff; color: #111; font-size: 3.9cqw; }
 .device-status b { font-weight: 600; letter-spacing: -0.01em; }
 /* 신호·와이파이·배터리 */
@@ -896,7 +882,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 
 /* 첫 화면 휴대폰(대화 장면)도 같은 기기 부품: 옆 단추(위 .device-phone 규칙과 한 묶음), 카메라 구멍 */
 .phone-wrap > .phone { position: relative; }
-.phone-wrap .phone-screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%; width: 30%; height: 24px; transform: translateX(-50%); border-radius: 99px; background: #050506; }
+.phone-wrap .phone-screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%; width: 30%; height: 24px; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
 
 /* 스크롤에 붙는 움직임(라이브러리 없이 브라우저 기본 scroll-driven animation). 스레드에서 자주 본 "스크롤하면 자연스럽게 넘어가는" 꼴:
    첫 화면이 위로 빠지며 살짝 작아지고 흐려지고, 휴대폰은 글보다 느리게 올라가(깊이감), 사진 띠는 안에서 천천히 움직인다.
@@ -941,7 +927,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 
 /* 영수증 화면 PC: 왼쪽 영수증(스크롤해도 붙어 있음) · 오른쪽 정산·2탄 */
 @media (min-width: 960px) {
-  .page.narrow.receipt-page { max-width: 1040px; } /* .page.narrow(480) 보다 세게. 전에는 져서 오른쪽 정산 칸이 240px 로 눌려 "도윤 → 민지"가 세로로 꺾였다 */
+  .receipt-page { max-width: 1040px; } /* 휴대폰은 480, PC 는 영수증과 정산 두 칸이라 넓게 */
   .receipt-page > main { display: grid; grid-template-columns: 420px 1fr; column-gap: 48px; align-items: start; }
   .receipt-page > main > .receipt-left { grid-row: 1 / span 6; position: sticky; top: 24px; }
   .receipt-page > main > :not(.receipt-left) { grid-column: 2; margin-top: 0; }
@@ -982,11 +968,11 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .duel-verdict b { color: var(--ink); }
 .duel-vs { justify-self: center; align-self: center; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
   background: var(--accent); color: var(--accent-ink); font-weight: 800; letter-spacing: 0.02em; box-shadow: 0 8px 24px rgb(14 124 114 / 0.35); }
-.kakao-side .kvote { padding: 14px; border-radius: 12px; background: #b2c7d9; color: #191919; display: grid; gap: 8px; }
+.kakao-side .kvote { padding: 16px; border-radius: var(--radius); background: #b2c7d9; color: #191919; display: grid; gap: 8px; }
 .kvote-title { font-weight: 700; }
 .kvote-row { display: grid; grid-template-columns: 76px 1fr 20px; align-items: center; gap: 8px; font-size: var(--fs-sm); }
-.kvote-row i { height: 10px; border-radius: 5px; background: rgb(255 255 255 / 0.65); position: relative; overflow: hidden; }
-.kvote-row i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: #fee500; border-radius: 5px; transition: width 0.9s var(--ease); }
+.kvote-row i { height: 10px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.65); position: relative; overflow: hidden; }
+.kvote-row i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: #fee500; border-radius: var(--radius-pill); transition: width 0.9s var(--ease); }
 .kvote-foot { font-size: var(--fs-xs); opacity: 0.7; }
 .tm-side { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 18px 40px rgb(14 124 114 / 0.18); }
 .tm-side .duel-label { color: var(--accent); }
@@ -1015,30 +1001,29 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 누르는 칸: 작은 단추(36px)는 손가락으로 누르기에 권장 44px 보다 작다. 손가락 기기에서는 44px.
    글자 단추("나는 따로 가요", "로그아웃")는 글씨는 그대로 두고 보이지 않는 여백으로 누름 칸만 넓힌다(배치는 안 바뀐다) */
 @media (pointer: coarse) {
-  .btn.small, .nudge .btn.small, .btn.small.settle-done { min-height: 44px; }
+  .btn.small, .rename { min-height: var(--tap); } /* 사진 위 "이름·지역 고치기"는 34px 였다 */
   button.link, a.link:not(p a.link) { padding: 12px 8px; margin: -12px -8px; }
   details > summary { min-height: 44px; display: flex; align-items: center; }
-  .toggle, label.chip { min-height: var(--tap); } /* 지역·회비·편의 칩이 40px 였다 */
   .stay .between > a.strong { padding: 12px 0; margin: -12px 0; } /* 숙소 이름 링크가 24px 였다 */
 }
 .trip-header .top .btn { font-size: 1rem; } /* 체험 방 머리의 시작 단추만 14px 로 작았다(머리 글자 크기를 물려받음) */
 
 /* 첫 화면 단톡방: 욕은 글자 대신 "#@%!"를 흐리게(실제 욕은 코드에도 없다) */
-.censor { display: inline-block; padding: 0 4px; border-radius: 4px; background: #191919; color: #fff; filter: blur(0.6px); font-weight: 700; letter-spacing: 0.04em; }
+.censor { display: inline-block; padding: 0 4px; border-radius: var(--radius-sm); background: #191919; color: #fff; filter: blur(0.6px); font-weight: 700; letter-spacing: 0.04em; }
 
 /* 내 여행방(로그인한 첫 화면): 소개 페이지 방 머리처럼 사진 + D-day 알약 카드 */
 #my-trips { position: relative; z-index: 1; box-shadow: 0 12px 32px -18px rgb(0 0 0 / 0.25); }
-.todo-pill { margin-left: 8px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; vertical-align: middle; }
+.todo-pill { margin-left: 8px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; vertical-align: middle; }
 .trip-list { display: grid; gap: 12px; }
 .trip-list > li { display: grid; } /* 같은 줄 카드 높이를 맞춘다 */
 .trip-list > li[hidden] { display: none; }
 .trip-card { display: grid; grid-template-columns: 72px 1fr; grid-template-areas: "thumb body" "thumb btn"; gap: 12px 16px; align-items: center;
   padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-sm); color: inherit; text-decoration: none; }
 .trip-card.has-todo { border-color: var(--accent); }
-.trip-thumb { grid-area: thumb; position: relative; display: block; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden;
+.trip-thumb { grid-area: thumb; align-self: start; position: relative; display: block; aspect-ratio: 1; border-radius: var(--radius-sm); overflow: hidden;
   background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 45%, #ffd84d)); }
 .trip-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.trip-dday { position: absolute; left: 4px; bottom: 4px; padding: 1px 8px; border-radius: 99px; background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-xs); font-weight: 700; backdrop-filter: blur(6px); white-space: nowrap; }
+.trip-dday { position: absolute; left: 4px; bottom: 4px; padding: 1px 8px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-xs); font-weight: 700; backdrop-filter: blur(6px); white-space: nowrap; }
 .trip-body { grid-area: body; min-width: 0; display: grid; gap: 4px; }
 .trip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trip-survey { display: flex; align-items: center; gap: 8px; }
@@ -1046,7 +1031,6 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .trip-survey .fill { display: block; }
 .trip-card .todo-line { margin-top: 0; }
 .trip-card > .btn { grid-area: btn; justify-self: start; white-space: nowrap; }
-.trip-thumb { align-self: start; }
 @media (min-width: 720px) {
   .trip-list { grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); }
   .trip-card { grid-template-columns: 104px 1fr auto; grid-template-areas: "thumb body btn"; padding: 16px; }
@@ -1059,7 +1043,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 방 비서(assistant.js). 오른쪽 아래 단추, 누르면 휴대폰은 아래에서 올라오는 창, PC 는 오른쪽 아래 창 */
 .assistant-fab {
   position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40;
-  min-height: var(--tap); padding: 0 16px; border: 0; border-radius: 999px;
+  min-height: var(--tap); padding: 0 16px; border: 0; border-radius: var(--radius-pill);
   background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 600; box-shadow: var(--shadow); cursor: pointer;
 }
 @media (hover: hover) { .assistant-fab:hover { background: var(--accent-hover); } }
@@ -1076,15 +1060,15 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant[hidden] { display: none; }
 .assistant-log { flex: 1; min-height: 60px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .assistant-log:empty { display: none; }
-.bubble { max-width: 90%; padding: 8px 12px; border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
-.bubble.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); }
+.bubble { max-width: 90%; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.bubble.me { align-self: flex-end; background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .bubble.ai { align-self: flex-start; background: var(--surface-2); }
 .bubble.wait { align-self: flex-start; color: var(--muted); }
 .assistant form input { flex: 1; min-width: 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 비서 질문 단추만. 그냥 .chip 으로 두면 숙소 조건 칩(누르지 않는 것)까지 알약·손가락 모양이 됐다 */
 .chips .chip {
-  padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px;
+  padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-pill);
   background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-sm); cursor: pointer;
 }
 @media (hover: hover) { .chips .chip:hover { border-color: var(--accent); } }
@@ -1095,6 +1079,6 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 
 /* 설문 끝 "나의 여행 유형" 카드 */
 .type-card { padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
-.type-card h3 { margin: 0; font-size: 1.4rem; color: var(--accent); }
+.type-card h3 { margin: 0; font-size: var(--fs-xl); color: var(--accent); }
 .type-tags { color: var(--muted); font-size: var(--fs-sm); }
 .stack.tight > * + * { margin-top: 8px; }

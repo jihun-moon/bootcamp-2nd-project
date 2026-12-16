@@ -6,8 +6,8 @@ function enterTrip(res) {
   location.replace('/trips/' + res.tripId + '/survey');
 }
 
-function wrongLink() {
-  $('#message').text('초대 링크가 맞지 않아요. 방장에게 링크를 다시 받아 주세요.').prop('hidden', false);
+function wrongLink(message) {
+  $('#message').text(message || '초대 링크가 맞지 않아요. 방장에게 링크를 다시 받아 주세요.').prop('hidden', false);
   $('#guest-form').prop('hidden', true);
   $('#wrong-home').prop('hidden', false);
 }
@@ -23,7 +23,10 @@ function askName() {
 function joinIfLoggedIn() {
   $.ajax({ url: '/api/me', type: 'GET' }).done(function () {
     api('POST', '/api/invites/' + inviteCode).done(enterTrip)
-      .fail(function (xhr) { if (xhr.status === 404) wrongLink(); });
+      .fail(function (xhr) {
+        if (xhr.status === 404) wrongLink();
+        if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
+      });
   }).fail(function (xhr) {
     if (xhr.status === 401) askName();
     else wrongLink();

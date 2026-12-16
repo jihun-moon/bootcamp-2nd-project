@@ -65,12 +65,19 @@ public class TripController {
         return ResponseEntity.status(next.created() ? HttpStatus.CREATED : HttpStatus.OK).body(next);
     }
 
-    // DELETE: /api/trips/1/members/7   본인이면 나가기, 방장이면 남을 빼기. 그 밖은 403. -> 204
+    // POST: /api/trips/1/invite-code   초대 링크 새로 만들기(방장). -> 200 { "inviteCode": "..." }. 옛 링크는 404
+    @PostMapping("/trips/{tripId}/invite-code")
+    public ResponseEntity<TripDto.Invite> renewInviteCode(@PathVariable Long tripId) {
+        tripAccess.requireHost(tripId);
+        return ResponseEntity.ok(new TripDto.Invite(tripService.renewInviteCode(tripId)));
+    }
+
+    // DELETE: /api/trips/1/members/7   본인이면 나가기, 방장이면 남을 빼기(옛 초대 링크로 다시 못 옴). 그 밖은 403. -> 204
     @DeleteMapping("/trips/{tripId}/members/{memberId}")
     public ResponseEntity<Void> leave(@PathVariable Long tripId, @PathVariable Long memberId) {
-        tripAccess.requireSelfOrHost(tripId, memberId);
+        var me = tripAccess.requireSelfOrHost(tripId, memberId);
         settleService.requireNothingToSend(tripId, memberId);
-        tripService.leave(tripId, memberId);
+        tripService.leave(tripId, memberId, !me.getId().equals(memberId));
         return ResponseEntity.noContent().build();
     }
 

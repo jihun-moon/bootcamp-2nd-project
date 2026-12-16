@@ -28,8 +28,8 @@ public class Trip {
     private Long id;
 
     // 초대 링크에 id 를 그대로 쓰면 숫자만 바꿔 남의 방에 들어올 수 있어서 따로 둔다
-    @Column(unique = true, nullable = false, updatable = false)
-    private String inviteCode = UUID.randomUUID().toString().replace("-", "").substring(0, INVITE_CODE_LENGTH);
+    @Column(unique = true, nullable = false)
+    private String inviteCode = newInviteCode();
 
     private String title;
     private String destination;
@@ -149,6 +149,15 @@ public class Trip {
 
     public Long getId() { return id; }
     public String getInviteCode() { return inviteCode; }
+
+    // 방장이 "초대 링크 새로 만들기"를 누르면 옛 링크는 404 가 된다. 뺀 손님이 새 이름으로 다시 들어오는 것까지 막으려고
+    public void renewInviteCode() {
+        inviteCode = newInviteCode();
+    }
+
+    private static String newInviteCode() {
+        return UUID.randomUUID().toString().replace("-", "").substring(0, INVITE_CODE_LENGTH);
+    }
     public String getTitle() { return title; }
     public String getDestination() { return destination; }
     public LocalDate getStartDate() { return startDate; }

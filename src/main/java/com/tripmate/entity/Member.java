@@ -34,6 +34,10 @@ public class Member {
     // null 은 안 나감(기존 행에 NOT NULL 열을 더하면 운영 DB 갱신이 실패해서 Boolean)
     private Boolean departed;
 
+    // 방장이 뺀 사람. 단톡방에 남은 옛 초대 링크로 다시 들어오지 못하게 둔다(스스로 나간 사람은 다시 올 수 있다).
+    // departed 처럼 기존 행에 더하는 열이라 null 을 허용한다. 운영 DB 에는 schema-postgres.sql 이 열을 더한다
+    private Boolean kicked;
+
     // 받을 돈이 있을 때 보내는 사람이 바로 누르는 송금 링크(토스 toss.me, 카카오페이 송금코드). 계좌번호는 받지 않는다.
     // 걸러 담는 것은 TripService.checkedPayLink
     @Column(length = 200)
@@ -90,6 +94,12 @@ public class Member {
     }
 
     public boolean isDeparted() { return Boolean.TRUE.equals(departed); }
+
+    public boolean isKicked() { return Boolean.TRUE.equals(kicked); }
+
+    public void markKicked() {
+        kicked = true;
+    }
 
     public void changeDrinks(boolean drinks) {
         this.drinks = drinks;

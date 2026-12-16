@@ -22,7 +22,7 @@ public final class SettleDto {
     // POST /api/trips/1/expenses  { "kind": "STAY", "memo": "숲속 독채 잔금", "amount": 476000, "sharerIds": null }
     // 낸 사람은 요청한 본인. sharerIds 가 null·빈 값이면 기본(모두·규칙대로), 고르면 그 사람들끼리만
     public record ExpenseRequest(@NotNull ExpenseKind kind, @Size(max = 40) String memo,
-            @Positive @Max(100_000_000) int amount, @Size(max = 100) Set<Long> sharerIds) {
+            @Positive @Max(100_000_000) int amount, @Size(max = 100) Set<Long> sharerIds, Long payerId) {
     }
 
     // POST /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }   화면이 줄인 JPEG 를 base64 로(앞의 data: 는 뗀다)
@@ -38,10 +38,10 @@ public final class SettleDto {
     // { "total": 612000, "lines": [...], "balances": [...],
     //   "transfers": [ { "fromName": "민지", "toName": "준호", "amount": 32000 } ] }
     // transfers 는 아직 남은 보낼 줄, payments 는 "보냈어요/받았어요"로 끝난 줄
-    // dues 는 미리 걷는 회비(없으면 null)
+    // dues 는 미리 걷는 회비(없으면 null), recorderIds 는 남이 낸 돈도 대신 적을 수 있는 사람(방장·총무)
     public record Board(int total, List<Line> lines, List<Balance> balances, List<Transfer> transfers,
             List<Paid> payments, Boolean driverPaysFuel, Boolean drinksSeparate, Boolean refundNoShow,
-            Dues dues) {
+            Dues dues, List<Long> recorderIds) {
     }
 
     // 회비: 1인 얼마를 누구에게, 낸 사람 id, 걷힌 돈(총무 몫은 빼고 센다).

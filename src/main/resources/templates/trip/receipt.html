@@ -56,6 +56,11 @@
         <!-- AI 키가 있을 때만 보인다(settle.js). 사진을 고르면 금액·종류·가게 이름이 칸에 채워지고, 사람이 보고 "적기"를 누른다 -->
         <button type="button" id="settle-photo" class="btn block" hidden>영수증 사진으로 채우기</button>
         <input type="file" id="settle-photo-file" accept="image/*" hidden>
+        <!-- 방장·총무에게만 보인다(settle.js). 영수증을 모아 대신 적거나, 앱을 안 여는 친구가 낸 돈을 적을 때 -->
+        <div id="settle-payer-box" class="stack tight" hidden>
+          <label for="settle-payer">낸 사람</label>
+          <select id="settle-payer"></select>
+        </div>
         <div id="settle-kind" class="segmented" role="group" aria-label="무엇에 냈나"></div>
         <div id="settle-quick" class="toggles" role="group" aria-label="자주 적는 것"></div>
         <!-- 칸 안 글만 두면 숫자를 치는 순간 "원"이 사라져서 보이는 라벨을 둔다 -->

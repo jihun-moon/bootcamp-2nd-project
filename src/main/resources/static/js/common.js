@@ -271,6 +271,24 @@ function showToast(message) {
   toastTimer = setTimeout(function () { toast.prop('hidden', true); }, TOAST_MS);
 }
 
+// 정한 것을 단톡방에 알리는 띠. 화면을 안 열어 둔 친구는 실시간 알림을 못 받아서, 정한 사람이 한 번 보내게 한다.
+// 공유 창은 사람이 직접 누른 뒤에만 열려서(서버 답을 기다린 뒤엔 막힘) 단추를 띠에 둔다
+// 예) offerShare('날짜를 정했어요.', '[겨울 펜션] 날짜: 1월 15일(금) ~ 17일(일)')
+var SHARE_OFFER_MS = 12000;
+var shareOfferTimer = null;
+function offerShare(message, text) {
+  var bar = $('#share-offer');
+  if (!bar.length) bar = $('<div id="share-offer" class="toast share-offer" role="status">').appendTo('body');
+  var send = $('<button type="button" class="btn small">').text(shareLabel('단톡에 알리기', '알릴 글 복사'))
+    .click(function () {
+      shareText(text, '복사했어요. 단톡방에 붙여 넣어 주세요.');
+      bar.prop('hidden', true);
+    });
+  bar.empty().append($('<span>').text(message), send).prop('hidden', false);
+  clearTimeout(shareOfferTimer);
+  shareOfferTimer = setTimeout(function () { bar.prop('hidden', true); }, SHARE_OFFER_MS);
+}
+
 function showNotice(message) {
   $('#notice').text(message).prop('hidden', !message);
 }

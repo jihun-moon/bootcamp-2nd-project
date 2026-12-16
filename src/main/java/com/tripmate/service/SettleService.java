@@ -6,8 +6,10 @@ import com.tripmate.entity.Expense;
 import com.tripmate.entity.ExpenseKind;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Payment;
+import com.tripmate.entity.RoleKind;
 import com.tripmate.entity.SettleLink;
 import com.tripmate.entity.Trip;
+import com.tripmate.repository.AssignmentRepository;
 import com.tripmate.repository.DuesRepository;
 import com.tripmate.repository.ExpenseRepository;
 import com.tripmate.repository.PaymentRepository;
@@ -55,12 +57,14 @@ public class SettleService {
     private final SettleLinkRepository linkRepository;
     private final DuesRepository duesRepository;
     private final CarService carService;
+    private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher events;
 
     public SettleService(TripRepository tripRepository, ExpenseRepository expenseRepository,
                          ShoppingClaimRepository claimRepository, ShoppingExtraRepository extraRepository,
                          PaymentRepository paymentRepository, SettleLinkRepository linkRepository,
-                         DuesRepository duesRepository, CarService carService, ApplicationEventPublisher events) {
+                         DuesRepository duesRepository, CarService carService,
+                         AssignmentRepository assignmentRepository, ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.expenseRepository = expenseRepository;
         this.claimRepository = claimRepository;
@@ -69,6 +73,7 @@ public class SettleService {
         this.linkRepository = linkRepository;
         this.duesRepository = duesRepository;
         this.carService = carService;
+        this.assignmentRepository = assignmentRepository;
         this.events = events;
     }
 
@@ -108,7 +113,8 @@ public class SettleService {
         var total = lines.stream().mapToInt(SettleDto.Line::amount).sum();
         var transfers = transfers(parties, ledger, driverByRider(seating));
         return new SettleDto.Board(total, lines, balances, transfers, payments,
-                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), duesBoard(trip, payments));
+                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), duesBoard(trip, payments),
+                recorderIds(trip));
     }
 
     @Transactional
@@ -123,17 +129,19 @@ public class SettleService {
         if (req.sharerIds() != null && !memberIds.containsAll(req.sharerIds())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
         }
-        expenseRepository.save(new Expense(trip, me, req.kind(), memo, req.amount(), req.sharerIds()));
+        var payer = payerOf(trip, me, req.payerId());
+        expenseRepository.save(new Expense(trip, payer, req.kind(), memo, req.amount(), req.sharerIds()));
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
     }
 
-    // 낸 사람 본인이나 방장만 지운다(잘못 적은 것 고치기)
+    // 낸 사람 본인이나 방장·총무만 지운다(잘못 적은 것 고치기)
     @Transactional
     public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
         var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var allowed = me.isHost() || expense.getPayer().getId().equals(me.getId());
+        // 총무가 대신 적은 줄을 총무가 고칠 수 있게 총무도 지운다
+        var allowed = expense.getPayer().getId().equals(me.getId()) || recorderIds(findTrip(tripId)).contains(me.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         expenseRepository.delete(expense);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
@@ -225,6 +233,24 @@ public class SettleService {
         paymentRepository.delete(payment);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
+    }
+
+    // 낸 사람. 비우면 나. 남의 이름으로 적기는 방장·총무만 된다: 우리 모임은 보통 총무가 영수증을 모아 적고,
+    // 앱을 안 여는 친구가 장을 본 돈도 그렇게 들어온다. 아무나 되면 남 이름으로 큰돈을 적어 셈을 흔들 수 있다
+    private Member payerOf(Trip trip, Member me, Long payerId) {
+        if (payerId == null || payerId.equals(me.getId())) return me;
+        if (!recorderIds(trip).contains(me.getId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        return trip.getMembers().stream().filter(m -> m.getId().equals(payerId)).findFirst()
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요"));
+    }
+
+    private List<Long> recorderIds(Trip trip) {
+        var ids = new ArrayList<Long>();
+        trip.getMembers().stream().filter(Member::isHost).forEach(host -> ids.add(host.getId()));
+        assignmentRepository.findByRoleTripIdOrderById(trip.getId()).stream()
+                .filter(a -> a.getRole().getKind() == RoleKind.TREASURER && !a.getMember().isDeparted())
+                .forEach(a -> ids.add(a.getMember().getId()));
+        return ids;
     }
 
     // 여행을 떠난 뒤 보낼 돈이 남은 사람은 나가거나 빠질 수 없다. 나가면 그 사람 몫(식비·기름값)이

@@ -441,6 +441,8 @@ function resultText() {
   columns().forEach(function (col) {
     if (col.role.id === UNASSIGNED && !col.cards.length) return;
     var names = col.cards.map(function (c) { return c.member.name; });
+    // 꼭 있어야 하는 칸이 아니면(차 없는 모임의 운전 등) 빈 칸은 글에 안 넣는다
+    if (!names.length && !col.role.required) return;
     lines.push(col.role.title + ': ' + (names.length ? names.join(', ') : '(비어 있음)'));
   });
   var notYet = trip.members.filter(function (m) { return !m.surveyDone; }).map(function (m) { return m.name; });

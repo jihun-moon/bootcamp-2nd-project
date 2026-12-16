@@ -2,6 +2,7 @@ package com.tripmate.dto;
 
 import com.tripmate.entity.Assignment;
 import com.tripmate.entity.Role;
+import com.tripmate.entity.RoleKind;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -29,16 +30,18 @@ public final class RoleDto {
     // roles.js 가 roles 와 assignments 를 따로 받아 칸을 그린다. 미배정은 참여자 목록에서 뺀 나머지
     public record Board(List<RoleView> roles, List<AssignmentView> assignments) {
 
-        public static Board of(List<Role> roles, List<Assignment> assignments) {
-            return new Board(roles.stream().map(RoleView::from).toList(),
+        // noCar: 다 답했는데 차 있는 사람이 없다. 그러면 운전은 "꼭 한 명"이 아니다(당일치기 대중교통 모임)
+        public static Board of(List<Role> roles, List<Assignment> assignments, boolean noCar) {
+            return new Board(roles.stream().map(role -> RoleView.from(role, noCar)).toList(),
                     assignments.stream().map(AssignmentView::from).toList());
         }
     }
 
     public record RoleView(Long id, String title, boolean required, int capacity, List<String> tasks) {
 
-        static RoleView from(Role role) {
-            return new RoleView(role.getId(), role.getTitle(), role.isRequired(), role.getCapacity(),
+        static RoleView from(Role role, boolean noCar) {
+            var required = role.isRequired() && !(noCar && role.getKind() == RoleKind.DRIVER);
+            return new RoleView(role.getId(), role.getTitle(), required, role.getCapacity(),
                     List.copyOf(role.getTasks()));
         }
     }

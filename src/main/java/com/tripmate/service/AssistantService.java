@@ -179,7 +179,7 @@ public class AssistantService {
             return board;
         }
         return new SettleDto.Board(board.total(), board.lines(), List.of(), List.of(), board.payments(),
-                board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(), board.dues());
+                board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(), board.dues(), board.recorderIds());
     }
 
     // 초대 코드는 답에 쓸 일이 없어 빼고 보낸다

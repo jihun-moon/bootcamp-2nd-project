@@ -417,12 +417,17 @@ public class TripService {
     }
 
     // 같은 이름이 이미 있으면 "민재(2)"처럼 붙인다. 손님이 남의 이름을 골라 그 사람인 척할 수 없게(새 자리로만 들어온다)
+    // 띄어쓰기·괄호만 다른 "준호 (2)" 도 같은 이름으로 본다. 안 보면 남이 "준호(2)" 인 척 들어와 송금 줄에서 헷갈린다
     private static String uniqueName(Trip trip, String name) {
-        var taken = trip.getMembers().stream().map(Member::getName).collect(Collectors.toSet());
-        if (!taken.contains(name)) return name;
+        var taken = trip.getMembers().stream().map(member -> plainName(member.getName())).collect(Collectors.toSet());
+        if (!taken.contains(plainName(name))) return name;
         var number = 2;
-        while (taken.contains(name + "(" + number + ")")) number++;
+        while (taken.contains(plainName(name + number))) number++;
         return name + "(" + number + ")";
+    }
+
+    private static String plainName(String name) {
+        return name.replaceAll("[\\s()\\[\\]]", "");
     }
 
     private Trip findTrip(Long tripId) {

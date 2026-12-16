@@ -13,9 +13,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Set;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -59,5 +61,19 @@ class TripLimitTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"kind\": \"FUEL\", \"amount\": 1000 }"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 다녀온_뒤_보낼_돈이_남은_사람은_나가지_못한다() throws Exception {
+        var trip = tripRepository.findWithMembersById(1L).orElseThrow();
+        trip.updatePeriod(LocalDate.now().minusDays(5), LocalDate.now().minusDays(3));
+        var payer = trip.getMembers().get(0);
+        var debtor = trip.getMembers().get(1);
+        expenseRepository.save(new Expense(trip, payer, ExpenseKind.FOOD, null, 80000, Set.of()));
+
+        mvc.perform(delete("/api/trips/1/members/" + debtor.getId()).session(TestLogin.as(mvc, debtor.getName())))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/trips/1/members/" + debtor.getId()).session(TestLogin.as(mvc, payer.getName())))
+                .andExpect(status().isConflict());
     }
 }

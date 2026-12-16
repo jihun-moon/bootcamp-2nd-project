@@ -86,6 +86,8 @@ public class KakaoMapClient {
     private final String restKey;
     // "가평", "서울 마포구" 같은 이름의 좌표는 바뀌지 않는다. 계산하기를 누를 때마다 다시 부르면 쿼터만 줄어서 기억해 둔다
     private final Map<String, Point> places = new ConcurrentHashMap<>();
+    // 같은 출발·도착 길은 다시 묻지 않는다. 역할 카드를 옮길 때마다 열린 화면이 길을 다시 읽어서, 두면 하루 호출 한도를 금방 쓴다
+    private final Map<String, Drive> drives = new ConcurrentHashMap<>();
 
     public KakaoMapClient(RestTemplate restTemplate, @Value("${tripmate.kakao.rest-key}") String restKey) {
         this.restTemplate = restTemplate;
@@ -165,10 +167,18 @@ public class KakaoMapClient {
 
     // result_code 가 0 이 아니면(출발·도착이 너무 가깝거나 길이 없음) 길을 못 찾은 것이다
     public Optional<Drive> drive(Point from, Point to) {
-        return get(DIRECTIONS_URL, Directions.class, from.param(), to.param())
+        var key = from.param() + ">" + to.param();
+        var cached = drives.get(key);
+        if (cached != null) return Optional.of(cached);
+        var found = get(DIRECTIONS_URL, Directions.class, from.param(), to.param())
                 .filter(d -> d.routes() != null && !d.routes().isEmpty() && d.routes().get(0).resultCode() == 0)
                 .map(d -> d.routes().get(0).summary())
                 .map(s -> new Drive(s.distance(), s.duration(), s.fare() == null ? 0 : s.fare().toll()));
+        found.ifPresent(drive -> {
+            if (drives.size() >= CACHE_SIZE) drives.clear();
+            drives.put(key, drive);
+        });
+        return found;
     }
 
     private <T> Optional<T> get(String url, Class<T> type, Object... params) {

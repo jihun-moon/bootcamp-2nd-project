@@ -227,6 +227,18 @@ public class SettleService {
         return board(tripId);
     }
 
+    // 여행을 떠난 뒤 보낼 돈이 남은 사람은 나가거나 빠질 수 없다. 나가면 그 사람 몫(식비·기름값)이
+    // 남은 사람끼리 다시 나뉘어, 안 낸 사람이 "나가기"로 빚을 남에게 넘기게 된다. 떠나기 전에는 낸 돈이 없어 막지 않는다
+    @Transactional(readOnly = true)
+    public void requireNothingToSend(Long tripId, Long memberId) {
+        var start = findTrip(tripId).getStartDate();
+        if (start == null || start.isAfter(LocalDate.now())) return;
+        var owes = board(tripId).transfers().stream().anyMatch(transfer -> transfer.fromId().equals(memberId));
+        if (owes) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "보낼 돈을 다 보낸 뒤에 나갈 수 있어요");
+        }
+    }
+
     @EventListener
     public void onTripDeleting(TripDeleting e) {
         duesRepository.findByTripId(e.tripId()).ifPresent(duesRepository::delete);

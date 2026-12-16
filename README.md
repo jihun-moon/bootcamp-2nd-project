@@ -96,7 +96,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 차 나누기 | GET / PUT | `/api/trips/{id}/cars`, `/cars/rides/{memberId}`, `/cars/{driverId}/meet` | 200 `{"cars": [{"driverName": "재현", "meetTime": "08:30", "meetPlace": "합정역", "riderIds": [3, 4]}], "separateIds": [8]}`<br>요청 `{"driverId": 1}`(null = 따로 가요), `{"time": "08:30", "place": "수원역"}` | 남의 자리는 방장만 403, 운전자가 다른 차·운전 안 하는 사람 차 400, 태우는 곳은 그 운전자·방장만 403 | 문지훈 |
 | 모일 시간·장소 | PUT | `/api/trips/{id}/meet` | 200 방(`meet: {"time": "08:00", "place": "합정역 2번 출구"}`), 하루 전부터 방 머리에 "내일 08:00 · 합정역 2번 출구" | 방장이 아니면 403, 장소 40자 넘으면 400 | 문지훈 |
 | 같은 멤버로 다음 여행 | POST | `/api/trips/{id}/next` | 201 `{"tripId": 7, "created": true, "memberCount": 8}` (이미 있으면 200 같은 방) | 방에 없으면 404, 손님이면 403, 아직 다녀오기 전이면 400, 동시에 겹치면 409 | 문지훈 |
-| 나가기·빼기 | DELETE | `/api/trips/{id}/members/{memberId}` | 204 (설문·역할·숙소 표·장보기·정산이 같이 빠짐) | 남을 빼려는 참여자 403, 혼자 남은 방 400 | 문지훈 |
+| 나가기·빼기 | DELETE | `/api/trips/{id}/members/{memberId}` | 204 (설문·역할·숙소 표·장보기·정산이 같이 빠짐) | 남을 빼려는 참여자 403, 혼자 남은 방 400, 여행을 떠난 뒤 보낼 돈이 남은 사람 409(나가면 그 몫이 남은 사람에게 넘어가서) | 문지훈 |
 | 장보기 | GET / PUT / DELETE | `/api/trips/{id}/shopping`, `/shopping/plan`, `/shopping/items/{item}` | 200 `{"people": 8, "items": [...], "extras": [...], "spent": 52000, "perPerson": 6500}` | 남이 맡은 줄 409, 범위 밖 400 | 문지훈 |
 | 장보기 직접 더한 줄 | POST / PUT / DELETE | `/api/trips/{id}/shopping/extras`, `/extras/{extraId}`, `/extras/{extraId}/claim` | 201 / 200 장보기 판<br>요청 `{"label": "마시멜로", "quantity": "2봉", "bring": false}`(양은 몰라도 됨). 맡기·쓴 돈은 PUT `{"amount": 16000}`, 정산에서 모두가 똑같이 나눈다 | 이름 비거나 20자 넘음 400, 30줄 넘음·남이 맡은 줄·맡은 줄 빼기 409, 줄 빼기는 더한 사람·방장 아니면 403 | 문지훈 |
 | 송금 링크 | PUT | `/api/trips/{id}/members/{memberId}/pay-link` | 200 방(`members[].payLink`), 정산 `transfers[].toPayLink` 에 실린다<br>요청 `{"payLink": "toss.me/minji"}`, 토스아이디만(`"minji"`)이나 링크가 든 글도 된다(빈 값은 지우기) | 본인이 아니면 403, `toss.me`·`qr.kakaopay.com`·`link.kakaopay.com` 의 https 주소가 아니면 400 | 문지훈 |
@@ -107,7 +107,7 @@ DB 표를 보려면 환경 변수 `H2_CONSOLE=true` 로 켜고 http://localhost:
 | 회비 냈어요·되돌리기 | PUT / DELETE | `/api/trips/{id}/dues/paid/{memberId}` | 200 정산 판(몇 번 눌러도 한 번) | 본인·총무·방장이 아니면 403, 총무 본인 400, 회비를 안 정했으면 404 | 문지훈 |
 | 정산 받는 링크 | PUT | `/api/trips/{id}/settlement/link` | 200 `{"code": "Z5jq4fKf-iABoZdPWWGhtA"}` (없으면 만들고 있으면 그대로). 화면은 `GET /s/{code}`, 로그인 없이 보낼 줄·낸 돈·끝난 줄만 | 방 사람이 아니면 404, 틀린 코드·지운 방 404 | 문지훈 |
 | 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·이 방 사람이 아니면 400(나간 사람과의 줄은 된다) | 문지훈 |
-| 영수증 사진 읽기 | POST | `/api/trips/{id}/expenses/photo` | 200 `{"amount": 64000, "kind": "FUEL", "memo": "GS칼텍스 가평점"}`(못 읽으면 amount 0, 적지는 않음)<br>요청 `{"image": "/9j/4AAQ..."}`(화면이 긴 변 1600px JPEG 로 줄여 base64, 서버는 저장하지 않음) | JPEG 아님 400, 한 사람 한 시간 AI 30번 넘음 429, 키 없음·AI 응답 못 함 503 | 문지훈 |
+| 영수증 사진 읽기 | POST | `/api/trips/{id}/expenses/photo` | 200 `{"amount": 64000, "kind": "FUEL", "memo": "GS칼텍스 가평점"}`(못 읽으면 amount 0, 적지는 않음)<br>요청 `{"image": "/9j/4AAQ..."}`(화면이 긴 변 1600px JPEG 로 줄여 base64, 서버는 저장하지 않음) | JPEG 아님 400, 한 사람(계정) 한 시간 AI 20번 넘음 429, 키 없음·AI 응답 못 함 503 | 문지훈 |
 | 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리) | 금액 0 이하 400, 남이 적은 것 403 | 문지훈 |
 
 API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.
@@ -232,7 +232,7 @@ flowchart LR
 ./gradlew test
 ```
 
-API 와 화면 테스트 239개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 240개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 

@@ -92,6 +92,8 @@ function renderPayLinkForm(board) {
   if (!receiving) return;
   form.find('.strong').text(mine ? '내 송금 링크' : '받을 돈이 있어요. 송금 링크를 적어 두면 바로 보내요');
   if (!$('#paylink').is(':focus')) $('#paylink').val(mine || '');
+  // 적은 링크가 내 송금 화면이 맞는지 한 번 눌러 보게
+  $('#paylink-open').prop('hidden', !mine).attr('href', mine || null);
 }
 
 // PUT: /api/trips/1/members/2/pay-link  { "payLink": "toss.me/minji" }   비우면 지운다
@@ -106,7 +108,7 @@ function savePayLink(e) {
       showToast(findMe(trip).payLink ? '송금 링크를 적었어요. 보내는 사람 줄에 단추가 생겨요.' : '송금 링크를 지웠어요.');
     })
     .fail(function (xhr) {
-      if (xhr.status === 400) showNotice('토스아이디(toss.me) 링크나 카카오페이 송금 링크만 돼요.');
+      if (xhr.status === 400) showNotice('토스아이디나 토스·카카오페이 송금 링크만 돼요. "어디서 찾아요?"를 눌러 보세요.');
     })
     .always(function () { button.prop('disabled', false); });
 }

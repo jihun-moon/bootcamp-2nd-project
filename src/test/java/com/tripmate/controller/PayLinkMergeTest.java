@@ -82,6 +82,15 @@ class PayLinkMergeTest {
     }
 
     @Test
+    void 토스아이디만_적거나_공유_글을_통째로_붙여도_링크만_남는다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        savePayLink(minji, 2, "minji_95").andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].payLink").value("https://toss.me/minji_95"));
+        savePayLink(minji, 2, "토스로 송금받기 toss.me/minji 눌러서 보내 줘").andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].payLink").value("https://toss.me/minji"));
+    }
+
+    @Test
     void 토스_카카오페이가_아닌_주소는_400이고_남의_링크는_못_고친다() throws Exception {
         var minji = TestLogin.as(mvc, "민지");
         savePayLink(minji, 2, "https://toss.me.evil.com/minji").andExpect(status().isBadRequest());
@@ -91,6 +100,8 @@ class PayLinkMergeTest {
         savePayLink(minji, 1, "https://toss.me/minji").andExpect(status().isForbidden());
 
         savePayLink(minji, 2, "https://qr.kakaopay.com/Ej8abc").andExpect(status().isOk());
+        savePayLink(minji, 2, "toss.me.evil.com/minji").andExpect(status().isBadRequest());
+        savePayLink(minji, 2, "토스 계좌 없음").andExpect(status().isBadRequest());
         savePayLink(minji, 2, "").andExpect(status().isOk())
                 .andExpect(jsonPath("$.members[1].payLink").doesNotExist());
     }

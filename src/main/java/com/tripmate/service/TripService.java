@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -36,6 +37,11 @@ public class TripService {
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
 
     private static final Set<String> PAY_LINK_HOSTS = Set.of("toss.me", "qr.kakaopay.com", "link.kakaopay.com");
+    // 토스·카카오페이가 만든 공유 글을 통째로 붙여도 그 안의 링크만 골라 낸다
+    private static final Pattern PAY_LINK_IN_TEXT =
+            Pattern.compile("(https?://)?(toss\\.me|qr\\.kakaopay\\.com|link\\.kakaopay\\.com)/\\S+");
+    // 링크를 못 찾는 사람이 많아서 토스아이디만 적어도 된다("minji" -> https://toss.me/minji)
+    private static final Pattern TOSS_ID = Pattern.compile("[A-Za-z0-9_-]{2,30}");
 
     private final TripRepository tripRepository;
     private final MemberRepository memberRepository;
@@ -242,6 +248,9 @@ public class TripService {
     static String checkedPayLink(String payLink) {
         if (payLink == null || payLink.isBlank()) return null;
         var text = payLink.strip();
+        var inText = PAY_LINK_IN_TEXT.matcher(text);
+        if (TOSS_ID.matcher(text).matches()) text = "https://toss.me/" + text;
+        else if (inText.find()) text = inText.group();
         if (!text.contains("://")) text = "https://" + text;
         URI uri;
         try {

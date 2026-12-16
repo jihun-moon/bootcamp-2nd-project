@@ -2,6 +2,7 @@ package com.tripmate.service;
 
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.dto.AssistantDto;
+import com.tripmate.dto.SettleDto;
 import com.tripmate.entity.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +16,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 // 방 비서. 참여자가 묻는 말에 이 방 정보만 읽고 답한다(Claude 가 도구를 골라 부르는 에이전트).
@@ -163,10 +165,21 @@ public class AssistantService {
             case "role_board" -> roleService.board(tripId);
             case "stays" -> stayService.board(tripId);
             case "shopping" -> shoppingService.board(tripId);
-            case "settlement" -> settleService.board(tripId);
+            case "settlement" -> settlement(tripId);
             case "group_wishes" -> surveyTypeService.wishes(tripId);
             default -> null;
         };
+    }
+
+    // 회비를 걷는 중이면 아직 쓴 돈이 없어 보낼 줄이 "회비 돌려주기"로만 나온다. 정산 화면처럼 줄과 남는 돈을 빼고 보낸다
+    // (빼지 않았더니 떠나기 전에 "도윤 님이 민지 님께 100,000원을 보내요"라고 답했다)
+    private SettleDto.Board settlement(Long tripId) {
+        var board = settleService.board(tripId);
+        if (board.dues() == null || !board.dues().pending()) {
+            return board;
+        }
+        return new SettleDto.Board(board.total(), board.lines(), List.of(), List.of(), board.payments(),
+                board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(), board.dues());
     }
 
     // 초대 코드는 답에 쓸 일이 없어 빼고 보낸다

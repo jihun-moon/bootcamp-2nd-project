@@ -480,12 +480,13 @@ $(function () {
   lazyVideos();
   tourPicker();
   tourSwipe();
-  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
+  if (!('IntersectionObserver' in window)) return;
+  // 움직임 줄이기여도 말풍선이 하나씩 뜨고 절이 서서히 나타나는 것은 둔다(밀려 오는 움직임은 CSS 가 뺀다).
+  // 휴대폰 기울이기와 영수증 뽑히기는 움직임 자체라 그때는 뺀다
   var phone = document.querySelector('.phone');
-  if (phone) {
-    playPhone(phone);
-    tiltPhone(phone);
-  }
+  if (phone) playPhone(phone);
   revealOnScroll();
+  if (REDUCE_MOTION) return;
+  if (phone) tiltPhone(phone);
   printOnScroll();
 });

@@ -7,8 +7,9 @@ spring:
     import: optional:file:./secrets.properties
 
   # 로컬은 메모리 H2 로 띄운다. 배포 때는 환경변수로 Postgres 주소를 넣는다
+  # DB_CLOSE_DELAY=-1: 맥이 잠들었다 깨면 커넥션 풀이 연결을 다 닫는데, 그때 메모리 DB 가 통째로 사라지지 않게 한다
   datasource:
-    url: ${DB_URL:jdbc:h2:mem:tripmate}
+    url: ${DB_URL:jdbc:h2:mem:tripmate;DB_CLOSE_DELAY=-1}
     username: ${DB_USER:sa}
     password: ${DB_PASSWORD:}
 

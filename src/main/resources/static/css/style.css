@@ -1067,6 +1067,13 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .scan-who { color: #0e7c72; font-size: 4cqw; text-decoration: underline; }
 .scan-button { margin-top: auto; padding: 3.2cqw; border-radius: 2cqw; background: #0e7c72; color: #fff; font-weight: 700; text-align: center; }
 @media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } .ai-phone { width: min(220px, 100%); } }
+/* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */
+.rule-grid { display: grid; gap: 16px; }
+.rule-q { font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
+.rule-ex { font-size: var(--fs-sm); color: var(--muted); }
+.rule-card .rule-old em { color: var(--muted); text-decoration: line-through; }
+.rule-foot { margin-top: 24px; font-size: var(--fs-sm); }
+@media (min-width: 720px) { .rule-grid { grid-template-columns: repeat(3, 1fr); } }
 .duel { display: grid; gap: 16px; align-items: stretch; }
 .duel-card { display: grid; gap: 16px; align-content: start; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .duel-label { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }

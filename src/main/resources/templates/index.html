@@ -17,34 +17,29 @@
     <ul id="trip-list" class="trip-list"></ul>
   </section>
 
-  <!-- 처음 온 사람이 3초 안에 "무엇을 해 주는지"를 알게: 문제 한 줄 + 해 주는 일 + 실제 화면 -->
+  <!-- 처음 온 사람이 3초 안에 "무엇을 해 주는지"를 알게. 여행지 사진을 화면 가득 무대로 깔고 가운데에 문구 하나,
+       그 아래로 단톡방 휴대폰이 올라온다. 왼쪽 글·오른쪽 목업 꼴은 AI 가 뽑은 랜딩의 흔한 꼴이라 버렸다(2026-12-21 스레드 조사) -->
   <section class="hero">
-    <div class="stack loose">
+    <img class="hero-photo" th:src="@{/img/region/geoje.jpg}" alt="" width="1000" height="667" fetchpriority="high">
+    <div class="hero-copy">
       <h1 id="hero-title">"운전 누가 해?"<br>이제 단톡방에서 안 싸워요.</h1>
       <p class="lead">친구들은 링크 누르고 1분. 운전·총무는 <b>이유까지</b>, 숙소는 <b>1인 얼마</b>까지 나와요.</p>
-      <div class="stack">
-        <div class="row wrap">
-          <a th:href="@{/trips/new}" class="btn primary big">우리 방 만들기 (30초)</a>
-          <!-- 방장이 아닌 사람도 가입 전에 안을 볼 수 있게. 로그인 없이 읽기 전용 -->
-          <a th:href="@{/demo}" class="btn big">체험 방 둘러보기</a>
-        </div>
-        <!-- 휴대폰에서는 아래 휴대폰 장면이 접힌 곳 밑이라, 첫 화면 안에서 "결과가 이렇게 나온다"를 세 줄로 먼저 보인다 -->
-        <div class="proof" aria-label="이렇게 정해져요">
-          <p><b>운전</b> 재현 <span>차 있음 +4</span></p>
-          <p><b>총무</b> 도윤 <span>계획형 +3</span></p>
-          <p><b>숙소</b> 숲속 독채 <span>1인 8만원</span></p>
-        </div>
-        <ul class="trust">
-          <li>설치·가입 없이 이름만 쓰고</li>
-          <li>셋이든 열다섯이든</li>
-        </ul>
+      <div class="hero-actions">
+        <a th:href="@{/trips/new}" class="btn primary big">우리 방 만들기 (30초)</a>
+        <!-- 방장이 아닌 사람도 가입 전에 안을 볼 수 있게. 로그인 없이 읽기 전용. 단추는 하나만 채우고 이건 글 링크로 -->
+        <a th:href="@{/demo}" class="hero-link">체험 방 먼저 둘러보기 →</a>
       </div>
+      <p class="hero-trust">설치·가입 없이 이름만 쓰고 · 셋이든 열다섯이든</p>
     </div>
 
     <!-- Partiful 첫 화면처럼 "문제(단톡방) → 제품(초대 카드) → 결과(역할 보드)"를 휴대폰 안에서 보여 준다.
          실제 휴대폰·메신저처럼 상태 표시줄, 방 머리, 프로필, 시각, 입력칸까지 둔다(메신저 로고·이름은 쓰지 않는다).
          home.js 가 메시지를 하나씩 띄운다. 움직임 줄이기를 켠 사람과 스크립트가 없을 때는 결과 화면이 그대로 보인다 -->
     <div class="phone-wrap">
+    <!-- PC 에서 휴대폰 양옆에 뜨는 결과 세 장: 휴대폰 안은 문제(단톡방), 밖은 결과. 휴대폰 화면에서는 숨긴다 -->
+    <p class="float-card float-1" aria-hidden="true"><b>운전</b> 재현 <span>차 있음 +4</span></p>
+    <p class="float-card float-2" aria-hidden="true"><b>총무</b> 도윤 <span>계획형 +3</span></p>
+    <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 숲속 독채 <span>1인 8만원</span></p>
     <div class="phone" aria-label="겨울 펜션 계획으로 단톡방이 시끄러운 장면">
       <div class="phone-screen">
         <div class="scene chat-scene">
@@ -108,8 +103,17 @@
         </div>
       </div>
     </div>
-    <p class="phone-caption muted">익숙하죠? 아래에서 TripMate로 1분 만에 끝내는 걸 보여 드려요</p>
     </div>
+  </section>
+
+  <!-- 링크 하나면 다 들어와요: 할 일 세 칸. 화면은 바로 아래 영상·흐름 절이 보여 주니 여기는 글 한 줄씩만 -->
+  <section class="steps" aria-label="이렇게 써요">
+    <h2>링크 하나면 다 들어와요</h2>
+    <ol class="step-cards">
+      <li><span class="step-no">1</span><b>방 만들기</b><span>어디로, 언제쯤만 넣으면 30초</span></li>
+      <li><span class="step-no">2</span><b>단톡방에 링크</b><span>친구들은 가입 없이 이름만</span></li>
+      <li><span class="step-no">3</span><b>1분 설문</b><span>운전·총무·숙소가 이유와 함께 나와요</span></li>
+    </ol>
   </section>
 
   <!-- 영상 띠: 뒤는 차 안 사진이 천천히 다가오고 빛이 지나가며 영화처럼,

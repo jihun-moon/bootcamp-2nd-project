@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
 import com.tripmate.component.LinkPreview;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +15,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.ResourceAccessException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Optional;
@@ -23,6 +25,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -50,6 +53,10 @@ class StayControllerTest {
 
     @MockitoBean
     KakaoMapClient kakaoMapClient;
+
+    // 가짜라 기본은 꺼져 있다(enabled false). AI 채우기 시험만 켠다
+    @MockitoBean
+    ClaudeClient claude;
 
     MockHttpSession minji;
     MockHttpSession doyun;
@@ -303,5 +310,65 @@ class StayControllerTest {
                 .andExpect(status().isNoContent());
 
         vote(doyun, 3, stayId).andExpect(status().isNoContent());
+    }
+
+    // 낱말 찾기로는 못 찾는 글: 값은 링크 구조화 데이터에 없고, "숯불 자리"는 바베큐 낱말이 아니다
+    private static final String QUIET_HINTS = "1박 198,000원부터. 마당에 숯불 자리가 있어 고기를 구워 먹을 수 있어요";
+
+    private void aiAnswers(String json) {
+        when(claude.enabled()).thenReturn(true);
+        when(claude.newRequest(anyInt(), anyString())).thenAnswer(call -> JsonMapper.builder().build()
+                .createObjectNode().put("max_tokens", call.<Integer>getArgument(0)));
+        var reply = JsonMapper.builder().build().createObjectNode().put("stop_reason", "end_turn");
+        reply.putArray("content").addObject().put("type", "text").put("text", json);
+        when(claude.send(any(), any())).thenReturn(reply);
+    }
+
+    private ResultActions preview() throws Exception {
+        return mvc.perform(post("/api/trips/1/stays/preview").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"url\": \"https://stay.example.com/quiet\" }"));
+    }
+
+    @Test
+    void 링크가_값과_조건을_못_주면_AI가_소개_글을_읽고_채운다() throws Exception {
+        when(linkPreview.fetch(anyString())).thenReturn(new LinkPreview.Result("숲속집", null, QUIET_HINTS, null));
+        aiAnswers("{ \"price\": 198000, \"amenities\": [\"PRIVATE_BBQ\"] }");
+
+        preview().andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(198000))
+                .andExpect(jsonPath("$.amenities", contains("PRIVATE_BBQ")))
+                .andExpect(jsonPath("$.aiFilled").value(true));
+    }
+
+    @Test
+    void AI가_글에_없는_값을_말하면_버린다() throws Exception {
+        when(linkPreview.fetch(anyString())).thenReturn(new LinkPreview.Result("숲속집", null, QUIET_HINTS, null));
+        aiAnswers("{ \"price\": 250000, \"amenities\": [] }");
+
+        preview().andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").doesNotExist())
+                .andExpect(jsonPath("$.amenities", empty()))
+                .andExpect(jsonPath("$.aiFilled").value(false));
+    }
+
+    @Test
+    void 링크에서_값과_조건을_다_찾으면_AI를_부르지_않는다() throws Exception {
+        aiAnswers("{ \"price\": 1, \"amenities\": [] }");
+
+        preview().andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(238640))
+                .andExpect(jsonPath("$.aiFilled").value(false));
+        verify(claude, never()).send(any(), any());
+    }
+
+    @Test
+    void AI가_실패해도_링크에서_찾은_그대로_준다() throws Exception {
+        when(linkPreview.fetch(anyString())).thenReturn(new LinkPreview.Result("숲속집", null, QUIET_HINTS, null));
+        aiAnswers("{}");
+        when(claude.send(any(), any())).thenThrow(new ResourceAccessException("시간 초과"));
+
+        preview().andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("숲속집"))
+                .andExpect(jsonPath("$.aiFilled").value(false));
     }
 }

@@ -40,8 +40,8 @@ public class StayController {
     @PostMapping("/stays/preview")
     public ResponseEntity<StayDto.Preview> preview(@PathVariable Long tripId,
             @Valid @RequestBody StayDto.PreviewRequest req) {
-        tripAccess.requireMember(tripId);
-        return ResponseEntity.ok(stayService.preview(tripId, req));
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(stayService.preview(tripId, me, req));
     }
 
     // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }

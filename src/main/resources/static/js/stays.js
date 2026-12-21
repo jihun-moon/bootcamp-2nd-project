@@ -318,7 +318,7 @@ function pickedAmenities() {
 }
 
 // POST: /api/trips/1/stays/preview  { "url": "https://..." 또는 앱 공유 글, "title": "브룩5" }
-// -> { "title", "imageUrl", "price", "amenities": ["DETACHED"], "photoFromMap": false }
+// -> { "title", "imageUrl", "price", "amenities": ["DETACHED"], "photoFromMap": false, "aiFilled": false }
 // 링크를 붙여 넣으면 바로 읽어 이름·사진을 보이고, 소개 글에서 찾은 조건을 칠해 둔다. 사람이 이미 고친 칸은 건드리지 않는다.
 // 이름 칸에 적힌 것도 같이 보낸다. 미리보기를 막는 사이트면 서버가 그 이름으로 카카오맵에서 사진을 찾는다
 function previewLink() {
@@ -367,6 +367,7 @@ function previewMessage(preview) {
   if (preview.photoFromMap) message += ' 사진은 카카오맵에서 이름이 같은 숙소로 찾았어요.';
   else if (!preview.imageUrl) message += ' 사진은 못 찾았어요.';
   if (preview.price) message += ' 가격은 날짜마다 달라요.';
+  if (preview.aiFilled) message += ' 1박 값·조건 일부는 AI가 소개 글을 읽고 채웠어요.';
   return (message + ' 틀린 곳은 고쳐 주세요.').trim();
 }
 

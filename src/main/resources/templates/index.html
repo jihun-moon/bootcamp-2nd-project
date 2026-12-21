@@ -247,16 +247,29 @@
         <p class="muted">답과 "꼭 하고 싶은 것" 한 줄을 읽고 내 이름을 지어 줘요. 단톡에 자랑하면 끝에 설문 링크가 붙어 안 한 친구도 따라 들어와요.</p>
       </article>
       <article class="ai-card">
-        <!-- 사진 화면 대신 사진이 칸으로 바뀌는 모습만. 실제 영수증 사진은 남의 가게 정보라 찍어 두지 않는다 -->
-        <div class="ai-photo" aria-hidden="true">
-          <p class="ai-photo-pic"><span>영수증 사진</span></p>
-          <span class="ai-photo-arrow">↓</span>
-          <dl class="ai-photo-fields">
+        <!-- 옆 두 칸과 같은 휴대폰 틀. 영수증은 실제 가게 것을 찍지 않고 HTML 로 그린 예시(가게 이름은 OO 으로 가림) -->
+        <figure class="device-phone ai-phone" aria-label="영수증 사진을 고르면 금액·종류·메모 칸이 채워지는 먼저 낸 돈 적기 화면"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view receipt-scan" aria-hidden="true">
+          <p class="scan-title">내가 먼저 낸 돈 적기</p>
+          <div class="scan-photo">
+            <div class="scan-paper">
+              <b>OO주유소 가평점</b>
+              <span>2026-12-20 14:32</span>
+              <hr>
+              <p><span>휘발유 38.21L</span><span>@1,675</span></p>
+              <hr>
+              <p class="scan-total"><span>합계</span><span>64,000</span></p>
+              <span>카드 승인 · 일시불</span>
+            </div>
+          </div>
+          <p class="scan-note">사진에서 읽었어요 ↓</p>
+          <dl class="scan-fields">
             <div><dt>금액</dt><dd>64,000원</dd></div>
             <div><dt>종류</dt><dd>기름값</dd></div>
             <div><dt>메모</dt><dd>주유소 가평점</dd></div>
           </dl>
-        </div>
+          <span class="scan-who">나눌 사람: 모두</span>
+          <span class="scan-button">적기</span>
+        </div></div></figure>
         <h3>영수증은 사진 한 장</h3>
         <p class="muted">정산의 "먼저 낸 돈 적기"에서 사진을 고르면 금액·종류·가게 이름이 칸에 채워져요. 숫자를 확인하고 "적기"는 직접 눌러요. 사진은 저장하지 않아요.</p>
       </article>

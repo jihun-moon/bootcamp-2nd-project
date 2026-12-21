@@ -9,6 +9,8 @@ var MY_TODO = {
   dates: { label: '되는 날 누르기', path: '#dates-card' }
 };
 
+var BADGE_MAX = 9; // 머리 가방 단추 배지에 적는 가장 큰 수
+
 // 사진 위 알약에 넣을 짧은 날짜 말(방 머리의 coverLine() 은 길어서 카드에 안 들어간다)
 function shortDday(startDate, endDate) {
   if (!startDate) return '날짜 미정';
@@ -25,14 +27,22 @@ function shortDday(startDate, endDate) {
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
-    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고, 방이 있으면 여행 가방 단추를 띄운다
+    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고 여행 가방 단추를 띄운다.
+    // 방이 없어도 띄운다: 누구로 들어와 있는지와 로그아웃이 이 안에 있다
     $('#header-login').remove();
-    if (!trips.length) return;
+    $('#header-trips').prop('hidden', false);
+    bindTripsMenu();
+    loadMyName();
+    if (!trips.length) {
+      $('#my-trips-empty').prop('hidden', false);
+      return;
+    }
     var list = $('#trip-list').empty();
-    var todoCount = 0;
+    // 할 일 수를 다 더하면 방 스무 개에서 "39"가 떠 겁부터 났다. 들어가 볼 방이 몇 개인지만 센다
+    var todoRooms = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
     sorted.forEach(function (trip) {
-      todoCount += (trip.todo || []).length;
+      if ((trip.todo || []).length) todoRooms++;
       $('<li>').append(tripCard(trip)).appendTo(list);
     });
     // 방이 많으면 첫 화면이 목록이 된다. 앞의 셋(할 일 있는 방이 먼저)만 두고 나머지는 한 번 눌러 펼친다
@@ -42,11 +52,19 @@ function loadMyTrips() {
         .on('click', function () { more.prop('hidden', false); $(this).parent().remove(); });
       $('<li class="trip-more">').append(showMore).appendTo(list);
     }
-    $('#my-trips-todo').text(todoCount ? '할 일 ' + todoCount : '').prop('hidden', !todoCount);
-    $('#my-trips-clear').prop('hidden', todoCount > 0);
-    $('#header-trips-count').text(todoCount).prop('hidden', !todoCount);
-    $('#header-trips').prop('hidden', false).attr('aria-label', todoCount ? '내 여행방, 할 일 ' + todoCount : '내 여행방');
-    bindTripsMenu();
+    $('#my-trips-todo').text(todoRooms ? '할 일 있는 방 ' + todoRooms : '').prop('hidden', !todoRooms);
+    $('#my-trips-clear').prop('hidden', todoRooms > 0);
+    // 머리 배지는 두 자리를 넘지 않게(알림 배지처럼 9 넘으면 9+)
+    $('#header-trips-count').text(todoRooms > BADGE_MAX ? BADGE_MAX + '+' : todoRooms).prop('hidden', !todoRooms);
+    $('#header-trips').attr('aria-label', todoRooms ? '내 여행방, 할 일 있는 방 ' + todoRooms + '개' : '내 여행방');
+  });
+}
+
+// GET: /api/me  -> { "id": 2, "nickname": "민지", "guest": false }
+// 공용 PC 에서 남의 이름으로 들어와 있는지 바로 알게 메뉴 맨 아래에 이름을 둔다
+function loadMyName() {
+  $.ajax({ url: '/api/me', type: 'GET' }).done(function (me) {
+    $('#my-name').text(me.nickname + ' 님으로 들어와 있어요');
   });
 }
 
@@ -213,6 +231,27 @@ function revealOnScroll() {
     el.classList.add('will-reveal');
     observer.observe(el);
   });
+  // 카드 묶음은 카드마다 따로 지켜보고, 같이 들어온 카드끼리 --i 차례만큼 늦게 뜬다
+  document.querySelectorAll('[data-stagger]').forEach(function (group) {
+    Array.from(group.children).forEach(function (card, i) {
+      card.style.setProperty('--i', i);
+      card.classList.add('will-reveal');
+      observer.observe(card);
+      // 다 떠오르면 등장용 늦춤을 걷는다. 안 걷으면 마우스를 올릴 때도 카드마다 늦게 반응했다
+      card.addEventListener('transitionend', function () {
+        if (card.classList.contains('revealed')) card.classList.remove('will-reveal', 'revealed');
+      });
+    });
+  });
+}
+
+// 내리기 시작하면 머리에 그림자(맨 위에서는 선 하나)
+function shadeHeaderOnScroll() {
+  var header = document.querySelector('.site-header');
+  if (!header) return;
+  var update = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
+  window.addEventListener('scroll', update, { passive: true });
+  update();
 }
 
 // PC 둘러보기: 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀌고, 누르는 곳에 동그라미를 옮긴다.
@@ -308,7 +347,16 @@ function tourSwipe() {
 // 실제 앱 영상: 화면에 들어오면 그때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리).
 // 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 재생 단추(사용자가 누를 때만)
 function lazyVideos() {
-  var videos = document.querySelectorAll('video[data-src]');
+  // 뒤에 까는 영상(첫 화면 바다, 끝 모닥불)은 꾸밈이라 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
+  var saveData = navigator.connection && navigator.connection.saveData;
+  var skipBackground = REDUCE_MOTION || saveData;
+  var videos = Array.prototype.filter.call(document.querySelectorAll('video[data-src]'), function (video) {
+    var isBackground = video.classList.contains('bg-video');
+    if (isBackground) {
+      video.addEventListener('playing', function () { video.classList.add('is-playing'); });
+    }
+    return !(isBackground && skipBackground);
+  });
   if (!videos.length) return;
   var load = function (video) {
     if (video.src) return;
@@ -318,6 +366,7 @@ function lazyVideos() {
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
     // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
     videos.forEach(function (video) {
+      if (video.classList.contains('bg-video')) return;
       video.controls = true;
       video.preload = 'none';
       video.src = video.dataset.src;
@@ -334,7 +383,10 @@ function lazyVideos() {
       load(video);
       // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
       var playing = video.play();
-      if (playing && playing.catch) playing.catch(function () { video.controls = true; });
+      // 뒤 영상은 막혀도 사진이 그대로 보이니 단추를 띄우지 않는다
+      if (playing && playing.catch) {
+        playing.catch(function () { video.controls = !video.classList.contains('bg-video'); });
+      }
     });
   }, { rootMargin: '200px 0px' });
   videos.forEach(function (video) { observer.observe(video); });
@@ -512,6 +564,7 @@ $(function () {
   var phone = document.querySelector('.phone');
   if (phone) playPhone(phone);
   revealOnScroll();
+  shadeHeaderOnScroll();
   if (REDUCE_MOTION) return;
   if (phone) tiltPhone(phone);
   printOnScroll();

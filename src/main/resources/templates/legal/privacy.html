@@ -52,10 +52,12 @@
     <p>카카오계정 설정의 "연결된 서비스 관리"에서 TripMate 연결을 끊거나 카카오계정을 탈퇴해도, 카카오가 알려 주는 대로 아래 "탈퇴하기"와 똑같이 지워요.</p>
   </section>
 
-  <section class="stack" id="withdraw" hidden>
+  <!-- 탈퇴 길은 숨기지 않는다(가입보다 어렵게 하지 않기, 개인정보 보호법 제38조 제4항). 로그인 안 한 사람에게도 절은 보이고 단추만 로그인 뒤에 뜬다 -->
+  <section class="stack" id="withdraw">
     <h2>탈퇴하기</h2>
-    <p class="muted">혼자 있던 방은 지워지고, 같이 있던 방에서는 나가요(방장이면 다른 사람에게 넘어가요). 되돌릴 수 없어요.</p>
-    <button type="button" id="btn-withdraw" class="btn danger">탈퇴하고 내 정보 지우기</button>
+    <p class="muted">혼자 있던 방은 지워지고, 같이 있던 방에서는 나가요(방장이면 다른 사람에게 넘어가요). 되돌릴 수 없어요. 따로 이유를 묻거나 본인 확인을 더 하지 않아요.</p>
+    <p id="withdraw-login" class="muted small">탈퇴는 들어와 있는 계정만 할 수 있어요. <a th:href="@{/login}" class="link">로그인</a>하면 이 자리에 탈퇴 단추가 떠요.</p>
+    <button type="button" id="btn-withdraw" class="btn danger" hidden>탈퇴하고 내 정보 지우기</button>
   </section>
 
   <section class="stack">

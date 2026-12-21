@@ -53,9 +53,69 @@ function openAssistant() {
   });
 }
 
+// 닫는 움직임(.closing)이 끝난 뒤 숨긴다. 움직임 줄이기면 바로 숨긴다
+var REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 function closeAssistant() {
-  $('#assistant, #assistant-scrim').prop('hidden', true);
+  var panes = $('#assistant, #assistant-scrim');
   $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
+  if (REDUCED_MOTION.matches) {
+    panes.prop('hidden', true);
+    return;
+  }
+  panes.addClass('closing');
+  setTimeout(function () {
+    panes.prop('hidden', true).removeClass('closing');
+    $('#assistant').css('transform', '');
+  }, 200);
+}
+
+// 휴대폰 시트: 손잡이·머리를 잡고 아래로 90px 넘게 끌면 닫고, 덜 끌면 제자리로 돌아간다
+var SHEET_CLOSE_PX = 90;
+function bindSheetDrag() {
+  var sheet = $('#assistant');
+  var startY = null;
+  sheet.on('touchstart', '.assistant-grab, .assistant-head', function (e) {
+    if ($(e.target).closest('button').length) return;
+    startY = e.originalEvent.touches[0].clientY;
+    sheet.addClass('dragging');
+  });
+  sheet.on('touchmove', function (e) {
+    if (startY === null) return;
+    var down = Math.max(0, e.originalEvent.touches[0].clientY - startY);
+    sheet.css('transform', 'translateY(' + down + 'px)');
+  });
+  sheet.on('touchend touchcancel', function (e) {
+    if (startY === null) return;
+    var down = e.originalEvent.changedTouches[0].clientY - startY;
+    startY = null;
+    sheet.removeClass('dragging');
+    if (down > SHEET_CLOSE_PX) {
+      closeAssistant();
+      return;
+    }
+    // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(순간이동하면 끊겨 보였다)
+    sheet.css({ transition: 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)', transform: '' });
+    setTimeout(function () { sheet.css('transition', ''); }, 200);
+  });
+}
+
+// 아래로 읽는 동안 "물어보기"를 동그라미로 접고, 위로 올리거나 맨 위 근처면 다시 편다
+var FAB_FOLD_AFTER = 160;
+function bindFabFold() {
+  var fab = $('#btn-assistant');
+  var lastY = window.scrollY;
+  var queued = false;
+  $(window).on('scroll', function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      var y = window.scrollY;
+      if (Math.abs(y - lastY) < 6) return;
+      fab.toggleClass('compact', y > lastY && y > FAB_FOLD_AFTER);
+      lastY = y;
+    });
+  });
 }
 
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
@@ -178,6 +238,8 @@ $(function () {
     else closeAssistant();
   });
   $('#assistant-close, #assistant-scrim').click(closeAssistant);
+  bindSheetDrag();
+  bindFabFold();
   $('#assistant-new').click(startNewAssistantChat);
   $('#assistant-input').on('input', onAssistantInput).on('keydown', function (e) {
     // 엔터는 보내기, Shift+엔터는 줄바꿈. 한글 조합 중 엔터는 글자 확정이라 보내지 않는다

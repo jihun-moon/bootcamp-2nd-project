@@ -254,13 +254,14 @@ function addNameOnly(e) {
 function mergeMember(copy, original) {
   var ask = copy.name + ' 님이 ' + original.name + ' 님과 같은 사람인가요? 합치면 ' + copy.name
     + ' 자리는 빠지고, 그 휴대폰은 ' + original.name + ' 님 설문·표·장보기를 그대로 이어 써요.';
-  if (!window.confirm(ask)) return;
-  api('POST', '/api/trips/' + tripId + '/members/' + copy.id + '/merge', { intoId: original.id })
-    .done(function (res) {
-      showToast(original.name + ' 님 자리로 합쳤어요.');
-      render(res);
-    })
-    .fail(function (xhr) { if (xhr.status === 409) showNotice('이 두 자리는 합칠 수 없어요.'); });
+  askConfirm(ask, '합치기').done(function () {
+    api('POST', '/api/trips/' + tripId + '/members/' + copy.id + '/merge', { intoId: original.id })
+      .done(function (res) {
+        showToast(original.name + ' 님 자리로 합쳤어요.');
+        render(res);
+      })
+      .fail(function (xhr) { if (xhr.status === 409) showNotice('이 두 자리는 합칠 수 없어요.'); });
+  });
 }
 
 // 내 상태에 따라 할 일 하나를 크게 보여 준다: 혼자면 초대 → 내 설문 → (방장) 안 한 사람 부르기 → 결과 보기
@@ -326,7 +327,8 @@ function renderNextAction(me, notYet) {
 function renderAfterMySurvey(me, notYet, actions) {
   if (notYet.length && me.host) {
     $('#next-title').text(notYet.length + '명이 아직 설문 전이에요');
-    $('#next-text').text(notYet.map(function (m) { return m.name; }).join(', ') + ' 님을 콕 찌르면 그 친구 방 화면에 바로 떠요.');
+    var notYetNames = shortNames(notYet.map(function (m) { return m.name; }));
+    $('#next-text').text(notYetNames + ' 님을 콕 찌르면 그 친구 방 화면에 바로 떠요.');
     actions.append($('<button type="button" class="btn primary remind">').text('콕 찌르기').click(sendReminder),
       actionLink('지금 역할 보기', '/trips/' + tripId + '/roles'));
   } else if (notYet.length) {
@@ -463,10 +465,16 @@ function myTodoRows(role, stays, items, settle) {
     rows.push({ title: '정산', text: transfer.toName + '에게 ' + won(transfer.amount) + ' 보내기', href: '/receipt' });
   });
   if (after && mySends.length && !trip.nextTripId) putSendFirst(mySends[0]);
-  // 받을 돈도 보여 준다. "나는 받기만 하면 되나?"를 정산 화면까지 안 가도 알게
-  transfers.filter(function (t) { return t.toId === me.id; }).forEach(function (transfer) {
-    rows.push({ title: '받을 돈', text: transfer.fromName + '에게서 ' + won(transfer.amount), href: '/receipt' });
-  });
+  // 받을 돈도 보여 준다. "나는 받기만 하면 되나?"를 정산 화면까지 안 가도 알게.
+  // 사람마다 한 줄씩이면 총무가 서른 명에게 받을 때 할 일 상자가 몇 화면이 돼서 둘까지만 이름을 적고 나머지는 합친다
+  var myReceives = transfers.filter(function (t) { return t.toId === me.id; });
+  if (myReceives.length) {
+    var receiveTotal = myReceives.reduce(function (sum, t) { return sum + t.amount; }, 0);
+    var receiveNames = myReceives.slice(0, 2).map(function (t) { return t.fromName; }).join(', ');
+    var othersCount = myReceives.length - 2;
+    var receiveFrom = othersCount > 0 ? receiveNames + ' 외 ' + othersCount + '명' : receiveNames;
+    rows.push({ title: '받을 돈', text: receiveFrom + '에게서 ' + won(receiveTotal), href: '/receipt' });
+  }
 
   var chosen = stays.some(function (stay) { return stay.chosen; });
   var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
@@ -478,7 +486,9 @@ function myTodoRows(role, stays, items, settle) {
 }
 
 function progressSteps(notYet, roles, stays, items) {
-  var people = trip.members.length;
+  // 설문·숙소 표는 앱을 여는 사람만 센다.
+  // 이름만 넣은 사람은 못 하니 32명 중 10명이 "한 것"으로 잡혀 위 사람 목록과 어긋났다
+  var people = appMembersOf(trip).length;
   var assigned = roles.assignments.length;
   var votes = stays.reduce(function (sum, stay) { return sum + stay.voterIds.length; }, 0);
   var claimed = items.filter(function (item) { return item.buyerId; }).length;
@@ -601,7 +611,7 @@ function drawBest(me, dateBoard) {
 function bestDateRow(me, candidate, recommended) {
   var who = appMembersOf(trip).length + '명 모두 돼요';
   if (candidate.missing.length) {
-    var missing = candidate.missing.map(function (m) { return m.name; }).join(', ');
+    var missing = shortNames(candidate.missing.map(function (m) { return m.name; }));
     who = appMembersOf(trip).length + '명 중 ' + candidate.ok.length + '명 (' + missing + ' 안 됨)';
   }
   var stay = candidate.nights ? candidate.nights + '박 ' + (candidate.nights + 1) + '일' : '당일';
@@ -808,7 +818,7 @@ function drawCars(me, data) {
   data.cars.forEach(function (car) { box.append(carBlock(me, car, data, driving)); });
   if (data.separateIds.length) {
     var separateNames = data.separateIds.map(function (id) { return memberName(trip, id); });
-    box.append($('<p class="small">').text('따로 가요: ' + separateNames.join(', ')));
+    box.append($('<p class="small">').text('따로 가요: ' + shortNames(separateNames, 5)));
   }
   if (!driving) {
     // 따로 가는 중이면 첫 차로 돌아오고, 아니면 따로 가기로
@@ -1139,10 +1149,11 @@ function closeGuestBand() {
 // PUT: /api/trips/1/host  { "memberId": 3 }   방장 넘기기. 넘기면 나는 참여자가 된다
 function handOverHost(member) {
   var ask = member.name + ' 님에게 방장을 넘길까요? 날짜 정하기·규칙·사람 빼기는 이제 ' + member.name + ' 님이 해요.';
-  if (!window.confirm(ask)) return;
-  api('PUT', '/api/trips/' + tripId + '/host', { memberId: member.id }).done(function (res) {
-    showToast(member.name + ' 님이 이제 방장이에요.');
-    render(res);
+  askConfirm(ask, '방장 넘기기').done(function () {
+    api('PUT', '/api/trips/' + tripId + '/host', { memberId: member.id }).done(function (res) {
+      showToast(member.name + ' 님이 이제 방장이에요.');
+      render(res);
+    });
   });
 }
 
@@ -1174,17 +1185,21 @@ function saveRename(e) {
 
 // DELETE: /api/trips/1   방장만. 되돌릴 수 없으니 무엇이 사라지는지 적어 한 번 더 묻는다
 function deleteTrip() {
-  if (!window.confirm('"' + trip.title + '" 방을 지울까요? 모두의 설문·역할·숙소·장보기·정산이 함께 사라지고 되돌릴 수 없어요.')) return;
-  api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 지웠어요.'); });
+  var ask = '"' + trip.title + '" 방을 지울까요? 모두의 설문·역할·숙소·장보기·정산이 함께 사라지고 되돌릴 수 없어요.';
+  askConfirm(ask, '방 지우기', true).done(function () {
+    api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 지웠어요.'); });
+  });
 }
 
 // POST: /api/trips/1/invite-code   옛 링크는 더는 안 열린다. 새 링크는 방 사람에게 다시 보내야 해서 한 번 묻는다
 function renewInvite() {
-  if (!window.confirm('초대 링크를 새로 만들까요? 지금 링크는 더는 안 열려요. 아직 안 들어온 친구에게는 새 링크를 다시 보내 주세요.')) return;
-  api('POST', '/api/trips/' + tripId + '/invite-code').done(function (res) {
-    trip.inviteCode = res.inviteCode;
-    $('#invite-link').val(location.origin + '/join/' + res.inviteCode);
-    showToast('새 초대 링크를 만들었어요. 옛 링크는 이제 안 열려요.');
+  var ask = '초대 링크를 새로 만들까요? 지금 링크는 더는 안 열려요. 아직 안 들어온 친구에게는 새 링크를 다시 보내 주세요.';
+  askConfirm(ask, '새로 만들기').done(function () {
+    api('POST', '/api/trips/' + tripId + '/invite-code').done(function (res) {
+      trip.inviteCode = res.inviteCode;
+      $('#invite-link').val(location.origin + '/join/' + res.inviteCode);
+      showToast('새 초대 링크를 만들었어요. 옛 링크는 이제 안 열려요.');
+    });
   });
 }
 
@@ -1194,17 +1209,19 @@ function removeMember(member, isSelf) {
     ? '이 방에서 나갈까요? 내 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
     : member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
       + ' 뺀 사람은 같은 초대 링크로 다시 들어오지 못해요.';
-  if (!window.confirm(ask)) return;
-  api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
-    if (isSelf) {
-      goWithToast('/', '방에서 나왔어요.');
-    } else {
-      showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
-      loadTrip(tripId).done(render);
-    }
-  }).fail(function (xhr) {
-    if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.');
-    if (xhr.status === 409) showNotice((isSelf ? '' : member.name + ' 님이 ') + '보낼 돈을 다 보낸 뒤에 나갈 수 있어요.');
+  askConfirm(ask, isSelf ? '나가기' : '빼기', true).done(function () {
+    api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
+      if (isSelf) {
+        goWithToast('/', '방에서 나왔어요.');
+      } else {
+        showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
+        loadTrip(tripId).done(render);
+      }
+    }).fail(function (xhr) {
+      if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.');
+      var who = isSelf ? '' : member.name + ' 님이 ';
+      if (xhr.status === 409) showNotice(who + '보낼 돈을 다 보낸 뒤에 나갈 수 있어요.');
+    });
   });
 }
 

@@ -1034,16 +1034,24 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .ai-card h3 { font-size: var(--fs-lg); font-weight: 700; }
 .ai-card p { max-width: 34ch; }
 .ai-phone { width: min(220px, 64%); }
-.ai-photo { display: grid; justify-items: center; gap: 8px; width: min(220px, 64%); aspect-ratio: 780 / 1688; align-content: center;
-  padding: 16px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
-.ai-photo-pic { display: grid; place-items: center; width: 100%; aspect-ratio: 3 / 4; border-radius: var(--radius-sm); background: var(--surface-2);
-  color: var(--muted); font-size: var(--fs-sm); }
-.ai-photo-arrow { color: var(--accent); font-weight: 700; }
-.ai-photo-fields { display: grid; gap: 4px; width: 100%; margin: 0; font-size: var(--fs-sm); }
-.ai-photo-fields div { display: flex; justify-content: space-between; padding: 6px 8px; border-radius: var(--radius-sm); background: var(--accent-soft); }
-.ai-photo-fields dt { color: var(--muted); }
-.ai-photo-fields dd { margin: 0; font-weight: 700; color: var(--accent-on-soft); }
-@media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } .ai-phone, .ai-photo { width: min(220px, 100%); } }
+/* 영수증 칸: 옆 화면 캡처와 같은 밝은 앱 화면을 HTML 로. 다크 모드에서도 캡처처럼 밝게 둔다. 크기는 휴대폰 폭 기준(cqw) */
+.receipt-scan { display: flex; flex-direction: column; gap: 3.6cqw; padding: 4cqw 6cqw 7cqw; background: #f4f6f8; color: #111; font-size: 4.4cqw; text-align: left; }
+.scan-title { font-size: 5.6cqw; font-weight: 700; }
+.scan-photo { display: grid; place-items: center; padding: 9cqw 0; border-radius: 3cqw; background: #3a3f47; }
+.scan-paper { display: grid; gap: 1.6cqw; width: 76%; padding: 5cqw 4.5cqw; transform: rotate(-3deg); background: #fffdf7; box-shadow: 0 2cqw 4cqw rgb(0 0 0 / 0.35);
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 3.5cqw; color: #333; }
+.scan-paper b { font-size: 4cqw; color: #111; }
+.scan-paper hr { margin: 0.6cqw 0; border: 0; border-top: 1px dashed #999; }
+.scan-paper p { display: flex; justify-content: space-between; }
+.scan-total { font-weight: 700; color: #111; }
+.scan-note { color: #0e7c72; font-weight: 700; text-align: center; }
+.scan-fields { display: grid; gap: 2cqw; margin: 0; }
+.scan-fields div { display: flex; justify-content: space-between; padding: 3cqw 3.8cqw; border: 1px solid #d5dbe1; border-radius: 2cqw; background: #fff; }
+.scan-fields dt { color: #5b6470; }
+.scan-fields dd { margin: 0; font-weight: 700; }
+.scan-who { color: #0e7c72; font-size: 4cqw; text-decoration: underline; }
+.scan-button { margin-top: auto; padding: 3.2cqw; border-radius: 2cqw; background: #0e7c72; color: #fff; font-weight: 700; text-align: center; }
+@media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } .ai-phone { width: min(220px, 100%); } }
 .duel { display: grid; gap: 16px; align-items: stretch; }
 .duel-card { display: grid; gap: 16px; align-content: start; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .duel-label { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }

@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
 import com.tripmate.component.LinkPreview;
 import com.tripmate.component.ShareText;
@@ -19,7 +20,10 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.net.URI;
 import java.time.Duration;
@@ -44,6 +48,17 @@ public class StayService {
     private static final int MAX_STAYS = 30;
     // 링크 읽기는 우리 서버가 바깥 사이트에 대신 접속하는 일이다. 한 방에서 한 시간에 이만큼까지만(붙여 넣기 몇 번이면 넉넉하다)
     private static final int LINK_READS_PER_HOUR = 60;
+    // AI 가 읽은 1박 값이 이 밖이면 잘못 읽은 것으로 본다(1만 원 아래 쿠폰값, 천만 원 넘는 연 단위 값)
+    private static final int AI_MIN_PRICE = 10_000;
+    private static final int AI_MAX_PRICE = 10_000_000;
+    private static final String AI_SYSTEM = """
+            숙소 예약 페이지의 공개 소개 글을 읽고 두 가지만 찾는다.
+            1. price: 1박 가격(원, 정수). 글에 숫자로 적힌 1박(또는 1실 1박) 값만. 여러 개면 가장 낮은 값. 없으면 0
+            2. amenities: 글에 분명히 적힌 조건만 고른다. 짐작하지 않는다. 없으면 빈 목록
+               DETACHED 독채·단독 건물, PRIVATE_BBQ 개별 바베큐, HEATED_POOL 온수풀(그냥 수영장은 아님),
+               KARAOKE 노래방, ROOMS_3_PLUS 방 3개 이상, BATHS_2_PLUS 화장실 2개 이상, BARRIER_FREE 1층·엘리베이터
+            글에 없는 것을 지어내면 친구들이 틀린 값으로 숙소를 고른다. 모르면 0 과 빈 목록이 맞다.
+            """;
 
     private final TripRepository tripRepository;
     private final StayRepository stayRepository;
@@ -51,18 +66,23 @@ public class StayService {
     private final SurveyAnswerRepository surveyAnswerRepository;
     private final LinkPreview linkPreview;
     private final KakaoMapClient kakaoMapClient;
+    private final ClaudeClient claude;
+    private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher events;
     private final Map<Long, Deque<Instant>> recentLinkReads = new ConcurrentHashMap<>();
 
     public StayService(TripRepository tripRepository, StayRepository stayRepository, VoteRepository voteRepository,
                        SurveyAnswerRepository surveyAnswerRepository, LinkPreview linkPreview,
-                       KakaoMapClient kakaoMapClient, ApplicationEventPublisher events) {
+                       KakaoMapClient kakaoMapClient, ClaudeClient claude, JsonMapper jsonMapper,
+                       ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.stayRepository = stayRepository;
         this.voteRepository = voteRepository;
         this.surveyAnswerRepository = surveyAnswerRepository;
         this.linkPreview = linkPreview;
         this.kakaoMapClient = kakaoMapClient;
+        this.claude = claude;
+        this.jsonMapper = jsonMapper;
         this.events = events;
     }
 
@@ -97,9 +117,71 @@ public class StayService {
 
     // 링크를 붙여 넣자마자 이름·사진과 소개 글에서 찾은 조건을 돌려준다. 사람은 칠해진 조건이 맞는지만 보고 올린다.
     // 이름을 적은 뒤 다시 부르면(title) 미리보기를 막는 사이트라도 그 이름으로 사진을 찾는다
-    public StayDto.Preview preview(Long tripId, StayDto.PreviewRequest req) {
+    // 낱말로 1박 값이나 조건을 못 찾았으면 AI 가 같은 소개 글을 읽고 빈 칸만 채운다(aiFilled). 올리기(add)는 사람이 본
+    // 값을 그대로 받으니 AI 를 부르지 않는다
+    public StayDto.Preview preview(Long tripId, Member me, StayDto.PreviewRequest req) {
         var link = readLink(tripId, req.url(), req.title());
-        return new StayDto.Preview(link.title(), link.imageUrl(), link.price(), link.amenities(), link.photoFromMap());
+        var filled = fillByAi(me, link);
+        var aiFilled = filled != link;
+        return new StayDto.Preview(filled.title(), filled.imageUrl(), filled.price(), filled.amenities(),
+                filled.photoFromMap(), aiFilled);
+    }
+
+    // 소개 글이 있고 빈 칸이 있을 때만 부른다. AI 가 꺼져 있거나 실패하거나 한도(429)에 걸리면 낱말로 찾은 그대로 준다
+    private LinkRead fillByAi(Member me, LinkRead link) {
+        var missing = link.price() == null || link.amenities().isEmpty();
+        if (!missing || link.hints() == null || !claude.enabled()) return link;
+        try {
+            var found = askAi(me, link.hints());
+            var price = (link.price() != null) ? link.price() : found.price();
+            var amenities = link.amenities().isEmpty() ? found.amenities() : link.amenities();
+            if (Objects.equals(price, link.price()) && amenities.equals(link.amenities())) return link;
+            return new LinkRead(link.url(), link.title(), link.imageUrl(), price, amenities, link.photoFromMap(),
+                    link.hints());
+        } catch (RestClientException | JacksonException | ResponseStatusException e) {
+            return link;
+        }
+    }
+
+    private record AiFound(Integer price, Set<Amenity> amenities) {
+    }
+
+    // -> { "price": 238000, "amenities": ["DETACHED", "PRIVATE_BBQ"] }
+    private AiFound askAi(Member me, String hints) {
+        var body = claude.newRequest(300, AI_SYSTEM);
+        var output = body.putObject("output_config");
+        output.put("effort", "low");
+        var format = output.putObject("format");
+        format.put("type", "json_schema");
+        var names = Arrays.stream(Amenity.values())
+                .map(amenity -> "\"" + amenity.name() + "\"")
+                .collect(Collectors.joining(", "));
+        format.set("schema", jsonMapper.readTree("""
+                { "type": "object", "additionalProperties": false, "required": ["price", "amenities"],
+                  "properties": { "price": { "type": "integer" },
+                                  "amenities": { "type": "array", "items": { "type": "string", "enum": [%s] } } } }
+                """.formatted(names)));
+        var message = body.putArray("messages").addObject();
+        message.put("role", "user");
+        message.put("content", hints);
+
+        var reply = claude.send(me, body);
+        if (!"end_turn".equals(reply.path("stop_reason").asString())) return new AiFound(null, Set.of());
+        var json = jsonMapper.readTree(ClaudeClient.textOf(reply));
+        var amenities = EnumSet.noneOf(Amenity.class);
+        for (var name : json.path("amenities")) {
+            Arrays.stream(Amenity.values()).filter(a -> a.name().equals(name.asString())).forEach(amenities::add);
+        }
+        return new AiFound(checkedPrice(json.path("price").asInt(), hints), amenities);
+    }
+
+    // AI 가 글에 없는 값을 지어내지 않았는지 본다. "238,000원"·"238000"·"24만"처럼 적힌 숫자가 글에 있어야 받는다
+    static Integer checkedPrice(int price, String hints) {
+        if (price < AI_MIN_PRICE || price > AI_MAX_PRICE) return null;
+        var digits = hints.replace(",", "");
+        var manWon = (price % 10_000 == 0) ? (price / 10_000) + "만" : null;
+        var written = digits.contains(String.valueOf(price)) || (manWon != null && digits.contains(manWon));
+        return written ? price : null;
     }
 
     // 지난 한 시간 동안 이 방에서 링크를 읽은 횟수를 세고, 넘으면 429
@@ -136,11 +218,13 @@ public class StayService {
             photoFromMap = imageUrl != null;
         }
         var guessText = Objects.toString(title, "") + " " + Objects.toString(page.hints(), "");
-        return new LinkRead(shared.url(), title, imageUrl, page.price(), Amenity.guess(guessText), photoFromMap);
+        return new LinkRead(shared.url(), title, imageUrl, page.price(), Amenity.guess(guessText), photoFromMap,
+                page.hints());
     }
 
+    // hints 는 페이지 소개 글. 저장하지 않고 조건 찾기와 AI 채우기에만 쓴다
     private record LinkRead(String url, String title, String imageUrl, Integer price, Set<Amenity> amenities,
-            boolean photoFromMap) {
+            boolean photoFromMap, String hints) {
     }
 
     // 숙소를 올린 본인과 방장만 조건을 고칠 수 있다

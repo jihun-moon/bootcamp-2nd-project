@@ -35,10 +35,12 @@ public final class StayDto {
     }
 
     // -> { "title": "가평 숲속 독채", "imageUrl": "https://...", "price": 238000,
-    //      "amenities": ["DETACHED", "PRIVATE_BBQ"], "photoFromMap": false }
+    //      "amenities": ["DETACHED", "PRIVATE_BBQ"], "photoFromMap": false, "aiFilled": false }
     // price 는 링크가 알려 준 1박 가격(원). 날짜마다 달라 "링크 기준"으로만 보인다. imageUrl 은 https 만(아니면 null).
     // photoFromMap 은 사진을 링크가 아니라 카카오맵의 같은 이름 숙소에서 가져왔다는 뜻(화면이 "다르면 알려 달라"고 쓴다)
-    public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities, boolean photoFromMap) {
+    // aiFilled 는 낱말로 못 찾은 1박 값·조건을 AI 가 소개 글을 읽고 채웠다는 뜻(화면이 "맞는지 봐 달라"고 쓴다)
+    public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities, boolean photoFromMap,
+            boolean aiFilled) {
     }
 
     // { "amenities": ["DETACHED", "HEATED_POOL"] }

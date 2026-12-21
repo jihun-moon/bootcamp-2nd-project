@@ -36,7 +36,7 @@
      기기를 그린 것(휴대폰·노트북 틀, 단톡방 장면, 카톡 투표)의 속 값과 1~2px 짜리 붙임 틈은 예외 */
 
   /* 글자 크기는 여섯 단계만(12·14·16·20·24·32). 본문 16 이 휴대폰에서 확대 없이 읽히는 기준이다.
-     예외는 둘: 첫 화면 큰 제목(--fs-hero, 휴대폰 36 → PC 72)과 첫 화면 절 제목(--fs-title, 28 → 40).
+     예외는 둘: 첫 화면 큰 제목(--fs-hero, 휴대폰 36 → PC 72)과 첫 화면 절 제목·사진 띠 문구(--fs-title, 28 → 40).
      토스(80·40)·Partiful(109·50)을 재 보니 44·24 로는 무엇이 중요한지 눈에 안 잡혔다(2026-12-21) */
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
@@ -1017,13 +1017,12 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .band-inner { position: relative; max-width: 1040px; margin: 0 auto; padding: 64px 24px; display: grid; gap: 32px; justify-items: center; }
 .band-copy { display: grid; gap: 12px; max-width: 520px; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
 .band-kicker { font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; color: #6ee7d8; }
-.band-line { font-size: var(--fs-xl); font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
+.band-line { font-size: var(--fs-title); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; } /* 절 제목과 같은 크기·굵기 */
 .band-sub { font-size: var(--fs-sm); opacity: 0.88; }
 .band-phone { width: min(260px, 70vw); }
 .photo-band.film .walk-video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
 @media (min-width: 960px) {
   .band-inner { grid-template-columns: 1fr 300px; align-items: center; justify-items: start; padding: 96px 24px; column-gap: 64px; }
-  .band-line { font-size: var(--fs-2xl); }
   .band-phone { width: 300px; justify-self: end; }
 }
 @media (prefers-reduced-motion: reduce) { .band-media img, .band-light { animation: none; } }

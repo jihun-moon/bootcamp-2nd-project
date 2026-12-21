@@ -82,6 +82,8 @@ class MyTripsTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("og:title\" content=\"&#39;겨울 펜션 2박 3일&#39; 여행에 초대받았어요")))
                 .andExpect(content().string(containsString("지금 8명 들어와 있어요")))
+                // 가평 방이라 미리보기 그림도 가평 사진
+                .andExpect(content().string(containsString("/img/og/invite-gapyeong.jpg")))
                 .andExpect(content().string(containsString("data-invite-found=\"true\"")));
     }
 }

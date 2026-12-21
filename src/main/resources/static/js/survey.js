@@ -14,13 +14,13 @@ var QUESTIONS = [
     { label: '분 단위로 계획', value: 'PLANNER' }, { label: '큰 틀만', value: 'OUTLINE' },
     { label: '그때그때', value: 'SPONTANEOUS' }] },
   { key: 'hasCar', title: '차를 가져갈 수 있어요?', options: [
-    { label: '가능', value: true }, { label: '어려워요', value: false }] },
+    { label: '돼요', value: true }, { label: '어려워요', value: false }] },
   // 차 있는 사람만. 출발 동네는 길찾기 출발점, 따로 출발은 운전 점수(-2)에만 쓰여서 차 없는 사람에게는 묻지 않는다
   { key: 'departure', title: '차는 어디서 출발해요?', type: 'departure',
     note: '동네까지만 적어 주세요. 길찾기에만 쓰고, 다른 사람에게는 거리·시간만 보여요.',
     when: function () { return answers.hasCar === true; } },
   // 맡기 싫은 일과 이동 제약을 한 장에. 여러 개 골라도 되고, 없으면 바로 다음
-  { key: 'avoid', title: '이건 빼 주세요', type: 'avoid', note: '여러 개 골라도 돼요. 없으면 그냥 넘어가요.' }
+  { key: 'avoid', title: '맡기 싫은 일이 있어요?', type: 'avoid', note: '여러 개 골라도 돼요. 없으면 그냥 넘어가요.' }
 ];
 
 var CHORES = [

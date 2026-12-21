@@ -7,7 +7,7 @@
   <!-- 친구가 초대 링크를 누르면 가장 먼저 보는 화면이라 차가운 로그인 대신 "같이 가자"는 사진. Unsplash 무료 사진(unsplash.com/photos/Z2k2Yod4vCY) -->
   <img class="cover" th:src="@{/img/photo/friends.jpg}" alt="햇살 아래 함께 웃는 친구들" width="1200" height="600">
   <h1 th:text="${ogTitle} ?: '여행방 초대'">여행방 초대</h1>
-  <!-- 카톡 미리보기와 같은 한 줄("8명 중 5명 벌써 했어요"). 친구가 이미 했다는 걸 보면 이름 칸을 채울 마음이 생긴다 -->
+  <!-- 카톡 미리보기와 같은 한 줄("8명 중 5명이 벌써 설문했어요"). 친구가 이미 했다는 걸 보면 이름 칸을 채울 마음이 생긴다 -->
   <p class="strong" th:if="${ogDescription}" th:text="${ogDescription}"></p>
   <p id="message" class="muted">방에 들어가는 중…</p>
   <!-- 잘못된 링크일 때만(join.js). 막다른 화면이 되지 않게 갈 곳 하나 -->
@@ -18,14 +18,14 @@
     <ol class="trip-steps" aria-label="들어가면 할 일">
       <li class="now">이름 쓰기</li>
       <li>설문 1분</li>
-      <li>역할은 저절로 정해져요</li>
+      <li>역할은 저절로</li>
     </ol>
     <!-- 라벨과 칸은 붙이고(8px) 칸과 단추는 띄워야(16px) 무엇이 한 덩이인지 보인다 -->
     <div class="stack tight">
       <label for="guest-name" class="strong">친구들이 알아볼 이름</label>
       <input type="text" id="guest-name" maxlength="20" placeholder="예: 민재" autocomplete="nickname" enterkeyhint="go" required>
       <!-- 다른 기기로 다시 오면 "민재(2)"가 새로 생긴다. 처음 들어온 기기로 열거나, 방장이 개요에서 "같은 사람"으로 합친다 -->
-      <p class="muted small">전에 이 방에 들어온 적 있으면 그때 쓴 휴대폰으로 열어 주세요. 다른 기기라면 들어간 뒤 방장에게 "원래 자리랑 합쳐 달라"고 하면 돼요.</p>
+      <p class="muted small">전에 들어온 적 있으면 그때 쓴 휴대폰으로 열어 주세요.</p>
     </div>
     <button type="submit" class="btn primary big block">이름만 쓰고 들어가기</button>
     <p id="guest-error" class="error" hidden></p>

@@ -23,7 +23,8 @@ class PageTest {
 
     @Test
     void 로그인_전_화면은_오류_없이_열린다() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"))
+                .andExpect(content().string(containsString("/img/og.jpg")));
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));
         mvc.perform(get("/login").param("error", "")).andExpect(content().string(containsString("카카오 로그인에 실패")));
         mvc.perform(get("/login/done")).andExpect(status().isOk());

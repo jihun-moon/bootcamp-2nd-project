@@ -5,10 +5,7 @@ var settle = null;
 var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이라 모두 나눈다
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
-var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '주유·톨비'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
-// 여행 중에 자주 적는 것. 누르면 종류와 메모가 같이 채워져 금액만 치면 된다
-var SETTLE_QUICK = [['FUEL', '주유'], ['FUEL', '톨비'], ['FOOD', '마트'], ['FOOD', '식당'], ['FOOD', '편의점'],
-  ['OTHER', '카페']];
+var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
 var settleSharers = null;
 // 끝의 주소는 정산 받는 링크(/s/코드). 처음 응답 전이면 null
@@ -278,18 +275,6 @@ function drawSettleKinds() {
   });
 }
 
-function drawSettleQuick() {
-  var box = $('#settle-quick').empty();
-  SETTLE_QUICK.forEach(function (quick) {
-    $('<button type="button" class="toggle">').text(quick[1]).click(function () {
-      settleKind = quick[0];
-      drawSettleKinds();
-      $('#settle-memo').val(quick[1]);
-      $('#settle-amount').focus();
-    }).appendTo(box);
-  });
-}
-
 function updateSharersLabel() {
   var all = !settleSharers || settleSharers.size === settleTrip.members.length;
   $('#settle-who').text('나눌 사람: ' + (all ? '모두' : settleSharers.size + '명만'));
@@ -414,7 +399,6 @@ function initSettle(trip) {
   settleTrip = trip;
   drawSettleDays();
   drawSettleKinds();
-  drawSettleQuick();
   $('#paylink-form').on('submit', savePayLink);
   $('#settle-who').click(toggleSharers);
   $('#settle-form').on('submit', addExpense);

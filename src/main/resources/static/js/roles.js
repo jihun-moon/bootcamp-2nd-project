@@ -77,7 +77,9 @@ function renderWait(isHost) {
   var done = appMembersOf(trip).length - left.length;
   var text;
   if (left.length) {
-    var names = left.map(function (m) { return m.name; }).join('·');
+    // 이름은 셋까지만. 여덟 명을 다 늘어놓으면 무슨 말인지 읽히지 않는다
+    var names = left.slice(0, 3).map(function (m) { return m.name; }).join('·')
+      + (left.length > 3 ? ' 외 ' + (left.length - 3) + '명' : '');
     text = '설문 ' + done + '/' + appMembersOf(trip).length + '명. ' + names + ' 님이 끝나면 역할이 저절로 정해져요.';
     if (isHost) text += ' 기다리지 않으려면 위 "설문으로 추천받기"를 눌러요.';
   } else {
@@ -216,7 +218,7 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 "아직 역할 없음" 칸으로 가요.")) return;
+  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.")) return;
   api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
     $('#role-editor')[0].close();
     loadBoard();
@@ -278,7 +280,7 @@ function moveTo(memberId, roleId) {
   }).fail(function (xhr) {
     if (xhr.status === 409) {
       loadBoard();
-      showNotice('다른 사람이 먼저 옮겼어요. 최신 보드로 바꿨으니 다시 옮겨 주세요.');
+      showNotice('다른 사람이 먼저 옮겼어요. 새로 불러왔으니 다시 옮겨 주세요.');
     } else if (xhr.status !== 401) {
       showNotice('옮기지 못했어요. 다시 해 주세요.');
     }

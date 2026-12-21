@@ -18,7 +18,7 @@
       <button type="button" class="tab" data-tab="roles" role="tab" aria-selected="false">역할</button>
       <button type="button" class="tab" data-tab="stays" role="tab" aria-selected="false">숙소</button>
       <button type="button" class="tab" data-tab="shopping" role="tab" aria-selected="false">장보기</button>
-      <button type="button" class="tab" data-tab="receipt" role="tab" aria-selected="false">영수증·정산</button>
+      <button type="button" class="tab" data-tab="receipt" role="tab" aria-selected="false">정산</button>
     </nav>
   </header>
 
@@ -36,8 +36,8 @@
             <li class="done">친구 부르기</li><li class="done">설문</li><li class="now" aria-current="step">역할·숙소</li><li>정산</li>
           </ol>
           <h2>모두 설문을 끝냈어요</h2>
-          <p class="muted">마지막 사람이 설문을 끝내자 역할이 저절로 정해졌어요. 마음에 안 들면 보드에서 눌러 바꿔요.</p>
-          <div class="row wrap"><button type="button" class="btn primary" data-goto="roles">역할 보드 보기</button><button type="button" class="btn" data-goto="stays">숙소 투표 보기</button></div>
+          <p class="muted">마지막 사람이 설문을 끝내자 역할이 저절로 정해졌어요. 마음에 안 들면 역할 화면에서 눌러 바꿔요.</p>
+          <div class="row wrap"><button type="button" class="btn primary" data-goto="roles">역할 보기</button><button type="button" class="btn" data-goto="stays">숙소 투표 보기</button></div>
         </div>
         <div class="box stack">
           <div class="between"><h2>준비 체크</h2><span class="muted small">4/5</span></div>
@@ -52,7 +52,7 @@
         <div class="box stack">
           <h2>날짜 정했어요</h2>
           <p class="strong">1월 15일(금) ~ 17일(일) · 2박 3일</p>
-          <p class="muted small">8명 중 8명 돼요. 되는 날을 다들 눌러서 겹친 날로 방장이 한 번에 정했어요.</p>
+          <p class="muted small">다들 되는 날을 눌렀고, 8명 모두 되는 날로 방장이 정했어요.</p>
         </div>
       </div>
       <div class="ov-side">
@@ -117,7 +117,7 @@
     <section class="stack" data-panel="roles" hidden>
       <p class="muted small">실제 방에서는 카드를 누르면 다른 역할로 옮길 수 있어요.</p>
       <div class="board">
-        <section class="column"><h3>총무·타임라인<span class="tag">필수</span><span class="tag">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
+        <section class="column"><h3>총무·일정<span class="tag">필수</span><span class="tag">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">도윤</div><div class="muted small">계획형 +3</div></button></li></ul></section>
         <section class="column"><h3>운전<span class="tag">필수</span><span class="tag">2/2</span></h3><p class="muted small">차량 픽업 · 주유</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">재현</div><div class="muted small">차 있음 +4</div></button></li>
@@ -223,7 +223,7 @@
         <p class="r-meta"><span>겨울 펜션 2박 3일</span></p>
         <p class="r-meta"><span>가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</span></p>
         <hr class="receipt-cut">
-        <p class="r-row"><span>총무·타임라인  도윤</span><b>계획형 +3</b></p>
+        <p class="r-row"><span>총무·일정  도윤</span><b>계획형 +3</b></p>
         <p class="r-row"><span>운전  재현·민지</span><b>차 있음 +4</b></p>
         <p class="r-row"><span>장보기  서연</span><b>밖 활동 선호 +1</b></p>
         <p class="r-row"><span>바베큐 세팅  하준·예린</span><b>숙소 휴식 선호 +2</b></p>
@@ -238,7 +238,7 @@
         <hr class="receipt-cut">
         <p class="r-note"><span>규칙 · 운전한 사람 기름값 빼 줘요 · 전날 빠지면 예약금 안 돌려줘요 · 술값 마신 사람만</span></p>
         <hr class="receipt-cut">
-        <p class="r-note"><span>단톡방 싸움 0회 · 정하는 데 걸린 시간 1분</span></p>
+        <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
       </article></div></div>
       <p class="muted small center">실제 방에서는 "카톡으로 영수증 보내기"를 누르면 이 영수증이 그림으로 바로 가요.</p>
       <!-- 다녀와서 정산(settle.js 와 같은 꼴). 재현이 숙소, 민지가 기름값, 서연이 장보기를 먼저 냈다고 친 예시 -->

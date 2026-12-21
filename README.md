@@ -69,7 +69,7 @@ GET 이 아닌 `/api` 요청은 `X-Requested-With` 머리글이 있어야 받고
 | 이름만 넣기 | POST | `/api/trips/{id}/members` | 201 방<br>요청 `{"name": "할머니"}` (계정 없는 자리. 설문·역할·날짜에서는 빠지고 1인 금액·정산에만 들어간다. 나중에 본인이 들어오면 합치기로 이 자리에 붙인다) | 방장이 아니면 403, 빈 이름·20자 넘음 400, 한 방 10명 넘음 429 | 박재현 |
 | 초대 링크 새로 만들기 | POST | `/api/trips/{id}/invite-code` | 200 `{"inviteCode": "..."}`, 옛 링크는 404 | 방장이 아니면 403 | 박재현 |
 | 바뀜 알림 (SSE) | GET | `/api/trips/{id}/events` | `event: change` `data: roles` \| `members` \| `stays` \| `dates` \| `trip` \| `shopping` \| `settle` \| `deleted`, 15초마다 `ping`. 화면은 0.3초 안에 온 알림을 모아 한 번만 다시 읽는다 | | 박재현 |
-| 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
+| 설문 저장 | PUT | `/api/trips/{id}/members/{memberId}/survey` | 200 저장한 설문<br>요청 `{"activity": "INDOOR", "planning": "PLANNER", "hasCar": true, ..., "want": ["PHOTO"], "preferences": {"DETACHED": 5}, "wish": "새벽에 별 보기"}`(wish 는 60자까지, 안 적어도 된다) | activity·planning 이 없거나 점수가 1~5 밖이면 400<br>남의 설문이면 403 | 문지훈 |
 | 나의 여행 유형 | POST | `/api/trips/{id}/members/{memberId}/survey/type` | 200 `{"name": "즉흥 모험가", "line": "...", "tags": ["밖 활동", "즉흥"], "ai": false}`(ai=false 면 설문 규칙 9가지, AI 가 실패해도 이것). AI 가 지은 것은 저장해 두고 다음부터 AI 를 부르지 않는다. `?again=true` 면 새로 지어 저장한다 | 남의 것 403, 설문 전 404, 한 사람 한 시간 AI 20번(손님 5번)·한 방 60번 넘음 429 | 문지훈 |
 | 방 비서 켜짐 | GET | `/api/trips/{id}/assistant` | 200 `{"enabled": true, "left": 18, "perHour": 20}`(AI 키가 없으면 enabled false, 화면은 안내만. perHour 는 손님이면 5. left 는 이번 한 시간에 더 물을 수 있는 수로, 내 남은 수와 방 전체 남은 수(한 시간 60번) 중 적은 쪽) | 방 사람이 아니면 403 | 문지훈 |
 | 방 비서에게 묻기 | POST | `/api/trips/{id}/assistant` | 200 `{"answer": "민지 님은 장보기 담당이라 ...", "message": null}`(키가 없으면 answer null + message)<br>요청 `{"question": "나 뭐 챙겨?", "history": [{"question": "...", "answer": "..."}]}`(앞 문답 3개까지, 서버는 저장하지 않음). Claude 가 읽기 전용 도구 7개(방 개요·날짜·역할·숙소·장보기·정산·여행 유형과 하고 싶은 것)를 골라 부른다. 초대 코드·이동 제약·출발 동네는 보내지 않는다. 도구를 여러 번 불러도 질문 하나로 센다 | 질문이 비거나 300자 넘음 400, 한 사람 한 시간 20번(손님 5번)·한 방 60번 넘음 429, 서버 전체 하루 토큰 한도 넘음 429, AI 가 응답 못 함 503 | 문지훈 |
@@ -201,7 +201,7 @@ erDiagram
 
 `POST /api/trips/{id}/roles/recommend` 가 설문으로 역할을 처음부터 다시 짠다.
 
-1. `RoleScorer` 가 사람 × 역할마다 점수와 근거를 낸다(차 있음 → 운전 +4, 계획형 → 총무 +3, 운전 싫음 -5 같은 것). 근거는 보드 카드에 그대로 보인다
+1. `RoleScorer` 가 사람 × 역할마다 점수와 근거를 낸다(차 있음 → 운전 +4, 계획형 → 총무 +2, 하고 싶은 일 +4, 운전 싫음 -5 같은 것). 근거는 보드 카드에 그대로 보인다
 2. 정원이 2 이상인 역할은 칸을 그만큼 늘리고, 필수 역할의 첫 칸에 +100 을 얹어 사람이 모자라도 필수가 먼저 찬다
 3. `HungarianAssigner`(헝가리안 알고리즘)가 점수 합이 가장 큰 배정을 고른다. 사람마다 "미배정" 칸이 있어 맞는 역할이 없으면 비워 둔다
 

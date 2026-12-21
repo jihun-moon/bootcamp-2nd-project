@@ -42,6 +42,13 @@ public class SurveyAnswer {
     @Column(name = "chore")
     private Set<Chore> avoid = EnumSet.noneOf(Chore.class);
 
+    // 하고 싶은 일(두 개까지). 성향보다 본인이 고른 것이 앞서게 매칭 점수를 크게 준다
+    @ElementCollection
+    @CollectionTable(name = "survey_want")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "chore")
+    private Set<Chore> want = EnumSet.noneOf(Chore.class);
+
     // 숙소 조건마다 1~5점. 그룹 차트의 평균·최솟값과 숙소 점수가 여기서 나온다
     @ElementCollection
     @CollectionTable(name = "survey_preference")
@@ -71,7 +78,7 @@ public class SurveyAnswer {
     }
 
     public void update(ActivityStyle activity, PlanningStyle planning, boolean hasCar, boolean separateDeparture,
-                       String departure, boolean mobilityLimited, Set<Chore> avoid,
+                       String departure, boolean mobilityLimited, Set<Chore> avoid, Set<Chore> want,
                        Map<Amenity, Integer> preferences, String wish) {
         this.activity = activity;
         this.planning = planning;
@@ -81,6 +88,8 @@ public class SurveyAnswer {
         this.mobilityLimited = mobilityLimited;
         this.avoid.clear();
         this.avoid.addAll(avoid);
+        this.want.clear();
+        this.want.addAll(want);
         this.preferences.clear();
         this.preferences.putAll(preferences);
         this.wish = wish;
@@ -103,6 +112,7 @@ public class SurveyAnswer {
     public String getDeparture() { return departure; }
     public boolean isMobilityLimited() { return mobilityLimited; }
     public Set<Chore> getAvoid() { return avoid; }
+    public Set<Chore> getWant() { return want; }
     public Map<Amenity, Integer> getPreferences() { return preferences; }
     public String getWish() { return wish; }
     public String getTypeName() { return typeName; }

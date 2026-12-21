@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -42,13 +43,17 @@ public class SurveyService {
         var survey = surveyAnswerRepository.findByMemberId(memberId)
                 .orElseGet(() -> surveyAnswerRepository.save(new SurveyAnswer(member)));
         var avoid = (req.avoid() == null) ? Set.<Chore>of() : req.avoid();
+        // 같은 일을 하고 싶다고도 피하고 싶다고도 하면 피하고 싶다는 쪽을 믿는다
+        var want = EnumSet.noneOf(Chore.class);
+        if (req.want() != null) want.addAll(req.want());
+        want.removeAll(avoid);
         var preferences = (req.preferences() == null) ? Map.<Amenity, Integer>of() : req.preferences();
         // 차가 없으면 출발 동네는 길찾기에 안 쓰니 남기지 않는다
         var departure = (req.hasCar() && req.departure() != null && !req.departure().isBlank())
                 ? req.departure().strip() : null;
         var wish = (req.wish() == null || req.wish().isBlank()) ? null : req.wish().strip();
         survey.update(req.activity(), req.planning(), req.hasCar(), req.separateDeparture(),
-                departure, req.mobilityLimited(), avoid, preferences, wish);
+                departure, req.mobilityLimited(), avoid, want, preferences, wish);
         // 방 개요의 "설문 완료"가 바뀌니 같은 방 화면들에 알린다
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         roleService.recommendWhenAllDone(tripId);

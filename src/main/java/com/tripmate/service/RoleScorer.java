@@ -32,7 +32,7 @@ final class RoleScorer {
         var total = 0;
         switch (kind) {
             case TREASURER -> {
-                if (survey.getPlanning() == PlanningStyle.PLANNER) total += add(reasons, "계획형", 3);
+                if (survey.getPlanning() == PlanningStyle.PLANNER) total += add(reasons, "계획형", 2);
                 if (survey.getPlanning() == PlanningStyle.OUTLINE) total += add(reasons, "큰 틀 계획", 1);
             }
             case DRIVER -> {
@@ -58,8 +58,10 @@ final class RoleScorer {
                 if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖 활동 선호", 2);
             }
         }
+        // 본인이 고른 것이 성향 점수보다 앞선다. 계획형이라고 늘 총무가 되지 않게 하고 싶은 일은 +4, 피하고 싶은 일은 -5
         var chore = kind.getChore();
-        if (chore != null && survey.getAvoid().contains(chore)) total += add(reasons, "맡기 싫은 일", -5);
+        if (chore != null && survey.getWant().contains(chore)) total += add(reasons, "하고 싶은 일", 4);
+        if (chore != null && survey.getAvoid().contains(chore)) total += add(reasons, "피하고 싶은 일", -5);
         return new Score(total, reasons);
     }
 

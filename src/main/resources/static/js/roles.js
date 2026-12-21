@@ -216,7 +216,7 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 "아직 역할 없음" 칸으로 가요.")) return;
+  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.")) return;
   api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
     $('#role-editor')[0].close();
     loadBoard();

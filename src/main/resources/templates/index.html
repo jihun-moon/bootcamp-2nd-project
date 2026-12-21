@@ -7,16 +7,6 @@
 <!-- 맨 위 진행 막대(스크롤에 따라 차오른다, CSS 만) -->
 <div class="scroll-progress" aria-hidden="true"></div>
 <main class="page">
-  <!-- 로그인한 사람에게만 보인다. 다시 온 사람이 첫 화면에서 바로 자기 방으로 가게 -->
-  <section id="my-trips" class="box stack" hidden>
-    <div class="between">
-      <h2>내 여행방 <span id="my-trips-todo" class="todo-pill" hidden></span></h2>
-      <a th:href="@{/trips/new}" class="btn small">+ 새 방</a>
-    </div>
-    <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·장보기는 방에 들어가 같이 정해요.</p>
-    <ul id="trip-list" class="trip-list"></ul>
-  </section>
-
   <!-- 처음 온 사람이 3초 안에 "무엇을 해 주는지"를 알게. 여행지 사진을 화면 가득 무대로 깔고 가운데에 문구 하나,
        그 아래로 단톡방 휴대폰이 올라온다. 왼쪽 글·오른쪽 목업 꼴은 AI 가 뽑은 랜딩의 흔한 꼴이라 버렸다(2026-12-21 스레드 조사) -->
   <section class="hero">
@@ -38,7 +28,7 @@
     <div class="phone-wrap">
     <!-- PC 에서 휴대폰 양옆에 뜨는 결과 세 장: 휴대폰 안은 문제(단톡방), 밖은 결과. 휴대폰 화면에서는 숨긴다 -->
     <p class="float-card float-1" aria-hidden="true"><b>운전</b> 재현 <span>차 있음 +4</span></p>
-    <p class="float-card float-2" aria-hidden="true"><b>총무</b> 도윤 <span>계획형 +3</span></p>
+    <p class="float-card float-2" aria-hidden="true"><b>총무</b> 도윤 <span>하고 싶은 일 +4</span></p>
     <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 숲속 독채 <span>1인 8만원</span></p>
     <div class="phone" aria-label="겨울 펜션 계획으로 단톡방이 시끄러운 장면">
       <div class="phone-screen">
@@ -298,7 +288,7 @@
         <p class="duel-label">TripMate</p>
         <ul class="tm-result">
           <li><span><b>운전</b> 재현·민지</span><em>차 있음 +4</em></li>
-          <li><span><b>총무</b> 도윤</span><em>계획형 +3</em></li>
+          <li><span><b>총무</b> 도윤</span><em>하고 싶은 일 +4</em></li>
           <li><span><b>숙소</b> 숲속 독채</span><em>1인 8만원</em></li>
           <li class="tm-total"><span>1인 합계</span><strong>116,300원</strong></li>
         </ul>
@@ -356,7 +346,7 @@
           <p class="r-meta"><span>가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</span></p>
           <hr class="receipt-cut">
           <p class="r-row"><span>운전  재현·민지</span><b>차 있음 +4</b></p>
-          <p class="r-row"><span>총무  도윤</span><b>계획형 +3</b></p>
+          <p class="r-row"><span>총무  도윤</span><b>하고 싶은 일 +4</b></p>
           <hr class="receipt-cut">
           <p class="r-row"><span>숙소  숲속 독채 펜션</span><b>80,000원</b></p>
           <p class="r-row"><span>교통(운전자 빼고)</span><b>8,800원</b></p>

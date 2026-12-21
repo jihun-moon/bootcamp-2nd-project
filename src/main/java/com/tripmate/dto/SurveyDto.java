@@ -22,12 +22,12 @@ public final class SurveyDto {
 
     // {
     //   "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
-    //   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"],
+    //   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"],
     //   "preferences": { "DETACHED": 5, "PRIVATE_BBQ": 4, "HEATED_POOL": 2 }, "wish": "새벽 별 보기"
     // }
     public record Request(@NotNull ActivityStyle activity, @NotNull PlanningStyle planning,
             boolean hasCar, boolean separateDeparture, @Size(max = 30) String departure,
-            boolean mobilityLimited, Set<Chore> avoid,
+            boolean mobilityLimited, Set<Chore> avoid, @Size(max = 2) Set<Chore> want,
             Map<Amenity, @NotNull @Min(1) @Max(5) Integer> preferences, @Size(max = 60) String wish) {
     }
 
@@ -35,13 +35,13 @@ public final class SurveyDto {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Response(Long memberId, ActivityStyle activity, PlanningStyle planning,
             boolean hasCar, boolean separateDeparture, String departure, Boolean mobilityLimited,
-            Set<Chore> avoid, Map<Amenity, Integer> preferences, String wish) {
+            Set<Chore> avoid, Set<Chore> want, Map<Amenity, Integer> preferences, String wish) {
 
         public static Response of(SurveyAnswer answer, boolean showPrivate) {
             return new Response(answer.getMember().getId(), answer.getActivity(), answer.getPlanning(),
                     answer.isHasCar(), answer.isSeparateDeparture(), showPrivate ? answer.getDeparture() : null,
                     showPrivate ? answer.isMobilityLimited() : null,
-                    Set.copyOf(answer.getAvoid()), Map.copyOf(answer.getPreferences()), answer.getWish());
+                    Set.copyOf(answer.getAvoid()), Set.copyOf(answer.getWant()), Map.copyOf(answer.getPreferences()), answer.getWish());
         }
     }
 

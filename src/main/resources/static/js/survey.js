@@ -19,13 +19,17 @@ var QUESTIONS = [
   { key: 'departure', title: '차는 어디서 출발해요?', type: 'departure',
     note: '동네까지만 적어 주세요. 길찾기에만 쓰고, 다른 사람에게는 거리·시간만 보여요.',
     when: function () { return answers.hasCar === true; } },
-  // 맡기 싫은 일과 이동 제약을 한 장에. 여러 개 골라도 되고, 없으면 바로 다음
-  { key: 'avoid', title: '맡기 싫은 일이 있어요?', type: 'avoid', note: '여러 개 골라도 돼요. 없으면 그냥 넘어가요.' }
+  // 하고 싶은 일·피하고 싶은 일·이동 제약을 한 장에. 성향만으로 정하면 계획형이 늘 총무가 되니 본인 뜻을 같이 받는다
+  { key: 'avoid', title: '하고 싶은 일, 피하고 싶은 일 있어요?', type: 'avoid',
+    note: '하고 싶은 건 두 개까지 골라요. 없으면 그냥 넘어가요.' }
 ];
 
+// Spring Chore enum 과 같은 목록. 역할마다 하나씩 이어져 있다(RoleKind)
 var CHORES = [
-  { label: '운전', value: 'DRIVING' }, { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' }
+  { label: '운전', value: 'DRIVING' }, { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' },
+  { label: '장보기', value: 'SHOPPING' }, { label: '사진·기록', value: 'PHOTO' }, { label: '음악 틀기', value: 'MUSIC' }
 ];
+var MAX_WANT = 2;
 
 // Spring Amenity enum 과 같은 목록
 var AMENITIES = [
@@ -53,7 +57,7 @@ var trip = null;
 var dateBoard = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
 var myDates = new Set();
 var step = 0;
-var answers = { separateDeparture: false, mobilityLimited: false, avoid: [] };
+var answers = { separateDeparture: false, mobilityLimited: false, avoid: [], want: [] };
 var preferences = {};
 
 // 지금 사람에게 보이는 장(차 없으면 출발 장이 빠진다)
@@ -179,39 +183,62 @@ function saveDates() {
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/dates', { dates: Array.from(myDates) });
 }
 
-// 여러 개 고르는 장. 고른 게 없으면 단추가 "빼 줄 것 없어요"라서 한 번에 넘어간다
+// 두 줄로 고르는 장. 같은 일은 한 줄에만 켜지고, 하고 싶은 일은 두 개를 넘기면 먼저 고른 것이 꺼진다.
+// 고른 게 없으면 단추가 "상관없어요"라서 한 번에 넘어간다
 function renderAvoid(box) {
-  var picked = answers.avoid.slice();
+  var want = answers.want.slice();
+  var avoid = answers.avoid.slice();
   var mobility = answers.mobilityLimited;
-  var chips = $('<div class="toggles">');
+  var wantChips = $('<div class="toggles">');
+  var avoidChips = $('<div class="toggles">');
   var next = $('<button type="button" class="btn primary block">');
-  var refresh = function () {
-    var count = picked.length + (mobility ? 1 : 0);
-    next.text(count ? count + '개 뺐어요 · 다음' : '빼 줄 것 없어요');
+  var paint = function () {
+    wantChips.children().each(function () { $(this).attr('aria-pressed', want.indexOf($(this).data('chore')) >= 0); });
+    avoidChips.children('[data-chore]').each(function () {
+      $(this).attr('aria-pressed', avoid.indexOf($(this).data('chore')) >= 0);
+    });
+    next.text((want.length + avoid.length > 0 || mobility) ? '다음' : '상관없어요 · 다음');
   };
   CHORES.forEach(function (chore) {
-    var pressed = picked.indexOf(chore.value) >= 0;
-    $('<button type="button" class="toggle">').text(chore.label).attr('aria-pressed', pressed).click(function () {
-      var at = picked.indexOf(chore.value);
-      if (at >= 0) picked.splice(at, 1);
-      else picked.push(chore.value);
-      $(this).attr('aria-pressed', at < 0);
-      refresh();
-    }).appendTo(chips);
+    $('<button type="button" class="toggle">').text(chore.label).attr('data-chore', chore.value).click(function () {
+      pick(want, avoid, chore.value, MAX_WANT);
+      paint();
+    }).appendTo(wantChips);
+    $('<button type="button" class="toggle">').text(chore.label).attr('data-chore', chore.value).click(function () {
+      pick(avoid, want, chore.value, CHORES.length);
+      paint();
+    }).appendTo(avoidChips);
   });
   // 이동 제약은 남에게 사정이 보이지 않아야 한다. 고른 사람과 방장만 보고, 다른 사람에게는 "이동 적은 역할 우선"으로만 보인다
   $('<button type="button" class="toggle">').text('오래 걷거나 이동 많은 일').attr('aria-pressed', mobility).click(function () {
     mobility = !mobility;
     $(this).attr('aria-pressed', mobility);
-    refresh();
-  }).appendTo(chips);
+    paint();
+  }).appendTo(avoidChips);
   next.click(function () {
-    answers.avoid = picked;
+    answers.want = want;
+    answers.avoid = avoid;
     answers.mobilityLimited = mobility;
     goToStep(step + 1);
   });
-  refresh();
-  box.append(chips, $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'), next);
+  paint();
+  box.append(
+    $('<div class="chore-row">').append($('<p class="strong">').text('하고 싶은 일'), wantChips),
+    $('<div class="chore-row">').append($('<p class="strong">').text('피하고 싶은 일'), avoidChips),
+    $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'), next);
+}
+
+// 한 줄에서 켜고 끈다. 켜면 다른 줄의 같은 일은 끄고, 한도를 넘으면 먼저 고른 것부터 끈다
+function pick(list, other, value, max) {
+  var at = list.indexOf(value);
+  if (at >= 0) {
+    list.splice(at, 1);
+    return;
+  }
+  list.push(value);
+  if (list.length > max) list.shift();
+  var otherAt = other.indexOf(value);
+  if (otherAt >= 0) other.splice(otherAt, 1);
 }
 
 // 다음 장은 오른쪽에서, 이전 장은 왼쪽에서 살짝 들어온다. 어느 쪽으로 움직였는지 손이 안다
@@ -250,7 +277,7 @@ function renderPreferences() {
 
 // PUT: /api/trips/1/members/2/survey
 // { "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
-//   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "preferences": { "DETACHED": 5, ... } }
+//   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"], "preferences": { "DETACHED": 5, ... } }
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   $('#save-error').prop('hidden', true);
@@ -268,7 +295,7 @@ function loadMySurvey() {
     answers = {
       activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
       separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
-      mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || []
+      mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || []
     };
     $.extend(preferences, survey.preferences);
     $('#wish').val(survey.wish || '');

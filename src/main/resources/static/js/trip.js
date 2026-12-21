@@ -312,7 +312,9 @@ function renderNextAction(me, notYet) {
     actions.append(invite, me.surveyDone ? null : actionLink('내 설문 먼저 (1분)', '/trips/' + tripId + '/survey'));
   } else if (!me.surveyDone) {
     $('#next-title').text('내 설문부터 해요 (1분)');
-    var asks = isDayTrip(trip) ? '차가 있는지, 맡기 싫은 일만' : '차가 있는지, 맡기 싫은 일, 숙소에서 중요한 것만';
+    var asks = isDayTrip(trip)
+      ? '차가 있는지, 하고 싶은 일·피하고 싶은 일만'
+      : '차가 있는지, 하고 싶은 일·피하고 싶은 일, 숙소에서 중요한 것만';
     $('#next-text').text(asks + ' 물어요. 답에 따라 역할이 추천돼요.');
     actions.append(actionLink('설문하기', '/trips/' + tripId + '/survey', true));
   } else {

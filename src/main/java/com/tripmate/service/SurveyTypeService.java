@@ -157,6 +157,7 @@ public class SurveyTypeService {
 
     private static String facts(SurveyAnswer survey, SurveyDto.TravelType base) {
         var avoid = survey.getAvoid().stream().map(SurveyTypeService::choreLabel).collect(Collectors.joining(", "));
+        var want = survey.getWant().stream().map(SurveyTypeService::choreLabel).collect(Collectors.joining(", "));
         var preferences = survey.getPreferences().entrySet().stream()
                 .map(entry -> entry.getKey().getLabel() + " " + entry.getValue() + "점")
                 .collect(Collectors.joining(", "));
@@ -165,12 +166,14 @@ public class SurveyTypeService {
                 여행 가서 끌리는 쪽: %s
                 계획: %s
                 차: %s
-                맡기 싫은 일: %s
+                하고 싶은 일: %s
+                피하고 싶은 일: %s
                 숙소 조건(1~5점, 높을수록 중요): %s
                 꼭 하고 싶은 것: %s
                 """.formatted(base.name(), base.line(), activityLabel(survey.getActivity()),
                 planningLabel(survey.getPlanning()), survey.isHasCar() ? "있음" : "없음",
-                avoid.isEmpty() ? "없음" : avoid, preferences.isEmpty() ? "상관없음" : preferences,
+                want.isEmpty() ? "없음" : want, avoid.isEmpty() ? "없음" : avoid,
+                preferences.isEmpty() ? "상관없음" : preferences,
                 survey.getWish() == null ? "안 적음" : survey.getWish());
     }
 
@@ -205,6 +208,9 @@ public class SurveyTypeService {
             case DRIVING -> "운전";
             case COOKING -> "요리";
             case MONEY -> "돈 관리";
+            case SHOPPING -> "장보기";
+            case PHOTO -> "사진 찍기";
+            case MUSIC -> "음악 틀기";
         };
     }
 }

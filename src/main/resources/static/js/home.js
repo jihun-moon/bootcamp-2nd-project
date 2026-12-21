@@ -25,10 +25,9 @@ function shortDday(startDate, endDate) {
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
-    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 방이 있으면 내 방 목록으로, 없으면 뺀다
-    var headerLink = $('#header-login');
-    if (!trips.length) { headerLink.remove(); return; }
-    headerLink.text('내 여행방').attr('href', '#my-trips');
+    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고, 방이 있으면 여행 가방 단추를 띄운다
+    $('#header-login').remove();
+    if (!trips.length) return;
     var list = $('#trip-list').empty();
     var todoCount = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
@@ -45,7 +44,31 @@ function loadMyTrips() {
     }
     $('#my-trips-todo').text(todoCount ? '할 일 ' + todoCount : '').prop('hidden', !todoCount);
     $('#my-trips-clear').prop('hidden', todoCount > 0);
-    $('#my-trips').prop('hidden', false);
+    $('#header-trips-count').text(todoCount).prop('hidden', !todoCount);
+    $('#header-trips').prop('hidden', false).attr('aria-label', todoCount ? '내 여행방, 할 일 ' + todoCount : '내 여행방');
+    bindTripsMenu();
+  });
+}
+
+// 가방 단추로 열고 닫는다. 바깥을 누르거나 Esc 를 누르면 닫힌다
+function bindTripsMenu() {
+  var button = $('#header-trips');
+  var panel = $('#my-trips');
+  var setOpen = function (open) {
+    panel.prop('hidden', !open);
+    button.attr('aria-expanded', open);
+  };
+  button.on('click', function (e) {
+    e.stopPropagation();
+    setOpen(panel.prop('hidden'));
+  });
+  panel.on('click', function (e) { e.stopPropagation(); });
+  $(document).on('click', function () { setOpen(false); });
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape' && !panel.prop('hidden')) {
+      setOpen(false);
+      button.trigger('focus');
+    }
   });
 }
 
@@ -357,18 +380,18 @@ function stickyAfterHero() {
   observer.observe(heroCta);
   var endCta = document.querySelector('.cta .btn.primary');
   if (endCta) observer.observe(endCta);
-  // 로그인해서 내 여행방이 보이는 동안도 숨는다("+ 새 방"이 바로 위에 있고, 아래 붙은 단추가 카드 단추를 가린다)
+  // 내 여행방 목록을 펼친 동안도 숨는다("+ 새 방"이 목록에 있고, 아래 붙은 단추가 카드 단추를 가린다)
   observer.observe(document.getElementById('my-trips'));
 }
 
-// "나는 무슨 역할형?" 미리 보기. 점수는 RoleScorer 규칙 일부(차 있음 +4, 계획형 +3, 숙소 휴식 +2, 밖 활동 +2)를 그대로 쓴다.
+// "나는 무슨 역할형?" 미리 보기. 점수는 RoleScorer 규칙 일부(차 있음 +4, 계획형 +2, 숙소 휴식 +2, 밖 활동 +2)를 그대로 쓴다.
 // 차가 없으면 운전은 고르지 않는다(실제 추천과 같다)
 // 결과는 글 한 줄보다 "나 같다" 싶은 사진·한마디·짝꿍이 있어야 캡처해서 스토리에 올린다(MBTI 결과 카드처럼).
 // 사진은 Unsplash 무료(운전 DaWKnhdOrIo, 총무 djb1whucfBY, 고기 UE6KHjZDAUY, 기록 hz_m6C_YG_k)
 var QUIZ_ROLES = [
   { key: 'drive', name: '운전대 잡는 든든형', why: '차 있음 +4', score: function (a) { return a.car === 'yes' ? 4 : -1000; },
     line: '"휴게소 호두과자는 내가 쏜다"', desc: '조수석에 DJ 하나만 있으면 몇 시간이고 달려요. 우리 방 규칙이면 기름값은 빼 줘요.', mate: 'photo' },
-  { key: 'money', name: '엑셀부터 켜는 총무형', why: '계획형 +3', score: function (a) { return a.plan === 'planner' ? 3 : 0; },
+  { key: 'money', name: '엑셀부터 켜는 총무형', why: '계획형 +2', score: function (a) { return a.plan === 'planner' ? 2 : 0; },
     line: '"1원까지 맞아야 잠이 와"', desc: '회비 걷고 영수증 뽑는 게 제일 신나요. 단톡방 정산은 이 사람 없으면 안 굴러가요.', mate: 'drive' },
   { key: 'bbq', name: '고기 굽는 숙소 지킴이형', why: '숙소 휴식 선호 +2', score: function (a) { return a.act === 'in' ? 2 : 0; },
     line: '"집게는 내 거야"', desc: '숙소 도착하면 숯부터 피워요. 8명 2박이면 고기 몇 kg인지 감으로 알아요.', mate: 'money' },

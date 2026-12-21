@@ -218,12 +218,14 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  if (!confirm("'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.")) return;
-  api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
-    $('#role-editor')[0].close();
-    loadBoard();
-  }).fail(function (xhr) {
-    if (xhr.status !== 401) $('#role-error').text('지우지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
+  var ask = "'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.";
+  askConfirm(ask, '지우기', true).done(function () {
+    api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
+      $('#role-editor')[0].close();
+      loadBoard();
+    }).fail(function (xhr) {
+      if (xhr.status !== 401) $('#role-error').text('지우지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
+    });
   });
 }
 
@@ -496,7 +498,15 @@ function fitText(ctx, text, spot, font) {
     size -= 2;
   }
   ctx.font = font.weight + ' ' + size + 'px ' + CARD.font;
-  ctx.fillText(text, spot.left, spot.baseline, spot.maxWidth);
+  ctx.fillText(cutToWidth(ctx, text, spot.maxWidth), spot.left, spot.baseline);
+}
+
+// 가장 작은 글씨로도 넘치면 옆으로 누르지 않고 끝을 "…"로 자른다(백 자 방 이름, 서른 명 이름 줄)
+function cutToWidth(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  var letters = Array.from(text);
+  while (letters.length && ctx.measureText(letters.join('') + '…').width > maxWidth) letters.pop();
+  return letters.join('') + '…';
 }
 
 function drawRoleCard() {
@@ -544,7 +554,7 @@ function drawCardHead(ctx, photo) {
   var meta = [trip.destination, period, trip.members.length + '명'].filter(Boolean).join(' · ');
   ctx.font = '400 34px ' + CARD.font;
   ctx.fillStyle = 'rgba(255,255,255,0.86)';
-  ctx.fillText(meta, pad, top - 30, width - pad * 2 - 200);
+  ctx.fillText(cutToWidth(ctx, meta, width - pad * 2 - 200), pad, top - 30);
 }
 
 // 역할마다 한 줄: 동그란 사진, 역할 이름, 사람, 첫 근거. 다 그린 뒤의 y 를 돌려준다
@@ -563,7 +573,7 @@ function drawCardRows(ctx, rows, photos) {
     var tx = pad + CARD.photo + 36, maxW = CARD.width - tx - pad;
     ctx.fillStyle = CARD.muted;
     ctx.font = '600 32px ' + CARD.font;
-    ctx.fillText(row.role.title, tx, rowTop + 34, maxW);
+    ctx.fillText(cutToWidth(ctx, row.role.title, maxW), tx, rowTop + 34);
     ctx.fillStyle = CARD.ink;
     var names = row.cards.map(function (card) { return card.member.name; }).join(' · ');
     fitText(ctx, names, { left: tx, baseline: rowTop + 96, maxWidth: maxW }, { weight: 800, size: 52, minSize: 34 });

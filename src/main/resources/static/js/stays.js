@@ -17,6 +17,7 @@ var board = null;
 var previewedKey = null; // 마지막으로 읽은 링크와 이름. 같은 것을 두 번 읽지 않게
 var previewHasPhoto = false; // 사진을 찾았으면 이름을 고쳐도 다시 읽지 않는다
 var editingStayId = null; // 조건을 고치는 중인 내 숙소 id
+var STAYS_SHOWN = 6; // 후보 목록에 처음 보이는 수
 
 // 그룹이 원하는 정도(평균)를 숙소가 가진 조건만큼 더한다
 function groupScore(amenities) {
@@ -172,6 +173,8 @@ function renderStays() {
 
   var list = $('#stay-list').empty();
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
+  // 후보가 많으면 표 많은 앞의 여섯만. 사진 카드 서른 장이면 휴대폰에서 1만 px 넘게 내려야 했다
+  foldList(list, STAYS_SHOWN, '숙소');
 }
 
 // 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다. 마감됐으면 숨긴다
@@ -397,9 +400,15 @@ function chooseStay(stayId) {
   var voted = new Set();
   board.stays.forEach(function (stay) { stay.voterIds.forEach(function (id) { voted.add(id); }); });
   var notVoted = appMembersOf(trip).length - voted.size;
-  if (stayId && notVoted > 0 && !confirm('아직 ' + notVoted + '명이 표를 안 냈어요. 지금 정하면 투표가 마감돼요. 정할까요?')) {
+  if (stayId && notVoted > 0) {
+    var ask = '아직 ' + notVoted + '명이 표를 안 냈어요. 지금 정하면 투표가 마감돼요. 정할까요?';
+    askConfirm(ask, '이 숙소로 정하기').done(function () { saveChosenStay(stayId); });
     return;
   }
+  saveChosenStay(stayId);
+}
+
+function saveChosenStay(stayId) {
   showNotice('');
   api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
     var stay = board.stays.find(function (candidate) { return candidate.id === stayId; });
@@ -427,14 +436,15 @@ function toggleAmenity(stay, key, checked) {
 
 // DELETE: /api/trips/1/stays/3
 function deleteStay(stay) {
-  if (!confirm('"' + stay.title + '" 숙소를 지울까요? 받은 표도 같이 지워져요.')) return;
-  showNotice('');
-  api('DELETE', '/api/trips/' + tripId + '/stays/' + stay.id).done(function () {
-    if (editingStayId === stay.id) editingStayId = null;
-    showToast('숙소를 지웠어요.');
-  }).fail(function (xhr) {
-    if (xhr.status !== 401) showNotice('숙소를 지우지 못했어요. 다시 눌러 주세요.');
-  }).always(loadBoard);
+  askConfirm('"' + stay.title + '" 숙소를 지울까요? 받은 표도 같이 지워져요.', '지우기', true).done(function () {
+    showNotice('');
+    api('DELETE', '/api/trips/' + tripId + '/stays/' + stay.id).done(function () {
+      if (editingStayId === stay.id) editingStayId = null;
+      showToast('숙소를 지웠어요.');
+    }).fail(function (xhr) {
+      if (xhr.status !== 401) showNotice('숙소를 지우지 못했어요. 다시 눌러 주세요.');
+    }).always(loadBoard);
+  });
 }
 
 // POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }

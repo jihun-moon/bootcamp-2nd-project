@@ -99,7 +99,10 @@ function renderPaid(board, me) {
     }
     paid.append(row);
   });
+  // 첫 줄은 "끝난 송금" 머리라 그 아래 다섯 줄까지
+  foldList(paid, PAID_SHOWN + 1, '송금');
 }
+var PAID_SHOWN = 5;
 
 function markedHow(payment) {
   if (payment.markedById === payment.toId) return ' 받았어요';
@@ -113,9 +116,11 @@ function undoPayment(payment) {
 }
 
 // 먼저 낸 돈. 장보기 줄은 장보기 화면에서 고친다. 내가 적은 줄과 방장은 지울 수 있다
+// 새로 적은 줄이 맨 위에 오게 뒤집고, 열 줄 넘으면 접는다(한 방에 300줄까지 쌓인다)
+var LINES_SHOWN = 10;
 function renderLines(board, me) {
   var list = $('#settle-lines').empty();
-  board.lines.forEach(function (line) {
+  board.lines.slice().reverse().forEach(function (line) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
     var day = line.spentOn ? dayLabel(line.spentOn) + ' ' : '';
     var label = $('<span>').text(day + line.payerName + ' · ' + line.label + sharedBy);
@@ -126,6 +131,7 @@ function renderLines(board, me) {
     }
     list.append(row);
   });
+  foldList(list, LINES_SHOWN, '줄');
 }
 
 // 방장·총무는 남이 낸 돈도 대신 적는다. 나머지 사람에게는 칸 자체가 없다

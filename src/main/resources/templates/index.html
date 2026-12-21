@@ -99,7 +99,7 @@
   <!-- 링크 하나면 다 들어와요: 할 일 세 칸. 화면은 바로 아래 영상·흐름 절이 보여 주니 여기는 글 한 줄씩만 -->
   <section class="steps" aria-label="이렇게 써요">
     <h2>링크 하나면 다 들어와요</h2>
-    <ol class="step-cards">
+    <ol class="step-cards" data-stagger>
       <li><span class="step-no">1</span><b>방 만들기</b><span>어디로, 언제쯤만 넣으면 30초</span></li>
       <li><span class="step-no">2</span><b>단톡방에 링크</b><span>친구들은 가입 없이 이름만</span></li>
       <li><span class="step-no">3</span><b>1분 설문</b><span>운전·총무·숙소가 이유와 함께 나와요</span></li>
@@ -302,7 +302,7 @@
   <section class="section" id="rules" data-reveal>
     <h2>운전한 사람이 기름값까지 내요?</h2>
     <p class="muted">N빵이 억울한 건 늘 같은 사람이에요. 방장이 규칙을 정해 두면 정산이 그 규칙대로 셈해요.</p>
-    <div class="rule-grid">
+    <div class="rule-grid" data-stagger>
       <article class="duel-card rule-card">
         <p class="rule-q">몇 시간 운전했는데 기름값도 똑같이?</p>
         <p class="rule-ex">기름값 60,000원 · 한 차에 4명</p>
@@ -432,7 +432,7 @@
     <p>© 2026 TripMate · 부트캠프 2기 팀 프로젝트</p>
     <p>개인정보: 계좌·전화번호는 받지 않아요. 출발 동네·사정은 본인과 방장만, 정산 링크는 이름·금액만 보여요.</p>
     <p>길찾기·통행료: 카카오모빌리티 · 기름값: 한국석유공사 오피넷</p>
-    <p><a class="link" th:href="@{/privacy}">개인정보처리방침</a> · <a class="link" th:href="@{/terms}">이용약관</a></p>
+    <p><a class="link" th:href="@{/privacy}"><strong>개인정보처리방침</strong></a> · <a class="link" th:href="@{/terms}">이용약관</a></p>
   </footer>
 </main>
 <!-- 휴대폰은 스크롤 어디서든 시작 버튼이 엄지 아래에 있게 붙여 둔다(넓은 화면은 머리의 버튼으로 충분) -->

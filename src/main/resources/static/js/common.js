@@ -151,6 +151,28 @@ function meetText(meet) {
 }
 
 // 12000 -> "12,000원"
+// 이름이 많으면 앞의 몇만 적고 나머지는 수로. 서른 명 방에서 이름 줄이 몇 줄짜리 글 덩이가 되지 않게
+// 예) shortNames(['민지', '도윤', '서연', '하준'], 3) -> '민지, 도윤, 서연 외 1명'
+var NAMES_SHOWN = 3;
+function shortNames(names, shown) {
+  var limit = shown || NAMES_SHOWN;
+  if (names.length <= limit) return names.join(', ');
+  return names.slice(0, limit).join(', ') + ' 외 ' + (names.length - limit) + '명';
+}
+
+// 목록이 길면 앞의 shown 줄만 두고 "N개 더 보기" 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
+function foldList(list, shown, unit) {
+  var more = list.children().slice(shown);
+  if (!more.length) return;
+  more.prop('hidden', true);
+  var open = $('<button type="button" class="link small">').text(unit + ' ' + more.length + '개 더 보기')
+    .click(function () {
+      more.prop('hidden', false);
+      $(this).closest('li').remove();
+    });
+  list.append($('<li class="fold-more">').append(open));
+}
+
 function won(amount) {
   return amount.toLocaleString('ko-KR') + '원';
 }
@@ -201,7 +223,7 @@ function renderNudge(box, trip, members, message) {
   var names = members.map(function (m) { return m.name; });
   var text = '[' + trip.title + '] ' + names.join(', ') + ' 님 ' + message.ask + '\n'
     + location.origin + '/trips/' + trip.id + message.path;
-  box.append($('<span class="muted small">').text(names.join(', ') + ' 님이 아직 ' + message.state),
+  box.append($('<span class="muted small">').text(shortNames(names) + ' 님이 아직 ' + message.state),
     $('<button type="button" class="btn small">').text('콕 찌르기').click(function () {
       var button = $(this).prop('disabled', true);
       sendNudges(trip.id, [{ ids: members.map(function (m) { return m.id; }), kind: message.kind }], text)
@@ -332,7 +354,7 @@ function drawPhotoShade(ctx, width, bottom, height) {
 function wrapWords(ctx, text, maxWidth) {
   var lines = [];
   var line = '';
-  text.split(' ').forEach(function (word) {
+  splitLongWords(ctx, text, maxWidth).forEach(function (word) {
     var next = line ? line + ' ' + word : word;
     if (ctx.measureText(next).width > maxWidth && line) {
       lines.push(line);
@@ -345,16 +367,37 @@ function wrapWords(ctx, text, maxWidth) {
   return lines;
 }
 
+// 띄어쓰기 없는 긴 낱말("ㅋㅋㅋ…" 방 이름)은 폭에 맞춰 글자 단위로 자른다. 안 자르면 한 줄이 옆으로 눌려 찍힌다
+function splitLongWords(ctx, text, maxWidth) {
+  var words = [];
+  text.split(' ').forEach(function (word) {
+    var piece = '';
+    Array.from(word).forEach(function (letter) {
+      if (piece && ctx.measureText(piece + letter).width > maxWidth) {
+        words.push(piece);
+        piece = '';
+      }
+      piece += letter;
+    });
+    words.push(piece);
+  });
+  return words;
+}
+
 // 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
 // 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다
 var TOAST_MS = 2500;
+var TOAST_FADE_MS = 200;
 var toastTimer = null;
 function showToast(message) {
   var toast = $('#toast');
   if (!toast.length) toast = $('<div id="toast" class="toast" role="status" aria-live="polite">').appendTo('body');
-  toast.text(message).prop('hidden', false);
+  toast.removeClass('leaving').text(message).prop('hidden', false);
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { toast.prop('hidden', true); }, TOAST_MS);
+  toastTimer = setTimeout(function () {
+    toast.addClass('leaving');
+    toastTimer = setTimeout(function () { toast.prop('hidden', true).removeClass('leaving'); }, TOAST_FADE_MS);
+  }, TOAST_MS);
 }
 
 // 정한 것을 단톡방에 알리는 띠. 화면을 안 열어 둔 친구는 실시간 알림을 못 받아서, 정한 사람이 한 번 보내게 한다.
@@ -373,6 +416,29 @@ function offerShare(message, text) {
   bar.empty().append($('<span>').text(message), send).prop('hidden', false);
   clearTimeout(shareOfferTimer);
   shareOfferTimer = setTimeout(function () { bar.prop('hidden', true); }, SHARE_OFFER_MS);
+}
+
+// 지우기·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
+// 회색 창이라 앱과 같은 모양으로 띄운다. 확인을 누를 때만 done 이 불린다(취소·Esc·바깥 누르기는 아무 일 없음)
+// 예) askConfirm('숙소를 지울까요?', '지우기', true).done(function () { ... })
+function askConfirm(message, okLabel, danger) {
+  var answer = $.Deferred();
+  var agreed = false;
+  var dialog = $('<dialog class="confirm-dialog">');
+  var cancel = $('<button type="button" class="btn">').text('취소').on('click', function () { dialog[0].close(); });
+  var ok = $('<button type="button" class="btn">').addClass(danger ? 'danger' : 'primary').text(okLabel)
+    .on('click', function () { agreed = true; dialog[0].close(); });
+  dialog.append($('<p>').text(message), $('<div class="confirm-actions">').append(cancel, ok));
+  dialog.on('close', function () {
+    dialog.remove();
+    if (agreed) answer.resolve();
+  });
+  // 어두운 바깥을 누르면 취소
+  dialog.on('click', function (e) { if (e.target === this) this.close(); });
+  dialog.appendTo('body')[0].showModal();
+  // 위험한 일은 실수로 엔터를 쳐도 안 되게 처음 초점을 취소에 둔다
+  (danger ? cancel : ok).trigger('focus');
+  return answer.promise();
 }
 
 function showNotice(message) {
@@ -437,7 +503,7 @@ function loadTrip(tripId) {
     var me = findMe(trip);
     var period = formatPeriod(trip.startDate, trip.endDate);
     document.title = trip.title + ' | TripMate';
-    $('#trip-title').text(trip.title);
+    $('#trip-title').text(trip.title).attr('title', trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
     showStaysTab(trip);
@@ -566,13 +632,27 @@ function startNextTrip(tripId, button) {
 }
 
 // 방 화면 공통: 로그아웃 버튼, 앞 화면이 남긴 알림 한 줄
-// POST: /api/logout  -> 204
 $(function () {
   try {
     var toast = sessionStorage.getItem(TOAST_KEY);
     if (toast) { sessionStorage.removeItem(TOAST_KEY); showToast(toast); }
   } catch (e) { /* 저장소가 막힌 창(사생활 보호)이면 알림 없이 */ }
-  $('#btn-logout').click(function () {
-    api('POST', '/api/logout').always(function () { location.href = '/'; });
-  });
+  $('#btn-logout').click(logout);
 });
+
+// 카카오 없이 이름만 쓰고 들어온 손님은 로그아웃하면 이 휴대폰에서도 같은 사람으로 못 돌아온다.
+// 그래서 손님만 한 번 묻는다(카카오 사람은 다시 로그인하면 그대로라 묻지 않는다)
+// GET: /api/me  -> { "id": 3, "nickname": "민재", "guest": true }
+function logout() {
+  $.ajax({ url: '/api/me', dataType: 'json' }).done(function (me) {
+    if (!me.guest) { sendLogout(); return; }
+    var ask = '카카오로 로그인하지 않은 손님이라, 로그아웃하면 이 휴대폰에서도 지금 자리로 못 돌아와요. '
+      + '초대 링크로 다시 들어오면 새 사람으로 들어가요. 로그아웃할까요?';
+    askConfirm(ask, '로그아웃', true).done(sendLogout);
+  }).fail(sendLogout);
+}
+
+// POST: /api/logout  -> 204
+function sendLogout() {
+  api('POST', '/api/logout').always(function () { location.href = '/'; });
+}

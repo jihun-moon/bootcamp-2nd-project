@@ -151,21 +151,24 @@ function drawPng() {
   return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/png'); });
 }
 
-// 메모·방 이름 줄이 그림 폭을 넘으면 낱말 단위로 줄을 나눈다. 안 나누면 긴 줄이 옆으로 눌려 찍힌다
+// 줄이 그림 폭을 넘으면 낱말 단위로 줄을 나눈다. 안 나누면 긴 줄이 옆으로 눌려 찍힌다.
+// 오른쪽 칸(금액·이유)이 있는 줄은 왼쪽 글만 나누고 오른쪽 칸은 첫 줄에 둔다(긴 숙소 이름, 사람이 많은 역할)
 function wrapLines(ctx) {
-  var maxWidth = PNG_WIDTH - PNG_PAD * 2;
   var out = [];
   receiptLines.forEach(function (line) {
-    if (line.kind !== 'note' && line.kind !== 'meta') {
+    if (line.kind === 'cut') {
       out.push(line);
       return;
     }
+    var maxWidth = PNG_WIDTH - PNG_PAD * 2 - (line.right ? PNG_RIGHT_WIDTH : 0);
     ctx.font = pngFont(LINE_WEIGHT[line.kind], line.kind);
     if (ctx.measureText(line.left).width <= maxWidth) {
       out.push(line);
       return;
     }
-    wrapWords(ctx, line.left, maxWidth).forEach(function (text) { out.push({ kind: line.kind, left: text }); });
+    wrapWords(ctx, line.left, maxWidth).forEach(function (text, i) {
+      out.push({ kind: line.kind, left: text, right: i === 0 ? line.right : undefined });
+    });
   });
   return out;
 }

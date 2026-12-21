@@ -124,7 +124,7 @@ class ScenarioTest {
         assertThat(after.get("assignments").size()).isEqualTo(8);
         assertThat(membersIn(after, "운전"))
                 .containsExactlyInAnyOrder(people.get(0).memberId(), people.get(1).memberId());
-        assertThat(membersIn(after, "총무·타임라인")).containsExactly(people.get(2).memberId());
+        assertThat(membersIn(after, "총무·일정")).containsExactly(people.get(2).memberId());
 
         // 방장이 1박 2일(8명 모두) 후보로 정한다. 참여자는 못 정한다
         var period = "{ \"startDate\": \"" + D1 + "\", \"endDate\": \"" + D1.plusDays(1) + "\" }";

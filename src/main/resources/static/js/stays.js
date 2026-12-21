@@ -122,7 +122,7 @@ function renderRadar() {
 
 function renderPreferences() {
   var hasSurvey = board.surveyed > 0;
-  $('#pref-empty').prop('hidden', hasSurvey);
+  $('#pref-box').prop('hidden', !hasSurvey);
   $('#pref-note').prop('hidden', !hasSurvey)
     .text('설문 ' + board.surveyed + '명 · 실선(막대)은 평균, 점선(세로선)은 가장 낮게 준 사람의 점수(5점 만점)');
   $('#pref-view').prop('hidden', !hasSurvey);

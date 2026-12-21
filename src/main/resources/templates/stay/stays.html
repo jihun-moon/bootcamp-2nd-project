@@ -5,10 +5,9 @@
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <main class="stack">
-    <section class="box">
-      <h2>우리 그룹이 중요하게 보는 것</h2>
-      <!-- 응답이 오기 전에 "없어요"가 먼저 깜박이지 않게 처음엔 숨기고 stays.js 가 연다 -->
-      <p id="pref-empty" class="muted small" hidden>설문이 모이면 보여요.</p>
+    <!-- 설문이 하나도 없으면 빈 상자가 맨 위를 차지해서 통째로 숨긴다(stays.js) -->
+    <section id="pref-box" class="box" hidden>
+      <h2>우리가 숙소에서 중요하게 보는 것</h2>
       <p id="pref-note" class="muted small" hidden></p>
       <div id="pref-view" class="row wrap" hidden>
         <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
@@ -29,7 +28,7 @@
     <section class="stack">
       <div class="between"><h2>숙소 후보</h2><span id="stay-count" class="muted small"></span></div>
       <p id="vote-nudge" class="nudge" hidden></p>
-      <p id="stay-empty" class="hint" hidden>아직 숙소가 없어요. 지도나 예약 앱에서 "공유"로 복사한 글을 아래에 붙여 넣어 주세요.</p>
+      <p id="stay-empty" class="hint" hidden>아직 숙소가 없어요. 아래에서 첫 후보를 올려 주세요.</p>
       <ul id="stay-list" class="stay-list"></ul>
     </section>
 

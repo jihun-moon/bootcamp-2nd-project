@@ -11,7 +11,7 @@
     <section id="step-question" class="box stack">
       <p id="q-count" class="muted small"></p>
       <!-- 처음 하는 사람에게만 첫 장에서 한 번. 몇 개인지, 끝나면 무엇이 되는지 알면 끝까지 한다 -->
-      <p id="q-welcome" class="hint" hidden>고르기만 하면 1분이면 끝나요. 모두 끝내면 운전·총무 같은 역할이 저절로 추천돼요.</p>
+      <p id="q-welcome" class="hint" hidden>고르기만 하면 돼요. 1분이면 끝나고, 다 같이 마치면 운전·총무 같은 역할이 저절로 추천돼요.</p>
       <h2 id="q-title"></h2>
       <p id="q-note" class="hint" hidden></p>
       <div id="q-options" class="grid2"></div>
@@ -23,7 +23,7 @@
       <p id="p-count" class="muted small"></p>
       <h2 id="pref-title">마지막! 숙소에서 신경 쓰이는 것만</h2>
       <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
-      <p id="pref-hint" class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 후보를 고를 때 그룹 점수로 쓰여요.</p>
+      <p id="pref-hint" class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 표에서 우리한테 맞는 곳을 고를 때 써요.</p>
       <ul id="preferences" class="stack"></ul>
       <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">
@@ -40,7 +40,7 @@
     <!-- 저장 뒤 막다른 화면이 되지 않게 다음 갈 곳을 바로 보여 준다 -->
     <section id="step-saved" class="box stack" hidden>
       <h2 id="saved-title"></h2>
-      <p class="muted">답은 언제든 다시 고칠 수 있어요. 방장이 추천을 다시 받으면 바뀐 답이 들어가요.</p>
+      <p class="muted">답은 언제든 다시 고칠 수 있어요.</p>
       <!-- 나의 여행 유형. 설문 규칙 9가지가 기본이고, AI 가 켜져 있으면 답과 하고 싶은 것을 읽고 내 이름으로 다시 짓는다 -->
       <div id="travel-type" class="type-card stack tight" hidden>
         <p class="muted small">나의 여행 유형</p>
@@ -54,7 +54,7 @@
         <p id="type-note" class="hint"></p>
       </div>
       <div class="row wrap">
-        <a th:href="@{/trips/{id}/roles(id=${tripId})}" class="btn primary">역할 보드 보기</a>
+        <a th:href="@{/trips/{id}/roles(id=${tripId})}" class="btn primary">역할 보기</a>
         <a th:href="@{/trips/{id}/stays(id=${tripId})}" class="btn">숙소 투표하기</a>
         <button type="button" id="btn-restart" class="btn plain">답 고치기</button>
       </div>

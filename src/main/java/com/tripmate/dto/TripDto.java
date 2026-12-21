@@ -107,8 +107,8 @@ public final class TripDto {
     public record Joined(Long tripId) {
     }
 
-    // GET /join/{inviteCode} 화면의 og:title·og:description. 카톡 미리보기에 방 이름과 참여 수가 뜬다
-    public record InvitePreview(String title, String description) {
+    // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/og/...)이 뜬다
+    public record InvitePreview(String title, String description, String image) {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,

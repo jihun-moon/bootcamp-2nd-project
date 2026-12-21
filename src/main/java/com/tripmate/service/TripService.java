@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -39,6 +40,13 @@ public class TripService {
     // 한 사람이 방장인 진행 중 방(안 끝난 방). 친구 모임 몇 개면 넉넉하고, 같은 방을 끝없이 찍어 내는 것은 막는다
     private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
+    // 카톡 초대 미리보기 그림. 방 머리 사진과 같은 여행지 사진이라 받은 친구가 "우리 가평 여행"을 바로 알아본다.
+    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/og/invite-지역.jpg(1200x630)
+    private static final Map<String, String> INVITE_IMAGE_BY_REGION = Map.ofEntries(
+            Map.entry("가평", "gapyeong"), Map.entry("강릉", "gangneung"), Map.entry("양양", "yangyang"),
+            Map.entry("속초", "sokcho"), Map.entry("춘천", "chuncheon"), Map.entry("태안", "taean"),
+            Map.entry("부산", "busan"), Map.entry("경주", "gyeongju"), Map.entry("여수", "yeosu"),
+            Map.entry("거제", "geoje"), Map.entry("전주", "jeonju"), Map.entry("제주", "jeju"));
 
     private static final Set<String> PAY_LINK_HOSTS = Set.of("toss.me", "qr.kakaopay.com", "link.kakaopay.com");
     // 토스·카카오페이가 만든 공유 글을 통째로 붙여도 그 안의 링크만 골라 낸다
@@ -356,10 +364,23 @@ public class TripService {
             var members = trip.getAppMembers();
             var done = members.stream().filter(Member::isSurveyDone).count();
             var description = done > 0
-                    ? members.size() + "명 중 " + done + "명 벌써 했어요" + INVITE_PITCH
+                    ? members.size() + "명 중 " + done + "명이 벌써 설문했어요" + INVITE_PITCH
                     : "지금 " + members.size() + "명 들어와 있어요" + INVITE_PITCH;
-            return new TripDto.InvitePreview("'" + trip.getTitle() + "' 여행에 초대받았어요", description);
+            return new TripDto.InvitePreview("'" + trip.getTitle() + "' 여행에 초대받았어요", description,
+                    inviteImage(trip.getDestination(), trip.getStartDate()));
         });
+    }
+
+    // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진(여름·날짜 없음은 바다 사진). 방 머리 사진 고르는 차례와 같다
+    private String inviteImage(String destination, LocalDate startDate) {
+        var region = INVITE_IMAGE_BY_REGION.get(destination);
+        if (region != null) return "/img/og/invite-" + region + ".jpg";
+        if (startDate == null) return "/img/og/invite.jpg";
+        int month = startDate.getMonthValue();
+        if (month == 12 || month <= 2) return "/img/og/invite-winter.jpg";
+        if (month <= 5) return "/img/og/invite-spring.jpg";
+        if (month >= 9) return "/img/og/invite-autumn.jpg";
+        return "/img/og/invite.jpg";
     }
 
     // 손님 참여 전에 방이 있는지, 손님 상한을 넘지 않는지 먼저 본다. 계정을 만든 뒤에 막히면 빈 손님 계정이 남는다

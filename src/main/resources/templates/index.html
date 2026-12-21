@@ -21,7 +21,7 @@
   <section class="hero">
     <div class="stack loose">
       <h1 id="hero-title">"운전 누가 해?"<br>이제 단톡방에서 안 싸워요.</h1>
-      <p class="lead">친구들은 링크 누르고 1분. 운전·총무는 <b>"왜 나야?"까지</b>, 숙소는 <b>1인 얼마까지</b> 딱 나와요.</p>
+      <p class="lead">친구들은 링크 누르고 1분. 운전·총무는 <b>이유까지</b>, 숙소는 <b>1인 얼마</b>까지 나와요.</p>
       <div class="stack">
         <div class="row wrap">
           <a th:href="@{/trips/new}" class="btn primary big">우리 방 만들기 (30초)</a>
@@ -91,13 +91,13 @@
                 <a class="link-card" tabindex="-1">
                   <span class="link-band">TripMate</span>
                   <span class="link-title">'겨울 펜션 2박 3일' 여행에 초대받았어요</span>
-                  <span class="link-desc">다섯 번 누르면 역할·숙소·교통비까지 정해져요</span>
+                  <span class="link-desc">링크 누르고 1분이면 역할·숙소·교통비까지 정해져요</span>
                   <span class="link-domain">tripmate · 초대 링크</span>
                 </a></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#9ccf8f"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">민지</span><div class="line"><p class="bubble">ㅋㅋ 다섯 번 누르니까 끝남 운전자 기름값 빼 주는 거 ㅇㅈ</p><span class="time">오후 8:53</span></div></div>
+              <div><span class="who">민지</span><div class="line"><p class="bubble">ㅋㅋ 1분 만에 끝남 운전자 기름값 빼 주는 거 ㅇㅈ</p><span class="time">오후 8:53</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#7fa7d9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
@@ -123,7 +123,7 @@
       <div class="band-copy">
         <p class="band-kicker">실제 화면 그대로, 24초</p>
         <p class="band-line">"운전은 누가?" 1분이면 정해지고,<br>남은 건 출발뿐.</p>
-        <p class="band-sub">링크 열기 → 되는 날 → 설문 → AI가 지은 나의 여행 유형 → 역할·차 → 숙소 표 → 영수증까지 진짜로 눌러 봤어요.</p>
+        <p class="band-sub">링크 열기부터 영수증까지 실제 화면을 그대로 눌러 찍었어요.</p>
       </div>
       <div class="device-phone band-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view">
         <video class="walk-video" muted loop playsinline preload="none" th:poster="@{/video/walk-poster.jpg}" th:attr="data-src=@{/video/walk.mp4}"
@@ -173,7 +173,7 @@
         <li class="tour-step" data-shot="shopping" style="--x:78.6%;--y:34.3%">
           <span class="tour-no">6</span>
           <h3>장보기는 &quot;내가 살게&quot;</h3>
-          <p class="muted">8명 2박이면 삼겹살 3.4kg, 소주 10병. 누가 무엇을 사는지 겹치지 않아요.</p>
+          <p class="muted">8명 2박이면 삼겹살 3.4kg, 소주 12병. 누가 무엇을 사는지 겹치지 않아요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/shopping.webp}" alt="장보기 목록. 삼겹살 3.4kg 서연이 사요, 목살 내가 살게 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="dues" style="--x:50%;--y:37.9%">
@@ -230,7 +230,7 @@
        화면은 위 절과 같은 8명 예시 방에서 찍었다 -->
   <section class="section" id="ai" data-reveal>
     <h2>헷갈리면 방 비서에게 물어보세요</h2>
-    <p class="muted">이 방 정보만 읽고 답해요. 정하는 건 투표·보드에서 우리가 하고, AI는 대신 찾고 채워 줘요.</p>
+    <p class="muted">이 방 정보만 읽고 답해요. 정하는 건 우리가 하고, AI는 찾고 정리하는 걸 도와요.</p>
     <div class="ai-grid">
       <article class="ai-card">
         <figure class="device-phone ai-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/ask.webp}" alt="물어보기 창. &quot;내가 할 일 정리해 줘&quot;에 방 비서가 이 방 정보로 답한 화면" width="780" height="1688" loading="lazy" decoding="async"></div></div></figure>
@@ -283,7 +283,7 @@
           <li><span><b>운전</b> 재현·민지</span><em>차 있음 +4</em></li>
           <li><span><b>총무</b> 도윤</span><em>계획형 +3</em></li>
           <li><span><b>숙소</b> 숲속 독채</span><em>"독채 없음" 2위로</em></li>
-          <li class="tm-total"><span>1인 합계</span><strong>143,000원</strong></li>
+          <li class="tm-total"><span>1인 합계</span><strong>116,300원</strong></li>
         </ul>
         <p class="duel-verdict"><b>근거가 붙어서</b> "왜 나야?"가 없어요. 8명 모두 1분.</p>
       </article>
@@ -309,7 +309,7 @@
           <p class="r-row"><span>장보기  11줄</span><b>27,500원</b></p>
           <p class="r-total"><span>1인 합계</span><b>116,300원</b></p>
           <hr class="receipt-cut">
-          <p class="r-note"><span>단톡방 싸움 0회 · 정하는 데 걸린 시간 1분</span></p>
+          <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
         </article>
       </div>
     </div>
@@ -322,7 +322,7 @@
     <p class="muted">질문 셋, 10초면 나와요.</p>
     <div class="box stack quiz">
       <fieldset><legend class="strong">차를 가져갈 수 있어?</legend>
-        <div class="row wrap"><label class="chip"><input type="radio" name="car" value="yes"> 가능</label><label class="chip"><input type="radio" name="car" value="no"> 어려워요</label></div></fieldset>
+        <div class="row wrap"><label class="chip"><input type="radio" name="car" value="yes"> 돼요</label><label class="chip"><input type="radio" name="car" value="no"> 어려워요</label></div></fieldset>
       <fieldset><legend class="strong">일정은?</legend>
         <div class="row wrap"><label class="chip"><input type="radio" name="plan" value="planner"> 분 단위로 짠다</label><label class="chip"><input type="radio" name="plan" value="spont"> 그때그때</label></div></fieldset>
       <fieldset><legend class="strong">여행 가서 더 끌리는 건?</legend>
@@ -350,46 +350,13 @@
   <section class="section faq">
     <h2>자주 묻는 것</h2>
     <p class="muted faq-lead">더 궁금하면 <a th:href="@{/demo}" class="link">체험 방</a>에서 직접 눌러 보세요.</p>
-    <!-- 카톡·토스·예약 앱·정산 앱과 견준 것. 지는 칸도 숨기지 않는다. 궁금한 사람만 펼친다 -->
-    <details class="compare"><summary>다른 앱이랑 뭐가 달라요?</summary>
-      <p>카톡, 토스·카카오뱅크, 예약 앱(NOL·여기어때·마이리얼트립), 정산·약속 앱(넛지·엔빵·트랩플랜)과 견줬어요. 2026년 11월 공개 페이지·앱스토어 설명 기준이에요.</p>
-      <ul class="vs">
-        <li><div class="vs-head"><b>날짜, 몇 박이면 누가 빠지는지까지</b><span class="vs-us win">✓</span></div><p class="vs-others">카톡 투표·넛지는 되는 날 표만 · 숙박 길이 계산은 없음</p></li>
-        <li><div class="vs-head"><b>운전·총무 역할을 근거와 함께</b><span class="vs-us win">✓</span></div><p class="vs-others">카톡 없음 · 토스·카뱅 총무만 · 정산 앱 총무만 · 예약 앱 없음</p></li>
-        <li><div class="vs-head"><b>숙소 값, 1인 얼마인지 미리</b><span class="vs-us win">✓</span></div><p class="vs-others">예약 앱 방 총액만 · 정산 앱 다녀와서 N빵 · 카톡·토스 없음</p></li>
-        <li><div class="vs-head"><b>교통비, 운전자 빼고 나누기</b><span class="vs-us win">✓</span></div><p class="vs-others">카톡 통행료만 · 예약 앱 렌터카 값 · 정산 앱 없음</p></li>
-        <li><div class="vs-head"><b>불참·술값 같은 돈 규칙 미리</b><span class="vs-us win">✓</span></div><p class="vs-others">카뱅 회비 알림 · 나머지는 단톡방에서 말로</p></li>
-        <li><div class="vs-head"><b>숙소 투표에 "누가 싫어하는지"</b><span class="vs-us win">✓</span></div><p class="vs-others">카톡·넛지는 표 수만</p></li>
-        <li><div class="vs-head"><b>다녀와서 누가 누구에게 얼마, 우리 규칙대로</b><span class="vs-us win">✓</span></div><p class="vs-others">정산 앱은 다녀와서 N빵 · 출발 전 규칙(운전자 기름값)과 이어지진 않아요</p></li>
-        <li><div class="vs-head"><b>우리 방 정보로 답하는 방 비서</b><span class="vs-us win">✓</span></div><p class="vs-others">카톡·정산 앱은 없음 · 일반 AI 챗봇은 우리 방 투표·설문·정산을 몰라요</p></li>
-        <li><div class="vs-head"><b>같은 멤버로 2탄, 한 번 누르면</b><span class="vs-us win">✓</span></div><p class="vs-others">단톡방은 남지만 날짜·규칙·투표는 처음부터 다시</p></li>
-        <li><div class="vs-head"><b>설치·가입 없이 링크로</b><span class="vs-us win">✓</span></div><p class="vs-others">넛지·카뱅 빵나누기도 돼요 · 카톡은 앱 필요</p></li>
-      </ul>
-      <h3 class="vs-lose-title">아직 못 하는 것</h3>
-      <ul class="vs lose">
-        <li><div class="vs-head"><b>실제 송금</b><span class="vs-us">버튼까지</span></div><p class="vs-others">"토스로 보내기" 버튼로 받는 사람 송금 화면을 열어 줘요. 돈은 토스·카카오페이에서 오가고 TripMate는 만지지 않아요</p></li>
-        <li><div class="vs-head"><b>숙소 예약·결제</b><span class="vs-us">없음</span></div><p class="vs-others">NOL·여기어때에서 해요</p></li>
-      </ul>
-    </details>
-    <details><summary>돈이 드나요?</summary><p>무료예요. 길찾기·유가 같은 공공 정보도 무료 범위에서 써요.</p></details>
-    <details><summary>친구들도 가입해야 하나요?</summary><p>아니요. 링크를 누르고 이름만 쓰면 바로 들어와요. 카카오로 로그인하면 다른 기기에서도 나로 이어지고, 비밀번호는 TripMate가 저장하지 않아요.</p></details>
-    <details><summary>출발 동네 같은 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. 다른 사람에게는 거리·시간이나 "이동 적은 역할 우선"으로만 보여요.</p></details>
-    <details><summary>돈 문제로 안 싸우려면요?</summary><p>방장이 처음에 방 규칙 세 가지(운전한 사람 기름값, 전날 빠지면 예약금, 술값)를 정해 두면 모두의 화면과 결과 글에 같이 나가요. 고민되면 "흔한 규칙으로 한 번에 정하기" 한 번이면 되고, 다른 것만 바꾸면 돼요.</p></details>
-    <details><summary>정산·송금도 되나요?</summary><p>다녀와서 먼저 낸 돈(숙소·기름값·식비)을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 바로 나와요. 장보기에서 적은 돈은 저절로 들어가고, 기름값은 우리 규칙대로 운전자를 빼고 나눠요. 받는 사람이 토스아이디만 적어 두면 보내는 사람 줄에 "토스로 보내기" 버튼가 생겨서 계좌를 다시 묻지 않아도 돼요. 돈은 토스·카카오페이에서 오가요.</p></details>
-    <details><summary>안 하는 친구가 있으면요?</summary><p>방장이 "콕 알리기"를 누르면 사람마다 남은 것(설문, 숙소 표, 장보기 쓴 돈, 회비)만 적고 그 화면 주소를 붙인 글이 나와요. 단톡방에 붙이면 친구는 링크 한 번에 그 화면으로 가요.</p></details>
-    <details><summary>카톡에서 열었다가 다른 브라우저로 들어오면요?</summary><p>"민재(2)"처럼 자리가 하나 더 생길 수 있어요. 방장이 "민재 님 자리로 합치기"를 한 번 누르면 원래 자리로 합쳐져서 설문·표를 그대로 이어 써요. 카카오로 로그인해 두면 처음부터 생기지 않아요.</p></details>
-    <details><summary>링크를 안 누르는 부모님·아이도 같이 나눠요?</summary><p>방장이 사람 목록의 "+ 이름만 넣기"를 눌러 이름을 적으면 돼요. 설문·역할에서는 빠지고 1인 금액과 정산에만 들어가요. 나중에 본인이 링크로 들어오면 그 자리로 합치면 돼요.</p></details>
-    <details><summary>한 명이 하루 늦게 오면요?</summary><p>사람 목록에서 "늦게 와요 · 일찍 가요"로 오는 날·가는 날을 고르면, 정산에서 그 사람이 없던 날 쓴 밥·술·기름값은 저절로 빼고 나눠요. 숙소값은 방을 통째로 빌린 거라 그대로 같이 나눠요.</p></details>
-    <details><summary>여행 당일엔 뭘 봐요?</summary><p>방 화면이 여행 단계에 맞게 바뀌어요. 떠나기 전엔 준비, 전날부터는 방 뽑기, 여행 중엔 "쓴 돈 적기"가 맨 위에, 다녀오면 정산과 2탄만 남아요.</p></details>
-    <details><summary>다음 여행도 또 만들어야 하나요?</summary><p>다녀온 방에서 "2탄 방 열기"를 누르면 같은 사람·같은 규칙으로 새 방이 열려요. 초대 링크를 다시 돌릴 필요 없이 날짜만 맞추면 돼요. 누가 눌러도 방장은 지난 방 방장 그대로예요.</p></details>
-    <details><summary>당일치기도 되나요?</summary><p>돼요. 오는 날을 가는 날과 같게 고르면 당일치기 방이 돼요. 숙소 탭·방 뽑기·설문의 숙소 질문이 빠지고 날짜·역할·차·장보기·정산만 남아요. 다들 차가 없으면 운전 칸은 비어 있어도 괜찮다고 나와요.</p></details>
-    <details><summary>날짜·숙소를 정하면 친구들은 어떻게 알아요?</summary><p>방장이 날짜나 최종 숙소를 정하면 "단톡에 알리기" 버튼가 떠요. 한 번 누르면 정한 내용과 방 링크가 단톡방으로 가요.</p></details>
-    <details><summary>앱을 안 여는 친구가 낸 돈은요?</summary><p>방장·총무는 "먼저 낸 돈 적기"에서 낸 사람을 골라 대신 적을 수 있어요. 부모님이 장 본 돈, 영수증을 총무가 모아 둔 돈도 그 사람 이름으로 들어가요.</p></details>
-    <details><summary>링크가 엉뚱한 사람에게 가면요?</summary><p>방장이 그 사람을 빼면 같은 링크로는 다시 못 들어와요. 걱정되면 "초대 링크 새로 만들기"를 눌러 옛 링크를 막고 새 링크만 돌리면 돼요.</p></details>
-    <details><summary>방 비서(AI)는 우리 정보를 어디까지 보나요?</summary><p>그 방의 날짜·역할·숙소·장보기·정산만 읽고, 읽기만 해요. 초대 링크, 출발 동네, 이동이 불편한 사정은 AI에 보내지 않아요. 물은 말은 저장하지 않고 이 브라우저 탭에만 남아요. 한 사람이 한 시간에 물을 수 있는 수는 정해져 있어요.</p></details>
-    <details><summary>PC 에서도 되나요? 앱을 깔아야 하나요?</summary><p>깔 것 없이 휴대폰·PC 브라우저 어디서나 같은 방이 열려요. 휴대폰에서 고른 게 PC 화면에도 바로 보이고, 홈 화면에 추가하면 앱처럼 열려요.</p></details>
-    <details><summary>몇 명까지 되나요?</summary><p>정해진 인원은 없어요. 셋이 가도, 열다섯이 가도 설문 모인 만큼 나눠요. 역할이 모자라면 방장이 더하면 돼요.</p></details>
-    <details><summary>추천이 마음에 안 들면요?</summary><p>역할 카드를 눌러 바로 옮길 수 있어요. 방장은 "설거지" 같은 역할을 더하거나 고칠 수 있어요.</p></details>
+    <!-- 처음 온 사람이 망설이는 것만 둔다. 기능 하나하나는 방 안에서 눌러 보면 알게 둔다 -->
+    <details><summary>돈이 드나요?</summary><p>무료예요.</p></details>
+    <details><summary>친구들도 가입하거나 앱을 깔아야 하나요?</summary><p>아니요. 카톡으로 받은 링크를 누르고 이름만 쓰면 들어와요. 휴대폰·PC 브라우저 어디서나 같은 방이 열려요.</p></details>
+    <details><summary>정산도 되나요?</summary><p>다녀와서 먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 받는 사람이 토스아이디를 적어 두면 "토스로 보내기" 버튼이 생겨요. 돈은 토스·카카오페이에서 오가고 TripMate는 돈을 만지지 않아요.</p></details>
+    <details><summary>안 하는 친구가 있으면요?</summary><p>방장이 "콕 찌르기"를 누르면 사람마다 남은 것만 적은 글이 나와요. 단톡방에 붙이면 친구는 링크 한 번에 그 화면으로 가요.</p></details>
+    <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. 방 비서(AI)에는 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
+    <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. 숙소 링크를 모아 투표하고 1인 얼마인지까지 보여 주고, 예약은 그 사이트에서 해요.</p></details>
   </section>
 
   <!-- 마지막 권유: 왼쪽은 말과 시작 단추, 오른쪽은 같은 방을 노트북·휴대폰으로 보는 실제 화면(웹앱이라 어디서나).
@@ -398,7 +365,7 @@
     <div class="cta-inner">
       <div class="cta-copy stack">
         <h2>정하다 지치는 여행, 여기서 끝</h2>
-        <p class="muted">방 만들기 30초, 친구들은 다섯 번 탭. 무료예요.</p>
+        <p class="muted">방 만들기 30초, 친구들은 링크 누르고 1분. 무료예요.</p>
         <div class="row wrap cta-actions">
           <a th:href="@{/trips/new}" class="btn primary big">우리 방 만들기 (30초)</a>
           <a th:href="@{/demo}" class="btn big ghost">체험 방 둘러보기</a>

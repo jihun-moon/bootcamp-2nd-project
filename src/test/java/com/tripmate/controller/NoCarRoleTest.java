@@ -40,6 +40,6 @@ class NoCarRoleTest {
 
         mvc.perform(get("/api/trips/1/roles").session(TestLogin.as(mvc, "재현")))
                 .andExpect(jsonPath("$.roles[?(@.title == '운전')].required").value(false))
-                .andExpect(jsonPath("$.roles[?(@.title == '총무·타임라인')].required").value(true));
+                .andExpect(jsonPath("$.roles[?(@.title == '총무·일정')].required").value(true));
     }
 }

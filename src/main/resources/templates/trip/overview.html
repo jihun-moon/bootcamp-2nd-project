@@ -75,7 +75,12 @@
     <section id="cars-card" class="ov-cars box stack" hidden></section>
     <!-- 함께하는 사람: 설문 진행과 초대 링크를 한 상자로(상자가 많으면 화면이 빽빽해서) -->
     <section class="ov-people box stack">
-      <div class="between"><h2>함께하는 사람</h2><span id="survey-count" class="muted small"></span></div>
+      <div class="between">
+        <h2>함께하는 사람</h2>
+        <span class="row"><span id="survey-count" class="muted small"></span>
+          <!-- 방장만(trip.js). 방장 넘기기·빼기는 가끔 하는 일이라 평소엔 접어 둔다 -->
+          <button type="button" id="edit-members" class="link small" aria-expanded="false" hidden>고치기</button></span>
+      </div>
       <div class="bar"><div id="survey-bar" class="fill"></div></div>
       <ul id="members" class="grid4"></ul>
       <div class="row">

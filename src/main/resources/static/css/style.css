@@ -292,6 +292,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 /* 역할 보드 */
 .board { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+/* 이름·필수·정원은 왼쪽에 붙이고 방장 "고치기"는 오른쪽 끝으로. 붙어 있으면 "0/1고치기"로 읽혔다 */
+.column h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 4px; }
+.column h3 .link.tag { margin-left: auto; }
 .column { min-height: 8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .column.empty-required { border-color: var(--warn); background: color-mix(in srgb, var(--warn-soft) 40%, var(--surface)); }
 .column.add-role { display: flex; align-items: center; justify-content: center; border-style: dashed; background: none; }
@@ -342,7 +345,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   background: #0d0f12; box-shadow: 0 30px 60px rgb(16 24 40 / 0.22), inset 0 0 0 2px #2a2e34;
   transition: transform var(--dur) var(--ease); will-change: transform;
 }
-.phone-screen { position: relative; height: 580px; overflow: hidden; border-radius: 34px; background: #fff; color: #191919; font-size: 13px; }
+/* 높이를 px 로 박으면 폭이 줄 때 휴대폰이 뭉툭해져서, 아래 실제 화면 휴대폰(.device-view)과 같은 비율로 */
+.phone-screen { position: relative; aspect-ratio: 390 / 844; overflow: hidden; border-radius: 34px; background: #fff; color: #191919; font-size: 13px; }
 .scene { position: absolute; inset: 0; display: flex; flex-direction: column; transition: opacity 0.3s var(--ease), transform 0.3s var(--ease); }
 .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px 6px; font-size: 13px; font-weight: 600; }
 .status-icons { display: inline-flex; gap: 6px; align-items: center; fill: currentColor; }
@@ -426,9 +430,6 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .faq details[open] summary::after { transform: rotate(45deg); }
 .faq details p { margin-top: 8px; padding-bottom: 16px; color: var(--muted); }
 /* 자주 묻는 것 안 "다른 앱이랑 뭐가 달라요?": 좁은 칸이라 비교 줄을 한 줄씩 */
-.faq .compare .vs { grid-template-columns: 1fr; margin-top: 8px; }
-.faq .compare .vs p { margin-top: 4px; padding-bottom: 0; }
-.faq .compare .vs.lose { margin-bottom: 16px; }
 
 .cta p { margin-inline: auto; } /* 본문 줄 길이 제한(68ch) 때문에 왼쪽으로 붙지 않게 */
 .site-footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 24px 0; color: var(--muted); font-size: var(--fs-xs); }
@@ -564,19 +565,6 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .period { font-weight: 600; color: var(--muted); }
 .period.set { color: var(--accent); font-size: var(--fs-lg); }
 .cover.thin { aspect-ratio: 4 / 1; }
-/* 휴대폰 폭에서는 장면을 조금 낮춰 한 화면 안에 휴대폰 전체와 아래 설명이 같이 보이게 */
-@media (max-width: 719px) { .phone-screen { height: 500px; } }
-
-/* 비교: 기능 한 줄, 오른쪽에 우리 값, 아래 작은 글씨로 다른 곳. 이기는 칸은 청록, 지는 칸은 회색 */
-.vs { display: grid; gap: 0; border-top: 1px solid var(--line); }
-.vs li { padding: 16px 0; border-bottom: 1px solid var(--line); }
-.vs-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.vs-us { flex: none; font-weight: 700; color: var(--muted); }
-.vs-us.win { color: var(--accent); font-size: var(--fs-lg); }
-.vs-others { margin-top: 4px; font-size: var(--fs-sm); color: var(--muted); }
-.vs-lose-title { margin: 32px 0 8px; font-size: var(--fs-md); color: var(--muted); }
-.vs.lose b { font-weight: 600; color: var(--muted); }
-@media (min-width: 720px) { .vs:not(.lose) { grid-template-columns: 1fr 1fr; column-gap: 48px; } }
 
 /* 날짜 맞추기 달력: 내가 고른 날은 청록 테, 많이 겹친 날일수록 진한 바탕(4단계), 아래 작은 숫자는 되는 사람 수 */
 .cal-day.avail { display: grid; place-content: center; height: 52px; border-radius: var(--radius-sm); line-height: 1.1; }
@@ -846,12 +834,12 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   .tour-steps { display: flex; gap: 12px; margin: 24px -20px 0; padding: 4px 20px 8px; overflow-x: auto; overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
   .tour-steps::-webkit-scrollbar { display: none; }
-  .tour-step { flex: 0 0 min(300px, 80%); scroll-snap-align: start; align-content: start; gap: 8px; padding: 16px;
+  .tour-step { flex: 0 0 min(320px, 86%); scroll-snap-align: start; align-content: start; gap: 8px; padding: 16px;
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
   .tour-step h3 { font-size: var(--fs-md); }
   .tour-step > p { min-height: 4.6em; font-size: var(--fs-sm); } /* 글 길이가 달라도 휴대폰 그림 높이를 맞춘다 */
   .tour-no { width: 28px; height: 28px; font-size: var(--fs-sm); }
-  .tour-inline { width: min(190px, 72%); margin-top: 4px; } /* 카드 + ‹ › 가 한 화면(아래 붙는 단추 빼고)에 들어오게 */
+  .tour-inline { width: min(230px, 84%); margin-top: 4px; } /* 190px 로는 화면 속 글이 5px 쯤이라 안 읽혀서 키웠다. 카드 + ‹ › 는 여전히 한 화면에 */
   .tour-nav { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 12px; }
   .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; font-size: var(--fs-lg); }
   .tour-nav .btn:disabled { opacity: 0.35; }
@@ -871,6 +859,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .cta-copy { justify-items: start; }
 .cta-copy p { margin-inline: 0; }
 .cta-actions { margin-top: 8px; }
+/* 휴대폰에서 시작 단추 둘이 길이가 달라 들쭉날쭉해 보여서 한 줄씩 꽉 채운다 */
+@media (max-width: 719px) { .hero .row.wrap > .btn, .cta-actions > .btn { flex: 1 1 100%; } }
 .cta .btn.ghost { background: rgb(255 255 255 / 0.12); color: #fff; border-color: rgb(255 255 255 / 0.4); }
 .devices { position: relative; justify-self: center; width: min(560px, 100%); padding-bottom: 24px; }
 @media (min-width: 960px) {

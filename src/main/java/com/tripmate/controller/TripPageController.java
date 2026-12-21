@@ -46,6 +46,7 @@ public class TripPageController {
         invite.ifPresent(preview -> {
             model.addAttribute("ogTitle", preview.title());
             model.addAttribute("ogDescription", preview.description());
+            model.addAttribute("ogImage", preview.image());
         });
         return "trip/join";
     }

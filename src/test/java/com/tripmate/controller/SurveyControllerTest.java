@@ -69,6 +69,17 @@ class SurveyControllerTest {
     }
 
     @Test
+    void 하고_싶은_일은_두_개까지_빼_줄_일과_겹치면_뺀다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        save(minji, 2, BODY.replace("\"avoid\"", "\"want\": [\"PHOTO\", \"DRIVING\"], \"avoid\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.want.length()").value(1))
+                .andExpect(jsonPath("$.want[0]").value("PHOTO"));
+        save(minji, 2, BODY.replace("\"avoid\"", "\"want\": [\"PHOTO\", \"MUSIC\", \"SHOPPING\"], \"avoid\""))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 방에_없는_참여자_설문은_404() throws Exception {
         save(TestLogin.as(mvc, "민지"), 2, BODY);
         mvc.perform(get("/api/trips/1/members/999/survey").session(TestLogin.as(mvc, "민지")))

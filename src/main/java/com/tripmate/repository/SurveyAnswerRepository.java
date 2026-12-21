@@ -14,6 +14,6 @@ public interface SurveyAnswerRepository extends JpaRepository<SurveyAnswer, Long
 
     // 매칭과 그룹 취향은 방 전체 설문을 한 번에 읽는다. avoid·preferences 를 따로 부르면 사람 수만큼 쿼리가 나간다
     // select ... from survey_answer s join member m on s.member_id = m.id where m.trip_id = ?
-    @EntityGraph(attributePaths = {"member", "avoid", "preferences"})
+    @EntityGraph(attributePaths = {"member", "avoid", "want", "preferences"})
     List<SurveyAnswer> findByMemberTripId(Long tripId);
 }

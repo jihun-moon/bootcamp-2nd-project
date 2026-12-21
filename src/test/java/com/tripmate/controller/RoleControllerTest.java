@@ -84,6 +84,20 @@ class RoleControllerTest {
     }
 
     @Test
+    void 하고_싶다고_고른_사람이_계획형보다_먼저_총무가_된다() throws Exception {
+        survey(1, "PLANNER", false);
+        survey(3, """
+                { "activity": "BOTH", "planning": "SPONTANEOUS", "hasCar": false, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": [], "want": ["MONEY"] }
+                """);
+
+        recommend(host)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId").value(hasItem(3)))
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 3)].reasons[*]", hasItem("하고 싶은 일 +4")));
+    }
+
+    @Test
     void 마지막_사람이_설문을_끝내면_역할이_저절로_정해진다() throws Exception {
         for (var id = 1; id <= 7; id++) survey(id, "OUTLINE", id <= 2);
         mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));

@@ -220,11 +220,12 @@ p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
 .segmented button { min-height: var(--tap); padding: 8px 4px; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease); }
 .segmented button:first-child { border-left: 0; }
 .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-on-soft); font-weight: 600; }
-/* 여러 개 고르기(맡기 싫은 일, 숙소에 있는 조건): 칩 전체가 눌리는 칸. 체크 상자보다 손가락에 크다 */
+/* 여러 개 고르기(하고 싶은 일·피하고 싶은 일, 숙소에 있는 조건): 칩 전체가 눌리는 칸. 체크 상자보다 손가락에 크다 */
 .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 .toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
 .toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .toggle:active, .segmented button:active { transform: scale(0.97); }
+.chore-row { display: grid; gap: 8px; margin-bottom: 16px; }
 /* 세 칸 단추는 바깥 상자가 overflow: hidden 이라 초점 테두리를 안쪽으로 그린다 */
 .segmented button:focus-visible { outline-offset: -3px; }
 .faq summary { transition: color var(--dur-fast) var(--ease); }

@@ -7,16 +7,6 @@
 <!-- 맨 위 진행 막대(스크롤에 따라 차오른다, CSS 만) -->
 <div class="scroll-progress" aria-hidden="true"></div>
 <main class="page">
-  <!-- 로그인한 사람에게만 보인다. 다시 온 사람이 첫 화면에서 바로 자기 방으로 가게 -->
-  <section id="my-trips" class="box stack" hidden>
-    <div class="between">
-      <h2>내 여행방 <span id="my-trips-todo" class="todo-pill" hidden></span></h2>
-      <a th:href="@{/trips/new}" class="btn small">+ 새 방</a>
-    </div>
-    <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·장보기는 방에 들어가 같이 정해요.</p>
-    <ul id="trip-list" class="trip-list"></ul>
-  </section>
-
   <!-- 처음 온 사람이 3초 안에 "무엇을 해 주는지"를 알게. 여행지 사진을 화면 가득 무대로 깔고 가운데에 문구 하나,
        그 아래로 단톡방 휴대폰이 올라온다. 왼쪽 글·오른쪽 목업 꼴은 AI 가 뽑은 랜딩의 흔한 꼴이라 버렸다(2026-12-21 스레드 조사) -->
   <section class="hero">

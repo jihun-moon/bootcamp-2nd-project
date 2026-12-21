@@ -25,10 +25,9 @@ function shortDday(startDate, endDate) {
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
-    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 방이 있으면 내 방 목록으로, 없으면 뺀다
-    var headerLink = $('#header-login');
-    if (!trips.length) { headerLink.remove(); return; }
-    headerLink.text('내 여행방').attr('href', '#my-trips');
+    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고, 방이 있으면 여행 가방 단추를 띄운다
+    $('#header-login').remove();
+    if (!trips.length) return;
     var list = $('#trip-list').empty();
     var todoCount = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
@@ -45,7 +44,31 @@ function loadMyTrips() {
     }
     $('#my-trips-todo').text(todoCount ? '할 일 ' + todoCount : '').prop('hidden', !todoCount);
     $('#my-trips-clear').prop('hidden', todoCount > 0);
-    $('#my-trips').prop('hidden', false);
+    $('#header-trips-count').text(todoCount).prop('hidden', !todoCount);
+    $('#header-trips').prop('hidden', false).attr('aria-label', todoCount ? '내 여행방, 할 일 ' + todoCount : '내 여행방');
+    bindTripsMenu();
+  });
+}
+
+// 가방 단추로 열고 닫는다. 바깥을 누르거나 Esc 를 누르면 닫힌다
+function bindTripsMenu() {
+  var button = $('#header-trips');
+  var panel = $('#my-trips');
+  var setOpen = function (open) {
+    panel.prop('hidden', !open);
+    button.attr('aria-expanded', open);
+  };
+  button.on('click', function (e) {
+    e.stopPropagation();
+    setOpen(panel.prop('hidden'));
+  });
+  panel.on('click', function (e) { e.stopPropagation(); });
+  $(document).on('click', function () { setOpen(false); });
+  $(document).on('keydown', function (e) {
+    if (e.key === 'Escape' && !panel.prop('hidden')) {
+      setOpen(false);
+      button.trigger('focus');
+    }
   });
 }
 
@@ -357,7 +380,7 @@ function stickyAfterHero() {
   observer.observe(heroCta);
   var endCta = document.querySelector('.cta .btn.primary');
   if (endCta) observer.observe(endCta);
-  // 로그인해서 내 여행방이 보이는 동안도 숨는다("+ 새 방"이 바로 위에 있고, 아래 붙은 단추가 카드 단추를 가린다)
+  // 내 여행방 목록을 펼친 동안도 숨는다("+ 새 방"이 목록에 있고, 아래 붙은 단추가 카드 단추를 가린다)
   observer.observe(document.getElementById('my-trips'));
 }
 

@@ -195,7 +195,7 @@
         <li class="tour-step" data-shot="settle" style="--x:29%;--y:25.3%">
           <span class="tour-no">9</span>
           <h3>다녀와선 누가 누구에게 얼마</h3>
-          <p class="muted">회비·기름값·장보기를 우리 규칙대로 셈해서 누가 누구에게 얼마 보낼지만 남겨요. 영수증은 총무가 모아 대신 적어도 돼요. 받는 사람이 토스아이디를 적어 두면 &quot;토스로 보내기&quot; 한 번, &quot;받았어요&quot; 한 번이면 그 줄이 빠져요.</p>
+          <p class="muted">회비·기름값·장보기를 우리 규칙대로 셈해서 누가 누구에게 얼마 보낼지 줄마다 정해 줘요. 총무가 끝자리 맞춰 공지할 필요가 없어요. 영수증은 총무가 모아 대신 적어도 돼요. 받는 사람이 토스아이디를 적어 두면 &quot;토스로 보내기&quot; 한 번, &quot;받았어요&quot; 한 번이면 그 줄이 빠져요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/settle.webp}" alt="정산. 총무가 보낼 줄마다 토스로 보내기 버튼와 보냈어요 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="next" style="--x:24.3%;--y:37.3%">
@@ -299,12 +299,49 @@
         <ul class="tm-result">
           <li><span><b>운전</b> 재현·민지</span><em>차 있음 +4</em></li>
           <li><span><b>총무</b> 도윤</span><em>계획형 +3</em></li>
-          <li><span><b>숙소</b> 숲속 독채</span><em>"독채 없음" 2위로</em></li>
+          <li><span><b>숙소</b> 숲속 독채</span><em>1인 8만원</em></li>
           <li class="tm-total"><span>1인 합계</span><strong>116,300원</strong></li>
         </ul>
         <p class="duel-verdict"><b>근거가 붙어서</b> "왜 나야?"가 없어요. 8명 모두 1분.</p>
       </article>
     </div>
+  </section>
+
+  <!-- 방 규칙 셋. 단체 여행 불만 글에서 가장 크게 터지는 것이 "운전한 사람·술 안 마신 사람도 N빵"이라 장면으로 보인다.
+       숫자는 정산 셈 그대로(기름값은 그 차에 탄 사람끼리, 술값은 "술 마셔요"인 사람끼리, 예약금 규칙은 숙소비만) -->
+  <section class="section" id="rules" data-reveal>
+    <h2>운전한 사람이 기름값까지 내요?</h2>
+    <p class="muted">N빵이 억울한 건 늘 같은 사람이에요. 방장이 규칙을 정해 두면 정산이 그 규칙대로 셈해요.</p>
+    <div class="rule-grid">
+      <article class="duel-card rule-card">
+        <p class="rule-q">몇 시간 운전했는데 기름값도 똑같이?</p>
+        <p class="rule-ex">기름값 60,000원 · 한 차에 4명</p>
+        <ul class="tm-result">
+          <li class="rule-old"><span>N빵이면 운전자도</span><em>15,000원</em></li>
+          <li><span>규칙대로면 운전자</span><em>0원</em></li>
+          <li><span>같이 탄 3명</span><em>20,000원씩</em></li>
+        </ul>
+      </article>
+      <article class="duel-card rule-card">
+        <p class="rule-q">술 안 마셨는데 술값도?</p>
+        <p class="rule-ex">술 48,000원 · 8명 중 6명 마심</p>
+        <ul class="tm-result">
+          <li class="rule-old"><span>N빵이면 안 마신 사람도</span><em>6,000원</em></li>
+          <li><span>규칙대로면 안 마신 2명</span><em>0원</em></li>
+          <li><span>마신 6명</span><em>8,000원씩</em></li>
+        </ul>
+      </article>
+      <article class="duel-card rule-card">
+        <p class="rule-q">전날 빠진 친구 숙소비는?</p>
+        <p class="rule-ex">숙소 560,000원 · 8명 중 1명 전날 불참</p>
+        <ul class="tm-result">
+          <li><span>"예약금 안 돌려줘요"면 빠진 친구도</span><em>70,000원</em></li>
+          <li><span>"돌려줘요"면 빠진 친구</span><em>0원</em></li>
+          <li><span>대신 남은 7명</span><em>80,000원씩</em></li>
+        </ul>
+      </article>
+    </div>
+    <p class="muted rule-foot">처음 방장은 "흔한 규칙으로 한 번에 정하기"를 누르고 다른 것만 바꿔요. 정한 규칙은 방 사람 모두가 봐요.</p>
   </section>
 
   <!-- 여행 끝나면 이 한 장: 가장 퍼지기 좋은 그림(단톡방에 그대로 던짐). 체험 방과 같은 예시 값, 화면에 들어오면 프린터에서 뽑혀 나온다 -->
@@ -371,6 +408,9 @@
     <details><summary>돈이 드나요?</summary><p>무료예요.</p></details>
     <details><summary>친구들도 가입하거나 앱을 깔아야 하나요?</summary><p>아니요. 카톡으로 받은 링크를 누르고 이름만 쓰면 들어와요. 휴대폰·PC 브라우저 어디서나 같은 방이 열려요.</p></details>
     <details><summary>정산도 되나요?</summary><p>다녀와서 먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 받는 사람이 토스아이디를 적어 두면 "토스로 보내기" 버튼이 생겨요. 돈은 토스·카카오페이에서 오가고 TripMate는 돈을 만지지 않아요.</p></details>
+    <details><summary>하루만 오는 친구는요?</summary><p>오는 날·가는 날을 적어 두면 그 친구가 없던 날 쓴 밥값·장보기는 그 친구 몫에서 빠져요. 숙소비는 방을 같이 잡은 거라 같이 나눠요.</p></details>
+    <details><summary>당일치기도 돼요?</summary><p>돼요. 날짜를 하루로 정하면 숙소 탭이 빠지고 역할·교통비·장보기·정산만 남아요.</p></details>
+    <details><summary>링크를 안 누르는 친구도 있어요</summary><p>방장이 이름만 넣어 둘 수 있어요. 그 친구는 1인 금액과 정산에 들어가고, 그 친구가 낸 돈은 총무가 대신 적어요.</p></details>
     <details><summary>안 하는 친구가 있으면요?</summary><p>방장이 "콕 찌르기"를 누르면 사람마다 남은 것만 적은 글이 나와요. 단톡방에 붙이면 친구는 링크 한 번에 그 화면으로 가요.</p></details>
     <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. 방 비서(AI)에는 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
     <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. 숙소 링크를 모아 투표하고 1인 얼마인지까지 보여 주고, 예약은 그 사이트에서 해요.</p></details>

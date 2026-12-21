@@ -617,7 +617,7 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
 
 /* 마지막 권유: 친구들이 모인 모닥불 사진 위에 어둡게 한 겹, 흰 글씨. 단추만 브랜드 색 */
 .cta { position: relative; overflow: hidden; margin-top: 96px; padding: 96px 16px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
-  background: linear-gradient(rgb(0 0 0 / 0.66), rgb(0 0 0 / 0.66)), url("/img/photo/bonfire.jpg") center / cover, #2a1a10; }
+  background: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url("/video/campfire.jpg") center / cover, #2a1a10; }
 .cta .muted { color: inherit; opacity: 0.92; }
 .cta .btn { text-shadow: none; }
 body:has(.cta) .site-footer { margin-top: 0; }
@@ -969,11 +969,16 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .devices { position: relative; justify-self: center; width: min(560px, 100%); padding-bottom: 24px; }
 @media (min-width: 960px) {
   .cta-inner { grid-template-columns: 1fr 1.1fr; align-items: center; column-gap: 64px; }
-  .cta::before { content: ""; position: absolute; inset: -6%; z-index: 0; background: inherit; animation: slow-drift 40s ease-in-out infinite alternate; }
-  .cta > * { position: relative; z-index: 1; }
 }
-/* 마지막 권유 뒤 사진이 천천히 다가와 영상처럼(움직임 줄이기면 전역 규칙이 끈다) */
-@keyframes slow-drift { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.12) translate(-2%, -1%); } }
+.cta > :not(.bg-video) { position: relative; z-index: 1; }
+/* 모닥불 영상은 첫 장면 그림(poster)을 먼저 보이다가 그대로 이어 돈다. 어둡기는 위 사진 겹(0.45)과 맞춘다 */
+.cta-video { position: absolute; top: 0; left: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.55); }
+/* PC 는 불이 노트북 뒤에 숨지 않게 영상을 왼쪽으로 밀어, 시작 단추와 기기 사이에 불이 오게 */
+@media (min-width: 960px) { .cta-video { left: -22%; width: 122%; } }
+.bg-video { pointer-events: none; }
+/* 첫 화면 영상은 사진 위에서 재생이 시작되면 서서히 나타나 사진과 바뀌는 티가 안 나게 */
+.hero-photo.bg-video { opacity: 0; transition: opacity 0.8s var(--ease); }
+.hero-photo.bg-video.is-playing { opacity: 1; }
 
 /* 기기 틀(소개 페이지). 실제 기기처럼: 휴대폰은 옆 단추·카메라 구멍(다이내믹 아일랜드)·상태 표시줄, 노트북은 카메라·얇은 테두리·알루미늄 받침과 여는 홈.
    크기는 틀 폭을 따라(cqw) 커지고 작아져서 250px 그림이든 170px 그림이든 같은 비율로 보인다 */

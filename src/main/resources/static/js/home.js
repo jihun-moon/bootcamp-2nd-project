@@ -347,7 +347,16 @@ function tourSwipe() {
 // 실제 앱 영상: 화면에 들어오면 그때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리).
 // 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 재생 단추(사용자가 누를 때만)
 function lazyVideos() {
-  var videos = document.querySelectorAll('video[data-src]');
+  // 뒤에 까는 영상(첫 화면 바다, 끝 모닥불)은 꾸밈이라 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
+  var saveData = navigator.connection && navigator.connection.saveData;
+  var skipBackground = REDUCE_MOTION || saveData;
+  var videos = Array.prototype.filter.call(document.querySelectorAll('video[data-src]'), function (video) {
+    var isBackground = video.classList.contains('bg-video');
+    if (isBackground) {
+      video.addEventListener('playing', function () { video.classList.add('is-playing'); });
+    }
+    return !(isBackground && skipBackground);
+  });
   if (!videos.length) return;
   var load = function (video) {
     if (video.src) return;
@@ -357,6 +366,7 @@ function lazyVideos() {
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
     // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
     videos.forEach(function (video) {
+      if (video.classList.contains('bg-video')) return;
       video.controls = true;
       video.preload = 'none';
       video.src = video.dataset.src;
@@ -373,7 +383,10 @@ function lazyVideos() {
       load(video);
       // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
       var playing = video.play();
-      if (playing && playing.catch) playing.catch(function () { video.controls = true; });
+      // 뒤 영상은 막혀도 사진이 그대로 보이니 단추를 띄우지 않는다
+      if (playing && playing.catch) {
+        playing.catch(function () { video.controls = !video.classList.contains('bg-video'); });
+      }
     });
   }, { rootMargin: '200px 0px' });
   videos.forEach(function (video) { observer.observe(video); });

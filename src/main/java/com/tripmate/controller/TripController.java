@@ -105,14 +105,6 @@ public class TripController {
         return ResponseEntity.ok(tripService.updateDays(tripId, me, memberId, req));
     }
 
-    // PUT: /api/trips/1/members/2/pay-link  { "payLink": "https://toss.me/minji" }   본인만. 토스·카카오페이 주소가 아니면 400
-    @PutMapping("/trips/{tripId}/members/{memberId}/pay-link")
-    public ResponseEntity<TripDto.Response> payLink(@PathVariable Long tripId, @PathVariable Long memberId,
-            @Valid @RequestBody TripDto.PayLinkRequest req) {
-        var me = tripAccess.requireSelf(tripId, memberId);
-        return ResponseEntity.ok(tripService.updatePayLink(tripId, me, req.payLink()));
-    }
-
     // POST: /api/trips/1/members/9/merge  { "intoId": 2 }   방장만. 다른 브라우저로 다시 온 9번을 원래 2번 자리로.
     // 원래 자리가 손님이 아니거나 같은 자리·방장이면 409
     @PostMapping("/trips/{tripId}/members/{memberId}/merge")

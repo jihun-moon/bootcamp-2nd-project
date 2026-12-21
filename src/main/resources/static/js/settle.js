@@ -19,10 +19,7 @@ function renderSettle(board) {
   $('#settle-total').text(board.total ? '모두 ' + won(board.total) : '');
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
-  renderPayLinkForm(board);
-  // 내가 토스로 보낼 줄이 있으면 그 단추가 내 할 일이라 정산 글 복사는 테두리 단추로
-  var iPay = board.transfers.some(function (t) { return t.fromId === settleTrip.meId && t.toPayLink; });
-  $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length).toggleClass('primary', !iPay);
+  $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length);
   renderLines(board, me);
   renderPayerPicker(board);
   $('#settle-rule').text(settleRulesText(board));
@@ -69,49 +66,10 @@ function transferRow(transfer, me) {
       markPaid(transfer, $(this));
     }));
   }
-  // 내가 보낼 줄이고 받는 사람이 송금 링크를 적어 뒀으면 바로 그 앱으로
-  if (transfer.fromId === meId && transfer.toPayLink) right.prepend(payButton(transfer.toPayLink));
   var mine = transfer.fromId === meId || transfer.toId === meId;
   var arrow = $('<span class="arrow" aria-hidden="true">').text(' → ');
   var who = $('<span>').append($('<b>').text(transfer.fromName), arrow, $('<b>').text(transfer.toName));
   return $('<li class="settle-row">').toggleClass('mine', mine).append(who, right);
-}
-
-// 링크는 서버가 토스(toss.me)·카카오페이 주소만 받아 둔 것이다(TripService.checkedPayLink)
-function payButton(link) {
-  var app = link.indexOf('https://toss.me/') === 0 ? '토스로' : '카카오페이로';
-  return $('<a class="btn small primary" target="_blank" rel="noopener noreferrer">').attr('href', link)
-    .text(app + ' 보내기');
-}
-
-// 받을 돈이 있는 사람에게만: 송금 링크를 적어 두면 보내는 사람 줄에 단추가 된다. "계좌 뭐야?"를 다시 묻지 않게
-function renderPayLinkForm(board) {
-  var meId = settleTrip.meId;
-  var receiving = board.transfers.some(function (t) { return t.toId === meId; });
-  var mine = findMe(settleTrip).payLink;
-  var form = $('#paylink-form').prop('hidden', !receiving);
-  if (!receiving) return;
-  form.find('.strong').text(mine ? '내 송금 링크' : '받을 돈이 있어요. 토스아이디를 적어 두면 친구들이 바로 보내요');
-  if (!$('#paylink').is(':focus')) $('#paylink').val(mine || '');
-  // 적은 링크가 내 송금 화면이 맞는지 한 번 눌러 보게
-  $('#paylink-open').prop('hidden', !mine).attr('href', mine || null);
-}
-
-// PUT: /api/trips/1/members/2/pay-link  { "payLink": "toss.me/minji" }   비우면 지운다
-function savePayLink(e) {
-  e.preventDefault();
-  var button = $(this).find('button').prop('disabled', true);
-  var url = '/api/trips/' + tripId + '/members/' + settleTrip.meId + '/pay-link';
-  api('PUT', url, { payLink: $('#paylink').val().trim() || null })
-    .done(function (trip) {
-      $('#paylink').blur();
-      settleTripChanged(trip);
-      showToast(findMe(trip).payLink ? '송금 링크를 적었어요. 보내는 사람 화면에 "토스로 보내기"가 떠요.' : '송금 링크를 지웠어요.');
-    })
-    .fail(function (xhr) {
-      if (xhr.status === 400) showNotice('토스아이디나 토스·카카오페이 송금 링크만 돼요. "어디서 찾아요?"를 눌러 보세요.');
-    })
-    .always(function () { button.prop('disabled', false); });
 }
 
 // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }
@@ -399,7 +357,6 @@ function initSettle(trip) {
   settleTrip = trip;
   drawSettleDays();
   drawSettleKinds();
-  $('#paylink-form').on('submit', savePayLink);
   $('#settle-who').click(toggleSharers);
   $('#settle-form').on('submit', addExpense);
   $('#settle-photo').click(function () { $('#settle-photo-file').click(); });

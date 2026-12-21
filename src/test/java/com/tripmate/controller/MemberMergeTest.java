@@ -18,15 +18,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 송금 링크와 다른 브라우저로 다시 온 사람 합치기. 예시 방(id 1): 1 재현(방장), 2 민지, 3 도윤 ... 8명
+// 다른 브라우저로 다시 온 사람 합치기. 예시 방(id 1): 1 재현(방장), 2 민지, 3 도윤 ... 8명
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class PayLinkMergeTest {
+class MemberMergeTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     // 손님 참여는 같은 IP 에서 한 시간 40번까지라 시험마다 다른 주소
@@ -34,11 +32,6 @@ class PayLinkMergeTest {
 
     @Autowired
     MockMvc mvc;
-
-    private ResultActions savePayLink(MockHttpSession who, long memberId, String link) throws Exception {
-        return mvc.perform(put("/api/trips/1/members/" + memberId + "/pay-link").session(who)
-                .contentType(MediaType.APPLICATION_JSON).content("{ \"payLink\": \"" + link + "\" }"));
-    }
 
     private JsonNode read(MockHttpSession who, String url) throws Exception {
         var body = mvc.perform(get(url).session(who)).andExpect(status().isOk())
@@ -62,48 +55,6 @@ class PayLinkMergeTest {
     private ResultActions merge(MockHttpSession who, long copyId, long intoId) throws Exception {
         return mvc.perform(post("/api/trips/1/members/" + copyId + "/merge").session(who)
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"intoId\": " + intoId + " }"));
-    }
-
-    @Test
-    void 앞을_뗀_토스_링크도_받고_보내는_줄에_받는_사람_링크가_붙는다() throws Exception {
-        var jaehyun = TestLogin.as(mvc, "재현");
-        savePayLink(jaehyun, 1, "toss.me/jaehyun").andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[0].payLink").value("https://toss.me/jaehyun"));
-        mvc.perform(post("/api/trips/1/expenses").session(jaehyun).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"kind\": \"STAY\", \"memo\": \"숙소\", \"amount\": 80000 }"))
-                .andExpect(status().isCreated());
-
-        var transfers = read(TestLogin.as(mvc, "민지"), "/api/trips/1/settlement").get("transfers");
-        assertThat(transfers.size()).isPositive();
-        for (var transfer : transfers) {
-            assertThat(transfer.get("toId").asLong()).isEqualTo(1);
-            assertThat(transfer.get("toPayLink").asString()).isEqualTo("https://toss.me/jaehyun");
-        }
-    }
-
-    @Test
-    void 토스아이디만_적거나_공유_글을_통째로_붙여도_링크만_남는다() throws Exception {
-        var minji = TestLogin.as(mvc, "민지");
-        savePayLink(minji, 2, "minji_95").andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[1].payLink").value("https://toss.me/minji_95"));
-        savePayLink(minji, 2, "토스로 송금받기 toss.me/minji 눌러서 보내 줘").andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[1].payLink").value("https://toss.me/minji"));
-    }
-
-    @Test
-    void 토스_카카오페이가_아닌_주소는_400이고_남의_링크는_못_고친다() throws Exception {
-        var minji = TestLogin.as(mvc, "민지");
-        savePayLink(minji, 2, "https://toss.me.evil.com/minji").andExpect(status().isBadRequest());
-        savePayLink(minji, 2, "http://toss.me/minji").andExpect(status().isBadRequest());
-        savePayLink(minji, 2, "https://toss.me/").andExpect(status().isBadRequest());
-        savePayLink(minji, 2, "javascript:alert(1)").andExpect(status().isBadRequest());
-        savePayLink(minji, 1, "https://toss.me/minji").andExpect(status().isForbidden());
-
-        savePayLink(minji, 2, "https://qr.kakaopay.com/Ej8abc").andExpect(status().isOk());
-        savePayLink(minji, 2, "toss.me.evil.com/minji").andExpect(status().isBadRequest());
-        savePayLink(minji, 2, "토스 계좌 없음").andExpect(status().isBadRequest());
-        savePayLink(minji, 2, "").andExpect(status().isOk())
-                .andExpect(jsonPath("$.members[1].payLink").doesNotExist());
     }
 
     @Test

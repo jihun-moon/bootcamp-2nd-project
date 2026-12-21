@@ -73,8 +73,7 @@ public final class SettleDto {
     public record Balance(Long memberId, String name, int paid, int share, int diff) {
     }
 
-    // toPayLink 는 받는 사람이 적어 둔 송금 링크(없으면 null). 보내는 사람 화면에 "토스로 보내기" 단추가 된다
-    public record Transfer(Long fromId, String fromName, Long toId, String toName, int amount, String toPayLink) {
+    public record Transfer(Long fromId, String fromName, Long toId, String toName, int amount) {
     }
 
     // 로그인 없이 보는 정산(/s/{code}). 방 화면의 판에서 사람별 몫(balances)·규칙은 빼고 보낼 줄·낸 돈·끝난 줄만

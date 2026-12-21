@@ -326,8 +326,8 @@ function renderNextAction(me, notYet) {
 function renderAfterMySurvey(me, notYet, actions) {
   if (notYet.length && me.host) {
     $('#next-title').text(notYet.length + '명이 아직 설문 전이에요');
-    $('#next-text').text(notYet.map(function (m) { return m.name; }).join(', ') + ' 님에게 단톡방으로 한 번 더 알려 주세요.');
-    actions.append($('<button type="button" class="btn primary remind">').text('한 번 더 알리기').click(sendReminder),
+    $('#next-text').text(notYet.map(function (m) { return m.name; }).join(', ') + ' 님을 콕 찌르면 그 친구 방 화면에 바로 떠요.');
+    actions.append($('<button type="button" class="btn primary remind">').text('콕 찌르기').click(sendReminder),
       actionLink('지금 역할 보기', '/trips/' + tripId + '/roles'));
   } else if (notYet.length) {
     $('#next-title').text('설문 고마워요!');
@@ -542,13 +542,12 @@ function renderDatesNudge(me, dateBoard) {
   Object.values(dateBoard.available).forEach(function (ids) {
     ids.forEach(function (id) { answered.add(id); });
   });
-  var names = [];
+  var waiting = [];
   if (answered.has(me.id)) {
-    names = appMembersOf(trip).filter(function (m) { return m.id !== me.id && !answered.has(m.id); })
-      .map(function (m) { return m.name; });
+    waiting = appMembersOf(trip).filter(function (m) { return m.id !== me.id && !answered.has(m.id); });
   }
-  renderNudge($('#dates-nudge'), trip, names,
-    { state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요. 10초면 돼요', path: '' });
+  renderNudge($('#dates-nudge'), trip, waiting,
+    { kind: 'DATES', state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요. 10초면 돼요', path: '' });
 }
 
 // PUT: /api/trips/1/members/2/dates  { "dates": ["2027-01-15", "2027-01-16"] }
@@ -950,10 +949,9 @@ function drawDues(me, dues) {
   // 콕 찌르기: 총무·방장, 아니면 내가 낸 뒤에만
   var nudge = $('<p class="nudge" hidden>').appendTo(box);
   if (dues.pending && (canEdit || paid.has(me.id))) {
-    var unpaid = others.filter(function (m) { return m.id !== me.id && !paid.has(m.id); })
-      .map(function (m) { return m.name; });
+    var unpaid = others.filter(function (m) { return m.id !== me.id && !m.nameOnly && !paid.has(m.id); });
     var ask = '회비 ' + won(dues.amount) + ' ' + dues.collectorName + '에게 보내고 방에서 "냈어요" 눌러 줘요';
-    renderNudge(nudge, trip, unpaid, { state: '회비를 안 냈어요', ask: ask, path: '' });
+    renderNudge(nudge, trip, unpaid, { kind: 'DUES', state: '회비를 안 냈어요', ask: ask, path: '' });
   }
 }
 
@@ -1214,6 +1212,8 @@ function removeMember(member, isSelf) {
 // 받은 사람은 무엇을 할지 묻지 않고 링크 한 번에 그 화면으로 간다
 var remindPeople = null;  // 준비 체크를 읽기 전이면 null(그때는 설문만 알린다)
 var REMIND_PAGES = { '/survey': '설문', '/stays': '숙소 표', '/shopping': '장보기', '': '회비', '/receipt': '정산' };
+// 화면 주소 -> 서버 콕 종류(Nudge.Kind)
+var REMIND_KINDS = { '/survey': 'SURVEY', '/stays': 'VOTE', '/shopping': 'SHOPPING', '': 'DUES', '/receipt': 'SETTLE' };
 
 function remindList(stays, items, settle) {
   var chosen = stays.some(function (stay) { return stay.chosen; });
@@ -1237,7 +1237,7 @@ function remindList(stays, items, settle) {
     var owe = transfers.filter(function (t) { return t.fromId === member.id; })
       .reduce(function (sum, t) { return sum + t.amount; }, 0);
     if (owe) todo.push({ text: '정산 ' + won(owe) + ' 보내기', href: '/receipt' });
-    if (todo.length) people.push({ name: member.name, todo: todo });
+    if (todo.length) people.push({ id: member.id, name: member.name, todo: todo });
   });
   return people;
 }
@@ -1253,7 +1253,7 @@ function renderRemindButton() {
 
 function sendReminder() {
   var people = remindPeople || trip.members.filter(function (m) { return !m.surveyDone && !m.nameOnly; })
-    .map(function (m) { return { name: m.name, todo: [{ text: '설문 1분', href: '/survey' }] }; });
+    .map(function (m) { return { id: m.id, name: m.name, todo: [{ text: '설문 1분', href: '/survey' }] }; });
   if (!people.length) {
     showToast('다들 할 일을 끝냈어요.');
     return;
@@ -1269,7 +1269,16 @@ function sendReminder() {
   Object.keys(REMIND_PAGES).filter(function (href) { return used[href]; }).forEach(function (href) {
     lines.push(REMIND_PAGES[href] + ' → ' + location.origin + '/trips/' + tripId + href);
   });
-  shareText(lines.join('\n'), '알림 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  // 앱 안 콕(할 일마다 한 번) 먼저, 단톡 글은 띠 단추로
+  var idsByKind = {};
+  people.forEach(function (person) {
+    person.todo.forEach(function (t) {
+      var kind = REMIND_KINDS[t.href];
+      (idsByKind[kind] = idsByKind[kind] || []).push(person.id);
+    });
+  });
+  var groups = Object.keys(idsByKind).map(function (kind) { return { ids: idsByKind[kind], kind: kind }; });
+  sendNudges(tripId, groups, lines.join('\n'));
 }
 
 $(function () {

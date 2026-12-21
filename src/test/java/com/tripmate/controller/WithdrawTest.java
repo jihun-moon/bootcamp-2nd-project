@@ -52,17 +52,12 @@ class WithdrawTest {
     @Test
     void 탈퇴하면_같이_있던_방에서_나가고_이름만_남는다() throws Exception {
         var minji = TestLogin.as(mvc, "민지");
-        mvc.perform(put("/api/trips/1/members/2/pay-link").session(minji)
-                .contentType(MediaType.APPLICATION_JSON).content("{ \"payLink\": \"minji\" }"))
-                .andExpect(status().isOk());
-
         mvc.perform(delete("/api/me").session(minji)).andExpect(status().isNoContent());
 
         var seat = memberRepository.findById(2L).orElseThrow();
         assertThat(seat.getName()).isEqualTo("민지");
         assertThat(seat.isDeparted()).isTrue();
         assertThat(seat.getUser()).isNull();
-        assertThat(seat.getPayLink()).isNull();
         mvc.perform(get("/api/me").session(minji)).andExpect(status().isUnauthorized());
     }
 

@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.net.URI;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -25,9 +24,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeMap;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -47,13 +44,6 @@ public class TripService {
             Map.entry("속초", "sokcho"), Map.entry("춘천", "chuncheon"), Map.entry("태안", "taean"),
             Map.entry("부산", "busan"), Map.entry("경주", "gyeongju"), Map.entry("여수", "yeosu"),
             Map.entry("거제", "geoje"), Map.entry("전주", "jeonju"), Map.entry("제주", "jeju"));
-
-    private static final Set<String> PAY_LINK_HOSTS = Set.of("toss.me", "qr.kakaopay.com", "link.kakaopay.com");
-    // 토스·카카오페이가 만든 공유 글을 통째로 붙여도 그 안의 링크만 골라 낸다
-    private static final Pattern PAY_LINK_IN_TEXT =
-            Pattern.compile("(https?://)?(toss\\.me|qr\\.kakaopay\\.com|link\\.kakaopay\\.com)/\\S+");
-    // 링크를 못 찾는 사람이 많아서 토스아이디만 적어도 된다("minji" -> https://toss.me/minji)
-    private static final Pattern TOSS_ID = Pattern.compile("[A-Za-z0-9_-]{2,30}");
 
     private final TripRepository tripRepository;
     private final MemberRepository memberRepository;
@@ -259,7 +249,6 @@ public class TripService {
                 continue;
             }
             if (!member.isDeparted()) departAndTell(trip, member);
-            member.changePayLink(null);
             member.reassign(null);
         }
         memberRepository.flush();
@@ -296,39 +285,6 @@ public class TripService {
 
     private static boolean outsideTrip(Trip trip, LocalDate day) {
         return day != null && (day.isBefore(trip.getStartDate()) || day.isAfter(trip.getEndDate()));
-    }
-
-    // 송금 링크 적기(본인). 받을 돈이 있을 때 보내는 사람 화면에 "토스로 보내기" 단추가 된다
-    @Transactional
-    public TripDto.Response updatePayLink(Long tripId, Member me, String payLink) {
-        var trip = findTrip(tripId);
-        memberOf(trip, me.getId()).changePayLink(checkedPayLink(payLink));
-        events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
-        events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return TripDto.Response.of(trip, me);
-    }
-
-    // 아무 주소나 받으면 정산 화면이 남의 피싱 링크를 "송금" 단추로 보여 줄 수 있다. 토스·카카오페이 송금 주소만 받는다.
-    // 사람들이 "toss.me/minji" 처럼 앞을 떼고 붙여 넣어서 https:// 를 붙여 본다
-    static String checkedPayLink(String payLink) {
-        if (payLink == null || payLink.isBlank()) return null;
-        var text = payLink.strip();
-        var inText = PAY_LINK_IN_TEXT.matcher(text);
-        if (TOSS_ID.matcher(text).matches()) text = "https://toss.me/" + text;
-        else if (inText.find()) text = inText.group();
-        if (!text.contains("://")) text = "https://" + text;
-        URI uri;
-        try {
-            uri = URI.create(text);
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "토스·카카오페이 송금 링크만 돼요");
-        }
-        var path = uri.getPath() == null ? "" : uri.getPath();
-        // Set.of 는 null 을 물으면 터져서 주인 없는 주소(https://javascript:...)를 먼저 거른다
-        var ok = "https".equals(uri.getScheme()) && uri.getHost() != null && PAY_LINK_HOSTS.contains(uri.getHost())
-                && uri.getUserInfo() == null && uri.getPort() == -1 && path.length() > 1;
-        if (!ok) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "토스·카카오페이 송금 링크만 돼요");
-        return uri.toString();
     }
 
     // 같은 사람이 다른 브라우저(카톡 안 브라우저 → 크롬)로 다시 들어오면 새 손님 자리 "민지(2)"가 생긴다.

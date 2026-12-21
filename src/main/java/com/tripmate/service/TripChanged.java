@@ -11,5 +11,6 @@ public record TripChanged(Long tripId, String what) {
     public static final String STAYS = "stays";
     public static final String SHOPPING = "shopping";
     public static final String SETTLE = "settle";
+    public static final String NUDGES = "nudges";
     public static final String DELETED = "deleted";
 }

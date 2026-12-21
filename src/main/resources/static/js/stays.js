@@ -167,22 +167,21 @@ function renderStays() {
   var myVotes = myVote ? 1 : 0;
   var countText = ranked.length ? ranked.length + '곳 · 내 표 ' + myVotes + '/1' : '';
   $('#stay-count').text(countText);
-  renderNudge($('#vote-nudge'), trip, notVotedNames(myVote, closed),
-    { state: '숙소 표를 안 냈어요', ask: '숙소 하나만 골라 줘요', path: '/stays' });
+  renderNudge($('#vote-nudge'), trip, notVotedMembers(myVote, closed),
+    { kind: 'VOTE', state: '숙소 표를 안 냈어요', ask: '숙소 하나만 골라 줘요', path: '/stays' });
 
   var list = $('#stay-list').empty();
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
 }
 
 // 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다. 마감됐으면 숨긴다
-function notVotedNames(myVote, closed) {
+function notVotedMembers(myVote, closed) {
   if (closed || board.stays.length < 2 || !myVote) return [];
   var voted = new Set();
   board.stays.forEach(function (stay) {
     stay.voterIds.forEach(function (id) { voted.add(id); });
   });
-  return appMembersOf(trip).filter(function (m) { return m.id !== trip.meId && !voted.has(m.id); })
-    .map(function (m) { return m.name; });
+  return appMembersOf(trip).filter(function (m) { return m.id !== trip.meId && !voted.has(m.id); });
 }
 
 function stayCard(stay, rank, myVote, closed) {

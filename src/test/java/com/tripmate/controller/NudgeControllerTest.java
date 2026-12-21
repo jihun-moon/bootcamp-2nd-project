@@ -1,0 +1,112 @@
+package com.tripmate.controller;
+
+import com.tripmate.TestLogin;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 예시 방(id 1). 1 재현(방장), 2 민지, 3 도윤, 4 서연
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class NudgeControllerTest {
+
+    @Autowired
+    MockMvc mvc;
+
+    MockHttpSession minji;
+    MockHttpSession doyun;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        minji = TestLogin.as(mvc, "민지");
+        doyun = TestLogin.as(mvc, "도윤");
+    }
+
+    private ResultActions nudge(MockHttpSession who, String body) throws Exception {
+        return mvc.perform(post("/api/trips/1/nudges").session(who)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private ResultActions mine(MockHttpSession who) throws Exception {
+        return mvc.perform(get("/api/trips/1/nudges").session(who));
+    }
+
+    @Test
+    void 콕_찌르면_찔린_사람_화면에_바로_뜬다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3, 4], \"kind\": \"VOTE\" }")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(2))
+                .andExpect(jsonPath("$.skipped").value(0));
+
+        mine(doyun).andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].fromName").value("민지"))
+                .andExpect(jsonPath("$[0].label").value("숙소 한 표"))
+                .andExpect(jsonPath("$[0].path").value("/stays"));
+        mine(minji).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void 같은_사람을_같은_일로_한_시간_안에_다시_찌르면_쌓이지_않는다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }").andExpect(jsonPath("$.sent").value(1));
+        nudge(TestLogin.as(mvc, "서연"), "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }")
+                .andExpect(jsonPath("$.sent").value(0))
+                .andExpect(jsonPath("$.skipped").value(1));
+        // 다른 일은 따로 찌를 수 있다
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"DATES\" }").andExpect(jsonPath("$.sent").value(1));
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(2)));
+    }
+
+    @Test
+    void 나와_다른_방_사람은_찌르지_않는다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [2, 999], \"kind\": \"VOTE\" }")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sent").value(0));
+    }
+
+    @Test
+    void 정해진_할_일이_아니면_400() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"HELLO\" }").andExpect(status().isBadRequest());
+        nudge(minji, "{ \"memberIds\": [], \"kind\": \"VOTE\" }").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 닫으면_같은_일로_받은_콕이_다_사라지고_남의_콕은_못_닫는다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"VOTE\" }");
+        nudge(TestLogin.as(mvc, "서연"), "{ \"memberIds\": [3], \"kind\": \"SHOPPING\" }");
+        var json = mine(doyun).andReturn().getResponse().getContentAsString();
+        var nudges = JsonMapper.builder().build().readTree(json);
+        var voteId = nudges.get(1).get("id").asLong();
+
+        mvc.perform(delete("/api/trips/1/nudges/" + voteId).session(minji)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/trips/1/nudges/" + voteId).session(doyun)).andExpect(status().isNoContent());
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].kind").value("SHOPPING"));
+    }
+
+    @Test
+    void 방을_나가면_받은_콕도_지운다() throws Exception {
+        nudge(doyun, "{ \"memberIds\": [2], \"kind\": \"VOTE\" }").andExpect(jsonPath("$.sent").value(1));
+        mvc.perform(delete("/api/trips/1/members/2").session(minji)).andExpect(status().isNoContent());
+
+        nudge(doyun, "{ \"memberIds\": [2], \"kind\": \"SURVEY\" }").andExpect(jsonPath("$.sent").value(0));
+    }
+}

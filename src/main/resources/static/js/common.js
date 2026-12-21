@@ -191,18 +191,64 @@ function showImageToSave(blob) {
 }
 
 // 아직 안 한 사람 콕 찌르기. 방장만이 아니라 누구나 누른다(챙기는 일이 한 사람에게 몰리지 않게).
-// 이름과 그 화면 링크가 든 글을 단톡방으로. 다 했으면 줄을 숨긴다. 나는 빼고 센다(내 일은 화면이 따로 알려 준다)
-// 예) renderNudge($('#dates-nudge'), trip, ['민지', '도윤'],
-//       { state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요', path: '' })
-function renderNudge(box, trip, names, message) {
-  box.empty().prop('hidden', !names.length);
-  if (!names.length) return;
+// 누르면 찔린 사람 방 화면 맨 위에 바로 뜬다(복사·붙여 넣기 없음). 앱을 안 여는 친구를 위해 단톡 글은 띠 단추로 한 번 더.
+// 다 했으면 줄을 숨긴다. 나는 빼고 센다(내 일은 화면이 따로 알려 준다)
+// 예) renderNudge($('#dates-nudge'), trip, [{ id: 3, name: '민지' }],
+//       { kind: 'DATES', state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요', path: '' })
+function renderNudge(box, trip, members, message) {
+  box.empty().prop('hidden', !members.length);
+  if (!members.length) return;
+  var names = members.map(function (m) { return m.name; });
+  var text = '[' + trip.title + '] ' + names.join(', ') + ' 님 ' + message.ask + '\n'
+    + location.origin + '/trips/' + trip.id + message.path;
   box.append($('<span class="muted small">').text(names.join(', ') + ' 님이 아직 ' + message.state),
     $('<button type="button" class="btn small">').text('콕 찌르기').click(function () {
-      var link = location.origin + '/trips/' + trip.id + message.path;
-      shareText('[' + trip.title + '] ' + names.join(', ') + ' 님 ' + message.ask + '\n' + link,
-        '콕 찌를 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+      var button = $(this).prop('disabled', true);
+      sendNudges(trip.id, [{ ids: members.map(function (m) { return m.id; }), kind: message.kind }], text)
+        .always(function () { button.prop('disabled', false); });
     }));
+}
+
+// POST: /api/trips/1/nudges  { "memberIds": [3, 4], "kind": "VOTE" }  -> { "sent": 2, "skipped": 0 }
+// groups 는 할 일마다 한 번씩 보낸다. 다 보내면 "단톡에도 알리기" 띠를 띄운다(공유 창은 누른 뒤에만 열려서 띠 단추로)
+function sendNudges(tripId, groups, shareTextForChat) {
+  var calls = groups.map(function (group) {
+    return api('POST', '/api/trips/' + tripId + '/nudges', { memberIds: group.ids, kind: group.kind });
+  });
+  return $.when.apply($, calls).done(function () {
+    var results = groups.length === 1 ? [arguments[0]] : Array.prototype.map.call(arguments, function (a) { return a[0]; });
+    var sent = results.reduce(function (sum, r) { return sum + r.sent; }, 0);
+    var message = sent ? '콕 찔렀어요. 방 화면을 열면 바로 보여요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
+    offerShare(message + ' 앱을 안 여는 친구는', shareTextForChat);
+  });
+}
+
+// 내가 받은 콕을 화면 맨 위에. "바로 하기"는 그 화면으로 가고, 같은 일로 받은 콕은 다 지운다
+// GET: /api/trips/1/nudges  -> [{ "id": 7, "fromName": "민지", "kind": "VOTE", "label": "숙소 한 표", "path": "/stays" }]
+function loadNudges(tripId) {
+  api('GET', '/api/trips/' + tripId + '/nudges').done(function (nudges) {
+    var bar = $('#nudge-bar');
+    if (!bar.length) bar = $('<div id="nudge-bar" class="nudge-bar" role="status">').prependTo($('main').first());
+    var seen = {};
+    bar.empty();
+    nudges.forEach(function (nudge) {
+      if (seen[nudge.kind]) return;  // 같은 일로 둘이 찔렀으면 한 줄
+      seen[nudge.kind] = true;
+      var dismiss = function () { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
+      var go = $('<a class="btn small primary">').text('바로 하기').attr('href', '/trips/' + tripId + nudge.path)
+        .click(function (e) {
+          e.preventDefault();
+          var href = this.href;
+          dismiss().always(function () { location.href = href; });
+        });
+      var close = $('<button type="button" class="link small" aria-label="닫기">').text('닫기')
+        .click(function () { dismiss().done(function () { loadNudges(tripId); }); });
+      bar.append($('<p class="nudge-row">').append(
+        $('<span>').append($('<b>').text(nudge.fromName), document.createTextNode(' 님이 콕: ' + nudge.label + ' 남았어요')),
+        $('<span class="nudge-actions">').append(go, close)));
+    });
+    bar.prop('hidden', !nudges.length);
+  });
 }
 
 // 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라 출발 전에 정해 둔다
@@ -418,6 +464,8 @@ function listen(tripId, onChange) {
   // 0.3초 안에 온 알림을 하나로. 종류가 여럿이면 'all'. 방이 지워진 것은 기다리지 않고 바로
   function changed(kind) {
     if (kind === 'deleted') { onChange(kind); return; }
+    // 콕은 받은 사람 띠만 새로 읽는다. 화면 전체를 다시 그릴 일이 아니다
+    if (kind === 'nudges') { loadNudges(tripId); return; }
     if (gathered.indexOf(kind) < 0) gathered.push(kind);
     clearTimeout(gatherTimer);
     gatherTimer = setTimeout(function () {
@@ -445,6 +493,7 @@ function listen(tripId, onChange) {
   }
 
   connect();
+  loadNudges(tripId);
   setInterval(function () {
     if (Date.now() - lastSeen > SILENCE_LIMIT_MS) connect();
   }, SILENCE_CHECK_MS);

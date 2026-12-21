@@ -112,17 +112,13 @@ public final class TripDto {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,
-            boolean drinks, boolean guest, String payLink, boolean nameOnly, LocalDate arriveOn, LocalDate leaveOn) {
+            boolean drinks, boolean guest, boolean nameOnly, LocalDate arriveOn, LocalDate leaveOn) {
 
         static MemberResponse from(Member member) {
             return new MemberResponse(member.getId(), member.getName(), member.isHost(), member.isSurveyDone(),
-                    member.getImageUrl(), member.drinks(), member.isGuest(), member.getPayLink(), member.isNameOnly(),
+                    member.getImageUrl(), member.drinks(), member.isGuest(), member.isNameOnly(),
                     member.getArriveOn(), member.getLeaveOn());
         }
-    }
-
-    // PUT /api/trips/1/members/2/pay-link  { "payLink": "https://toss.me/minji" }   본인만. 비우면 지운다
-    public record PayLinkRequest(@Size(max = 200) String payLink) {
     }
 
     // POST /api/trips/1/members/9/merge  { "intoId": 2 }   방장만. 9번(새 브라우저로 다시 온 "민지(2)")을 2번 자리로

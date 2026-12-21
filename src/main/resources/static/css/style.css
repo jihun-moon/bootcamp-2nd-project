@@ -829,6 +829,13 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); }
 .nudge[hidden] { display: none; }
+/* 내가 받은 콕. 방 화면 맨 위 */
+.nudge-bar { display: grid; gap: 8px; margin-bottom: 16px; grid-column: 1 / -1; }
+.nudge-bar[hidden] { display: none; }
+.nudge-row { max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
+.nudge-row > span:first-child { flex: 1 1 200px; }
+.nudge-actions { display: flex; align-items: center; gap: 12px; }
+.nudge-row .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 .nudge .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 
 /* 정산 받는 링크: 내 이름을 고르면 내 줄만 진하게, 나머지는 흐리게 */

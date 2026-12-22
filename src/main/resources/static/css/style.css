@@ -254,7 +254,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .site-header .inner { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* 글자 링크와 채운 단추가 8px 로 붙으면 한 덩이처럼 보여서 띄운다. 로그인은 손가락으로 누를 만큼 자리를 준다 */
 .site-header nav { gap: 16px; }
-.site-header #header-login { padding: 10px 4px; }
+.site-header #header-login { padding: 10px 4px; margin-right: -4px; } /* 누르는 자리는 넓히고 글자는 아래 본문 오른쪽 끝에 맞춘다 */
 /* 내 여행방 단추: 휴대폰은 가방 그림 + 할 일 수, PC 는 글자도. 누르면 머리 바로 밑에 목록이 펼쳐진다 */
 .header-trips { position: relative; display: inline-flex; align-items: center; gap: 8px; min-width: var(--tap); min-height: var(--tap);
   justify-content: center; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); font-weight: 600; }

@@ -178,24 +178,23 @@ a.progress-row:active, .tabs a:active { background: var(--surface-2); }
 .btn.block { display: flex; width: 100%; }
 .btn:disabled { opacity: 0.5; cursor: default; }
 .link { background: none; border: 0; padding: 0; color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
-  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: text-decoration-color var(--dur-fast) var(--ease); }
-/* 혼자 선 글자 단추("하러 가기", "+ 새 방", "빼기")는 밑줄 없이 굵기로만(밑줄이 있으면 지저분해 보인다).
-   글 문장 속 링크만 밑줄을 남겨 어디가 눌리는지 보이게 한다. 마우스를 올리면 밑줄이 진해진다 */
-p > a.link, li > p a.link { text-decoration-color: var(--line-strong); }
+  transition: color var(--dur-fast) var(--ease); }
+/* 글자 단추와 링크에는 밑줄을 긋지 않는다(지저분해 보인다). 굵기로 보이고, 글 문장 속 링크는 초록으로 눌리는 곳을 알린다 */
+p > a.link { color: var(--accent); }
 
 /* 마우스가 있는 기기에서만 hover. 휴대폰은 누른 뒤 hover 가 남아 "눌린 채"로 보이는 문제가 있어서 막는다 */
 @media (hover: hover) {
   .btn:hover { border-color: var(--line-strong); background: var(--surface-2); }
   .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   .kakao-login:hover { filter: brightness(0.96); }
-  .link:hover { text-decoration-color: currentColor; }
+  .link:hover { color: var(--accent-hover); }
   .choice:hover, label.chip:hover { border-color: var(--line-strong); }
   /* 숙소 카드(.stay)는 카드 전체가 눌리지 않아 떠오르지 않는다. 떠오르면 눌리는 줄 안다 */
   .trip-card { transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
   .trip-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
   /* 채운 큰 단추는 살짝 떠오르며 빛이 번진다. 누르면(:active) 다시 들어간다 */
   .btn.primary.big:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgb(20 184 166 / 0.35); }
-  .hero-link:hover { text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .hero-link:hover { opacity: 0.8; }
   /* 랜딩 카드·숙소 카드: 테두리가 짙어지며 2px 떠오른다(눌리는 카드인 trip-card 와 같은 몸짓) */
   .step-cards li:hover, .duel-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
   .stay:hover { border-color: var(--line-strong); }
@@ -367,7 +366,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .hero .lead b { color: #fff; }
 .hero-actions { display: grid; justify-items: center; gap: 12px; width: min(360px, 100%); margin-top: 8px; }
 .hero-actions .btn { width: 100%; text-shadow: none; }
-.hero-link { transition: text-underline-offset var(--dur) var(--ease); display: inline-flex; align-items: center; min-height: var(--tap); color: #fff; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.hero-link { transition: opacity var(--dur-fast) var(--ease); display: inline-flex; align-items: center; min-height: var(--tap); color: #fff; font-weight: 600; }
 .hero-trust { font-size: var(--fs-sm); color: rgb(255 255 255 / 0.75); }
 /* 휴대폰 양옆 결과 카드(PC 만). 휴대폰 안은 문제, 밖은 결과 */
 .float-card { display: none; }
@@ -1135,7 +1134,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .scan-fields div { display: flex; justify-content: space-between; padding: 3cqw 3.8cqw; border: 1px solid #d5dbe1; border-radius: 2cqw; background: #fff; }
 .scan-fields dt { color: #5b6470; }
 .scan-fields dd { margin: 0; font-weight: 700; }
-.scan-who { color: #0e7c72; font-size: 4cqw; text-decoration: underline; }
+.scan-who { color: #0e7c72; font-size: 4cqw; }
 .scan-button { margin-top: auto; padding: 3.2cqw; border-radius: 2cqw; background: #0e7c72; color: #fff; font-weight: 700; text-align: center; }
 @media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } .ai-phone { width: min(220px, 100%); } }
 /* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */

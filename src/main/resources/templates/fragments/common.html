@@ -49,6 +49,8 @@
   <div class="inner">
     <a th:replace="~{fragments/common :: logo}"></a>
     <nav class="row" th:if="${cta}">
+      <!-- 첫 화면에서는 본문에 같은 단추가 보이는 동안 숨는다. 맨 앞에 두어 숨어도 로그인·내 여행방이 오른쪽 끝에 붙어 있다 -->
+      <a th:href="@{/trips/new}" class="btn primary">우리 방 만들기</a>
       <!-- 다시 온 사람이 방 주소를 찾지 않고 들어오는 문. 로그인돼 있으면 home.js 가 여행 가방 단추로 바꾼다 -->
       <a id="header-login" th:href="@{/login}" class="link">로그인</a>
       <!-- 내 여행방을 첫 화면 위에 따로 깔면 소개 무대가 밀려나 어색해서, 머리의 그림 단추 하나로 접어 두고 누르면 펼친다 -->
@@ -60,7 +62,6 @@
         <span class="header-trips-label">내 여행방</span>
         <span id="header-trips-count" class="header-trips-count" hidden></span>
       </button>
-      <a th:href="@{/trips/new}" class="btn primary">우리 방 만들기</a>
     </nav>
     <section th:if="${cta}" id="my-trips" class="trips-pop stack" aria-label="내 여행방" hidden>
       <div class="between">

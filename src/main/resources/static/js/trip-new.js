@@ -23,15 +23,17 @@ function renderRegions() {
       $(this).attr('aria-pressed', !on);
       var typing = custom && !on;
       var clear = custom || on;
-      $('#destination').prop('hidden', !typing).val(clear ? '' : name);
-      if (typing) $('#destination').trigger('focus');
+      var field = $('#destination').val(clear ? '' : name);
+      if (typing) unfold(field);
+      else if (!isFolded(field)) fold(field);
+      if (typing) field.trigger('focus');
       refreshTitleAndCover();
     }).appendTo(box);
   });
 
   var rest = box.children().slice(REGIONS_SHOWN, REGIONS.length).prop('hidden', true);
   var more = $('<button type="button" class="link small">').text('다른 곳 더 보기').click(function () {
-    rest.prop('hidden', false);
+    rest.prop('hidden', false).addClass('shown-now');
     $(this).remove();
   });
   box.append(more);
@@ -205,8 +207,8 @@ $(function () {
   });
   $('#destination').on('input', refreshTitleAndCover);
   $('#btn-title').click(function () {
-    $(this).prop('hidden', true);
-    $('#title-field').prop('hidden', false).find('input').trigger('focus');
+    unfold($('#title-field'), $(this));
+    $('#title-field').find('input').trigger('focus');
   });
   $('#trip-form').submit(function (e) {
     e.preventDefault();

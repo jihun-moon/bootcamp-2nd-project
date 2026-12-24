@@ -87,13 +87,23 @@ function render(res) {
   renderMembers(me);
 }
 
+// 내가 바꾼 것을 저장한 뒤. 바뀐 칸이 앞 화면에서 이어지듯 넘어간다
+function reloadSmoothly() {
+  return loadTrip(tripId).done(function (res) {
+    smoothly(function () { render(res); });
+  });
+}
+
 // 설문 전 참여자는 처음 온 사람으로 본다. 할 일(설문) 말고 방장이 정한 것들은 접어 두어 화면이 짧게 시작한다
 function renderNewcomer(me) {
   var newcomer = !me.host && !me.surveyDone && tripPhase() === 'before';
   var grid = $('.ov-grid').toggleClass('newcomer', newcomer);
   $('#show-all').prop('hidden', !newcomer || grid.hasClass('show-all')).off('click').click(function () {
-    grid.addClass('show-all');
-    $(this).prop('hidden', true);
+    var button = $(this);
+    smoothly(function () {
+      grid.addClass('show-all');
+      button.prop('hidden', true);
+    });
   });
 }
 
@@ -117,13 +127,15 @@ function renderMembers(me) {
     .text(membersEditing ? '다 했어요' : '고치기').attr('aria-expanded', String(membersEditing))
     .off('click').click(function () {
       membersEditing = !membersEditing;
-      renderMembers(me);
+      smoothly(function () { renderMembers(me); });
     });
   foldMembers(me, list);
   $('#renew-invite').prop('hidden', !me.host || !membersEditing);   // 드물게 쓰는 일이라 '고치기' 안에
   $('#add-name-only').prop('hidden', !me.host).off('click').click(function () {
-    var opening = $('#name-only-form').prop('hidden');
-    $('#name-only-form').prop('hidden', !opening);
+    var form = $('#name-only-form');
+    var opening = isFolded(form);
+    if (opening) unfold(form);
+    else fold(form);
     $(this).attr('aria-expanded', String(opening));
     if (opening) $('#name-only-name').focus();
   });
@@ -205,7 +217,8 @@ function daysControl(me, member) {
     dayChips(days, leave, function (day) { saveDays(member, day < arrive ? day : arrive, day, days); }));
   toggle.click(function () {
     openDaysId = openDaysId === member.id ? null : member.id;
-    panel.prop('hidden', openDaysId !== member.id);
+    if (openDaysId === member.id) unfold(panel);
+    else fold(panel);
     toggle.attr('aria-expanded', String(openDaysId === member.id));
   });
   return box;
@@ -388,7 +401,7 @@ function foldProgress(list, count) {
     .attr('aria-expanded', false)
     .click(function () {
       progressOpen = true;
-      rows.prop('hidden', false);
+      rows.prop('hidden', false).addClass('shown-now');
       $(this).closest('li').remove();
     });
   list.prepend($('<li>').append(open));
@@ -654,7 +667,7 @@ function savePeriod(candidate) {
     var text = '[' + trip.title + '] 날짜 정했어요: ' + formatPeriod(candidate.start, candidate.end)
       + '\n' + location.origin + '/trips/' + tripId;
     offerShare('날짜를 정했어요.', text);
-    loadTrip(tripId).done(render);
+    reloadSmoothly();
   });
 }
 
@@ -943,8 +956,10 @@ function carPickup(me, car, data) {
   var canEdit = car.driverId === me.id || me.host;
   var edit = function () {
     carEditing = car.driverId;
-    $('#cars-card').empty();
-    drawCars(me, data);
+    smoothly(function () {
+      $('#cars-card').empty();
+      drawCars(me, data);
+    });
   };
   var when = meetText({ time: car.meetTime, place: car.meetPlace });
   if (when) {
@@ -976,7 +991,7 @@ function carMeetForm(car) {
     .val(car.meetPlace || '');
   var close = function () {
     carEditing = null;
-    loadTrip(tripId).done(render);
+    reloadSmoothly();
   };
   var save = $('<button type="button" class="btn primary small">').text('저장').click(function () {
     var body = { time: time, place: place.val().trim() || null };
@@ -1020,7 +1035,10 @@ function drawDues(me, dues) {
   if (!dues) {
     box.append($('<p class="muted small">').text('미리 걷어 두면 다녀와서 남은 돈만 돌려주면 돼요.'),
       $('<div>').append($('<button type="button" class="btn">').text('회비 걷기')
-        .click(function () { duesEditing = true; drawDues(me, dues); })));
+        .click(function () {
+        duesEditing = true;
+        smoothly(function () { drawDues(me, dues); });
+      })));
     return;
   }
 
@@ -1031,7 +1049,10 @@ function drawDues(me, dues) {
   var head = $('<div class="between">').append($('<span class="strong">').text(perPerson));
   if (canEdit) {
     head.append($('<button type="button" class="link small">').text('고치기')
-      .click(function () { duesEditing = true; drawDues(me, dues); }));
+      .click(function () {
+        duesEditing = true;
+        smoothly(function () { drawDues(me, dues); });
+      }));
   }
   box.append(head, $('<p class="muted small">').text(paidCount + '/' + others.length
     + '명 냈어요 · 모인 돈 ' + won(duesPot(dues)) + '(총무 몫 포함)'), progressBar(paidCount, others.length));
@@ -1100,7 +1121,10 @@ function drawDuesForm(dues, box) {
     pickTreasurer(who).always(function () { save.prop('disabled', false); });
   }
   var close = $('<button type="button" class="btn" data-esc>').text('닫기')
-    .click(function () { duesEditing = false; loadTrip(tripId).done(render); });
+    .click(function () { 
+      duesEditing = false;
+      reloadSmoothly();
+    });
   var row = $('<div class="dues-form row">').append(save, close);
   var amountLabel = $('<label class="small">').text('1인 (원)').append(input);
   var whoLabel = $('<label class="small">').text('받는 사람').append(who);
@@ -1126,7 +1150,7 @@ function saveDues(button, amount, collectorId) {
     .done(function () {
       duesEditing = false;
       showToast('회비를 정했어요. 모두의 방 화면에 보여요.');
-      loadTrip(tripId).done(render);
+      reloadSmoothly();
     })
     .fail(function (xhr) {
       button.prop('disabled', false);
@@ -1237,7 +1261,7 @@ function renderGuestBand(me) {
 
 function closeGuestBand() {
   try { localStorage.setItem(GUEST_BAND_KEY, '1'); } catch (e) { /* 이번만 닫힌다 */ }
-  $('#guest-band').prop('hidden', true);
+  fold($('#guest-band'));
 }
 
 // PUT: /api/trips/1/host  { "memberId": 3 }   방장 넘기기. 넘기면 나는 참여자가 된다
@@ -1260,7 +1284,8 @@ function renderRename(me) {
 function openRename() {
   $('#rename-title').val(trip.title);
   $('#rename-destination').val(trip.destination || '');
-  $('#rename-form').prop('hidden', false)[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
+  if (isFolded($('#rename-form'))) unfold($('#rename-form'));
+  $('#rename-form')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
   $('#rename-title').trigger('focus');
 }
 
@@ -1270,9 +1295,9 @@ function saveRename(e) {
   var body = { title: $('#rename-title').val().trim(), destination: $('#rename-destination').val().trim() || null };
   api('PUT', '/api/trips/' + tripId, body)
     .done(function () {
-      $('#rename-form').prop('hidden', true);
+      fold($('#rename-form'));
       showToast('방 이름·지역을 바꿨어요.');
-      loadTrip(tripId).done(render);   // 머리 줄·사진(지역)까지 다시
+      reloadSmoothly();   // 머리 줄·사진(지역)까지 다시
     });
 }
 
@@ -1309,7 +1334,7 @@ function removeMember(member, isSelf) {
         goWithToast('/', '방에서 나왔어요.');
       } else {
         showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
-        loadTrip(tripId).done(render);
+        reloadSmoothly();
       }
     }).fail(function (xhr) {
       if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.');
@@ -1396,7 +1421,7 @@ $(function () {
   $('#btn-invite').click(sendInvite);
   $('#renew-invite').click(renewInvite);
   $('#btn-rename').click(openRename);
-  $('#rename-cancel').click(function () { $('#rename-form').prop('hidden', true); });
+  $('#rename-cancel').click(function () { fold($('#rename-form')); });
   $('#rename-form').on('submit', saveRename);
   $('#btn-delete-trip').click(deleteTrip);
   $('#guest-link').click(function () { rememberReturnPath(location.pathname); });

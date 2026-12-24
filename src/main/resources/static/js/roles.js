@@ -134,7 +134,8 @@ function memberCard(card) {
   if (card.reasons.length) button.append($('<div class="muted small">').text(card.reasons.join(', ')));
   button.on('click', function () { openPicker(member.id); });
 
-  var item = $('<li class="card" draggable="true">').toggleClass('moved', member.id === justMoved).append(button);
+  var item = $('<li class="card" draggable="true">').toggleClass('moved', member.id === justMoved)
+    .css('view-transition-name', 'member-' + member.id).append(button);   // 옮기면 새 칸으로 미끄러진다
   item.on('dragstart', function () { dragging = member.id; });
   return item;
 }
@@ -165,12 +166,13 @@ function openPicker(memberId) {
     list.append($('<li>').append(option));
   });
   var dialog = $('#role-picker')[0];
+  $(dialog).removeClass('closing');
   if (!dialog.open) dialog.showModal();
 }
 
 function closePicker() {
   picking = null;
-  $('#role-picker')[0].close();
+  closeDialog($('#role-picker')[0]);
 }
 
 // 역할 편집 창. role 이 없으면 새로 더하기
@@ -208,7 +210,7 @@ function saveRole(e) {
   request.done(function (res) {
     board = res;
     render();
-    $('#role-editor')[0].close();
+    closeDialog($('#role-editor')[0]);
   }).fail(function (xhr) {
     if (xhr.status === 401) return;
     var limits = '이름은 30자, 사람은 ' + MAX_CAPACITY + '명, 할 일은 20자씩 ' + MAX_TASKS + '개까지 적을 수 있어요. '
@@ -222,7 +224,7 @@ function deleteRole() {
   var ask = "'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.";
   askConfirm(ask, '지우기', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
-      $('#role-editor')[0].close();
+      closeDialog($('#role-editor')[0]);
       loadBoard();
     }).fail(function (xhr) {
       if (xhr.status !== 401) $('#role-error').text('지우지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
@@ -272,9 +274,11 @@ function moveTo(memberId, roleId) {
     board = res;
     // 휴대폰은 칸이 세로로 하나씩이라 옮긴 카드가 화면 밖으로 간다. 잠깐 칠하고 그 칸까지 내려 준다
     justMoved = memberId;
-    render();
-    var card = $('#board .card.moved')[0];
-    if (card) card.scrollIntoView({ block: 'nearest', behavior: SCROLL_BEHAVIOR });
+    smoothly(function () {
+      render();
+      var card = $('#board .card.moved')[0];
+      if (card) card.scrollIntoView({ block: 'nearest' });
+    });
     setTimeout(function () {
       if (justMoved !== memberId) return;
       justMoved = null;
@@ -610,7 +614,7 @@ $(function () {
   $('#btn-travel').click(loadTravel);
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);
-  $('#btn-role-cancel').click(function () { $('#role-editor')[0].close(); });
+  $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });
   $('#btn-picker-close').click(closePicker);
   $('#board-mine-go').click(function () {
     var card = $('#board .tag.me').closest('.member-card');

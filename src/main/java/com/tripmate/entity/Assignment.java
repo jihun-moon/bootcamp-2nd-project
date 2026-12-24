@@ -68,8 +68,12 @@ public class Assignment {
     public Member getMember() { return member; }
     public Role getRole() { return role; }
     // 예전 추천은 이동이 불편한 사정을 "이동 적은 역할 우선"으로 저장했다. 본인과 방장만 볼 일이라 그 줄은 내주지 않는다
+    // 예전 줄 끝의 점수("차 있음 +4")도 떼고 내준다
     public List<String> getReasons() {
-        return reasons.stream().filter(reason -> !reason.startsWith("이동 적은")).toList();
+        return reasons.stream()
+                .filter(reason -> !reason.startsWith("이동 적은"))
+                .map(reason -> reason.replaceAll(" [+-]\\d+$", ""))
+                .toList();
     }
     public Long getVersion() { return version; }
     public boolean isByHand() { return Boolean.TRUE.equals(byHand); }

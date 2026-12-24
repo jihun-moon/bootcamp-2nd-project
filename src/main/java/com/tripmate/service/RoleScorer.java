@@ -30,42 +30,43 @@ final class RoleScorer {
         var total = 0;
         switch (kind) {
             case TREASURER -> {
-                if (survey.getPlanning() == PlanningStyle.PLANNER) total += add(reasons, "계획형", 2);
-                if (survey.getPlanning() == PlanningStyle.OUTLINE) total += add(reasons, "큰 틀 계획", 1);
+                if (survey.getPlanning() == PlanningStyle.PLANNER) total += add(reasons, "계획형이라서", 2);
+                if (survey.getPlanning() == PlanningStyle.OUTLINE) total += add(reasons, "큰 틀은 짜는 편이라서", 1);
             }
             case DRIVER -> {
                 if (!survey.isHasCar()) return new Score(FORBIDDEN, List.of("차 없음"));
-                total += add(reasons, "차 있음", 4);
-                if (survey.isSeparateDeparture()) total += add(reasons, "따로 출발", -2);
+                total += add(reasons, "차가 있어서", 4);
+                if (survey.isSeparateDeparture()) total -= 2;
                 if (survey.isMobilityLimited()) total -= 3;
             }
             case GROCERY -> {
-                if (survey.isHasCar()) total += add(reasons, "차 있음", 1);
-                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖에서 노는 편", 1);
+                if (survey.isHasCar()) total += add(reasons, "차가 있어서", 1);
+                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "야외파라서", 1);
                 if (survey.isMobilityLimited()) total -= 3;
             }
             case BBQ -> {
-                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소에서 쉬는 편", 2);
+                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소파라서", 2);
                 if (survey.isMobilityLimited()) total += 2;
             }
             case DJ -> {
-                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소에서 쉬는 편", 1);
+                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소파라서", 1);
                 if (survey.isMobilityLimited()) total += 2;
             }
             case RECORDER -> {
-                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖에서 노는 편", 2);
+                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "야외파라서", 2);
             }
         }
-        // 본인이 고른 것이 성향 점수보다 앞선다. 계획형이라고 늘 총무가 되지 않게 하고 싶은 일은 +4, 피하고 싶은 일은 -5
+        // 본인이 고른 것이 성향 점수보다 앞선다. 계획형이라고 늘 총무가 되지 않게 하고 싶은 일은 +4, 피하고 싶은 일은 -5.
+        // 피하고 싶다던 일을 맡게 되면 까닭을 숨기지 않고 "맡을 사람이 모자라서"라고 적는다
         var chore = kind.getChore();
-        if (chore != null && survey.getWant().contains(chore)) total += add(reasons, "하고 싶은 일", 4);
-        if (chore != null && survey.getAvoid().contains(chore)) total += add(reasons, "피하고 싶은 일", -5);
+        if (chore != null && survey.getWant().contains(chore)) total += add(reasons, "하고 싶다고 해서", 4);
+        if (chore != null && survey.getAvoid().contains(chore)) total += add(reasons, "맡을 사람이 모자라서", -5);
         return new Score(total, reasons);
     }
 
-    // 근거 글에 점수를 붙여 남기고 그 점수를 돌려준다("차 있음 +4", "따로 출발 -2")
+    // 근거를 남기고 점수를 돌려준다. 카드에는 "차가 있어서"처럼 말로만 보인다(+4 같은 점수는 처음 보는 사람이 뜻을 몰랐다)
     private static int add(List<String> reasons, String why, int points) {
-        reasons.add(why + (points > 0 ? " +" : " ") + points);
+        reasons.add(why);
         return points;
     }
 }

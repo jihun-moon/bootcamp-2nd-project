@@ -218,8 +218,7 @@ function renderAvoid(box) {
   var avoidRow = $('<div class="chore-row">').append($('<p class="strong">').text('피하고 싶은 일'), avoidChips,
     $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'));
   var openAvoid = $('<button type="button" class="link">').text('피하고 싶은 일도 있어요').click(function () {
-    $(this).prop('hidden', true);
-    avoidRow.prop('hidden', false);
+    unfold(avoidRow, $(this));
   });
   var hasAvoid = avoid.length > 0 || mobility;
   openAvoid.prop('hidden', hasAvoid);
@@ -317,6 +316,18 @@ function showSaved() {
   $('#progress').css('width', '100%');
   $('#step-saved').prop('hidden', false);
   loadTravelType();
+  showVoteButton();
+}
+
+// GET: /api/trips/1/stays  -> { "stays": [{ "id": 3, "chosen": false, "voterIds": [2] }], ... }
+// 올라온 숙소가 없거나 벌써 정했거나 내가 투표했으면 눌러도 할 일이 없어 단추를 안 보인다
+function showVoteButton() {
+  api('GET', '/api/trips/' + tripId + '/stays').done(function (res) {
+    var stays = res.stays;
+    var chosen = stays.some(function (stay) { return stay.chosen; });
+    var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
+    $('#saved-stays').prop('hidden', !stays.length || chosen || voted);
+  });
 }
 
 // POST: /api/trips/1/members/2/survey/type  -> { "name": "즉흥 모험가", "line": "...", "tags": ["밖 활동"], "ai": true }

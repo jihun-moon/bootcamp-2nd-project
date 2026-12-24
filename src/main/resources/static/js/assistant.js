@@ -43,7 +43,7 @@ function assistantTab() {
 
 // 입력칸에 첫마디를 넣고 이어 쓰게 한다
 function startAssistantSentence(start) {
-  if ($('#assistant').prop('hidden')) openAssistant();
+  openAssistant();
   $('#assistant-input').val(start).trigger('input').trigger('focus');
 }
 
@@ -53,7 +53,7 @@ function bindAiButtons() {
   if (!$('.ai-only').length) return;
   $('[data-say]').click(function () { startAssistantSentence($(this).data('say')); });
   $('[data-ask]').click(function () {
-    if ($('#assistant').prop('hidden')) openAssistant();
+    openAssistant();
     askAssistant($(this).data('ask'));
   });
   api('GET', '/api/trips/' + assistantTripId() + '/assistant').done(function (res) {
@@ -66,10 +66,55 @@ function focusAssistantInput() {
   if (window.matchMedia('(pointer: fine)').matches) $('#assistant-input').trigger('focus');
 }
 
+// 물어보기 창은 새로 뜨는 것이 아니라 "물어보기" 단추가 그대로 커진 것이다. 창을 단추 자리만 보이게 오려 두고(clip-path)
+// 넓혀 가고, 닫으면 다시 그 자리로 줄어든다. 창이 어디로 갔는지 보여서 다음에 다시 찾는다
+var PANEL_OPEN_MS = 320;
+var PANEL_CLOSE_MS = 220;
+var PANEL_SHAPE = 'inset(-48px round 16px)';  // 다 열린 모양. 그림자가 잘리지 않게 창보다 넓게
+
+function isAssistantOpen() {
+  return $('#btn-assistant').attr('aria-expanded') === 'true';
+}
+
+// 창 안에서 단추가 있는 자리. 예) 'inset(560px 0px 0px 300px round 22px)'
+function buttonShape() {
+  var panel = $('#assistant')[0].getBoundingClientRect();
+  var button = $('#btn-assistant')[0].getBoundingClientRect();
+  var gaps = [button.top - panel.top, panel.right - button.right,
+    panel.bottom - button.bottom, button.left - panel.left];
+  return 'inset(' + gaps.map(function (gap) { return Math.max(0, gap) + 'px'; }).join(' ') + ' round 22px)';
+}
+
+// 여는 중에 닫으면 처음부터가 아니라 지금 보이는 모양에서 되돌아간다
+function morphAssistant(from, to, duration) {
+  var panel = $('#assistant')[0];
+  var running = panel.getAnimations({ subtree: true });
+  var now = running.length ? getComputedStyle(panel).clipPath : from;
+  running.forEach(function (animation) { animation.cancel(); });
+  return panel.animate({ clipPath: [now, to] }, { duration: duration, easing: MOVE_EASE, fill: 'forwards' });
+}
+
+// 틀이 먼저 커지고 글은 조금 늦게 나타난다. 닫을 때는 글이 먼저 빠진다. 커지는 틀 안에서 글이 찌그러져 보이지 않는다
+function fadeAssistantContent(show) {
+  var shown = { opacity: 1, transform: 'none' };
+  var away = { opacity: 0, transform: show ? 'translateY(8px)' : 'none' };
+  $('#assistant').children().each(function () {
+    this.animate(show ? [away, shown] : [shown, away],
+      { duration: show ? 200 : 100, delay: show ? 60 : 0, easing: MOVE_EASE, fill: 'both' });
+  });
+}
+
 // GET: /api/trips/1/assistant  -> { "enabled": true, "left": 18, "perHour": 20 }
 function openAssistant() {
-  $('#assistant, #assistant-scrim').prop('hidden', false);
+  if (isAssistantOpen()) return;
+  $('#assistant, #assistant-scrim').removeClass('closing').prop('hidden', false);
+  $('#assistant').css('transform', '');
   $('#btn-assistant').attr('aria-expanded', true);
+  if (!REDUCE_MOTION) {
+    // 다 열리면 오려 둔 모양을 푼다
+    morphAssistant(buttonShape(), PANEL_SHAPE, PANEL_OPEN_MS).onfinish = function () { this.cancel(); };
+    fadeAssistantContent(true);
+  }
   scrollAssistantToEnd();
   focusAssistantInput();
   if ($('#assistant').data('checked')) return;
@@ -82,20 +127,33 @@ function openAssistant() {
   });
 }
 
-// 닫는 움직임(.closing)이 끝난 뒤 숨긴다. 움직임 줄이기면 바로 숨긴다
 function closeAssistant() {
-  var panes = $('#assistant, #assistant-scrim');
+  if (!isAssistantOpen()) return;
   $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
+  leave($('#assistant-scrim'), function () { $('#assistant-scrim').prop('hidden', true); });
   if (REDUCE_MOTION) {
-    panes.prop('hidden', true);
-    $('#assistant').css('transform', '');
+    hideAssistant();
     return;
   }
-  panes.addClass('closing');
-  setTimeout(function () {
-    panes.prop('hidden', true).removeClass('closing');
-    $('#assistant').css('transform', '');
-  }, 200);
+  morphAssistant(PANEL_SHAPE, buttonShape(), PANEL_CLOSE_MS).onfinish = hideAssistant;
+  fadeAssistantContent(false);
+}
+
+function hideAssistant() {
+  var panel = $('#assistant').prop('hidden', true).css('transform', '');
+  panel[0].getAnimations({ subtree: true }).forEach(function (animation) { animation.cancel(); });
+}
+
+// 손으로 끌어 내린 시트는 단추로 줄지 않고 끌던 방향 그대로 내려간다
+function dropAssistant() {
+  $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
+  leave($('#assistant-scrim'), function () { $('#assistant-scrim').prop('hidden', true); });
+  if (REDUCE_MOTION) {
+    hideAssistant();
+    return;
+  }
+  $('#assistant')[0].animate({ transform: 'translateY(100%)' },
+    { duration: PANEL_CLOSE_MS, easing: MOVE_EASE, fill: 'forwards' }).onfinish = hideAssistant;
 }
 
 // 휴대폰 시트: 손잡이·머리를 잡고 아래로 90px 넘게 끌면 닫고, 덜 끌면 제자리로 돌아간다
@@ -119,7 +177,7 @@ function bindSheetDrag() {
     startY = null;
     sheet.removeClass('dragging');
     if (down > SHEET_CLOSE_PX) {
-      closeAssistant();
+      dropAssistant();
       return;
     }
     // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(바로 옮기면 끊겨 보인다)
@@ -320,15 +378,15 @@ $(function () {
     (turn.actions || []).forEach(addAssistantAction);
   });
   $('#btn-assistant').click(function () {
-    if ($('#assistant').prop('hidden')) openAssistant();
-    else closeAssistant();
+    if (isAssistantOpen()) closeAssistant();
+    else openAssistant();
   });
   $('#assistant-close, #assistant-scrim').click(closeAssistant);
   // PC 는 어두운 바탕이 없어 창 바깥 아무 데나 누르면 닫는다. 누르는 사이 사라진 단추(말 단추)는 바깥으로 치지 않는다
   $(document).on('click', function (e) {
     var openers = '#assistant, #btn-assistant, [data-say], [data-ask]';
     var inside = !document.contains(e.target) || $(e.target).closest(openers).length;
-    if (!inside && !$('#assistant').prop('hidden')) closeAssistant();
+    if (!inside && isAssistantOpen()) closeAssistant();
   });
   bindAiButtons();
   bindSheetDrag();

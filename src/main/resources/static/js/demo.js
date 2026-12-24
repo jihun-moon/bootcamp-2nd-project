@@ -5,12 +5,19 @@ function showTab(name) {
     $(this).toggleClass('active', on).attr('aria-selected', on);
   });
   $('[data-panel]').each(function () { this.hidden = this.dataset.panel !== name; });
-  window.scrollTo({ top: 0, behavior: SCROLL_BEHAVIOR });
+  window.scrollTo(0, 0);
 }
 
 $(function () {
-  $('.tab').on('click', function () { showTab(this.dataset.tab); });
-  $('[data-goto]').on('click', function (e) { e.preventDefault(); showTab(this.dataset.goto); });
+  $('.tab').on('click', function () {
+    var name = this.dataset.tab;
+    smoothly(function () { showTab(name); });
+  });
+  $('[data-goto]').on('click', function (e) { 
+    e.preventDefault();
+    var name = this.dataset.goto;
+    smoothly(function () { showTab(name); });
+  });
   $('.member-card, [data-demo-action]').on('click', function () {
     showToast('체험 방이라 바뀌지 않아요. 내 여행방을 만들면 바로 쓸 수 있어요.');
   });

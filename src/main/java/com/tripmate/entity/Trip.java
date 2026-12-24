@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 public class Trip {
 
     // "가평 2박 3일" -> "가평 2박 3일 2탄", "… 2탄" -> "… 3탄". 다음 방 이름은 손으로 안 쓴다
-    private static final Pattern SEQUEL = Pattern.compile("^(.*) (\\d+)탄$");
+    private static final Pattern SEQUEL = Pattern.compile("^(.*) (\\d{1,4})탄$");
     // 방 이름 칸 길이(TripDto.CreateRequest 의 @Size 와 같다)
     private static final int MAX_TITLE = 100;
     private static final int INVITE_CODE_LENGTH = 12;
@@ -141,6 +141,7 @@ public class Trip {
     public void updatePeriod(LocalDate startDate, LocalDate endDate) {
         this.startDate = startDate;
         this.endDate = endDate;
+        members.forEach(member -> member.clearDaysOutside(startDate, endDate));
     }
 
     public void updateRules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {

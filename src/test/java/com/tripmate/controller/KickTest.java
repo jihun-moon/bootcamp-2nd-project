@@ -46,7 +46,8 @@ class KickTest {
         var leaver = trip.getMembers().stream().filter(m -> !m.isHost()).findFirst().orElseThrow();
         var session = TestLogin.as(mvc, leaver.getName());
 
-        mvc.perform(delete("/api/trips/1/members/" + leaver.getId()).session(session)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/trips/1/members/" + leaver.getId()).session(session))
+                .andExpect(status().isNoContent());
         mvc.perform(post("/api/invites/" + trip.getInviteCode()).session(session)).andExpect(status().isOk());
     }
 

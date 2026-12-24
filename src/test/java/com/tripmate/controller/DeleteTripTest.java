@@ -26,7 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 방 지우기(REQ-05). 예시 방(id 1)에 기능마다 자료를 채운 뒤 지워도 외래 키에 걸리지 않고 다 사라지는지
+// 방 지우기. 예시 방(id 1)에 기능마다 자료를 채운 뒤 지워도 외래 키에 걸리지 않고 다 사라지는지
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

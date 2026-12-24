@@ -24,7 +24,9 @@ public class TestTripData {
         return args -> {
             if (tripRepository.count() > 0) return;
 
-            var trip = new Trip("겨울 펜션 2박 3일", "가평", LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 17));
+            // 날짜를 박아 두면 그날이 지난 뒤 "떠나기 전" 시험들이 깨진다
+            var start = LocalDate.now().plusDays(20);
+            var trip = new Trip("겨울 펜션 2박 3일", "가평", start, start.plusDays(2));
             var names = List.of("재현", "민지", "도윤", "서연", "하준", "지우", "예린", "시우");
             for (var name : names) {
                 var user = appUserRepository.save(new AppUser("test:" + name, name, null));

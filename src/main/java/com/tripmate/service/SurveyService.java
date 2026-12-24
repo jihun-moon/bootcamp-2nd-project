@@ -40,6 +40,7 @@ public class SurveyService {
     public SurveyDto.Response save(Long tripId, Long memberId, SurveyDto.Request req) {
         var member = memberRepository.findByIdAndTripId(memberId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var firstTime = !member.isSurveyDone();
         var survey = surveyAnswerRepository.findByMemberId(memberId)
                 .orElseGet(() -> surveyAnswerRepository.save(new SurveyAnswer(member)));
         var avoid = (req.avoid() == null) ? Set.<Chore>of() : req.avoid();
@@ -56,7 +57,8 @@ public class SurveyService {
                 departure, req.mobilityLimited(), avoid, want, preferences, wish);
         // 방 개요의 "설문 완료"가 바뀌니 같은 방 화면들에 알린다
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
-        roleService.recommendWhenAllDone(tripId);
+        // 설문을 고칠 때마다 다시 짜면 방장이 "미배정"으로 빼 둔 사람까지 되돌아온다. 고친 뒤에는 보드의 다시 추천으로
+        if (firstTime) roleService.recommendWhenAllDone(tripId);
         return SurveyDto.Response.of(survey, true);
     }
 

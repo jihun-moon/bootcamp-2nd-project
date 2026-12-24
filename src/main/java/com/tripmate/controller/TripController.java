@@ -176,7 +176,7 @@ public class TripController {
         return ResponseEntity.ok(tripService.updatePeriod(tripId, host, req));
     }
 
-    // GET: /api/me/trips   첫 화면의 "내 여행방". 로그인 안 했으면 401(화면은 이걸로 로그인 여부도 안다)
+    // GET: /api/me/trips   첫 화면의 "내 여행방". 로그인 안 했으면 401(첫 화면은 로그인했을 때만 부른다)
     @GetMapping("/me/trips")
     public ResponseEntity<List<TripDto.Summary>> myTrips() {
         return ResponseEntity.ok(tripService.myTrips(currentUser.get()));
@@ -206,7 +206,7 @@ public class TripController {
     }
 
     // GET: /api/trips/1/events   (화면: new EventSource("/api/trips/1/events"))
-    // 받는 것: event: change, data: members | roles | stays ... (값 아홉 가지는 TripChanged 의 상수)
+    // 받는 것: event: change, data: members | roles | stays ... (값은 TripChanged 의 상수)
     @GetMapping(path = "/trips/{tripId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(@PathVariable Long tripId) throws IOException {
         var me = tripAccess.requireMember(tripId);

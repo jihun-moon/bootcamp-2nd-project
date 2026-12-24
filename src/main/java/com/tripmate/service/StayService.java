@@ -283,6 +283,7 @@ public class StayService {
     public void onTripDeleting(TripDeleting e) {
         voteRepository.deleteAll(voteRepository.findByStayTripId(e.tripId()));
         stayRepository.deleteAll(stayRepository.findByTripIdOrderById(e.tripId()));
+        recentLinkReads.remove(e.tripId());
     }
 
     // 방을 나간 사람의 표는 지운다. 올린 숙소에는 다른 사람 표가 있을 수 있어 남기고 올린 사람 칸만 비운다

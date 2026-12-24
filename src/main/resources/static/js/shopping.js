@@ -2,11 +2,12 @@
 var tripId = $('body').data('trip-id');
 var trip = null;
 var board = null;
+var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
 var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 
-// 장보기 API 는 모두 바뀐 장보기 판을 돌려준다
+// 장보기 API 는 모두 바뀐 장보기 목록을 돌려준다
 function applyBoard(res) {
   board = res;
   render();
@@ -23,6 +24,12 @@ function basisText() {
 }
 
 function render() {
+  // 쓴 돈을 적는 중이면 남이 무언가 맡아도 다시 그리지 않는다(적던 숫자가 지워진다). 칸을 벗어난 뒤 그린다
+  if ($('#shop-list input:focus').length) {
+    drawLater = true;
+    return;
+  }
+  drawLater = false;
   $('#shop-basis').text(basisText() + ' 기준');
   renderPlan();
   var list = $('#shop-list').empty();
@@ -111,7 +118,7 @@ function changePlan(key, value) {
   api('PUT', '/api/trips/' + tripId + '/shopping/plan', body).done(applyBoard);
 }
 
-// 줄 오른쪽: 아무도 안 맡았으면 "내가 살게"(챙겨 갈 것은 "내가 챙길게"), 남이 맡았으면 이름, 내가 맡았으면 쓴 돈 칸과 내려놓기
+// 줄 오른쪽: 아무도 안 맡았으면 "내가 살게"(챙겨 갈 것은 "내가 챙길게"), 남이 맡았으면 이름, 내가 맡았으면 쓴 돈 칸과 "내려놓기"
 function claimPart(item) {
   if (!item.buyerId) {
     var take = $('<button type="button" class="btn">').text(item.bring ? '내가 챙길게' : '내가 살게')
@@ -125,15 +132,15 @@ function claimPart(item) {
   if (item.buyerId !== trip.meId) return othersPart(item);
   // 챙겨 갈 것은 돈이 안 드니 내려놓기만
   var left = item.bring ? $('<span class="muted small">').text('내가 챙겨요') : amountInput(item);
-  return $('<div class="row">').append(left, releaseButton(item, '내려놓기'));
+  return $('<div class="row">').append(left, releaseButton(item));
 }
 
-// 남이 맡은 줄은 누가 사는지만. 방장은 "풀기"로 내려놓게 할 수 있다
+// 남이 맡은 줄은 누가 사는지만. 방장은 대신 내려놓을 수 있다
 function othersPart(item) {
   var who = $('<span class="muted small">').text(withSubject(item.buyerName) + (item.bring ? ' 챙겨요' : ' 사요')
     + (item.amount ? ' · ' + won(item.amount) : ''));
   if (!findMe(trip).host) return who;
-  return $('<div class="row">').append(who, releaseButton(item, '내려놓기'));
+  return $('<div class="row">').append(who, releaseButton(item));
 }
 
 // 산 뒤 금액을 적으면 칸을 벗어날 때 저장(엔터도)
@@ -143,12 +150,14 @@ function amountInput(item) {
   input.on('change', function () {
     var amount = input.val() === '' ? null : Number(input.val());
     if (amount !== item.amount) saveAmount(item, amount);
-  }).on('keydown', function (e) { if (e.key === 'Enter') this.blur(); });
+  }).on('keydown', function (e) { if (e.key === 'Enter') this.blur(); })
+    // 바로 그리면 막 누르려던 단추가 사라져 안 눌린다
+    .on('blur', function () { setTimeout(function () { if (drawLater) render(); }, 300); });
   return input;
 }
 
-function releaseButton(item, label) {
-  return $('<button type="button" class="link small">').text(label).click(function () { release(item); });
+function releaseButton(item) {
+  return $('<button type="button" class="link small">').text('내려놓기').click(function () { release(item); });
 }
 
 function itemUrl(item) {

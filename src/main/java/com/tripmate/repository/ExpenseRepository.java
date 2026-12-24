@@ -20,6 +20,10 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     // select count(*) from expense where trip_id = ?   한 방에 쌓이는 줄 수 상한(SettleService)
     long countByTripId(Long tripId);
 
+    // select coalesce(sum(amount), 0) from expense where trip_id = ?
+    @Query("select coalesce(sum(e.amount), 0) from Expense e where e.trip.id = :tripId")
+    long sumAmountByTripId(@Param("tripId") Long tripId);
+
     // select ... from expense where id = ? and trip_id = ?
     Optional<Expense> findByIdAndTripId(Long id, Long tripId);
 

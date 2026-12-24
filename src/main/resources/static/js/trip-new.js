@@ -66,6 +66,7 @@ function pickDate(key) {
 }
 
 function applyDates() {
+  $('#form-error').prop('hidden', true);
   renderCalendar();
   var text;
   if (!picked.start) text = '가는 날과 오는 날을 차례로 눌러 주세요. 당일치기는 같은 날을 두 번 눌러요.';
@@ -197,6 +198,10 @@ $(function () {
   $('#destination').on('input', refreshTitleAndCover);
   $('#trip-form').submit(function (e) {
     e.preventDefault();
+    if (picked.start && !picked.end) {
+      $('#form-error').text('오는 날도 눌러 주세요. 당일치기면 같은 날을 한 번 더 눌러요.').prop('hidden', false);
+      return;
+    }
     createTrip(readForm());
   });
 

@@ -76,7 +76,7 @@ public final class SettleDto {
     public record Transfer(Long fromId, String fromName, Long toId, String toName, int amount) {
     }
 
-    // 로그인 없이 보는 정산(/s/{code}). 방 화면의 판에서 사람별 몫(balances)·규칙은 빼고 보낼 줄·낸 돈·끝난 줄만
+    // 로그인 없이 보는 정산(/s/{code}). 정산 화면 값에서 사람별 몫(balances)·규칙은 빼고 보낼 줄·낸 돈·끝난 줄만
     public record Shared(Long tripId, String title, String destination, LocalDate startDate, LocalDate endDate,
             int total, List<Line> lines, List<Transfer> transfers, List<Paid> payments, boolean duesPending) {
 

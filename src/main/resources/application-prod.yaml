@@ -7,7 +7,7 @@ spring:
     password: ${DB_PASSWORD}
   jpa:
     hibernate:
-      # 표를 몰래 바꾸지 않게 기본은 검사만 한다. 처음 올릴 때와 칸을 더한 PR 을 올릴 때만 DDL_AUTO=update 로 한 번 띄운다
+      # 표를 몰래 바꾸지 않게 기본은 검사만 한다. 빈 DB 에 처음 올릴 때만 DDL_AUTO=update 로 한 번 띄운다
       ddl-auto: ${DDL_AUTO:validate}
   h2:
     console:

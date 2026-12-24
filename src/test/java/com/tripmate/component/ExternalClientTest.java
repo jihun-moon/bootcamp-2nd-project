@@ -231,7 +231,8 @@ class ExternalClientTest {
 
     @Test
     void Claude_는_손님이면_한_시간에_5번까지() {
-        server.expect(ExpectedCount.times(ClaudeClient.GUEST_PER_HOUR), requestTo("https://api.anthropic.com/v1/messages"))
+        server.expect(ExpectedCount.times(ClaudeClient.GUEST_PER_HOUR),
+                        requestTo("https://api.anthropic.com/v1/messages"))
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
         var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
         var context = SecurityContextHolder.createEmptyContext();

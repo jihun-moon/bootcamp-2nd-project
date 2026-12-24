@@ -38,6 +38,9 @@ public class Member {
     // departed 처럼 기존 행에 더하는 열이라 null 을 허용한다. 운영 DB 에는 schema-postgres.sql 이 열을 더한다
     private Boolean kicked;
 
+    // 같은 사람의 다른 자리로 합쳐져 비운 자리. 나감과 달리 숙소 몫을 지지 않는다(그 몫은 남은 자리가 이미 진다)
+    private Boolean merged;
+
     // 늦게 오는 날·일찍 가는 날. 비면 처음부터 끝까지 함께. 그 밖의 날 쓴 돈(밥·술·기름값)은 기본으로 안 나눈다
     private LocalDate arriveOn;
     private LocalDate leaveOn;
@@ -94,6 +97,7 @@ public class Member {
 
     public void rejoin() {
         departed = null;
+        merged = null;
     }
 
     public boolean isDeparted() { return Boolean.TRUE.equals(departed); }
@@ -102,6 +106,18 @@ public class Member {
 
     public void markKicked() {
         kicked = true;
+    }
+
+    public boolean isMerged() { return Boolean.TRUE.equals(merged); }
+
+    public void markMerged() {
+        merged = true;
+    }
+
+    // 여행 날짜가 바뀌면 새 날짜 밖으로 나간 오는 날·가는 날은 비운다
+    void clearDaysOutside(LocalDate start, LocalDate end) {
+        if (arriveOn != null && (arriveOn.isBefore(start) || arriveOn.isAfter(end))) arriveOn = null;
+        if (leaveOn != null && (leaveOn.isBefore(start) || leaveOn.isAfter(end))) leaveOn = null;
     }
 
     public void changeDays(LocalDate arriveOn, LocalDate leaveOn) {
@@ -123,7 +139,6 @@ public class Member {
     }
 
     public boolean drinks() { return !Boolean.FALSE.equals(drinks); }
-
 
     public void finishSurvey() {
         surveyDone = true;

@@ -14,7 +14,7 @@ class SchemaScriptTest {
 
     @Test
     void 옛_member_표에_kicked_열을_더하고_두_번_돌아도_된다() {
-        var dataSource = new DriverManagerDataSource("jdbc:h2:mem:schema-script;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
+        var dataSource = memoryDb("schema-script");
         var jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("create table member (id bigint primary key)");
 
@@ -30,7 +30,12 @@ class SchemaScriptTest {
 
     @Test
     void 빈_DB_에서는_표가_없어도_멈추지_않는다() {
-        var dataSource = new DriverManagerDataSource("jdbc:h2:mem:schema-empty;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
+        var dataSource = memoryDb("schema-empty");
         new ResourceDatabasePopulator(new ClassPathResource("schema-postgres.sql")).execute(dataSource);
+    }
+
+    private static DriverManagerDataSource memoryDb(String name) {
+        var url = "jdbc:h2:mem:" + name + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1";
+        return new DriverManagerDataSource(url, "sa", "");
     }
 }

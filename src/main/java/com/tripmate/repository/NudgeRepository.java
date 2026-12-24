@@ -13,9 +13,9 @@ public interface NudgeRepository extends JpaRepository<Nudge, Long> {
     // select ... from nudge where target_id = ? and created_at > ? order by id desc
     List<Nudge> findByTargetIdAndCreatedAtAfterOrderByIdDesc(Long targetId, Instant since);
 
-    // 같은 사람을 같은 일로 방금 찔렀는지
-    // select count(*) > 0 from nudge where target_id = ? and kind = ? and created_at > ?
-    boolean existsByTargetIdAndKindAndCreatedAtAfter(Long targetId, Nudge.Kind kind, Instant since);
+    // 이 방에서 같은 일로 방금 찔린 것. 여럿을 한 번에 찔러도 사람마다 따로 묻지 않는다
+    // select ... from nudge where trip_id = ? and kind = ? and created_at > ?
+    List<Nudge> findByTripIdAndKindAndCreatedAtAfter(Long tripId, Nudge.Kind kind, Instant since);
 
     // select ... from nudge where id = ? and target_id = ?
     Optional<Nudge> findByIdAndTargetId(Long id, Long targetId);

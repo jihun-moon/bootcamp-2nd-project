@@ -9,8 +9,10 @@ function nightsOf(trip) {
   return Math.max(0, nightsBetween(trip.startDate, trip.endDate));
 }
 
-// 숙소는 표를 가장 많이 받은 곳(같으면 먼저 올린 곳)
+// 정한 숙소. 아직 안 정했으면 표를 가장 많이 받은 곳(같으면 먼저 올린 곳)
 function pickStay(stays) {
+  var chosen = stays.find(function (stay) { return stay.chosen; });
+  if (chosen) return chosen;
   var ranked = stays.slice().sort(function (a, b) { return b.voterIds.length - a.voterIds.length || a.id - b.id; });
   return ranked[0] || null;
 }
@@ -64,7 +66,7 @@ function addStayLine(out, trip, stays) {
   var part = null;
   var right = '가격 미정';
   if (stay.price && nights !== null) {
-    part = Math.round(stay.price * Math.max(1, nights) / trip.members.length / WON_UNIT) * WON_UNIT;
+    part = Math.ceil(stay.price * Math.max(1, nights) / trip.members.length / WON_UNIT) * WON_UNIT;
     right = won(part);
   } else if (stay.price) {
     right = '1박 ' + won(stay.price);
@@ -223,6 +225,8 @@ function shareReceipt() {
   }
   document.fonts.ready.then(drawPng).then(function (blob) {
     return shareImage(blob, 'tripmate-receipt.png', '우리 여행 영수증 나왔다 ㅋㅋ', '영수증 그림을 저장했어요. 단톡방에 올려 주세요.');
+  }).catch(function () {
+    showToast('영수증 그림을 못 만들었어요. 잠시 뒤 다시 눌러 주세요.');
   }).finally(function () { $('#btn-receipt-share').prop('disabled', false); });
 }
 
@@ -242,7 +246,9 @@ function loadReceipt(trip) {
       var parts = { roleBoard: roles[0], stays: stays[0].stays, travel: usableTravel, shopping: shopping[0] };
       receiptLines = buildLines(trip, parts);
       renderReceipt();
-    });
+      $('#btn-receipt-share').prop('disabled', false);
+    })
+    .fail(function () { $('#receipt .muted').text('영수증을 못 불러왔어요. 새로 고쳐 주세요.'); });
 }
 
 // 2탄은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 2탄 방이 이미 있으면 새로 열지 않고 그 방으로

@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,5 +76,21 @@ class TripLimitTest {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/api/trips/1/members/" + debtor.getId()).session(TestLogin.as(mvc, payer.getName())))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void 이미_끝난_날짜나_한쪽_날짜만으로는_방을_못_만든다() throws Exception {
+        // 끝난 방은 20개에 안 세서, 지난 날짜를 받으면 상한이 없어진다
+        var session = TestLogin.as(mvc, "방찍기");
+        var today = LocalDate.now();
+        newTrip(session, "\"" + today.minusDays(2) + "\"", "\"" + today.minusDays(1) + "\"", 400);
+        newTrip(session, "\"" + today.plusDays(3) + "\"", "null", 400);
+        newTrip(session, "\"" + today + "\"", "\"" + today + "\"", 201);
+    }
+
+    private void newTrip(MockHttpSession session, String start, String end, int expected) throws Exception {
+        mvc.perform(post("/api/trips").session(session).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"title\": \"방\", \"startDate\": " + start + ", \"endDate\": " + end + " }"))
+                .andExpect(status().is(expected));
     }
 }

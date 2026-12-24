@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// REQ-12. 예시 방(id 1)의 기본 역할 6개: 1 총무, 2 운전, 3 장보기, 4 바베큐, 5 DJ, 6 기록
+// 역할 고치기. 예시 방(id 1)의 기본 역할 6개: 1 총무, 2 운전, 3 장보기, 4 바베큐, 5 DJ, 6 기록
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

@@ -7,7 +7,6 @@ import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
 import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
 import org.springframework.security.oauth2.core.user.OAuth2User;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
@@ -24,16 +23,17 @@ public class KakaoUserService extends DefaultOAuth2UserService {
     record Profile(String nickname, String imageUrl) {
     }
 
+    // 카카오 응답을 기다리는 동안 DB 연결을 붙잡지 않게 트랜잭션으로 묶지 않는다. 그래서 고친 뒤 save 를 부른다
     @Override
-    @Transactional
     public OAuth2User loadUser(OAuth2UserRequest request) {
         var kakao = super.loadUser(request);
         var loginId = "kakao:" + kakao.getAttributes().get("id");
         var profile = profileOf(kakao.getAttributes());
 
-        appUserRepository.findByLoginId(loginId).ifPresentOrElse(
-                user -> user.refresh(profile.nickname(), profile.imageUrl()),
-                () -> appUserRepository.save(new AppUser(loginId, profile.nickname(), profile.imageUrl())));
+        var user = appUserRepository.findByLoginId(loginId)
+                .orElseGet(() -> new AppUser(loginId, profile.nickname(), profile.imageUrl()));
+        user.refresh(profile.nickname(), profile.imageUrl());
+        appUserRepository.save(user);
 
         // 이후 어디서든 authentication.getName() 이 loginId 가 되게 이름 칸을 바꿔 끼운다(CurrentUser)
         return new DefaultOAuth2User(kakao.getAuthorities(), Map.of("loginId", loginId), "loginId");

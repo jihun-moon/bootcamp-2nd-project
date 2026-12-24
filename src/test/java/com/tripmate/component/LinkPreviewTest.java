@@ -8,12 +8,18 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.ServerSocket;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class LinkPreviewTest {
 
@@ -21,7 +27,7 @@ class LinkPreviewTest {
     @ValueSource(strings = {
             "http://127.0.0.1/", "http://localhost:8080/api", "http://10.1.2.3/", "http://192.168.0.1/",
             "http://169.254.169.254/latest/meta-data", "http://[::1]/", "http://0.0.0.0/", "file:///etc/passwd",
-            "http://100.100.100.200/latest/meta-data", "http://8.8.8.8:6379/",
+            "http://100.100.100.200/latest/meta-data", "http://8.8.8.8:6379/", "http://[64:ff9b::a00:1]/",
     })
     void 내부_주소와_http_아닌_주소는_막는다(String url) {
         assertThatThrownBy(() -> LinkPreview.requirePublic(URI.create(url)))
@@ -138,6 +144,12 @@ class LinkPreviewTest {
     }
 
     @Test
+    void 조각_크기를_터무니없이_크게_적어도_있는_만큼만_읽는다() {
+        var body = "7fffffff\r\n가평".getBytes(StandardCharsets.UTF_8);
+        assertThat(LinkPreview.unchunk(body)).asString(StandardCharsets.UTF_8).isEqualTo("가평");
+    }
+
+    @Test
     void 번호_꼴_글자와_이름_꼴_글자를_푼다() {
         assertThat(LinkPreview.decode("&#44032;&#xD3C9; &amp; &quot;숲&quot;")).isEqualTo("가평 & \"숲\"");
         assertThat(LinkPreview.decode("&amp;#44032;")).isEqualTo("&#44032;");
@@ -161,6 +173,44 @@ class LinkPreviewTest {
             assertThat(LinkPreview.parse(reply.body(), uri).title()).isEqualTo("직접 연결한 숙소");
         } finally {
             server.stop(0);
+        }
+    }
+
+    // 암호를 맞추는 첫머리만 보내고 1초에 한 바이트씩 끄는 서버. 바이트가 올 때마다 5초를 새로 세면 끝나지 않는다
+    @Test
+    void 한_바이트씩_끄는_서버는_전체_시간으로_끊는다() throws Exception {
+        try (var server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            CompletableFuture.runAsync(() -> dripHandshake(server));
+            var uri = URI.create("https://localhost:" + server.getLocalPort() + "/");
+
+            assertTimeoutPreemptively(Duration.ofSeconds(12), () ->
+                    assertThatThrownBy(() -> LinkPreview.sendGet(uri, InetAddress.getLoopbackAddress()))
+                            .isInstanceOf(IOException.class));
+        }
+    }
+
+    private static void dripHandshake(ServerSocket server) {
+        try (var client = server.accept()) {
+            var out = client.getOutputStream();
+            out.write(new byte[]{0x16, 0x03, 0x03, 0x40, 0x00});   // 암호 맞추기 조각이고 16384바이트가 온다는 머리
+            for (var i = 0; i < 20; i++) {
+                out.write(0);
+                out.flush();
+                Thread.sleep(1000);
+            }
+        } catch (IOException | InterruptedException e) {
+            // 우리 쪽이 끊으면 여기로 온다. 시험이 바라는 일이다
+        }
+    }
+
+    @Test
+    void 태그만_가득한_이상한_페이지도_금방_읽는다() {
+        // 정규식 길이를 묶지 않으면 길이의 제곱만큼 걸려 이만한 글이면 몇 분씩 멈춘다
+        var size = 400_000;
+        for (var piece : List.of("<meta ", "<title", "<script application/ld+json", "<script application/ld+json>")) {
+            var html = piece.repeat(size / piece.length());
+            assertTimeoutPreemptively(Duration.ofSeconds(10),
+                    () -> LinkPreview.parse(html, URI.create("https://stay.example.com/")));
         }
     }
 }

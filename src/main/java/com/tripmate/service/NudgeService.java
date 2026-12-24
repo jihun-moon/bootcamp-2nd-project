@@ -16,8 +16,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 
-// 콕 찌르기. 예전에는 글을 복사해 단톡방에 붙여 넣어야 했다. 이제 누르면 찔린 사람의 방 화면 맨 위에 바로 뜨고
+// 콕 찌르기. 글을 복사해 단톡방에 붙여 넣지 않아도 된다. 누르면 찔린 사람의 방 화면 맨 위에 바로 뜨고
 // (화면을 열어 둔 사람은 실시간으로), 앱을 안 여는 친구에게만 단톡 글을 따로 보낸다
 @Service
 public class NudgeService {
@@ -44,17 +45,17 @@ public class NudgeService {
     @Transactional
     public NudgeDto.SendResult send(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
         var trip = tripRepository.getReferenceById(tripId);
+        var recent = nudgeRepository.findByTripIdAndKindAndCreatedAtAfter(tripId, req.kind(), now.minus(AGAIN_AFTER));
+        var recentIds = recent.stream().map(nudge -> nudge.getTarget().getId()).collect(Collectors.toSet());
         var sent = 0;
         var skipped = 0;
-        for (var memberId : req.memberIds().stream().distinct().toList()) {
-            var target = memberRepository.findByIdAndTripId(memberId, tripId).filter(m -> canReceive(m, me));
-            if (target.isEmpty()) continue;
-            var targetId = target.get().getId();
-            if (nudgeRepository.existsByTargetIdAndKindAndCreatedAtAfter(targetId, req.kind(), now.minus(AGAIN_AFTER))) {
+        for (var target : memberRepository.findByTripIdAndIdIn(tripId, req.memberIds())) {
+            if (!canReceive(target, me)) continue;
+            if (recentIds.contains(target.getId())) {
                 skipped++;
                 continue;
             }
-            nudgeRepository.save(new Nudge(trip, target.get(), req.kind(), me.getName(), now));
+            nudgeRepository.save(new Nudge(trip, target, req.kind(), me.getName(), now));
             sent++;
         }
         if (sent > 0) events.publishEvent(new TripChanged(tripId, TripChanged.NUDGES));

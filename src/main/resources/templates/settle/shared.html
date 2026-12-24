@@ -19,7 +19,7 @@
   <section class="box stack">
     <h2>누가 누구에게 얼마</h2>
     <ol class="settle-list">
-      <li th:if="${settle.duesPending()}" class="muted">회비를 걷는 중이에요. 다녀오면 남은 회비를 돌려주거나 모자란 만큼 더 걷는 줄이 여기 나와요.</li>
+      <li th:if="${settle.duesPending()}" class="muted">회비를 걷는 중이에요. 다녀오면 남은 회비를 돌려받을지 더 내야 할지 여기에 나와요.</li>
       <li th:if="${!settle.duesPending() and settle.transfers().isEmpty()}" class="settled muted"><span th:text="${settle.payments().isEmpty() ? '보낼 돈이 없어요.' : '다 보냈어요. 이번 여행 정산 끝!'}">다 보냈어요</span></li>
       <li th:each="t : ${settle.duesPending() ? {} : settle.transfers()}" class="settle-row" th:data-from="${t.fromName()}" th:data-to="${t.toName()}">
         <span><b th:text="${t.fromName()}">민지</b><span class="arrow" aria-hidden="true"> → </span><b th:text="${t.toName()}">재현</b></span>
@@ -45,7 +45,7 @@
     </ul>
   </details>
 
-  <p class="muted small">TripMate에서 우리 규칙대로 셌어요(운전자 기름값, 술값 따로 같은 방 규칙까지).
+  <p class="muted small">우리 방에서 정한 규칙대로 TripMate가 계산했어요(운전자 기름값, 술값 나누기 포함).
     <a th:href="@{/}" class="link">우리도 해 보기</a></p>
 </main>
 <script th:src="@{/js/settle-shared.js}"></script>

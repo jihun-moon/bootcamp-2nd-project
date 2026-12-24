@@ -46,7 +46,7 @@ function render() {
   renderMine();
   $('#btn-card').prop('hidden', !board.assignments.length);
   columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
-  // 역할 더하기는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾였다
+  // 역할 더하기는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾인다
   if (isHost) {
     var add = $('<button type="button" class="link">').text('+ 역할 더하기').click(function () { openEditor(null); });
     box.append($('<section class="column dashed add-role">').append(add));
@@ -67,7 +67,7 @@ function renderMine() {
 }
 
 // 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 누가 남았고 언제 정해지는지 알려 준다
-// 예) 설문 6/8명. 예린·시우가 끝나면 역할이 저절로 정해져요.
+// 예) 설문 6/8명. 예린·시우 님까지 끝나면 역할이 바로 정해져요.
 function renderWait(isHost) {
   var waiting = !board.assignments.length;
   $('#board-wait').prop('hidden', !waiting);
@@ -80,7 +80,7 @@ function renderWait(isHost) {
     // 이름은 셋까지만. 여덟 명을 다 늘어놓으면 무슨 말인지 읽히지 않는다
     var names = left.slice(0, 3).map(function (m) { return m.name; }).join('·')
       + (left.length > 3 ? ' 외 ' + (left.length - 3) + '명' : '');
-    text = '설문 ' + done + '/' + appMembersOf(trip).length + '명. ' + names + ' 님이 끝나면 역할이 저절로 정해져요.';
+    text = '설문 ' + done + '/' + appMembersOf(trip).length + '명. ' + names + ' 님까지 끝나면 역할이 바로 정해져요.';
     if (isHost) text += ' 기다리지 않으려면 위 "설문으로 추천받기"를 눌러요.';
   } else {
     text = isHost ? '설문이 다 모였어요. 위 "설문으로 추천받기"를 눌러 역할을 정해요.'
@@ -283,6 +283,8 @@ function moveTo(memberId, roleId) {
     if (xhr.status === 409) {
       loadBoard();
       showNotice('다른 사람이 먼저 옮겼어요. 새로 불러왔으니 다시 옮겨 주세요.');
+    } else if (xhr.status === 403) {
+      showNotice('총무는 돈을 적고 지울 수 있어서 방장만 정해요.');
     } else if (xhr.status !== 401) {
       showNotice('옮기지 못했어요. 다시 해 주세요.');
     }
@@ -394,7 +396,7 @@ function renderTravel() {
   }
   travel.tips.forEach(function (t) { box.append($('<p class="notice">').text(t)); });
   var note = '길·통행료: 카카오모빌리티 · 휘발유 ' + won(travel.fuelPrice) + '/L(' + travel.fuelSource + ')'
-    + ' · 연비 ' + travel.kmPerLiter + 'km/L로 셈';
+    + ' · 연비 ' + travel.kmPerLiter + 'km/L로 계산';
   box.append($('<p class="muted small">').text(note));
 }
 
@@ -663,11 +665,17 @@ $(function () {
     loadBoard().done(function () { if (board.assignments.length) loadTravel(); });
     listen(tripId, function (changed) {
       if (changed === 'trip') {
-        // 방 규칙이 바뀌면 교통비 칸의 "우리 규칙" 표시만 다시 그린다
-        loadTrip(tripId).done(function (t) { trip = t; renderTravel(); });
+        // 방 규칙이면 "우리 규칙" 표시만 다시 그리고, 여행지가 바뀌었으면 길이 달라지니 교통비를 다시 센다
+        loadTrip(tripId).done(function (t) {
+          var moved = t.destination !== trip.destination;
+          trip = t;
+          if (moved && travel) loadTravelSoon();
+          else renderTravel();
+        });
       } else if (changed === 'members' || changed === 'all') {
         // 누가 들어오면 미배정 칸이 바뀌니 방 정보도 다시 읽는다
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
+        if (travel) loadTravelSoon();
       } else if (changed === 'roles') {
         // 운전이 바뀌면 교통비도 바뀐다
         loadBoard();

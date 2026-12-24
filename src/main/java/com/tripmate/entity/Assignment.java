@@ -58,7 +58,10 @@ public class Assignment {
 
     public Member getMember() { return member; }
     public Role getRole() { return role; }
-    public List<String> getReasons() { return reasons; }
+    // 예전 추천은 이동이 불편한 사정을 "이동 적은 역할 우선"으로 저장했다. 본인과 방장만 볼 일이라 그 줄은 내주지 않는다
+    public List<String> getReasons() {
+        return reasons.stream().filter(reason -> !reason.startsWith("이동 적은")).toList();
+    }
     public Long getVersion() { return version; }
     public boolean isByHand() { return Boolean.TRUE.equals(byHand); }
 }

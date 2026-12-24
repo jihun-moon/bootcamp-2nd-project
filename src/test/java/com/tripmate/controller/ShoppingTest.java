@@ -19,7 +19,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-// 예시 방(id 1): 8명, 2027-01-15 ~ 17(2박). 방장 재현(1), 민지(2), 도윤(3)
+// 예시 방(id 1): 8명, 2박 3일. 방장 재현(1), 민지(2), 도윤(3)
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional

@@ -39,7 +39,7 @@ function renderTransfers(board, me, duesPending) {
   var list = $('#settle-transfers').empty();
   if (duesPending) {
     var collecting = '회비 ' + won(duesPot(board.dues)) + ' 모이는 중. '
-      + '다녀오면 남은 회비를 돌려주거나 모자란 만큼 더 걷는 줄이 여기 나와요. '
+      + '다녀오면 남은 회비를 돌려받을지 더 내야 할지 여기에 나와요. '
       + '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 아래 "먼저 낸 돈 적기"에 적어요.';
     list.append($('<li class="muted">').text(collecting));
   } else if (!board.lines.length) {
@@ -223,7 +223,10 @@ function loadSettle() {
 
 // 술 표시처럼 방이 바뀌었을 때 바뀐 방으로 다시 센다(SSE 로도 오지만 내 화면은 바로)
 function settleTripChanged(trip) {
+  var idsOf = function (some) { return some.members.map(function (m) { return m.id; }).join(); };
+  var peopleChanged = idsOf(trip) !== idsOf(settleTrip);
   settleTrip = trip;
+  if (peopleChanged) resetSharers();   // 고른 사람이 옛 명단이라 다시 모두로
   drawSettleDays();
   loadSettle();
 }
@@ -242,6 +245,13 @@ function drawSettleKinds() {
 function updateSharersLabel() {
   var all = !settleSharers || settleSharers.size === settleTrip.members.length;
   $('#settle-who').text('나눌 사람: ' + (all ? '모두' : settleSharers.size + '명만'));
+}
+
+function resetSharers() {
+  settleSharers = null;
+  $('#settle-sharers').prop('hidden', true);
+  $('#settle-who').attr('aria-expanded', false);
+  updateSharersLabel();
 }
 
 function drawSharers() {
@@ -284,12 +294,9 @@ function addExpense(e) {
     .done(function (board) {
       renderSettle(board);
       $('#settle-amount, #settle-memo').val('');
-      settleSharers = null;   // 다음 돈은 다시 모두로
-      $('#settle-sharers').prop('hidden', true);
-      $('#settle-who').attr('aria-expanded', false);
-      updateSharersLabel();
+      resetSharers();   // 다음 돈은 다시 모두로
       delight($('#settle-transfers')[0]);
-      showToast('적었어요. 보낼 돈을 다시 셌어요.');
+      showToast('적었어요. 보낼 돈을 다시 계산했어요.');
     })
     .always(function () { button.prop('disabled', false); });
 }

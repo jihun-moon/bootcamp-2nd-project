@@ -172,14 +172,15 @@ public class AssistantService {
     }
 
     // 회비를 걷는 중이면 아직 쓴 돈이 없어 보낼 줄이 "회비 돌려주기"로만 나온다. 정산 화면처럼 줄과 남는 돈을 빼고 보낸다
-    // (빼지 않았더니 떠나기 전에 "도윤 님이 민지 님께 100,000원을 보내요"라고 답했다)
+    // (그대로 주면 떠나기도 전에 "도윤 님이 민지 님께 100,000원을 보내요"라고 답한다)
     private SettleDto.Board settlement(Long tripId) {
         var board = settleService.board(tripId);
         if (board.dues() == null || !board.dues().pending()) {
             return board;
         }
         return new SettleDto.Board(board.total(), board.lines(), List.of(), List.of(), board.payments(),
-                board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(), board.dues(), board.recorderIds());
+                board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(),
+                board.dues(), board.recorderIds());
     }
 
     // 초대 코드는 답에 쓸 일이 없어 빼고 보낸다

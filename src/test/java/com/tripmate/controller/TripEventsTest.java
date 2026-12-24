@@ -14,8 +14,10 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -88,6 +90,17 @@ class TripEventsTest {
         tripEvents.ping();
 
         assertThat(stream.getContentAsString()).contains("event:ping");
+    }
+
+    // 한 사람이 연결을 다섯 개 넘게 열면 가장 오래된 것이 닫힌다. 그 뒤 서버가 안에서 요청을 한 번 더 돌릴 때
+    // 이미 로그아웃한 사람이어도 권한 오류를 내지 않아야 로그에 가짜 오류가 안 쌓인다
+    @Test
+    void 로그아웃한_뒤에_알림_연결이_끝나도_오류가_안_난다() throws Exception {
+        var oldest = mvc.perform(get("/api/trips/1/events").session(siwoo)).andReturn();
+        for (int i = 0; i < 5; i++) mvc.perform(get("/api/trips/1/events").session(siwoo));
+        mvc.perform(post("/api/logout").session(siwoo)).andExpect(status().isNoContent());
+
+        mvc.perform(asyncDispatch(oldest)).andExpect(status().isOk());
     }
 
     @Test

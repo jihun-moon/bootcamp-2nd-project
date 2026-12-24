@@ -1,14 +1,8 @@
 // 날짜 맞추기: 되는 날 달력(여러 날 누르기)과 좋은 날짜 후보 셈. 개요(trip.js)와 설문(survey.js)이 같이 쓴다
-// API 는 부르지 않는다. 그리는 판은 GET /api/trips/1/dates 응답이다
+// API 는 부르지 않는다. 그리는 값은 GET /api/trips/1/dates 응답이다
 //   { "memberCount": 8, "responded": 5, "available": { "2027-01-15": [1, 2, 5] } }
 
 var HEAT_LEVELS = 4; // 많이 겹친 날일수록 진하게, 4단계
-
-function isoDate(date) {
-  var month = String(date.getMonth() + 1).padStart(2, '0');
-  var day = String(date.getDate()).padStart(2, '0');
-  return date.getFullYear() + '-' + month + '-' + day;
-}
 
 function addDays(key, days) {
   var date = new Date(key + 'T00:00:00');
@@ -43,12 +37,13 @@ function renderMonth(el, shown, onMove, dayCell) {
 
 // 되는 날 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수
 // availabilityCalendar(el, { mine: new Set(), available: {}, total: 8, editable: true, onChange: function (mine) {} })
+// 남이 날짜를 고를 때마다 다시 그려지므로 보고 있던 달을 칸에 적어 둔다(안 그러면 이번 달로 튕긴다)
 function availabilityCalendar(el, opts) {
   var now = today();
-  var shown = new Date(now.getFullYear(), now.getMonth(), 1);
+  var shown = el.data('shown-month') || new Date(now.getFullYear(), now.getMonth(), 1);
 
   function draw() {
-    renderMonth(el, shown, function (month) { shown = month; draw(); },
+    renderMonth(el, shown, function (month) { shown = month; el.data('shown-month', month); draw(); },
       function (date, todayKey) { return availabilityDay(date, opts, todayKey); });
   }
 

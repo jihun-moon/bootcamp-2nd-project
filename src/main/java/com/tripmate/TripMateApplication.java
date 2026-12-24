@@ -6,7 +6,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.util.TimeZone;
 
-// 스케줄은 SSE ping(TripEvents) 에 쓴다
+// 스케줄은 SSE ping(TripEvents), 오래된 방 지우기(TripCleanup), 운영 숫자(TripStats)에 쓴다
 @SpringBootApplication
 @EnableScheduling
 public class TripMateApplication {

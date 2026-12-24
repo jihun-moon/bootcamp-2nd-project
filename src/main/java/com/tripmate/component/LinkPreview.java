@@ -10,7 +10,6 @@ import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
@@ -27,9 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -56,6 +53,7 @@ public class LinkPreview {
     }
 
     private static final Duration TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration LIMIT = Duration.ofSeconds(8);
     private static final int MAX_BYTES = 768 * 1024;
     private static final int MAX_REDIRECTS = 3;
     // 제목은 카드에 쓰기 넉넉한 만큼만 남긴다
@@ -67,11 +65,13 @@ public class LinkPreview {
     private static final byte[] HEADER_END = "\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private static final Pattern META = Pattern.compile("<meta\\b[^>]*>", Pattern.CASE_INSENSITIVE);
-    private static final Pattern LD_JSON = Pattern.compile("<script[^>]*application/ld\\+json[^>]*>(.*?)</script>",
-            Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    // 태그 길이를 묶어 둔다. "<meta<meta<meta..." 만 가득한 페이지면 [^>]* 는 길이의 제곱만큼 걸려 서버가 몇 분씩 멈춘다
+    private static final Pattern META = Pattern.compile("<meta\\b[^>]{0,2000}>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LD_JSON_START = Pattern.compile(
+            "<script[^<>]{0,300}application/ld\\+json[^<>]{0,300}>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern SCRIPT_END = Pattern.compile("</script>", Pattern.CASE_INSENSITIVE);
     private static final Pattern PRICE = Pattern.compile("\"(?:price|lowPrice)\"\\s*:\\s*\"?(\\d{4,9})(?:\\.\\d+)?\"?");
-    private static final Pattern TITLE = Pattern.compile("<title[^>]*>([^<]{1,300})</title>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TITLE = Pattern.compile("<title[^<>]{0,300}>([^<]{1,300})</title>", Pattern.CASE_INSENSITIVE);
     // <meta charset="euc-kr"> 나 <meta http-equiv="Content-Type" content="text/html; charset=euc-kr">
     private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[\"']?([\\w-]+)", Pattern.CASE_INSENSITIVE);
     private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x?)([0-9a-fA-F]{1,6});");
@@ -131,9 +131,12 @@ public class LinkPreview {
             var ipv6UniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
             // 100.64.0.0/10 공유 주소. 일부 클라우드는 여기에 메타데이터 서버를 둔다(100.100.100.200)
             var sharedAddress = bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
+            // 64:ff9b::/96 은 IPv4 를 IPv6 로 감싼 주소. 안쪽이 내부 주소일 수 있다
+            var wrappedIpv4 = bytes.length == 16 && bytes[0] == 0 && bytes[1] == 0x64
+                    && (bytes[2] & 0xFF) == 0xFF && (bytes[3] & 0xFF) == 0x9B;
             var local = address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
                     || address.isAnyLocalAddress() || address.isMulticastAddress();
-            if (local || ipv6UniqueLocal || sharedAddress) throw new IllegalArgumentException("내부 주소");
+            if (local || ipv6UniqueLocal || sharedAddress || wrappedIpv4) throw new IllegalArgumentException("내부 주소");
         }
         return addresses[0];
     }
@@ -156,8 +159,7 @@ public class LinkPreview {
             out.write(request.getBytes(StandardCharsets.UTF_8));
             out.flush();
 
-            var raw = readWithin(socket.getInputStream());
-            return (raw == null) ? new HttpReply(0, null, "") : parseReply(raw);
+            return parseReply(socket.getInputStream().readNBytes(MAX_BYTES));
         }
     }
 
@@ -179,9 +181,7 @@ public class LinkPreview {
     // 회원가·정가처럼 값이 여럿이면 가장 낮은 값. 할인 금액(-81360)처럼 음수나 천 원 아래 값은 버린다
     static Integer lowestPrice(String html) {
         Integer lowest = null;
-        var blocks = LD_JSON.matcher(html);
-        while (blocks.find()) {
-            var json = blocks.group(1);
+        for (var json : jsonBlocks(html)) {
             if (!json.contains("KRW")) continue;
             var prices = PRICE.matcher(json);
             while (prices.find()) {
@@ -220,13 +220,25 @@ public class LinkPreview {
         return Lodging.EMPTY;
     }
 
+    // <script type="application/ld+json"> 안의 글들
+    private static List<String> jsonBlocks(String html) {
+        var blocks = new ArrayList<String>();
+        var start = LD_JSON_START.matcher(html);
+        var end = SCRIPT_END.matcher(html);
+        var from = 0;
+        while (start.find(from) && end.find(start.end())) {
+            blocks.add(html.substring(start.end(), end.start()));
+            from = end.end();
+        }
+        return blocks;
+    }
+
     // 깨진 블록 하나 때문에 다른 블록까지 버리지 않는다
     private static List<JsonNode> readJsonBlocks(String html) {
         var roots = new ArrayList<JsonNode>();
-        var blocks = LD_JSON.matcher(html);
-        while (blocks.find()) {
+        for (var json : jsonBlocks(html)) {
             try {
-                roots.add(JSON.readTree(blocks.group(1)));
+                roots.add(JSON.readTree(json));
             } catch (JacksonException e) {
                 // 다음 블록으로
             }
@@ -325,6 +337,7 @@ public class LinkPreview {
         var port = (uri.getPort() != -1) ? uri.getPort() : defaultPort;
         var timeoutMs = (int) TIMEOUT.toMillis();
         var raw = new Socket();
+        closeLater(raw);
         try {
             raw.connect(new InetSocketAddress(address, port), timeoutMs);
             raw.setSoTimeout(timeoutMs);
@@ -340,10 +353,23 @@ public class LinkPreview {
             ssl.setSSLParameters(params);
             ssl.startHandshake();
             return ssl;
-        } catch (IOException e) {
+        } catch (IOException | IllegalArgumentException e) {
+            // 끝에 점이 붙은 주소(example.com.)는 SNIHostName 이 IllegalArgumentException 을 던진다
             raw.close();
             throw e;
         }
+    }
+
+    // 소켓 시간 제한은 한 바이트가 올 때마다 다시 세서, 한 바이트씩 천천히 보내는 서버가 요청 스레드를 끝없이 붙잡을 수 있다.
+    // 연결·암호 맞추기·읽기를 다 합쳐 LIMIT 이 지나면 밖에서 소켓을 닫는다. 기다리던 쪽은 IOException 으로 풀려난다
+    private static void closeLater(Socket socket) {
+        CompletableFuture.delayedExecutor(LIMIT.toMillis(), TimeUnit.MILLISECONDS).execute(() -> {
+            try {
+                socket.close();
+            } catch (IOException e) {
+                // 이미 닫힌 소켓이면 할 일이 없다
+            }
+        });
     }
 
     // 머리글은 아스키라 바이트 그대로 읽고, 본문은 쪼개 보냄(chunked)을 풀고 머리글·<meta> 의 글자셋으로 읽는다.
@@ -389,7 +415,7 @@ public class LinkPreview {
             var start = lineEnd + 2;
             var length = Math.min(size, body.length - start);
             out.write(body, start, length);
-            at = start + size + 2;
+            at = start + length + 2;   // size 로 더하면 7fffffff 같은 값에서 음수로 넘친다
         }
         return out.toByteArray();
     }
@@ -433,26 +459,6 @@ public class LinkPreview {
             return Integer.parseInt(statusParts[1]);
         } catch (NumberFormatException e) {
             return 0;
-        }
-    }
-
-    // 본문을 1바이트씩 천천히 보내는 서버면 readNBytes 가 끝없이 붙잡혀 요청 스레드가 하나씩 묶인다.
-    // 읽기를 따로 돌려 TIMEOUT 이 지나면 버리고, 호출한 쪽 try 가 소켓을 닫아 읽기도 풀린다
-    private static byte[] readWithin(InputStream body) {
-        var read = CompletableFuture.supplyAsync(() -> {
-            try {
-                return body.readNBytes(MAX_BYTES);
-            } catch (IOException e) {
-                return null;
-            }
-        });
-        try {
-            return read.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (TimeoutException | ExecutionException e) {
-            return null;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return null;
         }
     }
 

@@ -41,7 +41,8 @@ public final class SurveyDto {
             return new Response(answer.getMember().getId(), answer.getActivity(), answer.getPlanning(),
                     answer.isHasCar(), answer.isSeparateDeparture(), showPrivate ? answer.getDeparture() : null,
                     showPrivate ? answer.isMobilityLimited() : null,
-                    Set.copyOf(answer.getAvoid()), Set.copyOf(answer.getWant()), Map.copyOf(answer.getPreferences()), answer.getWish());
+                    Set.copyOf(answer.getAvoid()), Set.copyOf(answer.getWant()),
+                    Map.copyOf(answer.getPreferences()), answer.getWish());
         }
     }
 

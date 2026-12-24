@@ -15,7 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 // 방마다 열린 SSE 연결을 들고 있다가 바뀌면 "다시 읽어라"만 보낸다. 데이터는 화면이 기존 API 로 읽는다.
-// shortcut: 연결 목록이 서버 메모리에 있어 서버 한 대에서만 맞다. 여러 대로 늘리면 Redis pub/sub 같은 것으로 바꾼다
+// 알고 둔 한계: 연결 목록이 서버 메모리에 있어 서버 한 대에서만 맞다. 여러 대로 늘리면 Redis pub/sub 같은 것으로 바꾼다
 @Component
 public class TripEvents {
 

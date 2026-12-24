@@ -6,7 +6,7 @@ $(function () {
   api('GET', '/api/auth/options').done(function (options) {
     $('#btn-kakao').prop('hidden', !options.kakao);
     $('#kakao-off').prop('hidden', options.kakao);
-  });
+  }).fail(function () { showToast('지금 연결이 안 돼요. 잠시 뒤 새로 고쳐 주세요.'); });
 
   $('#btn-kakao').click(function () { rememberReturnPath(next); });
 });

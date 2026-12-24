@@ -22,6 +22,14 @@ spring:
       hibernate:
         default_batch_fetch_size: 50
 
+  # JSON 요청 하나의 최대 크기. 손님 참여는 로그인 없이 부르니 100MB 짜리를 보내 서버 메모리를 채우지 못하게 한다.
+  # 가장 큰 요청이 영수증 사진(200만 자, SettleDto.Photo)이다
+  jackson:
+    factory:
+      constraints:
+        read:
+          max-document-length: 3000000
+
   # H2 콘솔(/h2-console)은 DB 를 그대로 열어 보여 주므로 기본은 닫는다. 로컬에서 볼 때만 H2_CONSOLE=true 로 켜고
   # 그 화면에 JDBC URL jdbc:h2:mem:tripmate, 사용자 sa, 비밀번호 빈칸으로 들어간다(SecurityConfig.h2ConsoleChain)
   h2:

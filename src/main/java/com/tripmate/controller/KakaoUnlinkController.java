@@ -29,7 +29,7 @@ public class KakaoUnlinkController {
         this.adminKey = adminKey;
     }
 
-    // POST: /kakao/unlink  app_id=1659459&user_id=4000000001&referrer_type=UNLINK_FROM_APPS
+    // POST: /kakao/unlink  app_id=123456&user_id=4000000001&referrer_type=UNLINK_FROM_APPS
     //       Authorization: KakaoAK {대표 어드민 키}   (GET 으로 같은 값을 물음표 뒤에 실어 오기도 한다)
     @RequestMapping(value = "/kakao/unlink", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<Void> unlink(@RequestHeader(value = "Authorization", required = false) String authorization,

@@ -42,7 +42,7 @@ public class GuestService {
     private final AppUserRepository appUserRepository;
     private final RememberMeServices rememberMeServices;
     private final SecurityContextRepository contextRepository = new HttpSessionSecurityContextRepository();
-    // shortcut: 횟수 셈이 서버 메모리라 서버 한 대 기준. 여러 대로 늘리면 Redis 같은 곳으로
+    // 알고 둔 한계: 횟수 셈이 서버 메모리라 서버 한 대 기준. 여러 대로 늘리면 Redis 같은 곳으로
     private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
 
     public GuestService(AppUserRepository appUserRepository, RememberMeServices rememberMeServices) {
@@ -50,14 +50,15 @@ public class GuestService {
         this.rememberMeServices = rememberMeServices;
     }
 
-    // 방이 있는지 보기 전에 센다. 그래야 없는 초대 코드를 끝없이 넣어 보며 방을 찾는 것도 같은 한도에 걸린다
+    // 방이 있는지 보기 전에 센다. 그래야 없는 초대 코드를 끝없이 넣어 보며 방을 찾는 것도 한도에 걸린다.
+    // 서버 전체 한도(ALL)는 방이 있을 때만 센다(signIn). 여기서 세면 없는 코드 600번으로 모든 방의 손님 참여를 막을 수 있다
     public void countAttempt(HttpServletRequest request) {
         limit(request.getRemoteAddr(), PER_IP_PER_HOUR);
-        limit(ALL, ALL_PER_HOUR);
     }
 
     @Transactional
     public AppUser signIn(String name, HttpServletRequest request, HttpServletResponse response) {
+        limit(ALL, ALL_PER_HOUR);
         var user = appUserRepository.save(AppUser.guest(name.strip()));
         var auth = UsernamePasswordAuthenticationToken.authenticated(user.getLoginId(), null,
                 AuthorityUtils.createAuthorityList("ROLE_GUEST"));

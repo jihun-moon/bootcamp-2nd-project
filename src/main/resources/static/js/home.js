@@ -23,9 +23,10 @@ function shortDday(startDate, endDate) {
 // GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
 //                           "memberCount": 8, "surveyDone": 3, "host": true, "todo": ["survey"] }]
 // 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게).
-// api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 로그인 안 한 사람이 보는 게 정상이라 $.ajax 를 직접 쓴다
+// api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 그사이 로그인이 풀려도 그대로 보여야 해서 $.ajax 를 직접 쓴다
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
+  if ($('body').data('logged-in') !== true) return;
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
     // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고 여행 가방 단추를 띄운다.
     // 방이 없어도 띄운다: 누구로 들어와 있는지와 로그아웃이 이 안에 있다
@@ -38,7 +39,7 @@ function loadMyTrips() {
       return;
     }
     var list = $('#trip-list').empty();
-    // 할 일 수를 다 더하면 방 스무 개에서 "39"가 떠 겁부터 났다. 들어가 볼 방이 몇 개인지만 센다
+    // 할 일 수를 다 더하면 방이 많을 때 "39"처럼 큰 수가 떠 겁부터 난다. 들어가 볼 방이 몇 개인지만 센다
     var todoRooms = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
     sorted.forEach(function (trip) {
@@ -396,12 +397,12 @@ function lazyVideos() {
 var HERO_KEY = 'tripmate.hero';  // 바로 앞에 보인 문구 번호(sessionStorage)
 var HERO_LINES = [
   '"운전 누가 해?"<br>이제 단톡방에서 안 싸워요.',
-  '"언제 돼?" 무한 루프,<br>링크 하나로 끝.',
-  'N빵 말고 우리 규칙빵.<br>운전자 기름값은 빼고.',
-  '"나만 또 계획 짜?"<br>이번엔 다 같이, 1분이면.',
-  '총무 혼자 다 하던 시대 끝.<br>역할은 근거까지 1분.',
-  '여행 가기 전에 싸우지 말고,<br>가서 놀아요.',
-  '단톡방 공지 말고,<br>링크 하나 던지면 끝.'
+  '"다들 언제 돼?"<br>그 말만 사흘째라면.',
+  '운전도 해 주는데<br>기름값까지 받게요?',
+  '"또 나만 계획 짜?"<br>이번엔 다 같이 해요.',
+  '작년에 총무 한 친구,<br>올해는 좀 쉬게 해 줘요.',
+  '여행 가기도 전에<br>지치면 아깝잖아요.',
+  '공지 다섯 번 올릴 거<br>링크 한 번만 보내요.'
 ];
 function rotateHero() {
   var title = document.getElementById('hero-title');

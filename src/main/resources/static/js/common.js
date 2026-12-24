@@ -168,7 +168,7 @@ function foldList(list, shown, unit) {
   var open = $('<button type="button" class="link small">').text(unit + ' ' + more.length + '개 더 보기')
     .click(function () {
       list.data('unfolded', true);
-      more.prop('hidden', false);
+      more.prop('hidden', false).addClass('shown-now');
       $(this).closest('li').remove();
     });
   list.append($('<li class="fold-more">').append(open));
@@ -206,7 +206,8 @@ function showImageToSave(blob) {
   var reader = new FileReader();
   reader.onload = function () {
     var sheet = $('<div class="save-sheet" role="dialog" aria-label="그림 저장">');
-    var close = $('<button type="button" class="btn" data-esc>').text('닫기').click(function () { sheet.remove(); });
+    var close = $('<button type="button" class="btn" data-esc>').text('닫기')
+      .click(function () { leave(sheet, function () { sheet.remove(); }); });
     sheet.append($('<p class="strong">').text('그림을 길게 눌러 저장한 뒤 단톡방에 올려 주세요.'),
       $('<img alt="저장할 그림">').attr('src', reader.result), close).appendTo('body');
   };
@@ -308,6 +309,72 @@ function delight(el) {
   buzz(12);
 }
 
+// ---- 누르면 뜨고 사라지는 것. 자리에 따라 셋으로 나눠 어느 화면에서나 같게 움직인다 ----
+// 1. 위에 뜨는 것(메뉴·창·띠): 들어오는 움직임은 CSS, 나갈 때는 leave() 가 반대로 빼고 숨긴다
+// 2. 글 사이에서 펴지는 칸(적는 칸): unfold()·fold() 로 높이가 자라서 아래 내용이 밀려 내려간다
+// 3. 그 자리에서 바뀌는 것(투표·역할 옮기기·줄 지우기): smoothly() 가 앞뒤 화면을 이어 준다
+// 나갈 때는 들어올 때보다 짧다. 이미 다 본 것이라 기다리게 하지 않는다
+var CLOSE_MS = 160;    // style.css 의 .closing 과 같은 값
+var UNFOLD_MS = 240;
+var FOLD_MS = 180;
+var MOVE_EASE = 'cubic-bezier(0.2, 0, 0, 1)';  // style.css --ease
+
+// 예) leave($('#me-menu'), function () { $('#me-menu').prop('hidden', true); })
+function leave(box, done) {
+  if (REDUCE_MOTION) { done(); return; }
+  box.addClass('closing');
+  setTimeout(function () {
+    if (!box.hasClass('closing')) return;   // 사라지는 사이 다시 열었다
+    box.removeClass('closing');
+    done();
+  }, CLOSE_MS);
+}
+
+// <dialog> 는 바로 닫으면 툭 꺼진다. Esc·바깥 누르기·닫기 단추가 모두 여기를 지난다
+function closeDialog(dialog) {
+  if ($(dialog).hasClass('closing')) return;
+  leave($(dialog), function () { dialog.close(); });
+}
+
+function isFolded(box) {
+  return box.prop('hidden') || box.hasClass('folding');
+}
+
+// 눌러서 편 칸은 그 단추가 자라난 것처럼 단추 높이에서 시작한다(button 이 없으면 0 부터)
+// 예) unfold($('#extra-form'), $('#btn-extra'))
+function unfold(box, button) {
+  var height = button ? button.outerHeight() : 0;
+  if (button) button.prop('hidden', true);
+  box.removeClass('folding').prop('hidden', false);
+  if (!REDUCE_MOTION) animateFold(box[0], height, UNFOLD_MS, 'normal');
+}
+
+function fold(box, button) {
+  var finish = function () {
+    box.removeClass('folding').prop('hidden', true);
+    if (button) button.prop('hidden', false);
+  };
+  if (REDUCE_MOTION || isFolded(box)) { finish(); return; }
+  box.addClass('folding');
+  animateFold(box[0], button ? button.outerHeight() : 0, FOLD_MS, 'reverse').onfinish = finish;
+}
+
+function animateFold(node, height, duration, direction) {
+  node.getAnimations().forEach(function (running) { running.cancel(); });
+  var closed = { height: height + 'px', marginTop: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, overflow: 'clip' };
+  var opened = { height: node.offsetHeight + 'px', overflow: 'clip' };
+  return node.animate([closed, opened], { duration: duration, direction: direction, easing: MOVE_EASE });
+}
+
+// 화면을 다시 그리는 일을 감싸면 앞뒤가 겹쳐 바뀌고, view-transition-name 이 같은 카드는 새 자리로 미끄러진다.
+// 내가 누른 일에만 쓴다. 친구가 바꾼 것(SSE)까지 움직이면 읽던 화면이 자꾸 흔들린다
+// 예) smoothly(function () { renderSettle(board); })
+function smoothly(change) {
+  if (REDUCE_MOTION || !document.startViewTransition) { change(); return; }
+  // 이어서 또 누르면 앞 움직임은 건너뛴다. 그때 나는 AbortError 는 오류가 아니다
+  document.startViewTransition(change).ready.catch(function () {});
+}
+
 // 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
 // 예) restartAnimation(document.getElementById('receipt'), 'tear')
 function restartAnimation(node, className) {
@@ -393,16 +460,14 @@ function splitLongWords(ctx, text, maxWidth) {
 // 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
 // 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다
 var TOAST_MS = 2500;
-var TOAST_FADE_MS = 200;
 var toastTimer = null;
 function showToast(message) {
   var toast = $('#toast');
   if (!toast.length) toast = $('<div id="toast" class="toast" role="status" aria-live="polite">').appendTo('body');
-  toast.removeClass('leaving').text(message).prop('hidden', false);
+  toast.removeClass('closing').text(message).prop('hidden', false);
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () {
-    toast.addClass('leaving');
-    toastTimer = setTimeout(function () { toast.prop('hidden', true).removeClass('leaving'); }, TOAST_FADE_MS);
+    leave(toast, function () { toast.prop('hidden', true); });
   }, TOAST_MS);
 }
 
@@ -414,14 +479,15 @@ var shareOfferTimer = null;
 function offerShare(message, text) {
   var bar = $('#share-offer');
   if (!bar.length) bar = $('<div id="share-offer" class="toast share-offer" role="status">').appendTo('body');
+  var hide = function () { leave(bar, function () { bar.prop('hidden', true); }); };
   var send = $('<button type="button" class="btn small">').text(shareLabel('단톡에 알리기', '알릴 글 복사'))
     .click(function () {
       shareText(text, '복사했어요. 단톡방에 붙여 넣어 주세요.');
-      bar.prop('hidden', true);
+      hide();
     });
-  bar.empty().append($('<span>').text(message), send).prop('hidden', false);
+  bar.removeClass('closing').empty().append($('<span>').text(message), send).prop('hidden', false);
   clearTimeout(shareOfferTimer);
-  shareOfferTimer = setTimeout(function () { bar.prop('hidden', true); }, SHARE_OFFER_MS);
+  shareOfferTimer = setTimeout(hide, SHARE_OFFER_MS);
 }
 
 // 지우기·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
@@ -431,16 +497,16 @@ function askConfirm(message, okLabel, danger) {
   var answer = $.Deferred();
   var agreed = false;
   var dialog = $('<dialog class="confirm-dialog">');
-  var cancel = $('<button type="button" class="btn">').text('취소').on('click', function () { dialog[0].close(); });
+  var cancel = $('<button type="button" class="btn">').text('취소').on('click', function () { closeDialog(dialog[0]); });
   var ok = $('<button type="button" class="btn">').addClass(danger ? 'danger' : 'primary').text(okLabel)
-    .on('click', function () { agreed = true; dialog[0].close(); });
+    .on('click', function () { agreed = true; closeDialog(dialog[0]); });
   dialog.append($('<p>').text(message), $('<div class="confirm-actions">').append(cancel, ok));
   dialog.on('close', function () {
     dialog.remove();
     if (agreed) answer.resolve();
   });
   // 어두운 바깥을 누르면 취소
-  dialog.on('click', function (e) { if (e.target === this) this.close(); });
+  dialog.on('click', function (e) { if (e.target === this) closeDialog(this); });
   dialog.appendTo('body')[0].showModal();
   // 위험한 일은 실수로 엔터를 쳐도 안 되게 처음 초점을 취소에 둔다
   (danger ? cancel : ok).trigger('focus');
@@ -536,12 +602,17 @@ function showTripHead() {
 
 // 단추로 여닫는 작은 메뉴(내 이름, 첫 화면의 내 여행방, 제목 옆 ? 설명). 바깥을 눌러도 닫힌다. Esc 는 onShortcut 이 닫는다
 function bindMenu(button, panel) {
+  var isOpen = function () { return button.attr('aria-expanded') === 'true'; };
   var setOpen = function (open) {
-    panel.prop('hidden', !open);
+    if (open === isOpen()) return;
     button.attr('aria-expanded', String(open));
+    if (open) panel.removeClass('closing').prop('hidden', false);
+    else leave(panel, function () { panel.prop('hidden', true); });
   };
-  button.on('click', function () { setOpen(panel.prop('hidden')); });
+  button.on('click', function () { setOpen(!isOpen()); });
   $(document).on('click', function (e) {
+    // 누르는 사이 사라진 단추("방 n개 더 보기")는 바깥으로 치지 않는다. 치면 펼치자마자 창이 닫힌다
+    if (!document.contains(e.target)) return;
     if (!$(e.target).closest(button.add(panel)).length) setOpen(false);
   });
 }
@@ -701,6 +772,12 @@ $(function () {
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();
   bindMenu($('#btn-me'), $('#me-menu'));
+  // <dialog> 의 Esc. cancel 은 위로 올라오지 않아 내려가는 길에서 받는다(파일 고르기 취소도 cancel 이라 거른다)
+  document.addEventListener('cancel', function (e) {
+    if (e.target.tagName !== 'DIALOG') return;
+    e.preventDefault();
+    closeDialog(e.target);
+  }, true);
   $('#btn-shortcuts').click(function () {
     $('#btn-me').trigger('click');   // 메뉴를 닫고 창을 띄운다
     showShortcuts();
@@ -717,7 +794,7 @@ function onShortcut(e) {
   if (e.ctrlKey || e.metaKey || e.altKey || $(e.target).is('input, textarea, select')) return;
   if (e.key === '/' && $('#btn-assistant').is(':visible')) {
     e.preventDefault();   // 창이 열리며 "/" 글자가 입력칸에 찍히지 않게
-    if ($('#assistant').prop('hidden')) openAssistant();
+    openAssistant();
     return;
   }
   if (e.key === '?' && $('#btn-shortcuts').length) { showShortcuts(); return; }
@@ -733,10 +810,10 @@ function showShortcuts() {
   var list = $('<dl class="shortcut-list">');
   rows.forEach(function (row) { list.append($('<dt>').append($('<kbd>').text(row[0])), $('<dd>').text(row[1])); });
   var dialog = $('<dialog class="confirm-dialog" aria-label="단축키">');
-  var close = $('<button type="button" class="btn block">').text('닫기').click(function () { dialog[0].close(); });
+  var close = $('<button type="button" class="btn block">').text('닫기').click(function () { closeDialog(dialog[0]); });
   dialog.append($('<h2>').text('단축키'), list, close);
   dialog.on('close', function () { dialog.remove(); });
-  dialog.on('click', function (e) { if (e.target === this) this.close(); });
+  dialog.on('click', function (e) { if (e.target === this) closeDialog(this); });
   dialog.appendTo('body')[0].showModal();
 }
 

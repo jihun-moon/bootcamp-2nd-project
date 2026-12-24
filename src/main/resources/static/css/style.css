@@ -31,6 +31,7 @@
   --dur-fast: 120ms;
   --dur: 200ms;
   --dur-slow: 400ms;
+  --device-edge: 0 0 0 1px #8b929b; /* 기기 그림을 두르는 얇은 금속 띠 */
   --tap: 44px; /* 손가락으로 누르는 것의 최소 높이(Apple HIG 44pt, WCAG 2.2 권장) */
   /* 간격(padding·margin·gap)은 4·8·12·16·20·24·32·48·64·96 만 쓴다. 20 은 휴대폰 양옆·상자 안쪽, 64·96 은 첫 화면 구역 사이.
      기기를 그린 것(휴대폰·노트북 틀, 단톡방 장면, 카톡 투표)의 속 값과 1~2px 짜리 붙임 틈은 예외 */
@@ -138,11 +139,11 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .rows > li:last-child { border-bottom: 0; padding-bottom: 0; }
 
 /* 입력 */
-input[type=text], input[type=number], textarea.paste-box, .assistant-form textarea {
+input[type=text], input[type=number], textarea.paste-box {
   width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--ink); font: inherit;
 }
-input:focus, textarea.paste-box:focus, .assistant-form textarea:focus {
+input:focus, textarea.paste-box:focus {
   border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft);
 }
 input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
@@ -212,8 +213,7 @@ p > a.link { color: var(--accent); }
   .cta .btn.ghost:hover { background: rgb(255 255 255 / 0.22); border-color: #fff; }
   .quiz label.chip:hover:not(:has(input:checked)) { border-color: var(--line-strong); }
   .shared-settle details summary:hover { color: var(--accent); }
-  input:hover:not(:focus), select:hover:not(:focus), textarea.paste-box:hover:not(:focus),
-  .assistant-form textarea:hover:not(:focus) { border-color: var(--line-strong); }
+  input:hover:not(:focus), select:hover:not(:focus), textarea.paste-box:hover:not(:focus) { border-color: var(--line-strong); }
 }
 .choice {
   min-height: 52px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm);
@@ -237,8 +237,8 @@ p > a.link { color: var(--accent); }
 .segmented button:focus-visible { outline-offset: -3px; }
 .faq summary { transition: color var(--dur-fast) var(--ease); }
 /* 설문 장 넘김: 다음은 오른쪽에서, 이전은 왼쪽에서 */
-.slide-next { animation: slide-next var(--dur-slow) var(--ease); }
-.slide-back { animation: slide-back var(--dur-slow) var(--ease); }
+.slide-next { animation: slide-next var(--dur) var(--ease); }
+.slide-back { animation: slide-back var(--dur) var(--ease); }
 @keyframes slide-next { from { opacity: 0; transform: translateX(16px); } }
 @keyframes slide-back { from { opacity: 0; transform: translateX(-16px); } }
 
@@ -420,12 +420,12 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 /* 휴대폰 틀. 기기를 그린 것이라 둥글기 두 단계 규칙의 예외다. 화면 안 색은 다크 모드와 상관없이 실제 기기 화면처럼 고정 */
 .phone {
-  justify-self: center; width: min(320px, 100%); padding: 10px; border-radius: 44px;
-  background: #0d0f12; box-shadow: 0 30px 60px rgb(16 24 40 / 0.22), inset 0 0 0 2px #2a2e34;
+  justify-self: center; width: min(320px, 100%); padding: 6px; border-radius: 44px;
+  background: #0b0d10; box-shadow: var(--device-edge), 0 30px 60px rgb(16 24 40 / 0.22);
   transition: transform var(--dur) var(--ease); will-change: transform;
 }
 /* 높이를 px 로 박으면 폭이 줄 때 휴대폰이 뭉툭해져서, 아래 실제 화면 휴대폰(.device-view)과 같은 비율로 */
-.phone-screen { position: relative; aspect-ratio: 390 / 844; overflow: hidden; border-radius: 34px; background: #fff; color: #191919; font-size: 13px; }
+.phone-screen { position: relative; aspect-ratio: 390 / 844; overflow: hidden; border-radius: 38px; background: #fff; color: #191919; font-size: 13px; }
 .scene { position: absolute; inset: 0; display: flex; flex-direction: column; transition: opacity 0.3s var(--ease), transform 0.3s var(--ease); }
 .status-bar { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px 6px; font-size: 13px; font-weight: 600; }
 .status-icons { display: inline-flex; gap: 6px; align-items: center; fill: currentColor; }
@@ -543,9 +543,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   max-width: calc(100% - 32px); padding: 12px 16px; border-radius: var(--radius-sm);
   background: var(--ink); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--shadow);
 }
-/* 토스트는 아래에서 8px 올라오며 뜨고(뜰 때마다 다시 움직인다), 사라질 때는 서서히(.leaving, common.js) */
+/* 토스트는 아래에서 8px 올라오며 뜨고(뜰 때마다 다시 움직인다), 사라질 때는 같은 길로 내려간다(.closing, common.js leave) */
 .toast:not([hidden]) { animation: toast-in 0.24s var(--ease); }
-.toast.leaving { opacity: 0; transition: opacity 0.2s var(--ease); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* 확인창(askConfirm): PC 는 가운데서 살짝 커지며, 휴대폰은 아래에서 올라오는 시트. 바깥은 서서히 어두워진다 */
@@ -934,29 +933,32 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .ov-dues select, .ov-dues input[type=number], .settle-form select { width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; margin-top: 4px; }
 
-/* 이렇게 굴러가요(실제 화면). 휴대폰: 카드를 옆으로 넘긴다. PC(960~): 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀐다 */
+/* 이렇게 굴러가요(실제 화면). 휴대폰: 카드를 옆으로 넘긴다. PC(960~): 오른쪽 휴대폰이 붙어 있고 내리는 만큼 바뀐다 */
 .tour-steps { display: grid; gap: 48px; }
 .tour-step { display: grid; gap: 8px; }
 .tour-step h3 { font-size: var(--fs-lg); }
 .tour-no { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-weight: 600; }
+.tour-when { color: var(--accent); font-size: var(--fs-sm); font-weight: 600; }
 .tour-stage { display: none; }
 .tour-cta { max-width: none; margin-top: 48px; text-align: center; } /* 본문 줄 길이 제한(68ch)에 묶이면 단추가 왼쪽으로 치우친다 */
 /* 누르는 곳: 퍼지는 동그라미. 자리는 장면마다 --x --y(그림 위 %) */
 .tap-ring { position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
-  border: 3px solid rgb(14 124 114 / 0.95); background: rgb(14 124 114 / 0.16); pointer-events: none; animation: tap-pulse 1.8s var(--ease) infinite; }
+  border: 3px solid rgb(14 124 114 / 0.95); background: rgb(14 124 114 / 0.16); pointer-events: none; animation: tap-pulse 2.4s var(--ease) infinite; }
+.tour-stage .tap-ring:not(.tapping) { animation: none; } /* 장면이 바뀔 때마다 처음부터 다시 퍼지게(home.js tourScroll) */
 @keyframes tap-pulse { 0% { transform: scale(0.55); opacity: 0; } 25% { opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
 @media (min-width: 960px) {
-  .tour-grid { display: grid; grid-template-columns: 1fr 340px; column-gap: 64px; align-items: center; margin-top: 32px; }
-  .tour-steps { gap: 4px; max-width: 520px; }
-  .tour-step { grid-template-columns: 32px 1fr; column-gap: 16px; row-gap: 4px; align-items: center; padding: 8px 16px;
-    border-radius: var(--radius); cursor: pointer; }
-  .tour-step > p { grid-column: 2; display: none; }
-  .tour-step.on { background: var(--surface); }
-  .tour-step.on > p { display: block; }
-  .tour-step h3 { font-size: var(--fs-md); }
-  .tour-step.on .tour-no { border-color: var(--accent); color: var(--accent); }
+  .tour-grid { display: grid; grid-template-columns: 1fr 340px; column-gap: 96px; }
+  /* 한 단계가 화면 절반쯤. 옆 단계는 흐리게 두어 지금 읽을 것 하나만 또렷하다 */
+  .tour-steps { gap: 0; padding: 8vh 0; }
+  .tour-step { grid-template-columns: 32px 1fr; column-gap: 24px; min-height: clamp(280px, 44vh, 420px); align-content: center;
+    opacity: 0.4; transition: opacity var(--dur-slow) var(--ease); }
+  .tour-step > * { grid-column: 2; }
+  .tour-step > .tour-no { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
+  .tour-step.on { opacity: 1; }
+  .tour-step h3 { font-size: var(--fs-2xl); line-height: 1.3; letter-spacing: -0.02em; }
+  .tour-step.on .tour-no { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
   .tour-inline { display: none; }
-  .tour-stage { display: block; }
+  .tour-stage { display: grid; position: sticky; top: 0; height: 100vh; padding-top: 64px; align-items: center; } /* 위 64px 은 붙어 있는 머리 */
   .tour-nav { display: none; }
 }
 /* 휴대폰·태블릿: 단계마다 카드 한 장, 옆으로 넘긴다. 다음 카드가 오른쪽에 살짝 보여 넘길 수 있다는 걸 알린다.
@@ -968,7 +970,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   .tour-step { flex: 0 0 min(320px, 86%); scroll-snap-align: start; align-content: start; gap: 8px; padding: 16px;
     background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
   .tour-step h3 { font-size: var(--fs-md); }
-  .tour-step > p { min-height: 4.6em; font-size: var(--fs-sm); } /* 글 길이가 달라도 휴대폰 그림 높이를 맞춘다 */
+  .tour-step > p.muted { min-height: 4.6em; font-size: var(--fs-sm); } /* 글 길이가 달라도 휴대폰 그림 높이를 맞춘다 */
   .tour-no { width: 28px; height: 28px; font-size: var(--fs-sm); }
   .tour-inline { width: min(230px, 84%); margin-top: 4px; } /* 190px 아래면 화면 속 글이 안 읽힌다. 카드 + ‹ › 는 여전히 한 화면에 */
   .tour-nav { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 12px; }
@@ -1030,19 +1032,19 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .hero-photo.bg-video { opacity: 0; transition: opacity 0.8s var(--ease); }
 .hero-photo.bg-video.is-playing { opacity: 1; }
 
-/* 기기 틀(소개 페이지). 실제 기기처럼: 휴대폰은 옆 단추·카메라 구멍(다이내믹 아일랜드)·상태 표시줄, 노트북은 카메라·얇은 테두리·알루미늄 받침과 여는 홈.
+/* 기기 틀(소개 페이지). 실제 기기처럼: 휴대폰은 옆 단추·카메라 구멍(다이내믹 아일랜드)·상태 표시줄, 노트북은 얇은 테두리·알루미늄 받침과 여는 홈.
+   테두리가 두꺼우면 옛날 기기로 보인다. 검은 테두리 폭은 휴대폰 1.5%, 노트북 1.1% 로 요즘 기기만큼만 둔다.
    크기는 틀 폭을 따라(cqw) 커지고 작아져서 250px 그림이든 170px 그림이든 같은 비율로 보인다 */
-.device-phone { position: relative; container-type: inline-size; padding: 2.2%; border-radius: 13.5% / 6.4%; /* 테두리는 실제 휴대폰 비율인 2% 남짓 */
-  background: linear-gradient(150deg, #3a3f47 0%, #15181c 22%, #0b0d10 60%, #23272d 100%);
-  box-shadow: inset 0 0 0 1.5px #4a5059, inset 0 0 0 3px #0b0d10, 0 28px 56px rgb(16 24 40 / 0.28), 0 6px 14px rgb(16 24 40 / 0.18); }
-/* 왼쪽 소리 단추 둘, 오른쪽 전원 단추. 첫 화면 휴대폰(.phone-wrap > .phone)도 같은 단추를 쓴다 */
-.device-phone::before, .phone-wrap > .phone::before { content: ""; position: absolute; left: -2px; top: 19%; width: 3px; height: 7%;
-  border-radius: 2px 0 0 2px; background: #2b2f36; box-shadow: 0 calc(7% + 40px) 0 #2b2f36; }
-.device-phone::after, .phone-wrap > .phone::after { content: ""; position: absolute; right: -2px; top: 25%; width: 3px; height: 11%;
-  border-radius: 0 2px 2px 0; background: #2b2f36; }
-.device-screen { position: relative; overflow: hidden; border-radius: 11.6% / 5.4%; background: #fff; }
+.device-phone { position: relative; container-type: inline-size; padding: 1.5%; border-radius: 14% / 6.5%;
+  background: #0b0d10; box-shadow: var(--device-edge), 0 24px 48px rgb(16 24 40 / 0.2); }
+/* 왼쪽 소리 단추, 오른쪽 전원 단추. 첫 화면 휴대폰(.phone-wrap > .phone)도 같은 단추를 쓴다 */
+.device-phone::before, .phone-wrap > .phone::before { content: ""; position: absolute; left: -2px; top: 19%; width: 2px; height: 7%;
+  border-radius: 1px 0 0 1px; background: #8b929b; }
+.device-phone::after, .phone-wrap > .phone::after { content: ""; position: absolute; right: -2px; top: 25%; width: 2px; height: 11%;
+  border-radius: 0 1px 1px 0; background: #8b929b; }
+.device-screen { position: relative; overflow: hidden; border-radius: 12.7% / 5.9%; background: #fff; }
 /* 다이내믹 아일랜드 */
-.device-screen::before { content: ""; position: absolute; z-index: 3; top: 2.4cqw; left: 50%; width: 30%; height: 7.6cqw; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
+.device-screen::before { content: ""; position: absolute; z-index: 3; top: 2.8cqw; left: 50%; width: 26%; height: 6.8cqw; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
 .device-status { display: flex; justify-content: space-between; align-items: center; height: 11.5cqw; padding: 1.2cqw 7.5cqw 0 9cqw; background: #fff; color: #111; font-size: 3.9cqw; }
 .device-status b { font-weight: 600; letter-spacing: -0.01em; }
 /* 신호·와이파이·배터리 */
@@ -1051,16 +1053,15 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .device-view img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
 .tour-inline { justify-self: center; width: min(250px, 72%); margin-top: 8px; }
 
-/* 노트북: 덮개(카메라·테두리)와 받침(가운데 여는 홈, 아래 그림자) */
+/* 노트북: 덮개와 받침(가운데 여는 홈, 아래 그림자) */
 .device-laptop { position: relative; container-type: inline-size; }
-.laptop-lid { position: relative; padding: 2.4% 2.4% 3%; border-radius: 3.2% 3.2% 0 0 / 5% 5% 0 0; background: #0d0f12;
-  box-shadow: inset 0 0 0 1.5px #3a3f47, 0 30px 60px rgb(0 0 0 / 0.45); }
-.laptop-lid::before { content: ""; position: absolute; top: 0.95%; left: 50%; width: 0.9%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: #2a3038; box-shadow: inset 0 0 0 1px #3d4652; }
-.laptop-screen { aspect-ratio: 16 / 10; overflow: hidden; border-radius: 0.6cqw; background: #fff; }
+.laptop-lid { padding: 1.1%; border-radius: 2.2cqw 2.2cqw 0 0; background: #0b0d10;
+  box-shadow: var(--device-edge), 0 24px 56px rgb(0 0 0 / 0.35); }
+.laptop-screen { aspect-ratio: 16 / 10; overflow: hidden; border-radius: 1.3cqw 1.3cqw 0 0; background: #fff; }
 .laptop-screen img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.laptop-base { position: relative; height: 3.4cqw; margin: 0 -7%; border-radius: 0 0 1.6cqw 1.6cqw / 0 0 2.8cqw 2.8cqw;
+.laptop-base { position: relative; height: 1.9cqw; margin: 0 -6%; border-radius: 0 0 1.6cqw 1.6cqw / 0 0 1.7cqw 1.7cqw;
   background: linear-gradient(to bottom, #e9ecef 0%, #cfd4da 35%, #9aa2ab 100%); box-shadow: inset 0 1px 0 #f8f9fa; }
-.laptop-base::before { content: ""; position: absolute; top: 0; left: 50%; width: 15%; height: 42%; transform: translateX(-50%); border-radius: 0 0 1.2cqw 1.2cqw; background: linear-gradient(#a9b0b8, #cdd2d8); }
+.laptop-base::before { content: ""; position: absolute; top: 0; left: 50%; width: 14%; height: 40%; transform: translateX(-50%); border-radius: 0 0 0.8cqw 0.8cqw; background: linear-gradient(#a9b0b8, #cdd2d8); }
 .laptop-base::after { content: ""; position: absolute; left: 6%; right: 6%; bottom: -2.4cqw; height: 2.4cqw; border-radius: 50%; background: rgb(0 0 0 / 0.45); filter: blur(1.4cqw); z-index: -1; }
 .devices .device-laptop { width: 86%; }
 /* 휴대폰이 작으면 안 글씨가 깨알이라 노트북 대비 크게(1.35배로 찍은 그림과 같이) */
@@ -1075,30 +1076,60 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 @media (min-width: 960px) {
   .float-card { display: flex; position: absolute; z-index: 2; gap: 8px; align-items: baseline; max-width: none; padding: 12px 16px;
     border-radius: var(--radius); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); white-space: nowrap;
-    box-shadow: 0 16px 40px rgb(0 0 0 / 0.22); animation: card-bob 6s ease-in-out infinite alternate; }
+    box-shadow: 0 16px 40px rgb(0 0 0 / 0.22); }
   .float-card span { color: var(--muted); font-variant-numeric: tabular-nums; }
   .float-1 { top: 22%; right: calc(50% + 190px); }
-  .float-2 { top: 42%; left: calc(50% + 190px); animation-delay: -2s; }
-  .float-3 { top: 64%; right: calc(50% + 200px); animation-delay: -4s; }
-  @keyframes card-bob { to { transform: translateY(-10px); } }
+  .float-2 { top: 42%; left: calc(50% + 190px); }
+  .float-3 { top: 64%; right: calc(50% + 200px); }
 }
 
 /* 첫 화면 휴대폰(대화 장면)도 같은 기기 부품: 옆 단추(위 .device-phone 규칙과 한 묶음), 카메라 구멍 */
 .phone-wrap > .phone { position: relative; }
-.phone-wrap .phone-screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%; width: 30%; height: 24px; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
+.phone-wrap .phone-screen::before { content: ""; position: absolute; z-index: 5; top: 9px; left: 50%; width: 26%; height: 22px; transform: translateX(-50%); border-radius: var(--radius-pill); background: #050506; }
 
 /* 화면을 옮길 때: 탭을 눌러도 하얗게 깜빡이지 않고 겹쳐 바뀌고, 탭 밑줄은 옆 탭으로 미끄러진다.
    브라우저 기본 기능(View Transitions)이라 모르는 브라우저는 예전처럼 바로 바뀐다 */
 @media (prefers-reduced-motion: no-preference) {
   @view-transition { navigation: auto; }
+  ::view-transition-group(*) { animation-duration: 280ms; animation-timing-function: var(--ease); }
   ::view-transition-group(root) { animation-duration: 160ms; }
+  /* 화면이 바뀌는 동안에도 탭 줄과 물어보기 단추는 제자리에 떠 있다. 미끄러지는 카드가 그 위로 지나가지 않게 */
+  .tabs { view-transition-name: tabs; }
+  .assistant-fab { view-transition-name: assistant-fab; }
   ::view-transition-group(tab-line) { animation-duration: var(--dur-slow); animation-timing-function: var(--ease); }
   /* 접어 둔 칸·메뉴를 펼칠 때 툭 나타나지 않고 위에서 살짝 내려온다 */
-  .me-menu, .help-text, .trips-pop, .car-form, .dues-form, #extra-form, #rename-form, #name-only-form, #settle-sharers, #settle-fields,
-  details[open] > :not(summary) { animation: open-down var(--dur) var(--ease); }
+  .shown-now, .error, .notice, details[open] > :not(summary) { animation: open-down var(--dur) var(--ease); }
+  /* 단추에서 뜨는 것은 그 단추 쪽 모서리에서 커지고, 닫으면 그리로 돌아간다. 어디서 나왔는지 보여야 덜 낯설다 */
+  .me-menu, .help-text, .trips-pop { animation: menu-in var(--dur) var(--ease); }
+  .me-menu, .trips-pop { transform-origin: top right; }
+  .help-text { transform-origin: top left; }
+  .me-menu.closing, .help-text.closing, .trips-pop.closing { animation: menu-out 160ms var(--ease) both; }
+  .sheet[open] { animation: confirm-in var(--dur) var(--ease); }
+  .sheet::backdrop { animation: fade-in var(--dur) var(--ease); }
+  .confirm-dialog.closing, .sheet.closing { animation: confirm-out 160ms var(--ease) both; }
+  .confirm-dialog.closing::backdrop, .sheet.closing::backdrop { animation: fade-out 160ms var(--ease) both; }
+  .toast.closing { animation: toast-out 160ms var(--ease) both; }
+  .save-sheet { animation: fade-in var(--dur) var(--ease); }
+  .save-sheet.closing { animation: fade-out 160ms var(--ease) both; }
+  @media (max-width: 600px) {
+    .sheet[open] { animation: sheet-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+    .confirm-dialog.closing, .sheet.closing { animation: sheet-out 160ms var(--ease) both; }
+  }
+  /* 자주 묻는 것(details)은 브라우저가 높이를 이어 준다. 모르는 브라우저는 위 open-down 으로 */
+  @supports selector(::details-content) {
+    :root { interpolate-size: allow-keywords; }
+    details::details-content { height: 0; opacity: 0; overflow: clip;
+      transition: height var(--dur) var(--ease), opacity var(--dur) var(--ease), content-visibility var(--dur) allow-discrete; }
+    details[open]::details-content { height: auto; opacity: 1; }
+    details[open] > :not(summary) { animation: none; }
+  }
   /* 새 말풍선만 떠오른다. 지난 대화를 다시 그릴 때는 한꺼번에 움직이지 않게 마지막 것만 */
   .assistant-log > .bubble:last-child { animation: msg-in 0.28s var(--ease); }
 }
+@keyframes menu-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+@keyframes menu-out { to { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+@keyframes confirm-out { to { opacity: 0; transform: scale(0.96); } }
+@keyframes toast-out { to { opacity: 0; transform: translate(-50%, 8px); } }
 @keyframes open-down { from { opacity: 0; transform: translateY(-8px); } }
 /* 찾아 내려간 상자가 위에 붙은 탭 줄 밑에 가리지 않게 */
 html:has(.tabs) { scroll-padding-top: 64px; }
@@ -1155,32 +1186,61 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   .receipt-page > main { row-gap: 24px; }
 }
 
-/* 영상 띠: 뒤 사진은 천천히 다가오고(켄 번스) 빛 한 줄이 지나가며 아주 옅은 필름 알갱이 → 멈춘 사진보다 영상처럼.
-   앞은 왼쪽 문구 · 오른쪽 실제 앱 영상(휴대폰). 휴대폰 폭에서는 문구 아래 휴대폰 */
+/* 영상 띠: 움직이는 것은 휴대폰 속 영상 하나만. 뒤 사진은 스크롤을 따라 조금 움직일 뿐 저절로 움직이지 않는다
+   (사진 확대·빛줄기·영상이 한꺼번에 움직이면 어디를 볼지 몰랐다). 휴대폰 폭에서는 문구 아래 휴대폰 */
 .photo-band.film { display: grid; isolation: isolate; color: #fff; }
 .band-media { position: absolute; inset: 0; overflow: hidden; z-index: -1; }
-.band-media img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; filter: brightness(0.5) saturate(1.05); animation: band-kb 26s ease-in-out infinite alternate; }
+.band-media img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; filter: brightness(0.5) saturate(1.05); }
 .band-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.15) 60%, rgb(0 0 0 / 0.35)); }
-.band-light { position: absolute; inset: -20% -40%; background: linear-gradient(105deg, transparent 40%, rgb(255 236 200 / 0.18) 50%, transparent 60%); animation: band-sweep 9s ease-in-out infinite; }
-.band-grain { position: absolute; inset: 0; opacity: 0.08; mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
-@keyframes band-kb { from { transform: scale(1.04) translate(0, 0); } to { transform: scale(1.16) translate(-2.5%, -1.5%); } }
-@keyframes band-sweep { 0%, 55% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
 .band-inner { position: relative; max-width: 1040px; margin: 0 auto; padding: 64px 24px; display: grid; gap: 32px; justify-items: center; }
 .band-copy { display: grid; gap: 12px; max-width: 520px; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
-.band-kicker { font-size: var(--fs-sm); font-weight: 700; letter-spacing: 0.04em; color: #6ee7d8; }
 .band-line { font-size: var(--fs-title); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; } /* 절 제목과 같은 크기·굵기 */
 .band-sub { font-size: var(--fs-sm); opacity: 0.88; }
 .band-phone { width: min(260px, 70vw); }
+.film-player { display: grid; justify-items: center; gap: 16px; }
+.film-toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: var(--radius-sm);
+  background: rgb(0 0 0 / 0.4); color: #fff; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.film-steps { display: grid; }
+.film-steps button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 8px 0;
+  border: 0; background: none; color: rgb(255 255 255 / 0.65); font: inherit; text-align: left; cursor: pointer;
+  transition: color var(--dur) var(--ease); }
+.film-steps b { width: 1.2em; font-variant-numeric: tabular-nums; }
+.film-steps [aria-current] { color: #fff; font-weight: 700; }
+/* 이 단계가 얼마나 지났나. 영상이 0.25초마다 알려 주는 값 사이를 이어 흐르게 */
+.film-steps button::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #6ee7d8; transform: scaleX(var(--done, 0));
+  transform-origin: 0 50%; }
+.film-steps [aria-current]::after { transition: transform 0.25s linear; }
+@media (hover: hover) { .film-steps button:hover { color: #fff; } }
+/* 휴대폰: 여덟 줄을 다 늘어놓으면 영상이 밀려난다. 지금 단계 한 줄만 자막처럼 영상 바로 위에 */
+@media (max-width: 959.98px) {
+  .band-copy { justify-self: stretch; }
+  .film-steps li { grid-area: 1 / 1; visibility: hidden; }
+  .film-steps li:has([aria-current]) { visibility: visible; }
+}
 .photo-band.film .walk-video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
 @media (min-width: 960px) {
   .band-inner { grid-template-columns: 1fr 300px; align-items: center; justify-items: start; padding: 96px 24px; column-gap: 64px; }
   .band-phone { width: 300px; justify-self: end; }
 }
-@media (prefers-reduced-motion: reduce) { .band-media img, .band-light { animation: none; } }
 
 /* 같은 질문, 다른 결과: 카톡 투표(회색·표만) VS TripMate(청록·근거·1인 얼마) */
-/* AI 가 하는 일 셋: 휴대폰은 한 줄로 세우고 PC 에서 셋을 나란히. 그림 없는 셋째(영수증 사진)는 사진이 칸으로 바뀌는 모습을 글자로 */
+/* AI 가 하는 일 셋: 대화는 넓게 한 줄(글 | 대화 창), 유형과 영수증 사진은 그 아래 둘을 나란히 */
+.ai-talk { display: grid; gap: 24px; margin-bottom: 64px; }
+.ai-talk-copy { display: grid; gap: 12px; align-content: center; }
+.ai-talk-copy h3 { font-size: var(--fs-lg); font-weight: 700; }
+.ai-talk .chips { margin-top: 8px; }
+.ai-talk .chips .chip { min-height: var(--tap); }
+.ai-talk .chip[aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-on-soft); font-weight: 600; }
+/* 높이를 잡아 두어 말풍선이 늘어도 아래 글이 밀리지 않는다 */
+.ai-talk-window { display: flex; flex-direction: column; gap: 12px; height: 400px; padding: 20px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); }
+.ai-talk-head { display: flex; align-items: baseline; justify-content: space-between; max-width: none; }
+.ai-talk .bubble { font-size: var(--fs-md); }
+.talk-in { animation: msg-in 0.32s var(--ease); }
+@media (min-width: 960px) {
+  .ai-talk { grid-template-columns: 1fr 1.2fr; gap: 64px; }
+  .ai-talk-copy h3 { font-size: var(--fs-2xl); line-height: 1.3; letter-spacing: -0.02em; }
+}
 .ai-grid { display: grid; gap: 32px; }
 .ai-card { display: grid; gap: 12px; align-content: start; justify-items: center; text-align: center; }
 .ai-card h3 { font-size: var(--fs-lg); font-weight: 700; }
@@ -1203,7 +1263,13 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .scan-fields dd { margin: 0; font-weight: 700; }
 .scan-who { color: #0e7c72; font-size: 4cqw; }
 .scan-button { margin-top: auto; padding: 3.2cqw; border-radius: 2cqw; background: #0e7c72; color: #fff; font-weight: 700; text-align: center; }
-@media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(3, 1fr); gap: 24px; } .ai-phone { width: min(220px, 100%); } }
+/* 사진에서 읽은 값이 한 칸씩 차오른다 */
+.await-fill .scan-note, .await-fill dd { opacity: 0; }
+.filling .scan-note, .filling dd { animation: msg-in var(--dur-slow) var(--ease) 0.6s both; }
+.filling div:nth-child(1) > dd { animation-delay: 1.1s; }
+.filling div:nth-child(2) > dd { animation-delay: 1.6s; }
+.filling div:nth-child(3) > dd { animation-delay: 2.1s; }
+@media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(2, 1fr); } .ai-phone { width: min(260px, 100%); } }
 /* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */
 .rule-grid { display: grid; gap: 16px; }
 .rule-q { font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
@@ -1301,12 +1367,12 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 
 /* 방 비서(assistant.js). 오른쪽 아래 단추, 누르면 휴대폰은 아래에서 올라오는 창, PC 는 오른쪽 아래 창 */
 .assistant-fab {
-  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 40;
+  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 42;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-width: var(--tap); min-height: var(--tap); padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
   background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; box-shadow: var(--shadow); cursor: pointer;
   transition: padding var(--dur) var(--ease), gap var(--dur) var(--ease), background-color var(--dur-fast) var(--ease),
-    transform var(--dur) var(--ease);
+    transform var(--dur) var(--ease), opacity 120ms var(--ease) 100ms, visibility 0s;
 }
 .assistant-fab svg { flex: none; }
 .assistant-fab-label { max-width: 8em; overflow: hidden; white-space: nowrap; transition: max-width var(--dur) var(--ease), opacity var(--dur) var(--ease); }
@@ -1322,24 +1388,28 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 .assistant-fab.compact { padding: 0; gap: 0; }
 .assistant-fab.compact .assistant-fab-label { max-width: 0; opacity: 0; }
 /* 물어보기는 쓰면 좋은 보조라 채움이 아니다. 채우면 화면마다 "다음 할 일" 단추와 같은 색으로 시선이 둘로 갈린다 */
-@media (hover: hover) { .assistant-fab:hover { background: var(--surface-2); } }
+@media (hover: hover) {
+  .assistant-fab:hover { background: var(--surface-2); transform: translateY(-2px); }
+  /* 접힌 동그라미에 마우스를 올리면 다시 글자가 펴져 무슨 단추인지 보인다 */
+  .assistant-fab.compact:hover { padding: 0 16px; gap: 8px; }
+  .assistant-fab.compact:hover .assistant-fab-label { max-width: 8em; opacity: 1; }
+}
+.assistant-fab:active { transform: scale(0.96); }
 /* 맨 아래 단추가 떠 있는 "물어보기"에 가리지 않게 그만큼 더 내려 볼 수 있게 한다 */
 .page:has(.assistant-fab) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 /* 설문 마지막 장은 "다 했어요"가 아래에 붙어 있어 "물어보기"가 그 위를 덮는다. 설문하는 동안은 비서가 필요 없어 숨긴다 */
 body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant {
-  position: fixed; z-index: 41; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom));
-  width: min(420px, calc(100vw - 32px)); height: min(640px, calc(100dvh - 120px));
+  position: fixed; z-index: 41; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
+  width: min(420px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 88px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
-/* 여닫기 움직임. PC 는 단추 자리(오른쪽 아래)에서 살짝 떠오르고, 휴대폰은 아래에서 밀려 올라온다(아래 미디어 쿼리) */
-.assistant { transform-origin: bottom right; animation: assistant-in 220ms var(--ease) both; }
-.assistant.closing { animation: assistant-out 160ms var(--ease) both; }
+/* 여닫기 움직임은 assistant.js: 단추가 창으로 커지고 다시 단추로 줄어든다. 그래서 열린 동안 단추는 안 보인다.
+   단추 글자는 창이 커지기 시작할 때 흐려지고, 다 줄어들 무렵 다시 떠올라 빈 상자로 보이는 순간이 없다 */
+.assistant-fab[aria-expanded="true"] { opacity: 0; visibility: hidden; transition: opacity 120ms var(--ease), visibility 0s 120ms; }
 .assistant-scrim { animation: fade-in 220ms var(--ease) both; }
 .assistant-scrim.closing { animation: fade-out 160ms var(--ease) both; }
-@keyframes assistant-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } }
-@keyframes assistant-out { to { opacity: 0; transform: translateY(12px) scale(0.97); } }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 @keyframes sheet-out { to { transform: translateY(100%); } }
 @keyframes fade-in { from { opacity: 0; } }
@@ -1347,7 +1417,13 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-grab { display: none; }
 /* PC 에서는 뒤 화면을 그대로 보며 묻게 가림막을 두지 않는다. 휴대폰 시트에서만 바깥을 눌러 닫는다 */
 .assistant-scrim { display: none; }
-.assistant-head { display: flex; align-items: flex-start; gap: 8px; }
+.assistant-head { display: flex; align-items: flex-start; gap: 12px; }
+/* 그림만 있는 단추(닫기). 평소에는 바탕이 없어 조용하고, 올리면 동그란 바탕이 떠 누르는 자리가 보인다 */
+.icon-btn { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: -8px -8px 0 0; padding: 0; border: 0;
+  border-radius: 50%; background: none; color: var(--muted); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
+@media (hover: hover) { .icon-btn:hover { background: var(--surface-2); color: var(--ink); } }
+.icon-btn:active { transform: scale(0.92); }
 .assistant-head > div { flex: 1; min-width: 0; }
 .assistant-head p { margin: 4px 0 0; }
 .assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
@@ -1378,12 +1454,19 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant:has(.bubble) .assistant-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
 .assistant-chips .chip { flex: none; min-height: var(--tap); }
 .assistant-chips .chip:disabled { opacity: 0.5; cursor: default; }
-.assistant-form { display: flex; align-items: flex-end; gap: 8px; }
-/* 다른 입력칸과 같은 꼴(위 "입력" 규칙)에 여러 줄만 더한다. 한 줄일 때 높이가 단추(44px)와 같게 줄 높이를 맞춘다 */
-.assistant-form textarea { flex: 1; width: auto; min-width: 0; max-height: 120px; resize: none; line-height: 26px;
-  overflow-y: auto; }
+/* 적는 칸과 보내기가 한 상자. 글을 적으면 화살표에 색이 차서 이제 보낼 수 있다는 것이 보인다 */
+.assistant-form { display: flex; align-items: flex-end; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 24px;
+  transition: border-color var(--dur-fast) var(--ease); }
+.assistant-form:focus-within { border-color: var(--accent); }
+.send-btn { flex: none; display: grid; place-items: center; width: var(--tap); height: var(--tap); padding: 0; border: 0; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease); }
+.send-btn:disabled { background: var(--surface-2); color: var(--muted); cursor: default; }
+.send-btn:active:not(:disabled) { transform: scale(0.92); }
+/* 테두리는 상자(.assistant-form)가 갖는다. 한 줄일 때 높이가 단추(44px)와 같게 줄 높이를 맞춘다 */
+.assistant-form textarea { flex: 1; min-width: 0; min-height: var(--tap); max-height: 120px; padding: 9px 8px 9px 12px;
+  border: 0; outline: 0; background: none; color: var(--ink); font: inherit; line-height: 26px; resize: none; overflow-y: auto; }
 .assistant-form textarea::placeholder { color: var(--muted); }
-.assistant-form .btn { flex: none; }
 .assistant-off { margin: auto 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-privacy { color: var(--muted); font-size: var(--fs-xs); }
 .assistant-privacy summary { cursor: pointer; }
@@ -1397,19 +1480,15 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 @media (hover: hover) { .chips .chip:not(:disabled):hover { border-color: var(--accent); } }
 @media (max-width: 599px) {
   .assistant { left: 0; right: 0; bottom: 0; width: auto; height: 85dvh; border-radius: var(--radius) var(--radius) 0 0;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom)); animation: sheet-in 300ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-  .assistant.closing { animation: sheet-out 200ms var(--ease) both; }
-  .assistant.dragging { animation: none; transition: none; }
+    padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   .assistant-grab { display: block; align-self: center; width: 40px; height: 4px; margin: -4px 0 -4px; border-radius: 2px;
     background: var(--line-strong); touch-action: none; }
   .assistant-head { touch-action: none; }
-  /* 시트가 열려 있으면 뒤 단추는 가려져 쓸 일이 없다 */
-  .assistant-fab[aria-expanded="true"] { visibility: hidden; }
   .assistant-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgb(16 24 40 / 0.4); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .assistant, .assistant.closing, .assistant-scrim, .assistant-scrim.closing { animation: none; }
+  .assistant-scrim, .assistant-scrim.closing { animation: none; }
   .assistant-fab, .assistant-fab-label { transition: none; }
 }
 

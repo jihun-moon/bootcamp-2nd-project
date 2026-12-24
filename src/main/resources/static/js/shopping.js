@@ -190,7 +190,9 @@ function saveAmount(item, amount) {
 // DELETE: /api/trips/1/shopping/items/PORK_BELLY   내려놓기(맡은 사람이나 방장)
 // DELETE: /api/trips/1/shopping/extras/3/claim   직접 더한 줄은 맡은 것만 내려놓는 주소가 따로다
 function release(item) {
-  api('DELETE', item.id ? itemUrl(item) + '/claim' : itemUrl(item)).done(applyBoard);
+  api('DELETE', item.id ? itemUrl(item) + '/claim' : itemUrl(item)).done(function (res) {
+    smoothly(function () { applyBoard(res); });
+  });
 }
 
 // POST: /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }
@@ -216,7 +218,7 @@ function addExtra(e) {
 // DELETE: /api/trips/1/shopping/extras/3   더한 사람·방장. 누가 맡은 줄이면 409
 function removeExtra(item) {
   api('DELETE', itemUrl(item)).done(function (res) {
-    applyBoard(res);
+    smoothly(function () { applyBoard(res); });
     showToast('"' + item.label + '" 뺐어요.');
   }).fail(function (xhr) {
     if (xhr.status === 409) {
@@ -247,13 +249,11 @@ function loadBoard() {
 $(function () {
   $('#extra-form').on('submit', addExtra);
   $('#btn-extra').click(function () {
-    $(this).prop('hidden', true);
-    $('#extra-form').prop('hidden', false);
+    unfold($('#extra-form'), $(this));
     $('#extra-label').trigger('focus');
   });
   $('#btn-extra-close').click(function () {
-    $('#extra-form').prop('hidden', true);
-    $('#btn-extra').prop('hidden', false).trigger('focus');
+    fold($('#extra-form'), $('#btn-extra'));
   });
   $('#extra-kind button').click(function () {
     $('#extra-kind button').attr('aria-pressed', false);

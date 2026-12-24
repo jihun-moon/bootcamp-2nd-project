@@ -55,7 +55,7 @@
       </div>
       <div class="row wrap">
         <a th:href="@{/trips/{id}/roles(id=${tripId})}" class="btn primary">역할 보기</a>
-        <a th:href="@{/trips/{id}/stays(id=${tripId})}" class="btn">숙소 투표하기</a>
+        <a id="saved-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" class="btn" hidden>숙소 투표하기</a>
         <button type="button" id="btn-restart" class="btn plain">답 고치기</button>
       </div>
     </section>

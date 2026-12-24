@@ -110,7 +110,7 @@ class RoleControllerTest {
         recommend(host)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId").value(hasItem(3)))
-                .andExpect(jsonPath("$.assignments[?(@.memberId == 3)].reasons[*]", hasItem("하고 싶은 일 +4")));
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 3)].reasons[*]", hasItem("하고 싶다고 해서")));
     }
 
     @Test
@@ -283,7 +283,7 @@ class RoleControllerTest {
     @Test
     void 예전에_저장된_이동_사정_근거는_내주지_않는다() {
         var saved = new Assignment(null, null, List.of("숙소에서 쉬는 편 +2", "이동 적은 역할 우선 +2"));
-        assertThat(saved.getReasons()).containsExactly("숙소에서 쉬는 편 +2");
+        assertThat(saved.getReasons()).containsExactly("숙소에서 쉬는 편");
     }
 
     @Test

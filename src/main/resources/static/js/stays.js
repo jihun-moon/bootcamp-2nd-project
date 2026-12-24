@@ -186,7 +186,7 @@ function notVotedMembers(myVote, closed) {
 function stayCard(stay, rank, myVote, closed) {
   var mine = myVote && myVote.id === stay.id;
   var highlight = stay.chosen || (!closed && rank === 0 && board.surveyed > 0);
-  var card = $('<li class="box stay">').toggleClass('best', highlight);
+  var card = $('<li class="box stay">').toggleClass('best', highlight).css('view-transition-name', 'stay-' + stay.id);
   if (isHttps(stay.imageUrl)) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
   }
@@ -326,7 +326,7 @@ function previewLink() {
   if (!/https?:\/\/\S+\.\S+/.test(url) || key === previewedKey) return;
   previewedKey = key;
   previewHasPhoto = false;
-  $('#stay-preview').prop('hidden', false);
+  if (isFolded($('#stay-preview'))) unfold($('#stay-preview'));
   $('#preview-photo').prop('hidden', true);
   $('#preview-status').text('링크 읽는 중…');
   api('POST', '/api/trips/' + tripId + '/stays/preview', { url: url, title: name || null }).done(function (preview) {
@@ -350,8 +350,11 @@ function previewLink() {
 
 // 이름·가격·조건 칸을 편다. 펴면 단추는 할 일이 끝나 숨긴다
 function showDetails(open) {
-  $('#stay-details').prop('hidden', !open);
-  $('#btn-stay-details').prop('hidden', open);
+  var details = $('#stay-details');
+  var button = $('#btn-stay-details');
+  if (open === !isFolded(details)) return;
+  if (open) unfold(details, button);
+  else fold(details, button);
 }
 
 // 이름을 적거나 고치면, 링크가 사진을 못 준 경우에만 그 이름으로 다시 찾는다
@@ -379,12 +382,21 @@ function previewMessage(preview) {
 
 // GET: /api/trips/1/stays  -> { "amenities": [...], "preferences": {...}, "surveyed": 3, "stays": [...] }
 function loadBoard() {
+  return api('GET', '/api/trips/' + tripId + '/stays').done(renderBoard);
+}
+
+// 내가 표를 내거나 지웠을 때. 순위가 바뀌면 카드가 새 자리로 미끄러진다
+function reloadSmoothly() {
   return api('GET', '/api/trips/' + tripId + '/stays').done(function (res) {
-    board = res;
-    renderPreferences();
-    renderStays();
-    renderForm();
+    smoothly(function () { renderBoard(res); });
   });
+}
+
+function renderBoard(res) {
+  board = res;
+  renderPreferences();
+  renderStays();
+  renderForm();
 }
 
 // PUT: /api/trips/1/votes/2  { "stayId": 3 }   같은 숙소를 다시 누르면 취소(null)
@@ -395,7 +407,9 @@ function vote(stayId) {
       if (xhr.status === 409) showNotice('숙소가 정해져서 표를 바꿀 수 없어요.');
       else if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.');
     })
-    .always(function () { loadBoard().done(function () { delight($('#stay-list .btn.primary')); }); });
+    .always(function () {
+      reloadSmoothly().done(function () { delight($('#stay-list .btn.primary')); });
+    });
 }
 
 // PUT: /api/trips/1/stays/chosen  { "stayId": 3 }   방장만. null 이면 마감 풀기
@@ -425,7 +439,7 @@ function saveChosenStay(stayId) {
     offerShare('숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
     if (xhr.status !== 401) showNotice('숙소는 방장만 정할 수 있어요.');
-  }).always(loadBoard);
+  }).always(reloadSmoothly);
 }
 
 // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
@@ -447,7 +461,7 @@ function deleteStay(stay) {
       showToast('숙소를 지웠어요.');
     }).fail(function (xhr) {
       if (xhr.status !== 401) showNotice('숙소를 지우지 못했어요. 다시 눌러 주세요.');
-    }).always(loadBoard);
+    }).always(reloadSmoothly);
   });
 }
 
@@ -464,7 +478,7 @@ function addStay(e) {
   }).done(function () {
     $('#stay-form')[0].reset();
     $('#stay-amenities .toggle').attr('aria-pressed', false);
-    $('#stay-preview').prop('hidden', true);
+    fold($('#stay-preview'));
     showDetails(false);
     previewedKey = null;
     previewHasPhoto = false;

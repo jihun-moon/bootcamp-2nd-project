@@ -51,7 +51,11 @@ function loadMyTrips() {
     var more = list.children().slice(TRIPS_SHOWN).prop('hidden', true);
     if (more.length) {
       var showMore = $('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
-        .on('click', function () { more.prop('hidden', false); $(this).parent().remove(); });
+        .on('click', function () {
+          more.prop('hidden', false).addClass('shown-now');
+          $(this).parent().remove();
+          more.first().find('a').trigger('focus');   // 자판으로 눌렀을 때 자리를 잃지 않게
+        });
       $('<li class="trip-more">').append(showMore).appendTo(list);
     }
     $('#my-trips-todo').text(todoRooms ? '할 일 있는 방 ' + todoRooms : '').prop('hidden', !todoRooms);
@@ -102,7 +106,8 @@ function tripCard(trip) {
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
 var FIRST_LINES = 3;
 var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
-var ROUND_REST_MS = 4000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
+var READ_MS = 1300;       // 한 줄을 읽을 시간
+var ROUND_REST_MS = 5000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
 function playPhone(phone) {
   var visible = true;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(phone);
@@ -137,7 +142,7 @@ function playPhone(phone) {
 // 첫 바퀴 앞 세 줄은 바로 띄운다. 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
 async function showFirstLine(line, index) {
   line.classList.add('shown');
-  await wait(index < FIRST_LINES - 1 ? 250 : 900);
+  await wait(index < FIRST_LINES - 1 ? 250 : READ_MS);
 }
 
 async function showChatLine(line, typing, unread) {
@@ -151,7 +156,7 @@ async function showChatLine(line, typing, unread) {
   line.classList.add('shown');
   // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
   if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
-  await wait(mine ? 1800 : 900); // 초대 카드는 읽을 시간을 조금 더
+  await wait(mine ? 2400 : READ_MS); // 초대 카드는 읽을 시간을 조금 더
 }
 
 // 히어로에 마우스를 올리면 휴대폰이 마우스 쪽으로 아주 조금(최대 4도) 기운다. 손에 반응한다는 느낌만 주고 읽기를 방해하지 않게 작게.
@@ -184,18 +189,84 @@ async function readOneByOne(el, steps) {
   }
 }
 
-// 첫 화면 영수증: 화면에 반쯤 들어오면 그때 프린터에서 뽑힌다(미리 뽑혀 있으면 연출을 못 본다). 한 번만
+// 요소가 화면에 어느 만큼(part) 들어오면 한 번만 부른다. 미리 움직여 버리면 내려왔을 때 이미 끝나 있다
+function onceSeen(el, part, run) {
+  var observer = new IntersectionObserver(function (entries) {
+    if (!entries[0].isIntersecting) return;
+    observer.disconnect();
+    run();
+  }, { threshold: part });
+  observer.observe(el);
+}
+
+// 첫 화면 영수증: 화면에 반쯤 들어오면 그때 프린터에서 뽑힌다. 한 번만
 function printOnScroll() {
   var receipt = document.getElementById('home-receipt');
   if (!receipt) return;
   receipt.classList.add('await-print'); // 움직임이 켜진 때만 프린터 안에 숨겨 둔다(꺼져 있으면 이 함수가 안 불려 그대로 보인다)
-  var observer = new IntersectionObserver(function (entries) {
-    if (!entries[0].isIntersecting) return;
+  onceSeen(receipt.closest('.receipt-box'), 0.4, function () {
     receipt.classList.remove('await-print');
     receipt.classList.add('printing');
-    observer.disconnect();
-  }, { threshold: 0.4 });
-  observer.observe(receipt.closest('.receipt-box'));
+  });
+}
+
+// 영수증 사진 칸: 사진이 먼저 보이고 금액·종류·메모가 한 칸씩 채워진다
+function fillScanOnScroll() {
+  var scan = document.querySelector('.receipt-scan');
+  if (!scan) return;
+  scan.classList.add('await-fill');
+  onceSeen(scan, 0.6, function () { scan.classList.replace('await-fill', 'filling'); });
+}
+
+// 물어보기 예시 대화. 말풍선과 저장 칸은 실제 물어보기 창(assistant.js)과 같은 모양·같은 말이다
+var AI_TALKS = {
+  todo: { question: '나 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
+    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
+  stay: { question: '우리한테 맞는 숙소는?',
+    answer: '숲속 독채 펜션이요. 다들 원한 독채에 바베큐장이 있고, 1박에 1인 6만 원이에요.\n수영장이 꼭 필요하면 강변 온수풀 풀빌라도 있어요.',
+    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
+  paid: { question: '고기 9만 6천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
+    title: '쓴 돈 96,000원', detail: '식비 · 고기 · 민지 님이 냄', button: '적기' }
+};
+var aiTalkRound = 0;  // 도중에 다른 말을 누르면 앞 대화는 이 번호가 달라져 멈춘다
+async function playAiTalk(key) {
+  var talk = AI_TALKS[key];
+  var round = ++aiTalkRound;
+  var log = $('#ai-talk-log').empty();
+  var show = function (bubble) { return bubble.addClass('talk-in').appendTo(log); };
+  $('#ai-asks .chip').each(function () { $(this).attr('aria-pressed', String(this.dataset.talk === key)); });
+
+  show($('<div class="bubble me">').text(talk.question));
+  await wait(600);
+  if (round !== aiTalkRound) return;
+  var typing = $('<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>');
+  var waiting = show($('<div class="bubble wait">').append(typing, $('<span>').text('방 정보를 읽는 중')));
+  await wait(1400);
+  if (round !== aiTalkRound) return;
+  waiting.remove();
+  show($('<div class="bubble ai">').append($('<span class="bubble-who">').text('AI 답'),
+    $('<div class="bubble-text">').text(talk.answer)));
+  await wait(900);
+  if (round !== aiTalkRound) return;
+  show(aiTalkAction(talk));
+}
+
+function aiTalkAction(talk) {
+  var result = $('<p class="muted small" role="status">');
+  var button = $('<button type="button" class="btn primary">').text(talk.button).click(function () {
+    button.remove();
+    result.text('✓ 됐어요 (예시라 저장되진 않아요)');
+  });
+  return $('<div class="assistant-action">').append(
+    $('<div>').append($('<strong>').text(talk.title), $('<p class="muted small">').text(talk.detail), result), button);
+}
+
+function aiTalks() {
+  var log = document.getElementById('ai-talk-log');
+  if (!log) return;
+  $('#ai-asks').on('click', '.chip', function () { playAiTalk(this.dataset.talk); });
+  // 내려오기 전에 먼저 다른 말을 눌렀으면 그 대화를 그대로 둔다
+  onceSeen(log, 0.5, function () { if (!aiTalkRound) playAiTalk('todo'); });
 }
 
 // 절이 화면에 들어올 때 한 번만 살짝 올라온다. JS 가 붙인 .will-reveal 이 없으면 처음부터 그대로 보인다
@@ -234,54 +305,29 @@ function shadeHeaderOnScroll() {
   update();
 }
 
-// PC 둘러보기: 왼쪽 단계를 누르면 오른쪽 휴대폰 화면이 바뀌고, 누르는 곳에 동그라미를 옮긴다.
-// 화면에 보이는 동안은 5초마다 다음 단계로 넘어가고, 한 번이라도 누르면 멈춘다(읽는 중에 바뀌지 않게)
-var TOUR_AUTO_MS = 5000;
-var TOUR_PC_WIDTH = 960;  // style.css 에서 둘러보기가 왼쪽 단계 + 오른쪽 휴대폰이 되는 폭
-function tourPicker() {
+// PC 이야기: 휴대폰은 화면에 붙어 있고, 내려서 화면 가운데에 온 단계의 화면으로 바뀐다.
+// 시간이 지나면 저절로 넘기던 것을 뺐다. 읽는 빠르기는 사람마다 달라 내리는 손에 맡긴다. 스크롤 자체는 건드리지 않는다
+function tourScroll() {
   var stage = document.querySelector('.tour-stage .device-view');
   if (!stage) return;
   var ring = stage.querySelector('.tap-ring');
-  var steps = Array.from(document.querySelectorAll('.tour-step'));
-  var current = 0, picked = false, visible = false;
-  var show = function (i) {
-    current = i;
-    var step = steps[i];
-    steps.forEach(function (item) {
-      item.classList.toggle('on', item === step);
-      item.setAttribute('aria-current', item === step ? 'step' : 'false');
-    });
+  var steps = document.querySelectorAll('.tour-step');
+  var show = function (step) {
+    steps.forEach(function (item) { item.classList.toggle('on', item === step); });
     stage.querySelectorAll('.tour-shot').forEach(function (img) {
       img.classList.toggle('on', img.dataset.shot === step.dataset.shot);
     });
     ring.style.setProperty('--x', step.style.getPropertyValue('--x'));
     ring.style.setProperty('--y', step.style.getPropertyValue('--y'));
-    // 새 장면마다 동그라미를 처음부터 다시 퍼지게(움직임을 껐다가 한 번 그린 뒤 다시 켠다)
-    ring.style.animation = 'none';
-    void ring.offsetWidth;
-    ring.style.animation = '';
+    restartAnimation(ring, 'tapping');
   };
-  var pick = function (i) {
-    picked = true;
-    show(i);
-  };
-  steps.forEach(function (item, i) {
-    item.tabIndex = 0;
-    item.addEventListener('click', function () { pick(i); });
-    item.addEventListener('keydown', function (e) {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      pick(i);
-    });
-  });
-  show(0);
-  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
-  var onScreen = function (entries) { visible = entries[0].isIntersecting; };
-  new IntersectionObserver(onScreen, { threshold: 0.5 }).observe(stage);
-  setInterval(function () {
-    if (picked || !visible || window.innerWidth < TOUR_PC_WIDTH) return;
-    show((current + 1) % steps.length);
-  }, TOUR_AUTO_MS);
+  show(steps[0]);
+  if (!('IntersectionObserver' in window)) return;
+  // 위아래를 50%씩 잘라 화면 한가운데 선 하나만 본다. 그 선에 걸린 단계가 지금 단계
+  var observer = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) { if (entry.isIntersecting) show(entry.target); });
+  }, { rootMargin: '-50% 0px -50% 0px' });
+  steps.forEach(function (step) { observer.observe(step); });
 }
 
 // 휴대폰 둘러보기: 옆으로 넘기는 카드 열 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
@@ -326,6 +372,12 @@ function tourSwipe() {
 
 // 실제 앱 영상: 화면에 들어오면 그때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리).
 // 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 재생 단추(사용자가 누를 때만)
+function loadVideo(video) {
+  if (video.src) return;
+  video.src = video.dataset.src;
+  video.load();
+}
+
 function lazyVideos() {
   // 뒤에 까는 영상(첫 화면 바다, 끝 모닥불)은 꾸밈이라 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
   var saveData = navigator.connection && navigator.connection.saveData;
@@ -338,11 +390,6 @@ function lazyVideos() {
     return !(isBackground && skipBackground);
   });
   if (!videos.length) return;
-  var load = function (video) {
-    if (video.src) return;
-    video.src = video.dataset.src;
-    video.load();
-  };
   if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
     // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
     videos.forEach(function (video) {
@@ -360,7 +407,8 @@ function lazyVideos() {
         if (!video.paused) video.pause();
         return;
       }
-      load(video);
+      if (video.dataset.stopped) return; // 사람이 멈춘 영상은 다시 내려와도 틀지 않는다
+      loadVideo(video);
       // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
       var playing = video.play();
       // 뒤 영상은 막혀도 사진이 그대로 보이니 단추를 띄우지 않는다
@@ -370,6 +418,46 @@ function lazyVideos() {
     });
   }, { rootMargin: '200px 0px' });
   videos.forEach(function (video) { observer.observe(video); });
+}
+
+// 영상 옆 단계: 지금 장면의 단계를 밝히고 얼마나 지났는지 줄로 채운다. 누르면 그 장면으로 간다
+function filmSteps() {
+  var video = document.querySelector('.walk-video');
+  var toggle = $('.film-toggle');
+  var buttons = $('.film-steps button');
+  if (!video) return;
+  var startOf = function (i) { return Number(buttons[i].dataset.start); };
+  var update = function () {
+    var now = 0;
+    buttons.each(function (i) { if (video.currentTime >= startOf(i)) now = i; });
+    var end = now + 1 < buttons.length ? startOf(now + 1) : video.duration || startOf(now) + 1;
+    var done = Math.min(1, (video.currentTime - startOf(now)) / (end - startOf(now)));
+    buttons.each(function (i) {
+      $(this).attr('aria-current', i === now ? 'step' : null).css('--done', i === now ? done : 0);
+    });
+  };
+  var play = function () {
+    delete video.dataset.stopped;
+    loadVideo(video);
+    video.play().catch(function () { video.controls = true; });
+  };
+  buttons.click(function () {
+    var start = Number(this.dataset.start);
+    play();
+    // 아직 안 받은 영상은 길이를 알아야 옮길 수 있다
+    if (video.readyState) video.currentTime = start;
+    else $(video).one('loadedmetadata', function () { video.currentTime = start; });
+  });
+  toggle.click(function () {
+    if (video.paused) { play(); return; }
+    video.dataset.stopped = 'yes';
+    video.pause();
+  });
+  $(video).on('timeupdate seeked', update)
+    .on('play', function () { toggle.text('잠깐 멈추기'); })
+    .on('pause', function () { toggle.text(video.dataset.stopped ? '이어 보기' : '재생'); });
+  if (REDUCE_MOTION) toggle.text('재생');
+  update();
 }
 
 // 첫 문구는 새로고침할 때마다 다른 말(바로 앞과 같은 말은 피한다). 서버가 그린 첫 문구가 기본이라 스크립트가 없어도 읽힌다
@@ -421,13 +509,13 @@ function stickyAfterHero() {
 // 결과는 글 한 줄보다 "나 같다" 싶은 사진·한마디·짝꿍이 있어야 캡처해서 스토리에 올린다(MBTI 결과 카드처럼).
 // 사진은 Unsplash 무료(운전 DaWKnhdOrIo, 총무 djb1whucfBY, 고기 UE6KHjZDAUY, 기록 hz_m6C_YG_k)
 var QUIZ_ROLES = [
-  { key: 'drive', name: '운전대 잡는 든든형', why: '차 있음 +4', score: function (a) { return a.car === 'yes' ? 4 : -1000; },
+  { key: 'drive', name: '운전대 잡는 든든형', why: '차가 있어서', score: function (a) { return a.car === 'yes' ? 4 : -1000; },
     line: '"휴게소 호두과자는 내가 쏜다"', desc: '조수석에 DJ 하나만 있으면 몇 시간이고 달려요. 우리 방 규칙이면 기름값은 빼 줘요.', mate: 'photo' },
-  { key: 'money', name: '엑셀부터 켜는 총무형', why: '계획형 +2', score: function (a) { return a.plan === 'planner' ? 2 : 0; },
+  { key: 'money', name: '엑셀부터 켜는 총무형', why: '계획형이라서', score: function (a) { return a.plan === 'planner' ? 2 : 0; },
     line: '"1원까지 맞아야 잠이 와"', desc: '회비 걷고 영수증 뽑는 게 제일 신나요. 단톡방 정산은 이 사람 없으면 안 굴러가요.', mate: 'drive' },
-  { key: 'bbq', name: '고기 굽는 숙소 지킴이형', why: '숙소에서 쉬는 편 +2', score: function (a) { return a.act === 'in' ? 2 : 0; },
+  { key: 'bbq', name: '고기 굽는 숙소 지킴이형', why: '숙소파라서', score: function (a) { return a.act === 'in' ? 2 : 0; },
     line: '"집게는 내 거야"', desc: '숙소 도착하면 숯부터 피워요. 8명 2박이면 고기 몇 kg인지 감으로 알아요.', mate: 'money' },
-  { key: 'photo', name: '사진 남기는 기록형', why: '밖에서 노는 편 +2', score: function (a) { return a.act === 'out' ? 2 : 0; },
+  { key: 'photo', name: '사진 남기는 기록형', why: '야외파라서', score: function (a) { return a.act === 'out' ? 2 : 0; },
     line: '"한 장만 더! 진짜 마지막"', desc: '여행 끝나고 단톡방 앨범을 채우는 사람. 다들 프사는 이 사람 덕이에요.', mate: 'bbq' }
 ];
 var quizBest = null;
@@ -452,7 +540,7 @@ function showQuizResult() {
   $('#quiz-line').text(best.line);
   $('#quiz-desc').text(best.desc);
   $('#quiz-mate').text(mate.name);
-  $('#quiz-why').text('근거: ' + best.why + ' (실제 방에서 역할을 고르는 점수와 같아요)');
+  $('#quiz-why').text(best.why + ' 이렇게 나왔어요. 실제 방에서도 같은 기준으로 골라요.');
   var result = $('#quiz-result').prop('hidden', false);
   if (changed) delight(result.find('.quiz-card')[0]);
 }
@@ -536,7 +624,8 @@ $(function () {
   stickyAfterHero();
   rotateHero();
   lazyVideos();
-  tourPicker();
+  filmSteps();
+  tourScroll();
   tourSwipe();
   if (!('IntersectionObserver' in window)) return;
   // 움직임 줄이기여도 말풍선이 하나씩 뜨고 절이 서서히 나타나는 것은 둔다(밀려 오는 움직임은 CSS 가 뺀다).
@@ -545,7 +634,9 @@ $(function () {
   if (phone) playPhone(phone);
   revealOnScroll();
   shadeHeaderOnScroll();
+  aiTalks();
   if (REDUCE_MOTION) return;
   if (phone) tiltPhone(phone);
   printOnScroll();
+  fillScanOnScroll();
 });

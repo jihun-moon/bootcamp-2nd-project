@@ -131,7 +131,9 @@ function markedHow(payment) {
 
 // DELETE: /api/trips/1/payments/4
 function undoPayment(payment) {
-  api('DELETE', '/api/trips/' + tripId + '/payments/' + payment.id).done(renderSettle);
+  api('DELETE', '/api/trips/' + tripId + '/payments/' + payment.id).done(function (res) {
+    smoothly(function () { renderSettle(res); });
+  });
 }
 
 // 먼저 낸 돈. 장보기 줄은 장보기 화면에서 고친다. 내가 적은 줄과 방장은 지울 수 있다
@@ -174,7 +176,9 @@ function renderPayerPicker(board) {
 
 // DELETE: /api/trips/1/expenses/3
 function deleteExpense(line) {
-  api('DELETE', '/api/trips/' + tripId + '/expenses/' + line.id).done(renderSettle);
+  api('DELETE', '/api/trips/' + tripId + '/expenses/' + line.id).done(function (res) {
+    smoothly(function () { renderSettle(res); });
+  });
 }
 
 // 규칙 "술값은 마신 사람만"일 때만 보인다. 누를 때마다 바로 저장하고 보낼 줄을 다시 센다.
@@ -288,10 +292,12 @@ function drawSharers() {
 }
 
 function toggleSharers() {
-  var opening = $('#settle-sharers').prop('hidden');
+  var sharers = $('#settle-sharers');
+  var opening = isFolded(sharers);
   if (opening && !settleSharers) settleSharers = new Set(settleTrip.members.map(function (m) { return m.id; }));
   if (opening) drawSharers();
-  $('#settle-sharers').prop('hidden', !opening);
+  if (opening) unfold(sharers);
+  else fold(sharers);
   $('#settle-who').attr('aria-expanded', opening);
 }
 
@@ -357,7 +363,9 @@ function shrinkPhoto(file) {
 
 // 적는 칸을 펴고 접는다. 처음에는 접혀 있다
 function openSettleFields(open) {
-  $('#settle-fields').prop('hidden', !open);
+  var fields = $('#settle-fields');
+  if (open && isFolded(fields)) unfold(fields);
+  if (!open && !isFolded(fields)) fold(fields);
   $('#settle-write').attr('aria-expanded', String(open));
 }
 
@@ -402,7 +410,7 @@ function initSettle(trip) {
   $('#settle-photo').click(function () { $('#settle-photo-file').click(); });
   $('#settle-photo-file').on('change', readReceiptPhoto);
   $('#settle-write').click(function () {
-    var opening = $('#settle-fields').prop('hidden');
+    var opening = isFolded($('#settle-fields'));
     openSettleFields(opening);
     if (opening) $('#settle-amount').focus();
   });

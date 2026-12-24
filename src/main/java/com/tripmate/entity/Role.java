@@ -58,6 +58,10 @@ public class Role {
         this.tasks.addAll(tasks);
     }
 
+    public void addSeat() {
+        this.capacity++;
+    }
+
     public static List<Role> defaultsFor(Trip trip) {
         return Arrays.stream(RoleKind.values()).map(k -> new Role(trip, k)).toList();
     }

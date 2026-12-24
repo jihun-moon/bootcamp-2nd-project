@@ -50,6 +50,15 @@ public class Assignment {
         return assignment;
     }
 
+    // 추천이 다시 앉힌다. 자리와 근거가 그대로면 건드리지 않아 화면이 들고 있는 version 도 그대로다
+    public void recommend(Role role, List<String> reasons) {
+        this.byHand = null;
+        if (this.role == role && this.reasons.equals(reasons)) return;
+        this.role = role;
+        this.reasons.clear();
+        this.reasons.addAll(reasons);
+    }
+
     public void moveTo(Role role) {
         this.role = role;
         this.reasons.clear();

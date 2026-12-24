@@ -36,7 +36,7 @@
   </section>
 
   <details class="box" th:unless="${settle.lines().isEmpty()}">
-    <summary class="strong" th:text="'먼저 낸 돈 ' + ${settle.lines().size()} + '줄'">먼저 낸 돈 4줄</summary>
+    <summary class="strong" th:text="'먼저 낸 돈 ' + ${settle.lines().size()} + '건'">먼저 낸 돈 4건</summary>
     <ul class="stack small settle-lines">
       <li th:each="l : ${settle.lines()}" class="between">
         <span th:text="${l.payerName()} + ' · ' + ${l.label()} + ${l.sharedBy() != null ? ' (' + l.sharedBy() + '명만)' : ''}">재현 · 숙소</span>

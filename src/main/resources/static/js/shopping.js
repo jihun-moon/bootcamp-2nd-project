@@ -48,9 +48,10 @@ function render() {
   });
   var lines = allLines();
   var claimed = lines.filter(function (i) { return i.buyerId; }).length;
+  $('#shop-bar').empty().append(progressBar(claimed, lines.length));
   $('#shop-spent').text(board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
-  $('#shop-who').text(claimed + '/' + lines.length + '줄 맡음'
-    + (claimed < lines.length ? ' · 안 맡은 줄은 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
+  $('#shop-who').text(claimed + '/' + lines.length + '개 맡음'
+    + (claimed < lines.length ? ' · 남은 건 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
 }
 
 // 묶음 이름. 안 맡은 줄이 둘 이상이면 "다 내가 살게"로 한 번에 맡는다(장보기 담당이 열다섯 번 누르지 않게)
@@ -84,7 +85,7 @@ function claimAll(items, button) {
     });
   });
   chain.then(function () {
-    if (skipped) showToast(skipped + '줄은 방금 다른 사람이 맡았어요.');
+    if (skipped) showToast(skipped + '개는 방금 다른 사람이 맡았어요.');
     loadBoard();
   });
 }
@@ -208,7 +209,7 @@ function addExtra(e) {
     $('#extra-label, #extra-qty').val('');
     showToast('"' + label + '" 더했어요. 목록 "직접 더한 것"에 있어요.');
   }).fail(function (xhr) {
-    if (xhr.status === 409) showToast('직접 더한 줄은 30줄까지예요.');
+    if (xhr.status === 409) showToast('직접 더하는 건 30개까지예요.');
   }).always(function () { button.prop('disabled', false); });
 }
 
@@ -219,7 +220,7 @@ function removeExtra(item) {
     showToast('"' + item.label + '" 뺐어요.');
   }).fail(function (xhr) {
     if (xhr.status === 409) {
-      showToast('누가 맡은 줄이에요. 맡은 사람이 내려놓아야 지울 수 있어요.');
+      showToast('이미 맡은 사람이 있어요. 그 사람이 취소해야 지울 수 있어요.');
       loadBoard();
     }
   });
@@ -245,6 +246,15 @@ function loadBoard() {
 
 $(function () {
   $('#extra-form').on('submit', addExtra);
+  $('#btn-extra').click(function () {
+    $(this).prop('hidden', true);
+    $('#extra-form').prop('hidden', false);
+    $('#extra-label').trigger('focus');
+  });
+  $('#btn-extra-close').click(function () {
+    $('#extra-form').prop('hidden', true);
+    $('#btn-extra').prop('hidden', false).trigger('focus');
+  });
   $('#extra-kind button').click(function () {
     $('#extra-kind button').attr('aria-pressed', false);
     $(this).attr('aria-pressed', true);

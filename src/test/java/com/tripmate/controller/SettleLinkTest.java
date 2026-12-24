@@ -87,6 +87,18 @@ class SettleLinkTest {
     }
 
     @Test
+    void 방장이_사람을_빼면_옛_정산_링크는_안_열리고_새_링크가_생긴다() throws Exception {
+        var old = code("민지");
+        mvc.perform(delete("/api/trips/1/members/2").session(TestLogin.as(mvc, "재현")))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/s/" + old)).andExpect(status().isNotFound());
+
+        var renewed = code("재현");
+        assertThat(renewed).isNotEqualTo(old);
+        mvc.perform(get("/s/" + renewed)).andExpect(status().isOk());
+    }
+
+    @Test
     void 틀린_코드와_지운_방은_404() throws Exception {
         mvc.perform(get("/s/AAAAAAAAAAAAAAAAAAAAAA")).andExpect(status().isNotFound());
         var code = code("민지");

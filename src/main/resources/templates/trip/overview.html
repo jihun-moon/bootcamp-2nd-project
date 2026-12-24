@@ -26,7 +26,7 @@
       <h2>방 이름·지역</h2>
       <input type="text" id="rename-title" maxlength="100" aria-label="방 이름" required>
       <input type="text" id="rename-destination" maxlength="100" placeholder="지역(예: 강릉)" aria-label="지역">
-      <div class="row"><button type="submit" class="btn primary">저장</button><button type="button" id="rename-cancel" class="btn">닫기</button></div>
+      <div class="row"><button type="submit" class="btn primary">저장</button><button type="button" id="rename-cancel" class="btn" data-esc>닫기</button></div>
       <!-- 방 지우기(방장): 설문·역할·숙소·장보기·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
       <button type="button" id="btn-delete-trip" class="link small danger-link">이 방 지우기</button>
     </form>
@@ -46,12 +46,14 @@
     <section class="ov-progress box stack">
       <div class="between"><h2>준비 체크</h2><span id="progress-count" class="muted small"></span></div>
       <ol id="progress" class="progress-list"></ol>
+      <button type="button" class="link small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>단톡에 알릴 글 써 주기</button>
     </section>
     <!-- 날짜 맞추기: 방에 날짜가 없을 때만. 되는 날을 누르면 바로 저장되고, 겹치는 날로 좋은 후보 셋을 보인다 -->
     <section id="dates-card" class="ov-dates box stack" hidden>
       <div class="between"><h2>날짜 맞추기</h2><span id="dates-count" class="muted small"></span></div>
       <p id="dates-nudge" class="nudge" hidden></p>
-      <p class="muted small">되는 날을 모두 눌러 주세요. 진할수록 많이 겹친 날이에요.</p>
+      <div class="between"><p class="muted small">되는 날을 모두 눌러 주세요. 진할수록 많이 겹친 날이에요.</p>
+        <button type="button" class="link small ai-only" data-say="내가 되는 날: " hidden>말로 적기</button></div>
       <div id="dates-cal"></div>
       <div id="dates-length" class="toggles dates-length" role="group" aria-label="몇 박으로"></div>
       <ul id="dates-best" class="stack"></ul>
@@ -79,7 +81,7 @@
         <h2>함께하는 사람</h2>
         <span class="row"><span id="survey-count" class="muted small"></span>
           <!-- 방장만(trip.js). 방장 넘기기·빼기는 가끔 하는 일이라 평소엔 접어 둔다 -->
-          <button type="button" id="edit-members" class="link small" aria-expanded="false" hidden>고치기</button></span>
+          <button type="button" id="edit-members" class="link small" data-esc aria-expanded="false" hidden>고치기</button></span>
       </div>
       <div class="bar"><div id="survey-bar" class="fill"></div></div>
       <ul id="members" class="grid4"></ul>
@@ -87,10 +89,10 @@
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
         <button type="button" id="btn-invite" class="btn">보내기</button>
       </div>
-      <!-- 방장만(trip.js). 뺀 손님이 옛 링크로 새 이름을 써서 다시 들어오는 것까지 막고 싶을 때 -->
-      <!-- 방장만(trip.js). 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다 -->
+      <!-- 방장만(trip.js). 이름만 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
+           새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
       <div class="row wrap">
-        <button type="button" id="add-name-only" class="link small" aria-expanded="false" hidden>+ 이름만 넣기</button>
+        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 이름만 넣기</button>
         <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
       </div>
       <form id="name-only-form" class="stack tight" hidden>
@@ -109,8 +111,8 @@
     </section>
     <!-- 방·침대 뽑기: 서버가 섞고(몰래 다시 뽑아도 몇 번째인지 보인다), 화면은 이름이 잠깐 돌다 멈춘다 -->
     <section id="draw-card" class="ov-draw box stack" hidden>
-      <div class="between"><h2>방·침대 뽑기</h2><span id="draw-meta" class="muted small"></span></div>
-      <p class="muted small">누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p>
+      <div class="between"><div class="with-help"><h2>방·침대 뽑기</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
+        <p class="help-text" hidden>누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p></div><span id="draw-meta" class="muted small"></span></div>
       <div class="between draw-controls">
         <div class="stepper" aria-label="방 수">
           <button type="button" class="btn" id="draw-less" aria-label="방 하나 줄이기">−</button>

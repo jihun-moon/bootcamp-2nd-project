@@ -4,6 +4,7 @@ var DRAFT_KEY = 'tripmate.trip-draft';
 // 단체 여행으로 많이 가는 곳(사진이 있는 열두 곳, common.js REGION_PHOTO 에 적은 차례대로).
 // 지역 이름은 카카오 길찾기 검색어로도 쓰여서 시·군 이름 그대로
 var REGIONS = Object.keys(REGION_PHOTO);
+var REGIONS_SHOWN = 6; // 처음 보이는 지역 수. 나머지는 "더 보기"로
 var CUSTOM_REGION = '직접 입력';
 
 var defaultCover = null;
@@ -27,6 +28,13 @@ function renderRegions() {
       refreshTitleAndCover();
     }).appendTo(box);
   });
+
+  var rest = box.children().slice(REGIONS_SHOWN, REGIONS.length).prop('hidden', true);
+  var more = $('<button type="button" class="link small">').text('다른 곳 더 보기').click(function () {
+    rest.prop('hidden', false);
+    $(this).remove();
+  });
+  box.append(more);
 }
 
 function destination() {
@@ -196,6 +204,10 @@ $(function () {
     if (xhr.status === 401) $('#host-login-note').prop('hidden', false);
   });
   $('#destination').on('input', refreshTitleAndCover);
+  $('#btn-title').click(function () {
+    $(this).prop('hidden', true);
+    $('#title-field').prop('hidden', false).find('input').trigger('focus');
+  });
   $('#trip-form').submit(function (e) {
     e.preventDefault();
     if (picked.start && !picked.end) {

@@ -114,11 +114,11 @@ class ScenarioTest {
         assertThat(board.get("responded").asInt()).isEqualTo(8);
         assertThat(board.get("available").get(D1.plusDays(2).toString()).size()).isEqualTo(7);
 
-        // 설문: 차 있는 사람 둘(방장, 친구1), 계획형 한 명(친구2). 일곱 명까지는 역할이 비어 있다
+        // 설문: 차 있는 사람 둘(방장, 친구1), 계획형 한 명(친구2). 한 명이 늦어도 답한 일곱은 역할이 있다
         for (var i = 0; i < 7; i++) api.survey(tripId, people.get(i), i <= 1, i == 2 ? "PLANNER" : "OUTLINE");
-        assertThat(roles(tripId, people.get(0)).get("assignments").size()).isZero();
+        assertThat(roles(tripId, people.get(0)).get("assignments").size()).isEqualTo(7);
 
-        // 마지막 사람이 끝내면 방장이 누르지 않아도 8명 모두 역할이 생긴다. 운전은 차 있는 둘, 총무는 계획형
+        // 마지막 사람까지 끝내면 방장이 누르지 않아도 8명 모두 역할이 생긴다. 운전은 차 있는 둘, 총무는 계획형
         api.survey(tripId, people.get(7), false, "SPONTANEOUS");
         var after = roles(tripId, people.get(3));
         assertThat(after.get("assignments").size()).isEqualTo(8);
@@ -160,23 +160,16 @@ class ScenarioTest {
     }
 
     @Test
-    void 열다섯_명이면_칸이_모자란_만큼_미배정이고_역할을_더하면_다시_나눈다() throws Exception {
+    void 열다섯_명이면_자리를_저절로_더해_모두_역할이_생긴다() throws Exception {
         var room = room(15);
         var tripId = room.tripId();
         var people = room.people();
         for (var i = 0; i < 15; i++) api.survey(tripId, people.get(i), i < 2, "OUTLINE");
-        var board = roles(tripId, people.get(0));
-        var slots = 0;
-        for (var role : board.get("roles")) slots += role.get("capacity").asInt();
-        assertThat(board.get("assignments").size()).isEqualTo(slots).isLessThan(15);
 
-        // 방장이 '설거지'(정원 4)와 '방 정리'(정원 3)를 더하고 다시 추천받으면 15명 모두 역할이 생긴다
-        api.call(post("/api/trips/" + tripId + "/roles").session(people.get(0).session()),
-                "{ \"title\": \"설거지\", \"required\": false, \"capacity\": 4, \"tasks\": [] }", 201);
-        api.call(post("/api/trips/" + tripId + "/roles").session(people.get(0).session()),
-                "{ \"title\": \"방 정리\", \"required\": false, \"capacity\": 3, \"tasks\": [] }", 201);
-        var recommend = post("/api/trips/" + tripId + "/roles/recommend").session(people.get(0).session());
-        var again = api.call(recommend, null, 200);
-        assertThat(again.get("assignments").size()).isEqualTo(15);
+        var board = roles(tripId, people.get(0));
+        assertThat(board.get("assignments").size()).isEqualTo(15);
+        // 기본 자리 8개로 모자란 일곱을 둘로 나눈다
+        assertThat(membersIn(board, "설거지")).hasSize(4);
+        assertThat(membersIn(board, "방 정리")).hasSize(3);
     }
 }

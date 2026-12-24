@@ -31,8 +31,8 @@ function buildLines(trip, parts) {
 
   var total = addStayLine(out, trip, parts.stays) + addTravelLines(out, trip, parts.travel)
     + addShoppingLine(out, parts.shopping);
-  if (total) out.push({ kind: 'total', left: '1인 합계', right: won(total) });
-  else out.push({ kind: 'note', left: (isDayTrip(trip) ? '운전' : '숙소 가격과 운전') + '이 정해지면 1인 합계가 찍혀요' });
+  if (total) out.push({ kind: 'total', left: '1인 예상', right: won(total) });
+  else out.push({ kind: 'note', left: (isDayTrip(trip) ? '운전' : '숙소 가격과 운전') + '이 정해지면 1인 예상 금액이 찍혀요' });
 
   var rules = rulesText(trip.rules);
   if (rules) {
@@ -55,7 +55,7 @@ function addRoleLines(out, trip, roleBoard) {
     var reason = (picked[0].reasons || [])[0];
     out.push({ kind: 'row', left: role.title + '  ' + names, right: reason || '' });
   });
-  if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 설문이 다 모이면 정해져요' });
+  if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 두 명이 설문하면 정해져요' });
 }
 
 // 숙소 줄을 더하고 1인 숙소비(1박 × 박 수 ÷ 인원)를 돌려준다. 날짜가 아직이면 1인 몫을 못 세니 아는 만큼(1박 가격)만 적고 0
@@ -103,7 +103,7 @@ function addTravelLines(out, trip, travel) {
 function addShoppingLine(out, shopping) {
   if (!shopping || !shopping.spent) return 0;
   var bought = shopping.items.concat(shopping.extras).filter(function (i) { return i.buyerId; }).length;
-  out.push({ kind: 'row', left: '장보기  ' + bought + '줄', right: won(shopping.perPerson) });
+  out.push({ kind: 'row', left: '장보기  ' + bought + '가지', right: won(shopping.perPerson) });
   return shopping.perPerson;
 }
 
@@ -247,6 +247,10 @@ function loadReceipt(trip) {
       receiptLines = buildLines(trip, parts);
       renderReceipt();
       $('#btn-receipt-share').prop('disabled', false);
+      // "영수증 뽑기"로 왔으면 정산 아래에 있는 영수증까지 내려 준다(휴대폰은 정산이 먼저다)
+      if (location.hash === '#receipt') {
+        $('.receipt-left')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'start' });
+      }
     })
     .fail(function () { $('#receipt .muted').text('영수증을 못 불러왔어요. 새로 고쳐 주세요.'); });
 }

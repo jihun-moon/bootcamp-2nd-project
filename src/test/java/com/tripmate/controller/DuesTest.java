@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import org.junit.jupiter.api.Test;
+import com.tripmate.repository.TripRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,6 +35,8 @@ class DuesTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    TripRepository tripRepository;
 
     private ResultActions setDues(String who, int amount, long collectorId) throws Exception {
         return mvc.perform(put("/api/trips/1/dues").session(TestLogin.as(mvc, who))
@@ -75,11 +78,8 @@ class DuesTest {
 
     @Test
     void 다녀오면_남은_회비를_총무가_나눠_돌려준다() throws Exception {
-        var period = "{ \"startDate\": \"" + LocalDate.now().minusDays(3)
-                + "\", \"endDate\": \"" + LocalDate.now().minusDays(1) + "\" }";
-        mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, "재현"))
-                        .contentType(MediaType.APPLICATION_JSON).content(period))
-                .andExpect(status().isOk());
+        tripRepository.findWithMembersById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
         setDues("재현", 100_000, 3).andExpect(status().isOk());
         long[] ids = {1, 2, 4, 5, 6, 7, 8};
         for (var id : ids) paid("도윤", id).andExpect(status().isOk());

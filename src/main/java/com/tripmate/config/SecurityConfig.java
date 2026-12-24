@@ -18,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
@@ -27,7 +26,6 @@ import org.springframework.security.web.authentication.AuthenticationSuccessHand
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.RememberMeServices;
 import org.springframework.security.web.authentication.rememberme.JdbcTokenRepositoryImpl;
-import org.springframework.security.web.authentication.rememberme.PersistentTokenBasedRememberMeServices;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -53,7 +51,7 @@ public class SecurityConfig {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     private static final String REMEMBER_COOKIE = "tm_remember";
-    private static final String GUEST_ROLE = "ROLE_GUEST";
+    static final String GUEST_ROLE = "ROLE_GUEST";
     private static final Duration REMEMBER_FOR = Duration.ofDays(60);
     // 우리 화면의 jQuery 가 같은 사이트 요청에 늘 붙이는 머리글. 다른 사이트의 form 은 못 붙이고, 다른 사이트 스크립트가 붙이면 CORS 사전 요청에서 막힌다
     private static final String AJAX_HEADER = "X-Requested-With";
@@ -93,17 +91,7 @@ public class SecurityConfig {
             @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
         // 키가 없으면 켤 때마다 새로 만든다. 기억 토큰은 표에서 확인하므로 키가 바뀌어도 이미 받은 쿠키는 그대로 쓴다
         var rememberKey = key.isBlank() ? UUID.randomUUID().toString() : key;
-        var services = new PersistentTokenBasedRememberMeServices(rememberKey, userDetailsService, tokens) {
-            // 쿠키로 다시 들어온 손님도 손님이었다고 새 세션에 남긴다. 안 남기면 카카오로 로그인할 때 자리가 안 옮겨진다
-            @Override
-            protected UserDetails processAutoLoginCookie(String[] cookieTokens, HttpServletRequest request,
-                    HttpServletResponse response) {
-                var user = super.processAutoLoginCookie(cookieTokens, request, response);
-                var guest = user.getAuthorities().stream().anyMatch(role -> GUEST_ROLE.equals(role.getAuthority()));
-                if (guest) request.getSession().setAttribute(GuestService.GUEST_SESSION_KEY, user.getUsername());
-                return user;
-            }
-        };
+        var services = new RememberLoginServices(rememberKey, userDetailsService, tokens);
         services.setAlwaysRemember(true);
         services.setTokenValiditySeconds((int) REMEMBER_FOR.toSeconds());
         services.setCookieName(REMEMBER_COOKIE);

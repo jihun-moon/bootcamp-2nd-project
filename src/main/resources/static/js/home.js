@@ -32,7 +32,8 @@ function loadMyTrips() {
     // 방이 없어도 띄운다: 누구로 들어와 있는지와 로그아웃이 이 안에 있다
     $('#header-login').remove();
     $('#header-trips').prop('hidden', false);
-    bindTripsMenu();
+    bindMenu($('#header-trips'), $('#my-trips'));
+    if (location.hash === '#my-trips') $('#header-trips').trigger('click');   // 방 화면 메뉴 "내 여행방 모두 보기"로 왔을 때
     loadMyName();
     if (!trips.length) {
       $('#my-trips-empty').prop('hidden', false);
@@ -66,28 +67,6 @@ function loadMyTrips() {
 function loadMyName() {
   $.ajax({ url: '/api/me', type: 'GET' }).done(function (me) {
     $('#my-name').text(me.nickname + ' 님으로 들어와 있어요');
-  });
-}
-
-// 가방 단추로 열고 닫는다. 바깥을 누르거나 Esc 를 누르면 닫힌다
-function bindTripsMenu() {
-  var button = $('#header-trips');
-  var panel = $('#my-trips');
-  var setOpen = function (open) {
-    panel.prop('hidden', !open);
-    button.attr('aria-expanded', open);
-  };
-  button.on('click', function (e) {
-    e.stopPropagation();
-    setOpen(panel.prop('hidden'));
-  });
-  panel.on('click', function (e) { e.stopPropagation(); });
-  $(document).on('click', function () { setOpen(false); });
-  $(document).on('keydown', function (e) {
-    if (e.key === 'Escape' && !panel.prop('hidden')) {
-      setOpen(false);
-      button.trigger('focus');
-    }
   });
 }
 
@@ -339,7 +318,7 @@ function tourSwipe() {
     });
   }, { passive: true });
   $(nav).on('click', '[data-tour-go]', function () {
-    list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
+    list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: SCROLL_BEHAVIOR });
   });
   window.addEventListener('resize', update);
   update();
@@ -437,7 +416,7 @@ function stickyAfterHero() {
   observer.observe(document.getElementById('my-trips'));
 }
 
-// "나는 무슨 역할형?" 미리 보기. 점수는 RoleScorer 규칙 일부(차 있음 +4, 계획형 +2, 숙소 휴식 +2, 밖 활동 +2)를 그대로 쓴다.
+// "나는 무슨 역할형?" 미리 보기. 점수는 RoleScorer 규칙 일부(차 있음 +4, 계획형 +2, 숙소에서 쉬기 +2, 밖에서 놀기 +2)를 그대로 쓴다.
 // 차가 없으면 운전은 고르지 않는다(실제 추천과 같다)
 // 결과는 글 한 줄보다 "나 같다" 싶은 사진·한마디·짝꿍이 있어야 캡처해서 스토리에 올린다(MBTI 결과 카드처럼).
 // 사진은 Unsplash 무료(운전 DaWKnhdOrIo, 총무 djb1whucfBY, 고기 UE6KHjZDAUY, 기록 hz_m6C_YG_k)
@@ -446,9 +425,9 @@ var QUIZ_ROLES = [
     line: '"휴게소 호두과자는 내가 쏜다"', desc: '조수석에 DJ 하나만 있으면 몇 시간이고 달려요. 우리 방 규칙이면 기름값은 빼 줘요.', mate: 'photo' },
   { key: 'money', name: '엑셀부터 켜는 총무형', why: '계획형 +2', score: function (a) { return a.plan === 'planner' ? 2 : 0; },
     line: '"1원까지 맞아야 잠이 와"', desc: '회비 걷고 영수증 뽑는 게 제일 신나요. 단톡방 정산은 이 사람 없으면 안 굴러가요.', mate: 'drive' },
-  { key: 'bbq', name: '고기 굽는 숙소 지킴이형', why: '숙소 휴식 선호 +2', score: function (a) { return a.act === 'in' ? 2 : 0; },
+  { key: 'bbq', name: '고기 굽는 숙소 지킴이형', why: '숙소에서 쉬는 편 +2', score: function (a) { return a.act === 'in' ? 2 : 0; },
     line: '"집게는 내 거야"', desc: '숙소 도착하면 숯부터 피워요. 8명 2박이면 고기 몇 kg인지 감으로 알아요.', mate: 'money' },
-  { key: 'photo', name: '사진 남기는 기록형', why: '밖 활동 선호 +2', score: function (a) { return a.act === 'out' ? 2 : 0; },
+  { key: 'photo', name: '사진 남기는 기록형', why: '밖에서 노는 편 +2', score: function (a) { return a.act === 'out' ? 2 : 0; },
     line: '"한 장만 더! 진짜 마지막"', desc: '여행 끝나고 단톡방 앨범을 채우는 사람. 다들 프사는 이 사람 덕이에요.', mate: 'bbq' }
 ];
 var quizBest = null;

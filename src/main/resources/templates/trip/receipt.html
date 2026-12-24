@@ -6,25 +6,11 @@
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 우리 여행 영수증: 이미 모인 것(역할·숙소 표·교통비·규칙)만으로 한 장. 단톡방에 그림으로 던지라고 만든 화면 -->
   <main class="stack loose">
-    <!-- 영수증 프린터: 투입구 막대 아래로 종이가 한 칸씩 끊겨 나온다(receipt.js 가 다 그린 뒤 .printing 을 붙인다) -->
-    <!-- PC(960~)는 왼쪽에 영수증과 보내기, 오른쪽에 정산·2탄. 휴대폰은 위에서 아래로 그대로 -->
-    <div class="receipt-left stack">
-      <div class="receipt-box">
-        <div class="receipt-printer" aria-hidden="true"></div>
-        <div class="receipt-feed">
-          <article id="receipt" class="receipt" aria-live="polite">
-            <p class="muted center">영수증을 뽑는 중…</p>
-          </article>
-        </div>
-      </div>
-      <div class="stack">
-        <button type="button" id="btn-receipt-share" class="btn primary big block" disabled>카톡으로 영수증 보내기</button>
-        <p class="muted small center">휴대폰은 그림으로 바로 보내고, PC는 그림을 저장해요.</p>
-      </div>
-    </div>
     <!-- 다녀와서 정산: 먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지가 바로 나온다. 송금은 각자 쓰는 앱으로 하고 여기서는 "보냈어요"만 누른다(우리는 돈을 만지지 않는다) -->
     <section class="settle box stack" aria-labelledby="settle-title">
-      <div class="between"><h2 id="settle-title">누가 누구에게 얼마</h2><span id="settle-total" class="muted small"></span></div>
+      <div class="between"><div class="with-help"><h2 id="settle-title">누가 누구에게 얼마</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
+        <p class="help-text" hidden>낸 돈을 적으면 누가 누구에게 보낼지 계산해요. 장보기에 적은 돈은 저절로 들어오고, 보낼 돈은 100원 단위로 올려요.</p></div><span id="settle-total" class="muted small"></span></div>
+      <div id="settle-kinds" class="stack tight" hidden></div>
       <ol id="settle-transfers" class="settle-list" aria-live="polite"></ol>
       <ul id="settle-paid" class="stack small settle-paid" hidden></ul>
       <button type="button" id="btn-settle-share" class="btn primary block" hidden>정산 글 복사하기</button>
@@ -35,9 +21,15 @@
       </div>
       <form id="settle-form" class="stack settle-form">
         <p class="strong">내가 먼저 낸 돈 적기</p>
-        <!-- AI 키가 있을 때만 보인다(settle.js). 사진을 고르면 금액·종류·가게 이름이 칸에 채워지고, 사람이 보고 "적기"를 누른다 -->
-        <button type="button" id="settle-photo" class="btn block" hidden>영수증 사진으로 채우기</button>
+        <!-- 적는 길 셋. 칸은 접어 두고 "직접 적기"를 누르거나 사진을 읽었을 때만 편다(처음부터 다섯 칸이면 길고 어려워 보인다).
+             사진·말은 AI 키가 있을 때만 보인다(assistant.js). 말로 적기는 물어보기 창에 "내가 낸 돈: "까지 써 준다 -->
+        <div class="settle-ways">
+          <button type="button" id="settle-photo" class="btn ai-only" hidden>영수증 사진</button>
+          <button type="button" class="btn ai-only" data-say="내가 낸 돈: " hidden>말로 적기</button>
+          <button type="button" id="settle-write" class="btn" data-esc aria-expanded="false" aria-controls="settle-fields">직접 적기</button>
+        </div>
         <input type="file" id="settle-photo-file" accept="image/*" hidden>
+        <div id="settle-fields" class="stack" hidden>
         <!-- 방장·총무에게만 보인다(settle.js). 영수증을 모아 대신 적거나, 앱을 안 여는 친구가 낸 돈을 적을 때 -->
         <div id="settle-payer-box" class="stack tight" hidden>
           <label for="settle-payer">낸 사람</label>
@@ -63,15 +55,30 @@
         <div id="settle-sharers" class="toggles" hidden></div>
         <!-- 메모·쓴 날·나눌 사람을 다 고른 뒤 누르게 맨 아래에. 금액 옆에 있으면 그 아래 칸을 건너뛰고 눌렀다 -->
         <button type="submit" class="btn primary block">적기</button>
+        </div>
       </form>
       <ul id="settle-lines" class="stack small settle-lines"></ul>
       <p id="settle-rule" class="muted small"></p>
-      <p class="muted small">장보기에서 "내가 살게" 하고 적은 돈은 여기로 넘어와요. 100원 단위로 올려 보여 줘요.</p>
     </section>
+    <!-- 영수증 프린터: 투입구 막대 아래로 종이가 한 칸씩 끊겨 나온다(receipt.js 가 다 그린 뒤 .printing 을 붙인다) -->
+    <!-- 탭 이름이 "정산"이라 휴대폰은 정산이 먼저, 영수증은 그 아래. PC(960~)는 왼쪽 영수증, 오른쪽 정산·2탄 -->
+    <div class="receipt-left stack">
+      <div class="receipt-box">
+        <div class="receipt-printer" aria-hidden="true"></div>
+        <div class="receipt-feed">
+          <article id="receipt" class="receipt" aria-live="polite">
+            <p class="muted center">영수증을 뽑는 중…</p>
+          </article>
+        </div>
+      </div>
+      <div class="stack">
+        <button type="button" id="btn-receipt-share" class="btn primary big block" disabled>카톡으로 영수증 보내기</button>
+      </div>
+    </div>
     <!-- 다녀온 뒤에는 2탄. 같은 사람·규칙으로 새 방을 연다(이미 있으면 그 방으로). receipt.js 가 여행이 끝났을 때만 보인다 -->
     <section class="again box stack center" hidden>
       <h2>이 멤버로 2탄 갈까요?</h2>
-      <p class="muted small">사람·방 규칙은 그대로, 날짜만 다시 맞춰요.</p>
+      <p class="muted small">친구들도 방 규칙도 그대로예요. 날짜만 다시 맞추면 돼요.</p>
       <div><button type="button" id="btn-next-trip" class="btn">2탄 방 열기</button></div>
     </section>
   </main>

@@ -1,7 +1,7 @@
-// 숙소: 그룹 취향(평균·최솟값), 숙소 카드(점수·투표·조건), 링크 올리기. 다른 사람이 바꾸면(SSE stays) 다시 그린다
+// 숙소: 그룹 취향(꼭 원하는 사람 수), 숙소 카드(점수·투표·조건), 링크 올리기. 다른 사람이 바꾸면(SSE stays) 다시 그린다
 var tripId = $('body').data('trip-id');
 
-// 설문 점수는 1~5. 1 은 "없어도 돼", 5 는 "꼭 있어야 해"(survey.js LEVELS)
+// 설문 점수는 1~5. 1 은 "없어도 돼"(예전 답에만 있다), 5 는 "꼭 있어야 해"(survey.js)
 var MAX_SCORE = 5;
 var SPLIT_SCORE = 1; // 누가 이 점수를 줬으면 평균이 높아도 "의견 갈림"
 var MUST_MIN_SCORE = 4;  // 가장 낮게 준 사람도 이 점수 이상이면 모두 꼭 원하는 조건
@@ -26,8 +26,9 @@ function groupScore(amenities) {
   }, 0);
 }
 
-function percentOf(points) {
-  return (points / MAX_SCORE * 100) + '%';
+// 설문한 사람 가운데 "꼭"이라고 한 사람의 몫(0~1)
+function wantedShare(pref) {
+  return pref.mustCount / board.surveyed;
 }
 
 // 바깥 사이트 사진은 https 주소만 그린다. http 는 https 화면에서 막히고, 그 밖의 꼴은 넣지 않는다
@@ -88,22 +89,18 @@ function drawRadarGrid(svg, items) {
   });
 }
 
-function drawRadarLayer(svg, values, color, dashed) {
-  var attrs = {
-    points: radarPolygon(values), fill: color, 'fill-opacity': dashed ? '0.12' : '0.22',
-    stroke: color, 'stroke-width': '2'
-  };
-  if (dashed) attrs['stroke-dasharray'] = '4 3';
-  svg.appendChild(svgEl('polygon', attrs));
+function drawRadarLayer(svg, values) {
+  svg.appendChild(svgEl('polygon', {
+    points: radarPolygon(values), fill: 'var(--accent)', 'fill-opacity': '0.22',
+    stroke: 'var(--accent)', 'stroke-width': '2'
+  }));
   values.forEach(function (val, i) {
     var pt = radarPoint(i, values.length, val);
-    svg.appendChild(svgEl('circle', {
-      cx: pt[0].toFixed(1), cy: pt[1].toFixed(1), r: dashed ? '3' : '3.5', fill: color
-    }));
+    svg.appendChild(svgEl('circle', { cx: pt[0].toFixed(1), cy: pt[1].toFixed(1), r: '3.5', fill: 'var(--accent)' }));
   });
 }
 
-// 평균(바깥 실선)과 최솟값(안쪽 점선)을 두 겹으로 그려 의견이 갈린 조건이 한눈에 보이게 한다
+// 꼭 원하는 사람이 많은 쪽으로 불룩해지는 그림. 휴대폰에서는 막대와 겹쳐 길어지기만 해서 PC 에서만 보인다(style.css)
 function renderRadar() {
   var svg = document.getElementById('pref-radar');
   if (!svg) return;
@@ -114,32 +111,31 @@ function renderRadar() {
   svg.toggleAttribute('hidden', !enough);
   if (!enough) return;
 
-  var avgValues = items.map(function (item) { return board.preferences[item.key].avg; });
-  var minValues = items.map(function (item) { return board.preferences[item.key].min; });
+  var values = items.map(function (item) { return wantedShare(board.preferences[item.key]) * MAX_SCORE; });
   drawRadarGrid(svg, items);
-  drawRadarLayer(svg, avgValues, 'var(--accent)', false);
-  drawRadarLayer(svg, minValues, 'var(--warn)', true);
+  drawRadarLayer(svg, values);
 }
 
 function renderPreferences() {
-  var hasSurvey = board.surveyed > 0;
-  $('#pref-box').prop('hidden', !hasSurvey);
-  $('#pref-note').prop('hidden', !hasSurvey)
-    .text('설문 ' + board.surveyed + '명 · 실선(막대)은 평균, 점선(세로선)은 가장 낮게 준 사람의 점수(5점 만점)');
-  $('#pref-view').prop('hidden', !hasSurvey);
+  var wanted = board.amenities.filter(function (amenity) {
+    var pref = board.preferences[amenity.key];
+    return pref && pref.mustCount > 0;
+  });
+  $('#pref-box').prop('hidden', !board.surveyed);
+  $('#pref-note').text(wanted.length ? '설문한 ' + board.surveyed + '명이 "꼭 있어야 해요"라고 고른 거예요.'
+    : '아직 아무도 고르지 않았어요.');
+  $('#pref-view').prop('hidden', !wanted.length);
   renderRadar();
   var list = $('#pref-bars').empty();
-  board.amenities.forEach(function (amenity) {
+  // 아무도 안 고른 조건은 줄을 만들지 않는다. 일곱 줄이 늘 서 있으면 정작 원하는 것이 안 보인다
+  wanted.forEach(function (amenity) {
     var pref = board.preferences[amenity.key];
-    if (!pref) return;
-    // 평균만 보면 4:4 로 갈린 조건이 무난해 보여서 최솟값으로 "의견 갈림"을 따로 보인다
+    // 반은 꼭, 반은 싫다고 한 조건이 인기 조건처럼 보이지 않게 "의견 갈림"을 따로 보인다
     var split = pref.min <= SPLIT_SCORE;
-    var bar = $('<div class="bar">')
-      .append($('<div class="fill">').css('width', percentOf(pref.avg)))
-      .append($('<div class="min-line">').css('left', percentOf(pref.min)));
+    var bar = $('<div class="bar">').append($('<div class="fill">').css('width', wantedShare(pref) * 100 + '%'));
     $('<li class="pref-row">')
       .append($('<span>').text(amenity.label), bar,
-        $('<span class="small">').toggleClass('warn-text', split).text(split ? '의견 갈림' : pref.avg.toFixed(1) + '점'))
+        $('<span class="small">').toggleClass('warn-text', split).text(split ? '의견 갈림' : pref.mustCount + '명이 꼭'))
       .appendTo(list);
   });
 }
@@ -221,12 +217,12 @@ function stayCard(stay, rank, myVote, closed) {
 
 function stayBadge(stay, rank) {
   if (stay.chosen) {
-    var chosenText = '최종 결정';
-    if (board.surveyed > 0) chosenText += ' · ' + groupScore(stay.amenities).toFixed(1) + '점';
+    var chosenText = '여기로 정했어요';
+    if (board.surveyed > 0) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
     return $('<span class="rank">').text(chosenText);
   }
   if (board.surveyed === 0) return null;
-  return $('<span class="rank">').text((rank + 1) + '위 · ' + groupScore(stay.amenities).toFixed(1) + '점');
+  return $('<span class="rank">').text((rank + 1) + '위 · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점');
 }
 
 function cardActions(stay) {
@@ -249,7 +245,7 @@ function cardActions(stay) {
       .appendTo(buttons);
   }
   return $('<div class="between">').append(
-    $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장이라 고칠 수 있음'),
+    $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장은 고칠 수 있어요'),
     buttons);
 }
 
@@ -343,11 +339,19 @@ function previewLink() {
       $('#stay-amenities .toggle').filter(function () { return $(this).data('key') === key; })
         .attr('aria-pressed', true);
     });
+    if (!$('#stay-title').val()) showDetails(true);
     $('#preview-status').text(previewMessage(preview));
   }).fail(function () {
     previewedKey = null;
     $('#preview-status').text('링크를 읽지 못했어요. 그래도 올릴 수 있어요.');
+    showDetails(true);
   });
+}
+
+// 이름·가격·조건 칸을 편다. 펴면 단추는 할 일이 끝나 숨긴다
+function showDetails(open) {
+  $('#stay-details').prop('hidden', !open);
+  $('#btn-stay-details').prop('hidden', open);
 }
 
 // 이름을 적거나 고치면, 링크가 사진을 못 준 경우에만 그 이름으로 다시 찾는다
@@ -370,7 +374,7 @@ function previewMessage(preview) {
   else if (!preview.imageUrl) message += ' 사진은 못 찾았어요.';
   if (preview.price) message += ' 가격은 날짜마다 달라요.';
   if (preview.aiFilled) message += ' 1박 값·조건 일부는 AI가 소개 글을 읽고 채웠어요.';
-  return (message + ' 틀린 곳은 고쳐 주세요.').trim();
+  return (message + ' 틀린 곳은 "직접 적기"에서 고쳐요.').trim();
 }
 
 // GET: /api/trips/1/stays  -> { "amenities": [...], "preferences": {...}, "surveyed": 3, "stays": [...] }
@@ -388,7 +392,7 @@ function vote(stayId) {
   showNotice('');
   api('PUT', '/api/trips/' + tripId + '/votes/' + trip.meId, { stayId: stayId })
     .fail(function (xhr) {
-      if (xhr.status === 409) showNotice('투표가 마감되어 더 이상 바꿀 수 없어요.');
+      if (xhr.status === 409) showNotice('숙소가 정해져서 표를 바꿀 수 없어요.');
       else if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.');
     })
     .always(function () { loadBoard().done(function () { delight($('#stay-list .btn.primary')); }); });
@@ -413,14 +417,14 @@ function saveChosenStay(stayId) {
   api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
     var stay = board.stays.find(function (candidate) { return candidate.id === stayId; });
     if (!stay) {
-      showToast('투표 마감을 풀었어요.');
+      showToast('다시 투표할 수 있어요.');
       return;
     }
     var text = '[' + trip.title + '] 숙소 정했어요: ' + stay.title + (isHttps(stay.url) ? '\n' + stay.url : '')
       + '\n' + location.origin + '/trips/' + tripId + '/stays';
-    offerShare('최종 숙소를 정하고 투표를 마감했어요.', text);
+    offerShare('숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
-    if (xhr.status !== 401) showNotice('방장만 숙소를 결정할 수 있어요.');
+    if (xhr.status !== 401) showNotice('숙소는 방장만 정할 수 있어요.');
   }).always(loadBoard);
 }
 
@@ -461,6 +465,7 @@ function addStay(e) {
     $('#stay-form')[0].reset();
     $('#stay-amenities .toggle').attr('aria-pressed', false);
     $('#stay-preview').prop('hidden', true);
+    showDetails(false);
     previewedKey = null;
     previewHasPhoto = false;
     showToast('숙소를 올렸어요. 친구들 화면에도 바로 보여요.');
@@ -476,6 +481,7 @@ function addStay(e) {
 
 $(function () {
   $('#stay-form').submit(addStay);
+  $('#btn-stay-details').click(function () { showDetails(true); });
   $('#btn-reopen').click(function () { chooseStay(null); });
   // 붙여 넣으면 바로, 손으로 치면 멈춘 뒤 읽는다
   var typing = null;

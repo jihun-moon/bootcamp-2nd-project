@@ -6,9 +6,9 @@ import java.util.Arrays;
 // 하나씩 1등 역할을 주는 욕심 방식은 두 사람이 같은 역할을 원할 때 전체 합이 나빠져서 이 방식을 쓴다
 final class HungarianAssigner {
 
-    // 사람이 "미배정"으로 빠질 때의 점수. 보통 감점(-5 등)보다 훨씬 나빠 웬만하면 누구나 역할을 받지만,
+    // 사람이 "미배정"으로 빠질 때의 점수(점수표는 RoleService 가 100배로 키워 넣는다). 보통 감점(-5 등)보다 훨씬 나빠 웬만하면 누구나 역할을 받지만,
     // 금지 칸(RoleScorer.FORBIDDEN)보다는 나아서 차 없는 사람이 운전에 억지로 들어가지 않는다
-    static final int UNASSIGNED = -500;
+    static final int UNASSIGNED = -50_000;
 
     private HungarianAssigner() {
     }

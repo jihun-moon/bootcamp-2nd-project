@@ -28,7 +28,14 @@ public final class AssistantDto {
     public record Turn(@NotBlank @Size(max = MAX_QUESTION) String question, @NotBlank @Size(max = 2000) String answer) {
     }
 
-    // { "answer": "민지 님은 장보기 담당이라 ...", "message": null }   키가 없으면 answer 가 null 이고 message 에 안내
-    public record Reply(String answer, String message) {
+    // { "answer": "민지 님은 장보기 담당이라 ...", "message": null, "actions": [] }
+    // 키가 없으면 answer 가 null 이고 message 에 안내. actions 는 누르면 저장되는 단추(보통 비어 있다)
+    public record Reply(String answer, String message, List<Action> actions) {
+    }
+
+    // { "title": "쓴 돈 96,000원", "detail": "식비 · 고기 · 재현 님이 냄", "button": "적기",
+    //   "method": "POST", "path": "/expenses", "body": { "kind": "FOOD", "memo": "고기", "amount": 96000 } }
+    // 화면은 누르면 /api/trips/{이 방} 뒤에 path 를 붙여 부른다
+    public record Action(String title, String detail, String button, String method, String path, Object body) {
     }
 }

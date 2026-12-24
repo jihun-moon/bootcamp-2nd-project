@@ -14,11 +14,11 @@
   <title th:text="${title} + ' | TripMate'">TripMate</title>
   <!-- 정산 받는 링크처럼 이름·금액이 든 공개 화면은 검색에 안 잡히게 -->
   <meta name="robots" content="noindex, nofollow" th:if="${noindex}">
-  <meta name="description" content="여럿이 가는 여행에서 운전·총무·장보기를 설문 1분으로 근거 있게 나누고, 숙소는 1인 얼마와 누가 싫어하는지까지 보고 고른다. 다녀와선 누가 누구에게 얼마 보낼지 바로 나오고, 헷갈리면 AI 방 비서에게 묻는다. 앱 설치 없이 카톡 링크로.">
+  <meta name="description" content="여럿이 가는 여행에서 운전·총무·장보기를 설문 1분으로 근거 있게 나누고, 숙소는 1인 얼마와 누가 싫어하는지까지 보고 고른다. 다녀와선 누가 누구에게 얼마 보낼지 바로 나오고, 헷갈리면 AI에게 물어본다. 앱 설치 없이 카톡 링크로.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="TripMate">
   <meta property="og:title" th:content="${ogTitle} ?: 'TripMate | 운전 누가 해? 1분이면 정해지는 단체 여행'">
-  <meta property="og:description" th:content="${ogDescription} ?: '설문 1분이면 역할은 근거와 함께, 숙소는 1인 얼마까지. 다녀와선 정산 한 번에, 헷갈리면 AI 방 비서에게. 설치 없이 카톡 링크로.'">
+  <meta property="og:description" th:content="${ogDescription} ?: '설문 1분이면 역할은 근거와 함께, 숙소는 1인 얼마까지. 다녀와선 정산 한 번에, 헷갈리면 AI에게 물어봐요. 설치 없이 카톡 링크로.'">
   <link rel="icon" type="image/svg+xml" th:href="@{/img/logo-mark.svg}">
   <link rel="apple-touch-icon" th:href="@{/img/apple-touch-icon.png}">
   <!-- 홈 화면에 추가하면 주소창 없이 앱처럼 열린다(설치 없이 쓰는 웹앱이라는 말이 실제로 맞게) -->
@@ -54,7 +54,7 @@
       <!-- 다시 온 사람이 방 주소를 찾지 않고 들어오는 문. 로그인돼 있으면 home.js 가 여행 가방 단추로 바꾼다 -->
       <a id="header-login" th:href="@{/login}" class="link">로그인</a>
       <!-- 내 여행방을 첫 화면 위에 따로 깔면 소개 무대가 밀려나 어색해서, 머리의 그림 단추 하나로 접어 두고 누르면 펼친다 -->
-      <button type="button" id="header-trips" class="header-trips" aria-expanded="false" aria-controls="my-trips" hidden>
+      <button type="button" id="header-trips" class="header-trips" aria-expanded="false" aria-controls="my-trips" data-esc hidden>
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/>
@@ -89,10 +89,19 @@
   <div class="top">
     <a th:replace="~{fragments/common :: logo}"></a>
     <div class="user-menu">
-      <span id="me-name"></span>
-      <button type="button" id="btn-logout" class="link">로그아웃</button>
-      <!-- 방 화면에서도 탈퇴까지 한 번에(로그아웃만 두고 탈퇴를 처리방침 깊이 숨기지 않는다) -->
-      <a th:href="@{/privacy#withdraw}" class="link muted">탈퇴</a>
+      <!-- 내 이름을 누르면 내 것만 모은 메뉴. 탈퇴는 로그아웃과 같은 자리에 둔다(더 깊이 숨기지 않는다) -->
+      <button type="button" id="btn-me" class="me-button" aria-expanded="false" aria-controls="me-menu" data-esc hidden>
+        <span id="me-name"></span>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div id="me-menu" class="me-menu" hidden>
+        <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
+        <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
+        <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
+        <button type="button" id="btn-logout">로그아웃</button>
+        <a th:href="@{/privacy#withdraw}">탈퇴</a>
+      </div>
     </div>
   </div>
   <h1 id="trip-title">불러오는 중…</h1>
@@ -105,39 +114,44 @@
     <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">장보기</a>
     <!-- 먼저 낸 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
     <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'" th:attr="aria-current=${tab == 'receipt'} ? 'page'">정산</a>
+    <!-- 아래로 읽는 동안 위 제목이 사라지면 어느 방인지 여기 남는다(PC). 화면 읽기 프로그램은 위 제목을 읽는다 -->
+    <span id="tabs-title" class="tabs-title" aria-hidden="true"></span>
+    <!-- 개요에서 "지금 할 일" 상자가 위로 지나가면 그 단추가 여기로 따라온다(trip.js, PC) -->
+    <a id="tabs-next" class="btn primary small tabs-next" hidden></a>
   </nav>
   <p id="notice" class="notice" hidden></p>
-  <!-- 방 비서(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->
+  <!-- 물어보기(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->
   <!-- 아래로 읽는 동안은 동그란 그림만 남겨 글을 덜 가리고, 위로 올리면 다시 "물어보기"가 펴진다(assistant.js) -->
-  <button type="button" id="btn-assistant" class="assistant-fab" aria-controls="assistant" aria-expanded="false" aria-label="물어보기">
+  <button type="button" id="btn-assistant" class="assistant-fab" aria-controls="assistant" aria-expanded="false" aria-label="물어보기" aria-keyshortcuts="/">
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
          stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>
-    <span class="assistant-fab-label">물어보기</span>
+    <span class="assistant-fab-label">물어보기 <kbd>/</kbd></span>
   </button>
   <div id="assistant-scrim" class="assistant-scrim" hidden></div>
-  <section id="assistant" class="assistant" hidden role="dialog" aria-labelledby="assistant-title">
+  <section id="assistant" class="assistant" hidden tabindex="-1" role="dialog" aria-labelledby="assistant-title">
     <!-- 휴대폰 시트의 손잡이. 잡고 아래로 끌어 내리면 닫힌다 -->
     <span class="assistant-grab" aria-hidden="true"></span>
     <div class="assistant-head">
       <div>
-        <strong id="assistant-title">방 비서</strong>
-        <p id="assistant-left" class="muted small">이 방 정보만 읽고 답해요</p>
+        <strong id="assistant-title">물어보기</strong>
+        <p id="assistant-left" class="muted small">저장은 내가 눌러야 돼요</p>
       </div>
       <button type="button" id="assistant-new" class="btn small" hidden>새 대화</button>
-      <button type="button" id="assistant-close" class="btn small" aria-label="방 비서 닫기">닫기</button>
+      <button type="button" id="assistant-close" class="btn small" data-esc aria-label="물어보기 닫기" title="Esc">닫기</button>
     </div>
     <div id="assistant-log" class="assistant-log" aria-live="polite">
       <div id="assistant-hello" class="assistant-hello">
-        <p>"나 뭐 하면 돼?"처럼 물어보세요. 아래에서 골라 눌러도 돼요.</p>
+        <p>"나 뭐 하면 돼?"처럼 물어보세요.</p>
+        <p>"고기 9만 6천 원 내가 냈어"처럼 말하면 칸을 대신 채워 줘요. 맞으면 누르기만 하세요.</p>
       </div>
     </div>
     <div id="assistant-chips" class="chips assistant-chips" hidden></div>
     <form id="assistant-form" class="assistant-form" hidden>
-      <textarea id="assistant-input" rows="1" maxlength="300" placeholder="무엇이든 물어보세요" aria-label="질문"
+      <textarea id="assistant-input" rows="1" maxlength="300" placeholder="묻거나, 적을 걸 말하세요" aria-label="질문이나 부탁"
                 enterkeyhint="send"></textarea>
-      <button type="submit" id="assistant-send" class="btn primary" disabled>묻기</button>
+      <button type="submit" id="assistant-send" class="btn primary" disabled>보내기</button>
     </form>
-    <p id="assistant-off" class="assistant-off" hidden>지금은 방 비서를 쓸 수 없어요. 화면의 탭에서 바로 확인해 주세요.</p>
+    <p id="assistant-off" class="assistant-off" hidden>지금은 물어보기를 쓸 수 없어요. 위쪽 탭에서 바로 볼 수 있어요.</p>
     <details class="assistant-privacy">
       <summary>AI로 보내는 것</summary>
       <p>질문과 이 방 정보(이름·역할·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고

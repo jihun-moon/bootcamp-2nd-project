@@ -112,6 +112,40 @@ class GuestTest {
     }
 
     @Test
+    void 같은_기억_쿠키로_요청이_한꺼번에_와도_다_나로_들어온다() throws Exception {
+        var remember = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        var first = mvc.perform(get("/api/me").cookie(remember)).andExpect(status().isOk()).andReturn();
+        mvc.perform(get("/api/me").cookie(remember)).andExpect(jsonPath("$.nickname").value("예진"));
+
+        // 첫 요청이 받은 새 쿠키도 그대로 쓸 수 있다
+        mvc.perform(get("/api/me").cookie(first.getResponse().getCookie("tm_remember")))
+                .andExpect(jsonPath("$.nickname").value("예진"));
+    }
+
+    @Test
+    void 로그아웃하면_방금_바뀐_옛_쿠키로도_못_들어온다() throws Exception {
+        var remember = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        var returned = mvc.perform(get("/api/me").cookie(remember)).andExpect(status().isOk()).andReturn();
+        mvc.perform(post("/api/logout").session((MockHttpSession) returned.getRequest().getSession()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/me").cookie(remember)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 두_번_전에_쓴_쿠키가_오면_도둑맞은_것으로_보고_모두_끊는다() throws Exception {
+        var stolen = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        var second = rememberAgain(stolen);
+        var third = rememberAgain(second);
+        mvc.perform(get("/api/me").cookie(stolen)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/me").cookie(third)).andExpect(status().isUnauthorized());
+    }
+
+    private Cookie rememberAgain(Cookie cookie) throws Exception {
+        return mvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("tm_remember");
+    }
+
+    @Test
     void 같은_이름은_구분해_붙이고_카카오로_로그인하면_손님_자리가_옮겨진다() throws Exception {
         var result = guest(inviteCode(), "민지", freshIp());   // 예시 방에 민지가 이미 있다
         var session = (MockHttpSession) result.getRequest().getSession();

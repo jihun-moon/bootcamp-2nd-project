@@ -5,7 +5,7 @@ function showTab(name) {
     $(this).toggleClass('active', on).attr('aria-selected', on);
   });
   $('[data-panel]').each(function () { this.hidden = this.dataset.panel !== name; });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: SCROLL_BEHAVIOR });
 }
 
 $(function () {

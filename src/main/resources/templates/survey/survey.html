@@ -11,20 +11,20 @@
     <section id="step-question" class="box stack">
       <p id="q-count" class="muted small"></p>
       <!-- 처음 하는 사람에게만 첫 장에서 한 번. 몇 개인지, 끝나면 무엇이 되는지 알면 끝까지 한다 -->
-      <p id="q-welcome" class="hint" hidden>누르기만 하면 1분 안에 끝나요. 다들 답하면 운전이나 총무를 누가 하면 좋을지 알려 드려요.</p>
+      <p id="q-welcome" class="hint" hidden>누르기만 하면 1분 안에 끝나요. 답을 보고 누가 운전이나 총무를 하면 좋을지 알려 드려요.</p>
       <h2 id="q-title"></h2>
       <p id="q-note" class="hint" hidden></p>
       <div id="q-options" class="grid2"></div>
       <button type="button" class="link btn-back">← 이전</button>
     </section>
 
-    <!-- 마지막 장: 숙소 조건. 기본은 "상관없어"라 신경 쓰이는 것만 누르면 된다 -->
+    <!-- 마지막 장: 숙소 조건. 꼭 있어야 하는 것만 누른다 -->
     <section id="step-preferences" class="box stack" hidden>
       <p id="p-count" class="muted small"></p>
-      <h2 id="pref-title">마지막! 숙소에서 신경 쓰이는 것만</h2>
+      <h2 id="pref-title">마지막! 숙소에 꼭 있어야 하는 것만</h2>
       <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
-      <p id="pref-hint" class="muted small">안 누르면 "상관없어"로 들어가요. 숙소 표에서 우리한테 맞는 곳을 고를 때 써요.</p>
-      <ul id="preferences" class="stack"></ul>
+      <p id="pref-hint" class="muted small">없으면 안 눌러도 돼요. 우리한테 맞는 숙소를 고를 때 써요.</p>
+      <div id="preferences" class="toggles"></div>
       <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">
         <span class="small">이번 여행에서 꼭 하고 싶은 것 <span class="muted">(안 적어도 돼요)</span></span>

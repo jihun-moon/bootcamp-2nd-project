@@ -7,7 +7,7 @@ var TRAVEL_WAIT_MS = 1500;
 var MAX_ROLES = 12;    // 서버 RoleService.MAX_ROLES 와 같다
 var MAX_CAPACITY = 8;  // 서버 RoleDto.SaveRequest @Max(8) 과 같다
 var MAX_TASKS = 5;     // 서버 RoleDto.SaveRequest tasks @Size(max = 5) 와 같다
-var FILL_ROLE_TITLES = ['설거지', '방 정리'];  // 자리가 모자랄 때 더하는 역할 둘(roles.html 단추 글과 같다)
+var MIN_ANSWERS = 2;   // 서버 RoleService.AUTO_MIN_ANSWERS 와 같다
 var STAMPED_KEY_PREFIX = 'tripmate.stamped.';  // "확정" 도장을 이 휴대폰에서 봤는지(localStorage, 뒤에 방 번호)
 
 var trip = null;
@@ -41,16 +41,18 @@ function cardsIn(roleId) {
 function render() {
   var box = $('#board').empty();
   var isHost = findMe(trip).host;
-  renderShortage(isHost);
   renderWait(isHost);
   renderMine();
   $('#btn-card').prop('hidden', !board.assignments.length);
-  columns().forEach(function (col) { box.append(columnSection(col, isHost)); });
+  var sections = columns().map(function (col) { return columnSection(col, isHost); });
+  var unassigned = sections.pop().addClass('unassigned'); // 역할 칸들 아래에 한 줄로 넓게
+  box.append(sections);
   // 역할 더하기는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾인다
   if (isHost) {
     var add = $('<button type="button" class="link">').text('+ 역할 더하기').click(function () { openEditor(null); });
     box.append($('<section class="column dashed add-role">').append(add));
   }
+  box.append(unassigned);
   // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
   $('#btn-recommend').prop('hidden', !isHost).toggleClass('primary', !board.assignments.length)
     .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
@@ -66,27 +68,26 @@ function renderMine() {
   $('#board-mine-text').text('나는 ' + role.title + tasks);
 }
 
-// 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 누가 남았고 언제 정해지는지 알려 준다
-// 예) 설문 6/8명. 예린·시우 님까지 끝나면 역할이 바로 정해져요.
+// 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 언제 정해지는지 알려 준다.
+// 정해진 뒤에도 답 안 한 사람이 있으면 그 사람 답에 따라 바뀔 수 있다고 알린다
+// 예) 설문 6/8명으로 나눈 거예요. 예린, 시우 님이 답하면 저절로 다시 맞춰요.
 function renderWait(isHost) {
-  var waiting = !board.assignments.length;
-  $('#board-wait').prop('hidden', !waiting);
-  if (!waiting) return;
-
-  var left = appMembersOf(trip).filter(function (m) { return !m.surveyDone; });
-  var done = appMembersOf(trip).length - left.length;
-  var text;
-  if (left.length) {
-    // 이름은 셋까지만. 여덟 명을 다 늘어놓으면 무슨 말인지 읽히지 않는다
-    var names = left.slice(0, 3).map(function (m) { return m.name; }).join('·')
-      + (left.length > 3 ? ' 외 ' + (left.length - 3) + '명' : '');
-    text = '설문 ' + done + '/' + appMembersOf(trip).length + '명. ' + names + ' 님까지 끝나면 역할이 바로 정해져요.';
-    if (isHost) text += ' 기다리지 않으려면 위 "설문으로 추천받기"를 눌러요.';
+  var people = appMembersOf(trip);
+  var left = people.filter(function (m) { return !m.surveyDone; });
+  var answered = people.length - left.length;
+  var names = shortNames(left.map(function (m) { return m.name; }));
+  var text = '';
+  if (board.assignments.length) {
+    if (left.length) {
+      text = '설문 ' + answered + '/' + people.length + '명으로 나눈 거예요. ' + names + ' 님이 답하면 저절로 다시 맞춰요.';
+    }
+  } else if (answered < MIN_ANSWERS) {
+    text = '설문 ' + answered + '/' + people.length + '명. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
   } else {
-    text = isHost ? '설문이 다 모였어요. 위 "설문으로 추천받기"를 눌러 역할을 정해요.'
-      : '설문이 다 모였어요. 방장이 추천을 받으면 역할이 정해져요.';
+    text = isHost ? '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.'
+      : '아직 아무도 역할이 없어요. 카드를 눌러 옮길 수 있어요.';
   }
-  $('#board-wait').text(text);
+  $('#board-wait').text(text).prop('hidden', !text).toggleClass('strong', !board.assignments.length);
 }
 
 // 역할 칸 하나: 이름·필수·정원, 할 일, 사람 카드. 카드를 끌어다 놓으면 이 칸으로 옮긴다(PC)
@@ -210,7 +211,7 @@ function saveRole(e) {
     $('#role-editor')[0].close();
   }).fail(function (xhr) {
     if (xhr.status === 401) return;
-    var limits = '이름(30자), 정원(1~' + MAX_CAPACITY + '명), 할 일(20자씩 ' + MAX_TASKS + '개)을 확인해 주세요. '
+    var limits = '이름은 30자, 사람은 ' + MAX_CAPACITY + '명, 할 일은 20자씩 ' + MAX_TASKS + '개까지 적을 수 있어요. '
       + '역할은 ' + MAX_ROLES + '개까지예요.';
     $('#role-error').text(xhr.status === 400 ? limits : '저장하지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
   }).always(function () { $('#btn-role-save').prop('disabled', false); });
@@ -273,7 +274,7 @@ function moveTo(memberId, roleId) {
     justMoved = memberId;
     render();
     var card = $('#board .card.moved')[0];
-    if (card) card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (card) card.scrollIntoView({ block: 'nearest', behavior: SCROLL_BEHAVIOR });
     setTimeout(function () {
       if (justMoved !== memberId) return;
       justMoved = null;
@@ -291,55 +292,11 @@ function moveTo(memberId, roleId) {
   });
 }
 
-// 역할 자리(정원 합)보다 남는 사람 수. 0 아래면 자리가 넉넉하다
-function peopleOverSeats() {
-  var slots = board.roles.reduce(function (sum, r) { return sum + r.capacity; }, 0);
-  return appMembersOf(trip).length - slots;
-}
-
-// 역할 자리(정원 합)보다 사람이 많으면 남는 사람이 생긴다. 방장에게만 한 번에 채우는 단추를 보인다
-function renderShortage(isHost) {
-  var overSeats = peopleOverSeats();
-  var show = isHost && overSeats > 0 && board.roles.length + FILL_ROLE_TITLES.length <= MAX_ROLES;
-  $('#roles-short').prop('hidden', !show);
-  if (show) $('#roles-short-text').text(overSeats + '명 자리가 모자라요. 역할을 두 개 더하면 모두에게 역할이 생겨요.');
-}
-
-// 남는 사람 수만큼 '설거지'와 '방 정리'를 반씩 나눠 더하고(정원은 칸마다 8명까지) 다시 추천받는다
-// POST: /api/trips/1/roles  { "title": "설거지", "required": false, "capacity": 2, "tasks": [] }
-// 그다음 POST: /api/trips/1/roles/recommend
-function fillShortage() {
-  var overSeats = peopleOverSeats();
-  if (overSeats <= 0) return;
-  var names = board.roles.map(function (r) { return r.title; });
-  var first = Math.min(MAX_CAPACITY, Math.ceil(overSeats / 2));
-  var second = Math.min(MAX_CAPACITY, overSeats - first);
-  var add = [{ title: uniqueTitle(FILL_ROLE_TITLES[0], names), capacity: first }];
-  if (second > 0) add.push({ title: uniqueTitle(FILL_ROLE_TITLES[1], names), capacity: second });
-
-  $('#btn-roles-fill').prop('disabled', true).text('나누는 중…');
-  var chain = $.when();
-  add.forEach(function (role) {
-    var body = { title: role.title, required: false, capacity: role.capacity, tasks: [] };
-    chain = chain.then(function () {
-      return api('POST', '/api/trips/' + tripId + '/roles', body);
-    });
-  });
-  chain.then(recommend).always(function () {
-    $('#btn-roles-fill').prop('disabled', false).text(FILL_ROLE_TITLES.join('·') + ' 더하고 다시 나누기');
-  });
-}
-
-// 이미 있는 이름이면 뒤에 번호("설거지 2"). 고른 이름은 names 에 더해 다음 이름과도 겹치지 않게 한다
-function uniqueTitle(title, names) {
-  var name = title;
-  var number = 2;
-  while (names.indexOf(name) >= 0) {
-    name = title + ' ' + number;
-    number++;
-  }
-  names.push(name);
-  return name;
+function askRecommend() {
+  // 추천한 카드에는 늘 까닭이 붙는다. 까닭이 없는 카드는 손으로 옮긴 것이라 지우기 전에 묻는다
+  var movedByHand = board.assignments.some(function (card) { return !card.reasons.length; });
+  if (!movedByHand) return recommend();
+  askConfirm('손으로 옮긴 역할까지 지우고 처음부터 다시 나눌까요?', '다시 나누기').done(recommend);
 }
 
 // POST: /api/trips/1/roles/recommend   방장만. 손으로 옮긴 것까지 지우고 설문으로 다시 짠다
@@ -388,10 +345,10 @@ function renderTravel() {
 
   var sharedCars = travel.legs.filter(function (l) { return l.perRider !== null; }).length;
   if (sharedCars > 1) {
-    box.append($('<p class="muted small">').text('차마다 거리가 달라 1인 교통비도 차마다 달라요. 정산도 그 차에 탄 사람끼리 나눠요.'));
+    box.append($('<p class="muted small">').text('차마다 거리가 달라서 1인 교통비도 달라요. 같은 차에 탄 사람끼리 나눠요.'));
   } else if (travel.perPerson !== null) {
     box.append(splitChoices());
-    var basis = '운전하는 차 왕복 기름값·통행료, ' + trip.members.length + '명 기준. 운전자 수고비는 단톡방에서 정해요.';
+    var basis = '왕복 기름값과 통행료를 ' + trip.members.length + '명이 나눈 돈이에요. 운전 수고비는 따로 정해 주세요.';
     box.append($('<p class="muted small">').text(basis));
   }
   travel.tips.forEach(function (t) { box.append($('<p class="notice">').text(t)); });
@@ -404,10 +361,15 @@ function renderTravel() {
 function legItem(leg) {
   var name = $('<div class="strong">').text(leg.name);
   if (leg.driver) name.append($('<span class="tag">').text('운전'));
-  var detail = (leg.km === null)
-    ? leg.note
-    : '편도 ' + leg.km + 'km · ' + minutesText(leg.minutes) + ' · 기름 ' + won(leg.fuel) + ' · 통행료 ' + won(leg.toll);
-  var item = $('<li class="card">').append(name, $('<div class="muted small">').text(detail));
+  var item = $('<li class="card">').append(name);
+  if (leg.km === null) {
+    item.append($('<div class="muted small">').text(leg.note));
+  } else {
+    // 출발 ●── 62km · 1시간 10분 ──● 가평
+    item.append($('<div class="leg-line small">').append($('<span>').text('출발'),
+      $('<b>').text(leg.km + 'km · ' + minutesText(leg.minutes)), $('<span>').text(trip.destination)),
+      $('<div class="muted small">').text('편도 기름 ' + won(leg.fuel) + ' · 통행료 ' + won(leg.toll)));
+  }
   if (leg.perRider !== null) item.append($('<div class="small">').text(perRiderText(leg)));
   return item;
 }
@@ -642,8 +604,7 @@ function shareRoleCard() {
 }
 
 $(function () {
-  $('#btn-recommend').click(recommend);
-  $('#btn-roles-fill').click(fillShortage);
+  $('#btn-recommend').click(askRecommend);
   $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
   $('#btn-copy').text(shareLabel('글로 보내기', '글로 복사하기')).click(copyResult);
   $('#btn-travel').click(loadTravel);
@@ -653,7 +614,7 @@ $(function () {
   $('#btn-picker-close').click(closePicker);
   $('#board-mine-go').click(function () {
     var card = $('#board .tag.me').closest('.member-card');
-    if (card.length) card[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (card.length) card[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
   });
   // 창 바깥(어두운 곳)을 누르면 닫는다. 창 안을 누르면 target 이 안쪽 요소라 닫히지 않는다
   $('#role-picker').on('click', function (e) { if (e.target === this) closePicker(); })

@@ -20,6 +20,7 @@ import java.util.Set;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 한 사람이 끝없이 눌러 방이나 줄을 쌓지 못하게 둔 상한. 보통 쓰는 양보다 넉넉하다
@@ -86,6 +87,23 @@ class TripLimitTest {
         newTrip(session, "\"" + today.minusDays(2) + "\"", "\"" + today.minusDays(1) + "\"", 400);
         newTrip(session, "\"" + today.plusDays(3) + "\"", "null", 400);
         newTrip(session, "\"" + today + "\"", "\"" + today + "\"", 201);
+    }
+
+    @Test
+    void 안_끝난_방을_지난_날짜로_옮기지_못하지만_다녀온_방은_날짜를_고친다() throws Exception {
+        var today = LocalDate.now();
+        movePeriod(today.minusDays(3), today.minusDays(1), 400);
+        movePeriod(today.minusDays(3), today, 200);
+
+        tripRepository.findWithMembersById(1L).orElseThrow().updatePeriod(today.minusDays(5), today.minusDays(3));
+        movePeriod(today.minusDays(6), today.minusDays(4), 200);
+    }
+
+    private void movePeriod(LocalDate start, LocalDate end, int expected) throws Exception {
+        mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, "재현"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"startDate\": \"" + start + "\", \"endDate\": \"" + end + "\" }"))
+                .andExpect(status().is(expected));
     }
 
     private void newTrip(MockHttpSession session, String start, String end, int expected) throws Exception {

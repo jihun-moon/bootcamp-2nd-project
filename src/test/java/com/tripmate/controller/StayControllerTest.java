@@ -216,6 +216,7 @@ class StayControllerTest {
         mvc.perform(get("/api/trips/1/stays").session(minji))
                 .andExpect(jsonPath("$.preferences.HEATED_POOL.avg").value(3.0))
                 .andExpect(jsonPath("$.preferences.HEATED_POOL.min").value(1))
+                .andExpect(jsonPath("$.preferences.HEATED_POOL.mustCount").value(1))
                 .andExpect(jsonPath("$.amenities[2].label").value("온수풀"));
     }
 

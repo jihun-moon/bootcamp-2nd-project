@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.KakaoTalkClient;
 import com.tripmate.entity.AppUser;
 import com.tripmate.repository.AppUserRepository;
 import org.springframework.security.web.authentication.rememberme.PersistentTokenRepository;
@@ -13,11 +14,14 @@ public class AuthService {
     private final TripService tripService;
     private final AppUserRepository appUserRepository;
     private final PersistentTokenRepository tokens;
+    private final KakaoTalkClient kakaoTalk;
 
-    public AuthService(TripService tripService, AppUserRepository appUserRepository, PersistentTokenRepository tokens) {
+    public AuthService(TripService tripService, AppUserRepository appUserRepository, PersistentTokenRepository tokens,
+                       KakaoTalkClient kakaoTalk) {
         this.tripService = tripService;
         this.appUserRepository = appUserRepository;
         this.tokens = tokens;
+        this.kakaoTalk = kakaoTalk;
     }
 
     // 방 정리 → 로그인 기억 토큰 → 계정(닉네임·프로필 사진 주소) 차례로 지운다. 한 트랜잭션이라 중간에 실패하면 그대로 남는다
@@ -25,6 +29,7 @@ public class AuthService {
     public void withdraw(AppUser user) {
         tripService.leaveAllTrips(user);
         tokens.removeUserTokens(user.getLoginId());
+        kakaoTalk.disconnect(user.getLoginId());
         appUserRepository.delete(user);
     }
 

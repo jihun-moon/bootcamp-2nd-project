@@ -236,8 +236,11 @@ public class AssistantActions {
     }
 
     private Action nudge(NudgeDto.SendRequest request, Long tripId, Member me) {
+        if (request.kind().isNews()) throw new NotPossible("할 일만 찌를 수 있다. 정해진 것은 그 화면에서 알린다");
         var detail = request.kind().getLabel() + " 하라고 알려요";
-        return new Action(names(tripId, me, request.memberIds()) + " 님", detail, "콕 찌르기", "POST", "/nudges", request);
+        // 카톡 글은 AI 가 쓰지 않는다. 누구에게 무슨 일인지만 넘긴다
+        var nudge = new NudgeDto.SendRequest(request.memberIds(), request.kind());
+        return new Action(names(tripId, me, request.memberIds()) + " 님", detail, "콕 찌르기", "POST", "/nudges", nudge);
     }
 
     // 그 사이 누가 내 카드를 옮겼으면 저장 API 가 409 를 주도록 지금 본 version 을 같이 넣는다

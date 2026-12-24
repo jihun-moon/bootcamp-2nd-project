@@ -1,7 +1,6 @@
 package com.tripmate.controller;
 
 import com.tripmate.service.TripService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,14 +10,10 @@ import org.springframework.web.bind.annotation.PathVariable;
 @Controller
 public class TripPageController {
 
-    private static final String UNSET = "unset";
-
     private final TripService tripService;
-    private final String kakaoJsKey;
 
-    public TripPageController(TripService tripService, @Value("${tripmate.kakao.js-key}") String kakaoJsKey) {
+    public TripPageController(TripService tripService) {
         this.tripService = tripService;
-        this.kakaoJsKey = kakaoJsKey;
     }
 
     // GET: /
@@ -69,7 +64,6 @@ public class TripPageController {
     public String overview(@PathVariable Long tripId, Model model) {
         model.addAttribute("tripId", tripId);
         model.addAttribute("tab", "overview");
-        if (!UNSET.equals(kakaoJsKey)) model.addAttribute("mapKey", kakaoJsKey);
         return "trip/overview";
     }
 }

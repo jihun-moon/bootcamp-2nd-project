@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 // 운전·회비 근거. 차마다 출발 동네 → 방 지역 길을 찾아 거리·시간·통행료·기름값을 내고,
 // 운전 칸에 들어간 차만 모아 왕복으로 1인 교통비를 낸다. 총무가 회비를 걷을 때 근거로 쓴다
@@ -23,6 +25,8 @@ public class TravelService {
     // 이보다 오래 혼자 운전하면 교대할 사람을 정해 두라고 알린다
     private static final int LONG_DRIVE_MINUTES = 120;
     private static final int ROUND_TRIP = 2;
+    // 숙소를 찾을 때 후보마다 길을 묻는 출발 동네 수. 길찾기 하루 한도를 아낀다
+    private static final int MAX_DEPARTURES = 3;
     private static final int METERS_PER_KM = 1000;
     private static final int SECONDS_PER_MINUTE = 60;
     private static final int MINUTES_PER_HOUR = 60;
@@ -89,16 +93,32 @@ public class TravelService {
                     .ifPresent(point -> labelByPoint.merge(point, stop.label(), (one, other) -> one + " · " + other));
         }
         var stops = labelByPoint.entrySet().stream().map(e -> spot(e.getValue(), e.getKey())).toList();
-        return new CarDto.TripMap(goal(plan), stops);
+        return new CarDto.TripMap(goal(plan.region(), plan.stayTitle()), stops);
     }
 
     // 정한 숙소를 지도에서 못 찾으면 방 지역으로
-    private CarDto.Spot goal(CarDto.MapPlan plan) {
-        var stay = kakaoMapClient.findStay(plan.stayTitle(), plan.region())
-                .flatMap(found -> kakaoMapClient.find(found.address()));
-        if (stay.isPresent()) return spot(plan.stayTitle(), stay.get());
-        if (plan.region() == null || plan.region().isBlank()) return null;
-        return kakaoMapClient.find(plan.region()).map(point -> spot(plan.region(), point)).orElse(null);
+    CarDto.Spot goal(String region, String stayTitle) {
+        var stay = staySpot(region, stayTitle);
+        if (stay.isPresent()) return stay.get();
+        if (region == null || region.isBlank()) return null;
+        return kakaoMapClient.find(region).map(point -> spot(region, point)).orElse(null);
+    }
+
+    Optional<CarDto.Spot> staySpot(String region, String stayTitle) {
+        return kakaoMapClient.findStay(stayTitle, region)
+                .flatMap(found -> kakaoMapClient.find(found.address()))
+                .map(point -> spot(stayTitle, point));
+    }
+
+    // 차마다 편도 분의 평균. 어느 동네에서 얼마인지는 내보내지 않는다. 출발 동네나 길을 못 찾으면 null
+    Integer averageMinutes(TravelDto.Plan plan, KakaoMapClient.Point to) {
+        var seconds = plan.cars().stream().map(TravelDto.Car::departure).filter(Objects::nonNull)
+                .distinct().limit(MAX_DEPARTURES)
+                .flatMap(departure -> kakaoMapClient.find(departure).stream())
+                .flatMap(from -> kakaoMapClient.drive(from, to).stream())
+                .mapToInt(KakaoMapClient.Drive::seconds)
+                .average();
+        return seconds.isEmpty() ? null : (int) Math.round(seconds.getAsDouble() / SECONDS_PER_MINUTE);
     }
 
     private static CarDto.Spot spot(String label, KakaoMapClient.Point point) {

@@ -1,12 +1,16 @@
 package com.tripmate.controller;
 
 import com.tripmate.component.TripAccess;
+import com.tripmate.dto.CarDto;
 import com.tripmate.dto.StayDto;
+import com.tripmate.service.StaySearchService;
 import com.tripmate.service.StayService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/trips/{tripId}")
@@ -14,10 +18,12 @@ public class StayController {
 
     private final TripAccess tripAccess;
     private final StayService stayService;
+    private final StaySearchService staySearchService;
 
-    public StayController(TripAccess tripAccess, StayService stayService) {
+    public StayController(TripAccess tripAccess, StayService stayService, StaySearchService staySearchService) {
         this.tripAccess = tripAccess;
         this.stayService = stayService;
+        this.staySearchService = staySearchService;
     }
 
     // GET: /api/trips/1/stays
@@ -42,6 +48,28 @@ public class StayController {
             @Valid @RequestBody StayDto.PreviewRequest req) {
         var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(stayService.preview(tripId, me, req));
+    }
+
+    // POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
+    @PostMapping("/stays/search")
+    public ResponseEntity<StayDto.SearchResult> search(@PathVariable Long tripId,
+            @Valid @RequestBody StayDto.SearchRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(staySearchService.search(tripId, me, req.wish()));
+    }
+
+    // GET: /api/trips/1/stays/map   후보들의 지도 자리
+    @GetMapping("/stays/map")
+    public ResponseEntity<List<CarDto.Spot>> map(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(staySearchService.map(tripId));
+    }
+
+    // GET: /api/trips/1/stays/nearby?kind=MART   정한 숙소 둘레의 마트·주유소·음식점
+    @GetMapping("/stays/nearby")
+    public ResponseEntity<StayDto.Nearby> nearby(@PathVariable Long tripId, @RequestParam StayDto.NearbyKind kind) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(staySearchService.nearby(tripId, kind));
     }
 
     // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }

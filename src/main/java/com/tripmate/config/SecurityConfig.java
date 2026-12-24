@@ -30,6 +30,7 @@ import org.springframework.security.web.authentication.rememberme.PersistentToke
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -197,7 +198,11 @@ public class SecurityConfig {
     private static AuthenticationFailureHandler kakaoFailure() {
         return (req, res, ex) -> {
             log.warn("카카오 로그인 실패: {}", ex.getMessage());
-            res.sendRedirect("/login?error");
+            // 이미 들어와 있는 사람이 카톡 보내기 동의만 취소했으면 로그인은 그대로다. 보던 방으로 돌려보낸다
+            var session = req.getSession(false);
+            var loggedIn = session != null
+                    && session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY) != null;
+            res.sendRedirect(loggedIn ? "/login/done" : "/login?error");
         };
     }
 }

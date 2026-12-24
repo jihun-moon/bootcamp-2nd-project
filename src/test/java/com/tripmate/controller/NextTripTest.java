@@ -78,6 +78,34 @@ class NextTripTest {
     }
 
     @Test
+    void 다음_방에서는_지난번_내_설문이_채워지고_남의_것은_못_본다() throws Exception {
+        var minjiInFirst = meIdIn(1L, "민지");
+        mvc.perform(put("/api/trips/1/members/" + minjiInFirst + "/survey").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"activity\": \"OUTDOOR\", \"planning\": \"OUTLINE\", \"hasCar\": true,"
+                                + " \"departure\": \"수원시 팔달구\", \"separateDeparture\": false,"
+                                + " \"mobilityLimited\": false, \"avoid\": [], \"preferences\": { \"DETACHED\": 5 } }"))
+                .andExpect(status().isOk());
+        var id = nextOf("재현", 201);
+        var last = "/api/trips/" + id + "/members/" + meIdIn(id, "민지") + "/survey/last";
+
+        mvc.perform(get(last).session(TestLogin.as(mvc, "민지")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activity").value("OUTDOOR"))
+                .andExpect(jsonPath("$.departure").value("수원시 팔달구"));
+        mvc.perform(get(last).session(TestLogin.as(mvc, "재현"))).andExpect(status().isForbidden());
+        // 지난 방이 없는 첫 방은 채울 답이 없다
+        mvc.perform(get("/api/trips/1/members/" + minjiInFirst + "/survey/last").session(TestLogin.as(mvc, "민지")))
+                .andExpect(status().isNoContent());
+    }
+
+    private long meIdIn(long tripId, String who) throws Exception {
+        var body = mvc.perform(get("/api/trips/" + tripId).session(TestLogin.as(mvc, who)))
+                .andReturn().getResponse().getContentAsString();
+        return JSON.readTree(body).get("meId").asLong();
+    }
+
+    @Test
     void 두_번째로_누르면_새로_안_만들고_그_방으로_간다() throws Exception {
         var first = nextOf("재현", 201);
         var second = nextOf("도윤", 200);
@@ -90,8 +118,7 @@ class NextTripTest {
     @Test
     void 새_방에서_빠진_사람은_지난_방_단추로_다시_못_들어온다() throws Exception {
         var next = nextOf("재현", 201);
-        var minjiInNext = JSON.readTree(mvc.perform(get("/api/trips/" + next).session(TestLogin.as(mvc, "민지")))
-                .andReturn().getResponse().getContentAsString()).get("meId").asLong();
+        var minjiInNext = meIdIn(next, "민지");
         mvc.perform(delete("/api/trips/" + next + "/members/" + minjiInNext).session(TestLogin.as(mvc, "재현")))
                 .andExpect(status().isNoContent());
         nextOf("민지", 403);

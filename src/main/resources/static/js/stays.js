@@ -1,4 +1,4 @@
-// 숙소: 그룹 취향(꼭 원하는 사람 수), 숙소 카드(점수·투표·조건), 링크 올리기. 다른 사람이 바꾸면(SSE stays) 다시 그린다
+// 숙소: 그룹 취향(꼭 원하는 사람 수), 숙소 카드(점수·투표·조건), 말로 찾기·링크 올리기, 정한 숙소 근처. 다른 사람이 바꾸면(SSE stays) 다시 그린다
 var tripId = $('body').data('trip-id');
 
 // 설문 점수는 1~5. 1 은 "없어도 돼"(예전 답에만 있다), 5 는 "꼭 있어야 해"(survey.js)
@@ -17,6 +17,7 @@ var board = null;
 var previewedKey = null; // 마지막으로 읽은 링크와 이름. 같은 것을 두 번 읽지 않게
 var previewHasPhoto = false; // 사진을 찾았으면 이름을 고쳐도 다시 읽지 않는다
 var editingStayId = null; // 조건을 고치는 중인 내 숙소 id
+var WISH_MAX = 100; // 서버 SearchRequest 와 같다
 var STAYS_SHOWN = 6; // 후보 목록에 처음 보이는 수
 
 // 그룹이 원하는 정도(평균)를 숙소가 가진 조건만큼 더한다
@@ -121,7 +122,10 @@ function renderPreferences() {
     var pref = board.preferences[amenity.key];
     return pref && pref.mustCount > 0;
   });
-  $('#pref-box').prop('hidden', !board.surveyed);
+  // 숙소를 정했으면 고르는 데 쓰던 것(취향, 찾기)은 치운다. "다시 투표하기"를 누르면 돌아온다
+  var chosen = board.stays.some(function (stay) { return stay.chosen; });
+  $('#stay-form').prop('hidden', chosen);
+  $('#pref-box').prop('hidden', !board.surveyed || chosen);
   $('#pref-note').text(wanted.length ? '설문한 ' + board.surveyed + '명이 "꼭 있어야 해요"라고 고른 거예요.'
     : '아직 아무도 고르지 않았어요.');
   $('#pref-view').prop('hidden', !wanted.length);
@@ -147,16 +151,57 @@ function renderChosenBanner(chosenStay) {
   $('#btn-reopen').prop('hidden', !findMe(trip).host);
 }
 
-// 그룹 취향 점수가 높은 순으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
+// 장 보러 갈 마트, 기름 넣을 곳, 밥 먹을 곳. 마트부터 지도와 같이 보이고, 누르면 바뀐다
+var NEARBY_KINDS = [{ key: 'MART', label: '마트' }, { key: 'GAS', label: '주유소' }, { key: 'FOOD', label: '맛집' }];
+
+function renderNearby(chosenStay) {
+  $('#nearby').prop('hidden', !chosenStay);
+  var box = $('#nearby-kinds');
+  if (!chosenStay) box.empty();
+  if (!chosenStay || box.children().length) return;
+  NEARBY_KINDS.forEach(function (kind) {
+    $('<button type="button" class="toggle">').attr('data-kind', kind.key).text(kind.label)
+      .click(function () { pickNearby(kind.key); }).appendTo(box);
+  });
+  whenSeen($('#nearby')[0], function () { pickNearby('MART'); });
+}
+
+function pickNearby(kind) {
+  $('#nearby-kinds .toggle').each(function () { $(this).attr('aria-pressed', $(this).data('kind') === kind); });
+  loadNearby(tripId, kind);
+}
+
+// GET: /api/trips/1/stays/map  -> [{ "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }]
+// 후보끼리 얼마나 떨어져 있는지. 견줄 것이 둘은 있어야 그리고, 정한 뒤에는 근처 지도가 대신한다
+var mappedStays = null; // 지금 지도에 그린 후보들
+function renderStayMap(closed) {
+  var titles = JSON.stringify(board.stays.map(function (stay) { return stay.title; }));
+  var few = closed || board.stays.length < 2;
+  if (few) $('#stay-map').prop('hidden', true);
+  if (few || titles === mappedStays) return;
+  mappedStays = titles;
+  api('GET', '/api/trips/' + tripId + '/stays/map').done(function (spots) {
+    if (titles !== mappedStays || spots.length < 2) return;
+    loadKakaoMap().done(function () {
+      var box = $('#stay-map').prop('hidden', false).empty();
+      drawPlaces(box[0], spots, null);
+    });
+  });
+}
+
+// 그룹 취향 점수가 높은 순(같으면 표 많은 순)으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
 function renderStays() {
   var chosenStay = board.stays.find(function (stay) { return stay.chosen; });
   var closed = !!chosenStay;
   renderChosenBanner(chosenStay);
+  renderNearby(chosenStay);
+  renderStayMap(closed);
 
   var myVote = board.stays.find(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
   var ranked = board.stays.slice().sort(function (a, b) {
     var chosenDiff = Number(b.chosen) - Number(a.chosen);
-    return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
+    return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities)
+      || b.voterIds.length - a.voterIds.length || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
   // 숙소가 없을 때만 올리기가 이 화면의 할 일이다. 있으면 내 표(채움)가 할 일이라 테두리 단추로
@@ -169,8 +214,9 @@ function renderStays() {
 
   var list = $('#stay-list').empty();
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
-  // 후보가 많으면 표 많은 앞의 여섯만. 사진 카드를 다 펴면 휴대폰에서 끝없이 내려야 한다
-  foldList(list, STAYS_SHOWN, '숙소');
+  // 후보가 많으면 앞의 여섯만. 사진 카드를 다 펴면 휴대폰에서 끝없이 내려야 한다
+  // 이미 정했으면 정한 숙소 한 장만
+  foldList(list, closed ? 1 : STAYS_SHOWN, '숙소');
 }
 
 // 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다. 마감됐으면 숨긴다
@@ -185,7 +231,7 @@ function notVotedMembers(myVote, closed) {
 
 function stayCard(stay, rank, myVote, closed) {
   var mine = myVote && myVote.id === stay.id;
-  var highlight = stay.chosen || (!closed && rank === 0 && board.surveyed > 0);
+  var highlight = stay.chosen || (!closed && rank === 0 && hasScore(stay));
   var card = $('<li class="box stay">').toggleClass('best', highlight).css('view-transition-name', 'stay-' + stay.id);
   if (isHttps(stay.imageUrl)) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
@@ -215,13 +261,18 @@ function stayCard(stay, rank, myVote, closed) {
   return card;
 }
 
+// 지도에서 찾은 숙소는 바베큐·독채 같은 조건을 모른다. 모르는 곳에 "1위 · 취향 0.0점"을 붙이면 거짓 순위가 된다
+function hasScore(stay) {
+  return board.surveyed > 0 && stay.amenities.length > 0;
+}
+
 function stayBadge(stay, rank) {
   if (stay.chosen) {
     var chosenText = '여기로 정했어요';
-    if (board.surveyed > 0) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
+    if (hasScore(stay)) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
     return $('<span class="rank">').text(chosenText);
   }
-  if (board.surveyed === 0) return null;
+  if (!hasScore(stay)) return null;
   return $('<span class="rank">').text((rank + 1) + '위 · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점');
 }
 
@@ -436,7 +487,7 @@ function saveChosenStay(stayId) {
     }
     var text = '[' + trip.title + '] 숙소 정했어요: ' + stay.title + (isHttps(stay.url) ? '\n' + stay.url : '')
       + '\n' + location.origin + '/trips/' + tripId + '/stays';
-    offerShare('숙소를 정했어요. 투표는 여기까지예요.', text);
+    offerNews(trip, 'STAY_SET', '숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
     if (xhr.status !== 401) showNotice('숙소는 방장만 정할 수 있어요.');
   }).always(reloadSmoothly);
@@ -465,9 +516,74 @@ function deleteStay(stay) {
   });
 }
 
-// POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }
-function addStay(e) {
+// 칸 하나로 두 가지를 받는다. 링크가 들어 있으면 올리기, 아니면 말로 찾기
+function hasLink() {
+  return /https?:\/\/\S+/.test($('#stay-url').val());
+}
+
+function paintForm() {
+  var link = hasLink();
+  $('#btn-add').text(link ? '올리기' : '찾기');
+  $('#btn-stay-details').parent().prop('hidden', !link || !isFolded($('#stay-details')));
+  if (link) $('#found').prop('hidden', true);
+}
+
+function submitForm(e) {
   e.preventDefault();
+  if (hasLink()) addStay();
+  else searchStays($('#stay-url').val().trim());
+}
+
+// POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
+// -> { "words": ["독채펜션"], "places": [{ "name", "address", "url", "x", "y", "minutes": 70 }] }
+var SEARCH_FAILS = {
+  400: '방 지역이 비어 있어요. 방장이 지역을 넣으면 찾을 수 있어요.',
+  429: '너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.',
+  503: '지금은 지도에서 찾을 수 없어요. 링크를 붙여 주세요.'
+};
+
+function searchStays(wish) {
+  if (!wish) return;
+  showNotice('');
+  var button = $('#btn-add').prop('disabled', true).text('찾는 중…');
+  $('#found').prop('hidden', false);
+  $('#found-note').text('지도에서 찾고 있어요. 몇 초 걸려요.');
+  $('#found-map').prop('hidden', true);
+  $('#found-list').html('<li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li>');
+  api('POST', '/api/trips/' + tripId + '/stays/search', { wish: wish.slice(0, WISH_MAX) }).done(function (found) {
+    $('#found-note').text(found.places.length
+      ? found.words.join(' · ') + '로 찾았어요. 가격과 빈방, 바베큐 같은 조건은 이름을 눌러 확인해 주세요.'
+      : '맞는 곳을 못 찾았어요. "독채", "풀빌라"처럼 짧게 적어 보세요.');
+    showPlaces('#found', found.places, null, foundButton);
+  }).fail(function (xhr) {
+    $('#found').prop('hidden', true);
+    if (xhr.status !== 401) showNotice(SEARCH_FAILS[xhr.status] || '숙소를 찾지 못했어요. 다시 눌러 주세요.');
+  }).always(function () {
+    button.prop('disabled', false);
+    paintForm();
+  });
+}
+
+// 이름·사진은 링크를 붙였을 때처럼 서버가 장소 소개에서 채운다
+function foundButton(place) {
+  var added = board.stays.some(function (stay) { return stay.url === place.url; });
+  var button = $('<button type="button" class="btn small">').text(added ? '올렸어요' : '후보로').prop('disabled', added);
+  return button.click(function () {
+    button.prop('disabled', true).text('올리는 중…');
+    api('POST', '/api/trips/' + tripId + '/stays', { url: place.url, title: place.name }).done(function () {
+      button.text('올렸어요');
+      showToast('후보에 올렸어요. 친구들 화면에도 바로 보여요.');
+      loadBoard();
+    }).fail(function (xhr) {
+      button.prop('disabled', false).text('후보로');
+      if (xhr.status !== 401) showNotice(xhr.status === 400 ? '숙소는 30곳까지 올릴 수 있어요.'
+        : '숙소를 올리지 못했어요. 다시 눌러 주세요.');
+    });
+  });
+}
+
+// POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }
+function addStay() {
   showNotice('');
   $('#btn-add').prop('disabled', true).text('올리는 중…');
   api('POST', '/api/trips/' + tripId + '/stays', {
@@ -489,23 +605,27 @@ function addStay(e) {
       ? '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 올릴 수 있어요)'
       : '숙소를 올리지 못했어요. 다시 눌러 주세요.');
   }).always(function () {
-    $('#btn-add').prop('disabled', false).text('올리기');
+    $('#btn-add').prop('disabled', false);
+    paintForm();
   });
 }
 
 $(function () {
-  $('#stay-form').submit(addStay);
+  $('#stay-form').submit(submitForm);
   $('#btn-stay-details').click(function () { showDetails(true); });
   $('#btn-reopen').click(function () { chooseStay(null); });
   // 붙여 넣으면 바로, 손으로 치면 멈춘 뒤 읽는다
   var typing = null;
-  $('#stay-url').on('paste', function () { setTimeout(previewLink, 0); })
-    .on('input', function () { clearTimeout(typing); typing = setTimeout(previewLink, PREVIEW_WAIT_MS); });
+  $('#stay-url').on('paste', function () { setTimeout(function () { paintForm(); previewLink(); }, 0); })
+    .on('input', function () { paintForm(); clearTimeout(typing); typing = setTimeout(previewLink, PREVIEW_WAIT_MS); });
   $('#stay-title').on('change', previewByName);
 
   loadTrip(tripId).done(function (res) {
     trip = res;
-    loadBoard();
+    // 후보가 하나도 없으면 이 화면의 할 일은 찾기라 맨 위로. 처음 열 때만 옮긴다(찾는 도중에 칸이 내려가지 않게)
+    loadBoard().done(function () {
+      if (!board.stays.length) $('#stay-form').prependTo('main');
+    });
     // 설문을 끝낸 사람이 생기면 그룹 취향이 바뀐다
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'trip' || changed === 'all') {

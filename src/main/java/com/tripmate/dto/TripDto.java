@@ -27,6 +27,10 @@ public final class TripDto {
             LocalDate startDate, LocalDate endDate) {
     }
 
+    // PUT /api/trips/1/auto-talk  { "on": true }
+    public record AutoTalk(boolean on) {
+    }
+
     // PUT /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
     // 칸마다 null 이면 "아직 안 정함". 세 칸을 한 번에 보내 덮어쓴다
     public record Rules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
@@ -37,10 +41,11 @@ public final class TripDto {
     }
 
     // meId 는 요청한 사람의 이 방 참여자 id. 화면이 "나"를 고르는 단계 없이 바로 쓴다.
+    // autoTalk 은 내가 방장으로서 켜 둔 때맞춰 카톡 보내기(다른 사람에게는 늘 false).
     // nextTripId 는 이 방에서 이어 만든 다음 여행 방(없으면 null). 개요가 "2탄 방이 열렸어요"를 띄운다
     public record Response(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
             String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
-            Meet meet, RoomDraw roomDraw) {
+            Meet meet, RoomDraw roomDraw, boolean autoTalk) {
 
         public static Response of(Trip trip, Member me) {
             return of(trip, me, null);
@@ -51,7 +56,7 @@ public final class TripDto {
             var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
             return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
                     trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.from(trip), nextTripId,
-                    meet, RoomDraw.from(trip));
+                    meet, RoomDraw.from(trip), me.isAutoTalk());
         }
     }
 

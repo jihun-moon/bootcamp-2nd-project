@@ -13,10 +13,15 @@ $(function () {
     var name = this.dataset.tab;
     smoothly(function () { showTab(name); });
   });
-  $('[data-goto]').on('click', function (e) { 
+  $('[data-goto]').on('click', function (e) {
     e.preventDefault();
     var name = this.dataset.goto;
     smoothly(function () { showTab(name); });
+  });
+  // 접어 둔 줄 펼치기(실제 방의 "펼쳐 보기"·"3명 더 보기")
+  $('[data-demo-more]').on('click', function () {
+    $(this).closest('li').siblings().prop('hidden', false);
+    $(this).closest('li').remove();
   });
   $('.member-card, [data-demo-action]').on('click', function () {
     showToast('체험 방이라 바뀌지 않아요. 내 여행방을 만들면 바로 쓸 수 있어요.');

@@ -82,6 +82,16 @@ class NudgeControllerTest {
     }
 
     @Test
+    void 전날_알림과_운전자_알림은_할_일이_아니라_소식으로_뜬다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"TRIP_SOON\" }").andExpect(jsonPath("$.sent").value(1));
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"CAR_LEFT\" }").andExpect(jsonPath("$.sent").value(1));
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"CAR_NEAR\" }").andExpect(jsonPath("$.sent").value(1));
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(3)))
+                .andExpect(jsonPath("$[?(@.news == false)]", hasSize(0)));
+    }
+
+    @Test
     void 정해진_할_일이_아니면_400() throws Exception {
         nudge(minji, "{ \"memberIds\": [3], \"kind\": \"HELLO\" }").andExpect(status().isBadRequest());
         nudge(minji, "{ \"memberIds\": [], \"kind\": \"VOTE\" }").andExpect(status().isBadRequest());

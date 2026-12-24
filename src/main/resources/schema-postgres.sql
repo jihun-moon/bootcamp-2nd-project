@@ -4,6 +4,7 @@ ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS kicked boolean;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS merged boolean;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS arrive_on date;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS leave_on date;
+ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS auto_talk boolean;
 ALTER TABLE IF EXISTS expense ADD COLUMN IF NOT EXISTS spent_on date;
 -- 설문 "하고 싶은 일"(두 개까지). 뜰 때 표 검사 전에 표가 있어야 해서 여기서 만든다.
 -- 빈 DB 에서도 깨지지 않게 survey_answer 를 가리키는 외래 키는 걸지 않는다(설문 삭제는 엔티티로 지워 이 줄도 같이 지워진다)
@@ -26,4 +27,6 @@ CREATE TABLE IF NOT EXISTS nudge (
 );
 -- 처음에 20자로 만든 표를 넓힌다. 같은 이름에 붙는 "(2)" 까지 들어가야 한다
 ALTER TABLE IF EXISTS nudge ALTER COLUMN from_name SET DATA TYPE varchar(30);
+-- 카톡으로도 보낸 콕
+ALTER TABLE IF EXISTS nudge ADD COLUMN IF NOT EXISTS talked boolean;
 CREATE INDEX IF NOT EXISTS nudge_target_idx ON nudge (target_id);

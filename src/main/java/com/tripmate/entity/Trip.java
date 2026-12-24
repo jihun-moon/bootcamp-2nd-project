@@ -151,6 +151,7 @@ public class Trip {
     }
 
     public Long getId() { return id; }
+    public Long getPreviousTripId() { return previousTripId; }
     public String getInviteCode() { return inviteCode; }
 
     // 방장이 "초대 링크 새로 만들기"를 누르면 옛 링크는 404 가 된다. 뺀 손님이 새 이름으로 다시 들어오는 것까지 막으려고

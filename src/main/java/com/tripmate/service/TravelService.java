@@ -2,6 +2,7 @@ package com.tripmate.service;
 
 import com.tripmate.component.FuelPriceClient;
 import com.tripmate.component.KakaoMapClient;
+import com.tripmate.dto.CarDto;
 import com.tripmate.dto.TravelDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
 // 운전·회비 근거. 차마다 출발 동네 → 방 지역 길을 찾아 거리·시간·통행료·기름값을 내고,
@@ -77,6 +79,30 @@ public class TravelService {
 
         return new TravelDto.Summary(null, legs, perPerson, perPassenger,
                 price.wonPerLiter(), price.source(), kmPerLiter, tips);
+    }
+
+    // 지도에 찍을 좌표. 같은 곳이면 이름을 한 줄로 모은다("모이는 곳 · 재현 차")
+    public CarDto.TripMap map(CarDto.MapPlan plan) {
+        var labelByPoint = new LinkedHashMap<KakaoMapClient.Point, String>();
+        for (var stop : plan.stops()) {
+            kakaoMapClient.find(stop.place())
+                    .ifPresent(point -> labelByPoint.merge(point, stop.label(), (one, other) -> one + " · " + other));
+        }
+        var stops = labelByPoint.entrySet().stream().map(e -> spot(e.getValue(), e.getKey())).toList();
+        return new CarDto.TripMap(goal(plan), stops);
+    }
+
+    // 정한 숙소를 지도에서 못 찾으면 방 지역으로
+    private CarDto.Spot goal(CarDto.MapPlan plan) {
+        var stay = kakaoMapClient.findStay(plan.stayTitle(), plan.region())
+                .flatMap(found -> kakaoMapClient.find(found.address()));
+        if (stay.isPresent()) return spot(plan.stayTitle(), stay.get());
+        if (plan.region() == null || plan.region().isBlank()) return null;
+        return kakaoMapClient.find(plan.region()).map(point -> spot(plan.region(), point)).orElse(null);
+    }
+
+    private static CarDto.Spot spot(String label, KakaoMapClient.Point point) {
+        return new CarDto.Spot(label, point.x(), point.y());
     }
 
     private TravelDto.Leg leg(TravelDto.Car car, KakaoMapClient.Point to, int wonPerLiter, List<Long> riders) {

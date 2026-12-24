@@ -5,9 +5,12 @@ import com.tripmate.entity.CarMeet;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Ride;
 import com.tripmate.entity.RoleKind;
+import com.tripmate.entity.Stay;
+import com.tripmate.entity.Trip;
 import com.tripmate.repository.AssignmentRepository;
 import com.tripmate.repository.CarMeetRepository;
 import com.tripmate.repository.RideRepository;
+import com.tripmate.repository.StayRepository;
 import com.tripmate.repository.TripRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -48,15 +51,17 @@ public class CarService {
     private final AssignmentRepository assignmentRepository;
     private final RideRepository rideRepository;
     private final CarMeetRepository meetRepository;
+    private final StayRepository stayRepository;
     private final ApplicationEventPublisher events;
 
     public CarService(TripRepository tripRepository, AssignmentRepository assignmentRepository,
                       RideRepository rideRepository, CarMeetRepository meetRepository,
-                      ApplicationEventPublisher events) {
+                      StayRepository stayRepository, ApplicationEventPublisher events) {
         this.tripRepository = tripRepository;
         this.assignmentRepository = assignmentRepository;
         this.rideRepository = rideRepository;
         this.meetRepository = meetRepository;
+        this.stayRepository = stayRepository;
         this.events = events;
     }
 
@@ -82,6 +87,22 @@ public class CarService {
     @Transactional(readOnly = true)
     public Seating seating(Long tripId) {
         return seat(tripId, members(tripId));
+    }
+
+    // 지도에 찍을 곳: 모이는 곳, 차마다 태우는 곳, 정한 숙소(없으면 방 지역). 출발 동네는 본인과 방장만 보는 값이라 넣지 않는다
+    @Transactional(readOnly = true)
+    public CarDto.MapPlan mapPlan(Long tripId) {
+        var trip = findTrip(tripId);
+        var drivers = driverIds(tripId, trip.getMembers());
+        var stops = new ArrayList<CarDto.Stop>();
+        if (trip.getMeetPlace() != null) stops.add(new CarDto.Stop("모이는 곳", trip.getMeetPlace()));
+        for (var meet : meetRepository.findByDriverTripId(tripId)) {
+            var driver = meet.getDriver();
+            if (meet.getMeetPlace() == null || !drivers.contains(driver.getId())) continue;
+            stops.add(new CarDto.Stop(driver.getName() + " 차", meet.getMeetPlace()));
+        }
+        var stayTitle = stayRepository.findFirstByTripIdAndChosenTrue(tripId).map(Stay::getTitle).orElse(null);
+        return new CarDto.MapPlan(trip.getDestination(), stayTitle, stops);
     }
 
     // driverId 가 null 이면 따로 가요
@@ -135,8 +156,12 @@ public class CarService {
     }
 
     private List<Member> members(Long tripId) {
+        return findTrip(tripId).getMembers();
+    }
+
+    private Trip findTrip(Long tripId) {
         return tripRepository.findWithMembersById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getMembers();
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private Set<Long> driverIds(Long tripId, List<Member> members) {

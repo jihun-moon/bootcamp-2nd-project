@@ -63,10 +63,9 @@ class PageTest {
     }
 
     @Test
-    void 첫_화면_이렇게_굴러가요는_실제_화면_열_장() throws Exception {
+    void 첫_화면_이렇게_굴러가요는_실제_화면_여섯_장() throws Exception {
         var html = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
-        var shots = new String[]{"join", "dates", "roles", "cars", "stays",
-                "shopping", "dues", "receipt", "settle", "next"};
+        var shots = new String[]{"roles", "stays", "shopping", "dues", "settle", "next"};
         for (var shot : shots) {
             assertThat(html).contains("/img/tour/" + shot + "-"); // 파일 이름 뒤에 내용 해시가 붙는다(캐시 깨기)
             mvc.perform(get("/img/tour/" + shot + ".webp")).andExpect(status().isOk());

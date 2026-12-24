@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('방 개요')}"></head>
-<body th:data-trip-id="${tripId}">
+<body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 닫으면 이 휴대폰에서는 다시 안 뜬다 -->
@@ -61,6 +61,14 @@
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
          정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js drawDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
+    <!-- 방장만: 안 해도 여행이 굴러가는 일은 상자를 따로 펴지 않고 단추로만 둔다. 누르면 그 상자가 열린다(trip.js) -->
+    <section class="ov-later box stack">
+      <h2>필요할 때만</h2>
+      <div class="row wrap">
+        <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
+        <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
+      </div>
+    </section>
     <!-- 처음 온 사람에게만. 설문을 끝내면 저절로 다 보인다(trip.js) -->
     <button type="button" id="show-all" class="link small muted" hidden>모이는 곳·규칙·준비 상황도 보기</button>
     </div>
@@ -74,7 +82,12 @@
       <ul id="rules" class="stack"></ul>
     </section>
     <!-- 차 나누기: 운전 칸에 들어간 사람마다 차 하나. 안 고르면 고르게 저절로 나뉘고, 차마다 태우는 곳·시간(trip.js loadCars) -->
-    <section id="cars-card" class="ov-cars box stack" hidden></section>
+    <section id="cars-card" class="ov-cars box stack" hidden>
+      <h2>차</h2>
+      <!-- 어디서 타서 어디로 가는지 카카오 지도로. 키가 없거나 태우는 곳을 안 적었으면 숨고, 아래 선 그림이 그대로 나온다 -->
+      <div id="car-map" class="car-map" hidden></div>
+      <div id="cars" class="stack"></div>
+    </section>
     <!-- 함께하는 사람: 설문 진행과 초대 링크를 한 상자로(상자가 많으면 화면이 빽빽해서) -->
     <section class="ov-people box stack">
       <div class="between">

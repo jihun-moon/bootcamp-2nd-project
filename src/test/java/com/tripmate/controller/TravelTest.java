@@ -20,6 +20,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -148,5 +150,41 @@ class TravelTest {
     void 방_참여자가_아니면_못_본다() throws Exception {
         mvc.perform(get("/api/trips/999/roles/travel").session(host))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 지도에는_태우는_곳과_정한_숙소가_나오고_출발_동네는_안_나온다() throws Exception {
+        survey(1, host, true, "서울 마포구");
+        mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
+        var station = new KakaoMapClient.Point(126.91, 37.54);
+        when(kakaoMapClient.find("합정역 2번 출구")).thenReturn(Optional.of(station));
+        var meet = "{ \"time\": \"08:30\", \"place\": \"합정역 2번 출구\" }";
+        mvc.perform(put("/api/trips/1/meet").session(host).contentType(MediaType.APPLICATION_JSON).content(meet))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/cars/1/meet").session(host).contentType(MediaType.APPLICATION_JSON).content(meet))
+                .andExpect(status().isOk());
+
+        // 같은 곳이면 이름표 하나로 모은다
+        mvc.perform(get("/api/trips/1/cars/map").session(minji))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops", hasSize(1)))
+                .andExpect(jsonPath("$.stops[0].label").value("모이는 곳 · 재현 차"))
+                .andExpect(jsonPath("$.stops[0].x").value(126.91))
+                .andExpect(jsonPath("$.goal.x").value(127.0));
+        verify(kakaoMapClient, never()).find("서울 마포구");
+    }
+
+    @Test
+    void 지도에서_못_찾은_곳은_빠진다() throws Exception {
+        when(kakaoMapClient.find(anyString())).thenReturn(Optional.empty());
+        mvc.perform(get("/api/trips/1/cars/map").session(minji))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops", hasSize(0)))
+                .andExpect(jsonPath("$.goal").doesNotExist());
+    }
+
+    @Test
+    void 방_사람이_아니면_지도를_못_본다() throws Exception {
+        mvc.perform(get("/api/trips/1/cars/map")).andExpect(status().isUnauthorized());
     }
 }

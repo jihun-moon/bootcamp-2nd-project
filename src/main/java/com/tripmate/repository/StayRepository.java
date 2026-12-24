@@ -23,6 +23,9 @@ public interface StayRepository extends JpaRepository<Stay, Long> {
     // select ... from stay where added_by_id = ?
     List<Stay> findByAddedById(Long memberId);
 
+    // select ... from stay where trip_id = ? and chosen = true limit 1
+    Optional<Stay> findFirstByTripIdAndChosenTrue(Long tripId);
+
     // select exists(select 1 from stay where trip_id = ? and chosen = true)
     boolean existsByTripIdAndChosenTrue(Long tripId);
 }

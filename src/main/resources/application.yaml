@@ -90,6 +90,9 @@ tripmate:
   kakao:
     # 카카오는 로그인과 같은 REST API 키를 쓴다(콘솔에서 카카오맵·길찾기를 켜야 한다)
     rest-key: ${KAKAO_REST_KEY:${KAKAO_CLIENT_ID:unset}}
+    # 차 상자의 지도에 쓰는 JavaScript 키(콘솔 [앱] > [플랫폼 키]). 화면에 그대로 나가는 키라, 콘솔에 등록한 주소에서만 돈다.
+    # 없으면 지도 대신 지금까지의 선 그림이 나온다
+    js-key: ${KAKAO_JS_KEY:unset}
     # 연결 해제 웹훅(/kakao/unlink)을 카카오가 보냈는지 확인하는 대표 어드민 키(콘솔 [앱] > [어드민 키]). 없으면 웹훅이 꺼진다
     admin-key: ${KAKAO_ADMIN_KEY:unset}
   opinet:

@@ -62,7 +62,9 @@ public class SecurityConfig {
     // style 'unsafe-inline' 은 jQuery .css() 와 막대 너비 같은 style 속성 때문. 스크립트에는 주지 않는다
     private static final String CSP = "default-src 'self'; "
             // 호스트 전체를 열면 같은 곳의 옛 AngularJS 로 CSP 를 우회할 수 있어 쓰는 jQuery 파일 하나만 연다
-            + "script-src 'self' https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js; "
+            + "script-src 'self' https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js "
+            // 카카오 지도: 부르는 파일 하나와 그 파일이 받아 오는 폴더만
+            + "https://dapi.kakao.com/v2/maps/sdk.js https://t1.kakaocdn.net/mapjsapi/; "
             + "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; "
             + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
             + "form-action 'self'";

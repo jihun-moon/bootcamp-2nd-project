@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('여행방 초대')}"></head>
-<body th:data-invite-code="${inviteCode}" th:data-invite-found="${inviteFound}">
+<body th:data-invite-code="${inviteCode}" th:data-invite-found="${inviteFound}" th:data-logged-in="${loggedIn}"
+      th:with="askName=${inviteFound and !loggedIn}">
 <header th:replace="~{fragments/common :: siteHeader(false)}"></header>
 <main class="page narrow center stack with-photo">
   <!-- 친구가 초대 링크를 누르면 가장 먼저 보는 화면이라 차가운 로그인 대신 "같이 가자"는 사진. Unsplash 무료 사진(unsplash.com/photos/Z2k2Yod4vCY) -->
@@ -9,11 +10,11 @@
   <h1 th:text="${ogTitle} ?: '여행방 초대'">여행방 초대</h1>
   <!-- 카톡 미리보기와 같은 한 줄("8명 중 5명이 벌써 설문했어요"). 친구가 이미 했다는 걸 보면 이름 칸을 채울 마음이 생긴다 -->
   <p class="strong" th:if="${ogDescription}" th:text="${ogDescription}"></p>
-  <p id="message" class="muted">방에 들어가는 중…</p>
+  <p id="message" class="muted" th:hidden="${askName}">방에 들어가는 중…</p>
   <!-- 잘못된 링크일 때만(join.js). 막다른 화면이 되지 않게 갈 곳 하나 -->
   <a id="wrong-home" th:href="@{/}" class="btn block" hidden>TripMate 첫 화면으로</a>
   <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
-  <form id="guest-form" class="stack guest-form" hidden>
+  <form id="guest-form" class="stack guest-form" th:hidden="${!askName}">
     <!-- 처음 받는 사람이 "들어가면 뭘 해야 하지?"를 묻지 않게 할 일을 먼저 보인다. 방 화면의 순서 표시와 같은 모양 -->
     <ol class="trip-steps" aria-label="들어가면 할 일">
       <li class="now">이름 쓰기</li>

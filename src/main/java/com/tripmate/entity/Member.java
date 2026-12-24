@@ -45,6 +45,10 @@ public class Member {
     private LocalDate arriveOn;
     private LocalDate leaveOn;
 
+    // 방장이 켠 "때맞춰 카톡 보내기"(ReminderService). 방장 이름으로 가는 카톡이라 방장을 그만두면 꺼진다.
+    // null = 안 켬(기존 행에 NOT NULL 칸을 더하지 않게)
+    private Boolean autoTalk;
+
     // 날짜 맞추기: 이 사람이 되는 날. 방에 날짜가 아직 없을 때 모아서 겹치는 날을 찾는다
     @ElementCollection
     @CollectionTable(name = "member_available_date")
@@ -74,6 +78,7 @@ public class Member {
 
     void stepDown() {
         host = false;
+        autoTalk = null;
     }
 
     // 손님이 카카오로 로그인하면 이 참여 자리(설문·표·장보기·정산이 걸린 행)를 카카오 계정으로 옮긴다
@@ -92,6 +97,7 @@ public class Member {
     void depart() {
         departed = true;
         host = false;
+        autoTalk = null;
         surveyDone = false;
     }
 
@@ -132,6 +138,12 @@ public class Member {
     public boolean isAwayOn(LocalDate day) {
         if (day == null) return false;
         return (arriveOn != null && day.isBefore(arriveOn)) || (leaveOn != null && day.isAfter(leaveOn));
+    }
+
+    public boolean isAutoTalk() { return Boolean.TRUE.equals(autoTalk); }
+
+    public void changeAutoTalk(boolean on) {
+        this.autoTalk = on;
     }
 
     public void changeDrinks(boolean drinks) {

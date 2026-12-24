@@ -10,7 +10,7 @@
     <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오로 로그인</a>
     <button type="button" id="guest-band-close" class="link small" aria-label="닫기">닫기</button>
   </div>
-  <main class="stack ov-grid">
+  <main class="stack ov-grid" aria-busy="true">
     <!-- 휴대폰은 위아래 한 줄(지금 할 일이 맨 위). 넓은 화면은 왼쪽 할 일 / 오른쪽 사람·규칙 두 기둥.
          칸 격자로 두면 왼쪽 날짜 달력 높이에 오른쪽이 끌려가 빈자리가 생겨서 기둥으로 묶는다 -->
     <!-- 방에 들어올 때마다 "여행 가는 방"이라는 느낌이 들게 얇은 풍경 띠 하나. 방의 지역(없으면 철) 사진, 위에 D-day 한 줄(trip.js).
@@ -67,9 +67,10 @@
       <div class="row wrap">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
+        <button type="button" id="later-talk" class="btn small" hidden>때맞춰 카톡 보내기</button>
       </div>
     </section>
-    <!-- 처음 온 사람에게만. 설문을 끝내면 저절로 다 보인다(trip.js) -->
+    <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
     <button type="button" id="show-all" class="link small muted" hidden>모이는 곳·규칙·준비 상황도 보기</button>
     </div>
     <div class="ov-side">
@@ -77,6 +78,8 @@
     <section class="ov-rules box stack">
       <!-- 모일 시간·장소: 방장이 한 번 적으면 모두의 D-day 줄에 "내일 08:00 · 합정역 2번 출구"로 뜬다 -->
       <div id="meet" class="stack meet"></div>
+      <!-- 차를 나눈 방은 아래 차 지도에 모이는 곳도 찍힌다. 차가 없을 때만 여기에 그린다 -->
+      <div id="meet-map" class="car-map" hidden></div>
       <h2>방 규칙</h2>
       <p id="rules-note" class="muted small"></p>
       <ul id="rules" class="stack"></ul>
@@ -117,7 +120,6 @@
       </form>
       <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
       <div class="between">
-        <p id="next-trip" class="small" hidden></p>
         <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
         <button type="button" id="leave-trip" class="link small muted" hidden>방 나가기</button>
       </div>
@@ -141,6 +143,7 @@
   </main>
 </div>
 <script th:src="@{/js/dates.js}"></script>
+<script th:src="@{/js/places.js}"></script>
 <script th:src="@{/js/trip.js}"></script>
 </body>
 </html>

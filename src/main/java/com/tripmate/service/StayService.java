@@ -185,14 +185,14 @@ public class StayService {
         return written ? price : null;
     }
 
-    // 지난 한 시간 동안 이 방에서 링크를 읽은 횟수를 세고, 넘으면 429
-    private void countLinkRead(Long tripId) {
+    // 지난 한 시간 동안 이 방에서 링크를 읽거나 숙소를 찾은(StaySearchService) 횟수를 세고, 넘으면 429
+    void countLinkRead(Long tripId) {
         var since = Instant.now().minus(Duration.ofHours(1));
         var times = recentLinkReads.computeIfAbsent(tripId, id -> new ArrayDeque<>());
         synchronized (times) {
             while (!times.isEmpty() && times.peekFirst().isBefore(since)) times.pollFirst();
             if (times.size() >= LINK_READS_PER_HOUR) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "링크를 너무 자주 읽었어요. 잠시 뒤에 다시 붙여 주세요");
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요");
             }
             times.addLast(Instant.now());
         }

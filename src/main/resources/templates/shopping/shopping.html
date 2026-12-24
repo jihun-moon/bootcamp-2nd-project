@@ -1,19 +1,20 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('장보기')}"></head>
-<body th:data-trip-id="${tripId}">
+<body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 장보기: 방 인원·박 수로 양을 세고, 줄마다 "내가 살게". 산 뒤 쓴 돈을 적으면 1인 몫이 나온다 -->
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <section class="box stack">
       <div class="between"><div class="with-help"><h2>얼마나 사요?</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>사람 수와 며칠 자는지로 양을 계산해요. 고기 300g은 단체 여행 글에서 가장 많이 쓰는 기준이에요. 방장이 바꿀 수 있어요.</p></div><span id="shop-basis" class="muted small"></span></div>
       <div id="shop-plan" class="shop-plan"></div>
     </section>
 
-    <div class="with-help"><h2>살 것</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
+    <div id="shop-title" class="with-help"><h2>살 것</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>"내가 살게"를 누르면 친구들 화면에도 내 이름이 떠서 같은 걸 두 번 안 사요. 사 온 뒤 쓴 돈만 적으면 정산까지 넘어가요.</p></div>
+    <button type="button" id="btn-claim-all" class="btn" hidden></button>
     <ul id="shop-list" class="shop-list"></ul>
 
     <!-- 정해진 목록에 없는 것(마시멜로, 튜브)을 직접 더한다. 누구나, 방마다 30줄까지. 더하면 위 목록 "직접 더한 것"에 붙는다 -->
@@ -40,14 +41,31 @@
       </div>
     </form>
 
+    <!-- 숙소를 정했으면 가까운 마트를 지도로. 안 정했으면 숨긴다(places.js loadNearby) -->
+    <section id="nearby" class="box stack" hidden>
+      <h2>숙소 근처 마트</h2>
+      <p id="nearby-note" class="muted small" aria-live="polite"></p>
+      <div id="nearby-map" class="car-map" hidden></div>
+      <ul id="nearby-list" class="place-list"></ul>
+    </section>
+
     <section class="box stack">
       <div class="between"><h2>쓴 돈</h2><span id="shop-spent" class="strong"></span></div>
       <div id="shop-bar"></div>
       <p id="shop-who" class="muted small"></p>
+      <!-- 내가 살 것이 있을 때만(shopping.js). 마트 영수증 한 장이면 합계 한 번으로 끝난다 -->
+      <div id="shop-write" class="stack tight" hidden>
+        <p id="shop-write-note" class="muted small"></p>
+        <div class="row wrap">
+          <a id="btn-receipt-total" class="btn">영수증 합계로 적기</a>
+          <button type="button" id="btn-each-amount" class="link small" aria-expanded="false">줄마다 따로 적기</button>
+        </div>
+      </div>
       <button type="button" id="btn-shop-share" class="btn primary block">카톡으로 장보기 목록 보내기</button>
     </section>
   </main>
 </div>
+<script th:src="@{/js/places.js}"></script>
 <script th:src="@{/js/shopping.js}"></script>
 </body>
 </html>

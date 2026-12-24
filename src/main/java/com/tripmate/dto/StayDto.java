@@ -1,5 +1,6 @@
 package com.tripmate.dto;
 
+import com.tripmate.component.KakaoMapClient;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Stay;
 import jakarta.validation.constraints.Max;
@@ -41,6 +42,42 @@ public final class StayDto {
     // aiFilled 는 낱말로 못 찾은 1박 값·조건을 AI 가 소개 글을 읽고 채웠다는 뜻(화면이 "맞는지 봐 달라"고 쓴다)
     public record Preview(String title, String imageUrl, Integer price, Set<Amenity> amenities, boolean photoFromMap,
             boolean aiFilled) {
+    }
+
+    // POST /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
+    public record SearchRequest(@NotBlank @Size(max = 100) String wish) {
+    }
+
+    // -> { "words": ["독채펜션", "풀빌라"], "places": [ { "name": "숲속 독채", "address": "경기 가평군 ...",
+    //      "url": "https://place.map.kakao.com/8", "x": 127.51, "y": 37.83, "minutes": 70, "meters": null } ] }
+    // minutes 는 차를 가져가는 사람들의 편도 평균. 못 세면 null
+    public record SearchResult(List<String> words, List<PlaceView> places) {
+    }
+
+    // GET /api/trips/1/stays/nearby?kind=MART
+    // -> { "center": { "label": "숲속 독채", "x": 127.5, "y": 37.8 }, "places": [{ "name": "하나로마트", ... }] }
+    public record Nearby(CarDto.Spot center, List<PlaceView> places) {
+    }
+
+    public enum NearbyKind {
+        MART("MT1"), GAS("OL7"), FOOD("FD6");
+
+        private final String code;
+
+        NearbyKind(String code) {
+            this.code = code;
+        }
+
+        public String getCode() { return code; }
+    }
+
+    public record PlaceView(String name, String address, String url, double x, double y, Integer minutes,
+            Integer meters) {
+
+        public static PlaceView of(KakaoMapClient.Place place, Integer minutes) {
+            return new PlaceView(place.name(), place.address(), place.pageUrl(), place.x(), place.y(), minutes,
+                    place.distance());
+        }
     }
 
     // { "amenities": ["DETACHED", "HEATED_POOL"] }

@@ -116,6 +116,9 @@ function autoTitle() {
 
 function refreshTitleAndCover() {
   $('#title').attr('placeholder', autoTitle());
+  // 휴대폰에서는 고른 날 글이 아래 붙은 단추에 가려서, 고른 것을 단추 바로 위에 한 번 더
+  var chosen = [destination(), picked.end ? formatPeriod(picked.start, picked.end) : ''].filter(Boolean);
+  $('#picked').text(chosen.join(' · ')).prop('hidden', !chosen.length);
   updateCover();
 }
 
@@ -200,11 +203,6 @@ $(function () {
   shown = new Date(today().getFullYear(), today().getMonth(), 1);
   renderRegions();
   renderQuickDates();
-  // 로그인 안 했으면 단추 아래 한 줄(누르면 카카오로 간다는 걸 미리). api() 는 401 이면 바로 로그인으로 보내서 $.ajax 로 직접 묻는다
-  // GET: /api/me  -> 401 이면 로그인 전
-  $.ajax({ url: '/api/me', type: 'GET' }).fail(function (xhr) {
-    if (xhr.status === 401) $('#host-login-note').prop('hidden', false);
-  });
   $('#destination').on('input', refreshTitleAndCover);
   $('#btn-title').click(function () {
     unfold($('#title-field'), $(this));

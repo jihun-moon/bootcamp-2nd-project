@@ -2,6 +2,7 @@
 var tripId = $('body').data('trip-id');
 var trip = null;
 var board = null;
+var eachAmount = false; // 줄마다 쓴 돈 칸을 폈나
 var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
@@ -30,13 +31,23 @@ function render() {
     return;
   }
   drawLater = false;
+  var lines = allLines();
   $('#shop-basis').text(basisText() + ' 기준');
   renderPlan();
+  renderClaimAll(lines);
+  renderLines(lines);
+  renderSpent(lines);
+}
+
+// 묶음마다 상자 하나, 그 안은 줄로만. 줄마다 상자를 두르면 열다섯 장이라 휴대폰에서 세 화면이 된다
+function renderLines(lines) {
   var list = $('#shop-list').empty();
   var lastGroup = null;
-  allLines().forEach(function (item) {
+  var rows = null;
+  lines.forEach(function (item) {
     if (item.group !== lastGroup) {
-      list.append(groupHeader(item.group));
+      rows = $('<ul>');
+      $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(item.group), rows).appendTo(list);
       lastGroup = item.group;
     }
     var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
@@ -44,31 +55,31 @@ function render() {
     var name = $('<span class="strong">').text(item.label);
     row.append($('<div>').append(name, $('<b class="shop-qty">').text(item.quantity)));
     row.append(claimPart(item));
-    list.append(row);
+    rows.append(row);
   });
-  var lines = allLines();
+}
+
+function renderSpent(lines) {
   var claimed = lines.filter(function (i) { return i.buyerId; }).length;
   $('#shop-bar').empty().append(progressBar(claimed, lines.length));
   $('#shop-spent').text(board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
   $('#shop-who').text(claimed + '/' + lines.length + '개 맡음'
     + (claimed < lines.length ? ' · 남은 건 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
+
+  // 내가 살 것이 있을 때만. 마트 영수증은 한 장이라 합계 한 번이 먼저, 줄마다 적는 칸은 펼치는 사람에게만
+  var mine = lines.filter(function (line) { return line.buyerId === trip.meId && !line.bring; });
+  $('#shop-write').prop('hidden', !mine.length);
+  $('#shop-write-note').text(trip.rules.drinksSeparate
+    ? '술값은 마신 사람끼리 나누니 술은 줄마다 적고, 나머지를 합계로 적어요.'
+    : '영수증 합계를 한 번만 적으면 정산까지 넘어가요.');
+  $('#btn-each-amount').text(eachAmount ? '줄마다 적기 닫기' : '줄마다 따로 적기').attr('aria-expanded', eachAmount);
 }
 
-// 묶음 이름. 안 맡은 줄이 둘 이상이면 "다 내가 살게"로 한 번에 맡는다(장보기 담당이 열다섯 번 누르지 않게)
-function groupHeader(group) {
-  var header = $('<li class="shop-group between">').append($('<span>').text(group));
-  var open = allLines().filter(function (line) { return line.group === group && !line.buyerId; });
-  if (open.length >= 2) {
-    // 직접 더한 것은 살 것과 챙길 것이 섞일 수 있다
-    var bring = open.filter(function (line) { return line.bring; }).length;
-    var label = '다 내가 살게';
-    if (bring === open.length) label = '다 내가 챙길게';
-    else if (bring) label = '다 내가 맡을게';
-    $('<button type="button" class="link small">').text(label + '(' + open.length + ')')
-      .click(function () { claimAll(open, $(this)); })
-      .appendTo(header);
-  }
-  return header;
+// 안 맡은 살 것이 둘 이상이면 한 번에 맡는다(장 보는 사람이 열한 번 누르지 않게). 챙겨 갈 것은 집마다 달라 뺀다
+function renderClaimAll(lines) {
+  var open = lines.filter(function (line) { return !line.buyerId && !line.bring; });
+  $('#btn-claim-all').prop('hidden', open.length < 2).text('남은 것 다 내가 살게 (' + open.length + ')')
+    .off('click').click(function () { claimAll(open, $(this)); });
 }
 
 // 줄마다 PUT 을 차례로 보낸다. 그사이 남이 먼저 맡은 줄(409)은 건너뛴다
@@ -85,6 +96,7 @@ function claimAll(items, button) {
     });
   });
   chain.then(function () {
+    button.prop('disabled', false);
     if (skipped) showToast(skipped + '개는 방금 다른 사람이 맡았어요.');
     loadBoard();
   });
@@ -119,7 +131,8 @@ function changePlan(key, value) {
   api('PUT', '/api/trips/' + tripId + '/shopping/plan', body).done(applyBoard);
 }
 
-// 줄 오른쪽: 아무도 안 맡았으면 "내가 살게"(챙겨 갈 것은 "내가 챙길게"), 남이 맡았으면 이름, 내가 맡았으면 쓴 돈 칸과 "내려놓기"
+// 줄 오른쪽: 아무도 안 맡았으면 "내가 살게"(챙겨 갈 것은 "내가 챙길게"), 남이 맡았으면 이름.
+// 내가 맡았으면 눌린 단추 하나(한 번 더 누르면 내려놓는다). 쓴 돈 칸은 줄마다 적기를 폈거나 이미 적은 줄에만
 function claimPart(item) {
   if (!item.buyerId) {
     var take = $('<button type="button" class="btn">').text(item.bring ? '내가 챙길게' : '내가 살게')
@@ -131,9 +144,11 @@ function claimPart(item) {
     return $('<div class="row">').append(remove, take);
   }
   if (item.buyerId !== trip.meId) return othersPart(item);
-  // 챙겨 갈 것은 돈이 안 드니 내려놓기만
-  var left = item.bring ? $('<span class="muted small">').text('내가 챙겨요') : amountInput(item);
-  return $('<div class="row">').append(left, releaseButton(item));
+  if (!item.bring && (eachAmount || item.amount)) {
+    return $('<div class="row">').append(amountInput(item), releaseButton(item));
+  }
+  return $('<button type="button" class="btn claimed" aria-pressed="true">')
+    .text(item.bring ? '내가 챙겨요 ✓' : '내가 사요 ✓').click(function () { release(item); });
 }
 
 // 남이 맡은 줄은 누가 사는지만. 방장은 대신 내려놓을 수 있다
@@ -235,7 +250,7 @@ function shareList() {
     lines.push('· ' + i.label + (i.quantity ? ' ' + i.quantity : '') + ' · ' + (i.buyerName || '누가?'));
   });
   lines.push('맡을 사람은 여기서 "내가 살게"·"내가 챙길게" ' + location.origin + '/join/' + trip.inviteCode);
-  shareText(lines.join('\n'), '장보기 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  tellFriends(trip, 'SHOPPING_SET', lines.join('\n'), '장보기 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // GET: /api/trips/1/shopping
@@ -259,10 +274,17 @@ $(function () {
     $('#extra-kind button').attr('aria-pressed', false);
     $(this).attr('aria-pressed', true);
   });
-  $('#btn-shop-share').text(shareLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
+  $('#btn-receipt-total').attr('href', '/trips/' + tripId + '/receipt?kind=FOOD#settle-form');
+  $('#btn-each-amount').click(function () {
+    eachAmount = !eachAmount;
+    render();
+    if (eachAmount) $('#shop-title')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'start' });
+  });
+  $('#btn-shop-share').text(tellLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
   loadTrip(tripId).done(function (res) {
     trip = res;
     loadBoard();
+    whenSeen($('#btn-extra')[0], function () { loadNearby(tripId, 'MART'); }); // 바로 아래가 지도 자리
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'all' || changed === 'trip') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });

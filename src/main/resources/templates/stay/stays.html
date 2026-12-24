@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('숙소')}"></head>
-<body th:data-trip-id="${tripId}">
+<body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <!-- 설문이 하나도 없으면 빈 상자가 맨 위를 차지해서 통째로 숨긴다(stays.js) -->
     <section id="pref-box" class="box" hidden>
       <h2>우리가 숙소에서 중요하게 보는 것</h2>
@@ -24,33 +24,43 @@
       <button type="button" id="btn-reopen" class="btn" hidden>다시 투표하기</button>
     </section>
 
+    <!-- 숙소를 정한 뒤에만. 마트부터 지도와 목록으로 보인다(stays.js renderNearby) -->
+    <section id="nearby" class="box stack" hidden>
+      <h2>숙소 근처</h2>
+      <div id="nearby-kinds" class="toggles" role="group" aria-label="무엇을 찾을까요"></div>
+      <p id="nearby-note" class="muted small" aria-live="polite"></p>
+      <div id="nearby-map" class="car-map" hidden></div>
+      <ul id="nearby-list" class="place-list"></ul>
+    </section>
+
     <!-- 숙소마다 카드 한 장(넓은 표는 휴대폰에서 옆으로 밀어야 한다). 그룹 취향 점수 높은 순 -->
     <section class="stack">
       <div class="between"><h2>숙소 후보</h2><span id="stay-count" class="muted small"></span></div>
       <p id="vote-nudge" class="nudge" hidden></p>
-      <p id="stay-empty" class="hint" hidden>아직 숙소가 없어요. 아래에서 첫 후보를 올려 주세요.</p>
+      <p id="stay-empty" class="hint" hidden>아직 없어요. 후보를 올리면 여기에서 다 같이 투표해요.</p>
+      <!-- 후보가 둘 이상이면 어디쯤인지 한 지도에(stays.js renderStayMap) -->
+      <div id="stay-map" class="car-map" hidden></div>
       <ul id="stay-list" class="stay-list"></ul>
     </section>
 
     <form id="stay-form" class="box dashed stack">
-      <h2>숙소 링크 올리기</h2>
-      <p class="muted small">찾은 곳에서 "공유"를 눌러 복사한 글을 그대로 붙여 넣어요. 이름·사진·조건은 알아서 채워요.</p>
+      <h2>숙소 찾기</h2>
+      <p class="muted small">원하는 숙소를 말로 적으면 찾아 드려요. 봐 둔 곳이 있으면 공유한 글이나 링크를 그대로 붙여요.</p>
       <!-- 공유 글(이름·주소·링크가 섞인 여러 줄)도 받아야 해서 textarea. input 은 붙여 넣을 때 줄바꿈을 지워 이름과 주소가 붙는다.
            링크를 뽑는 건 서버(ShareText) -->
       <!-- 칸 안 글만 두면 붙여 넣는 순간 무슨 칸인지 사라져서 보이는 라벨을 둔다 -->
       <div class="stack tight">
-        <label for="stay-url">링크나 공유 글</label>
+        <label for="stay-url">원하는 숙소나 링크</label>
         <textarea id="stay-url" class="paste-box" rows="2" required maxlength="2000" autocomplete="off"
-                  placeholder="예: [네이버 지도] 가평 OO펜션 https://naver.me/..."></textarea>
+                  placeholder="예: 바베큐 되는 조용한 독채"></textarea>
       </div>
-      <p class="muted small stay-sources">네이버 지도 · 카카오맵 · 에어비앤비 · 야놀자 · 여기어때 · 네이버 호텔 · 아고다 · 블로그 글</p>
       <!-- 링크를 읽은 결과. 사진과 이름이 보이면 맞는 링크인지 바로 안다 -->
       <div id="stay-preview" class="stay-preview" hidden>
         <img id="preview-photo" alt="" referrerpolicy="no-referrer" hidden>
         <p id="preview-status" class="muted small" aria-live="polite"></p>
       </div>
       <!-- 링크를 읽으면 저절로 채워져서 접어 둔다. 이름을 못 읽었을 때만 저절로 펼친다(stays.js) -->
-      <div><button type="button" id="btn-stay-details" class="link small">이름·가격·조건 직접 적기</button></div>
+      <div hidden><button type="button" id="btn-stay-details" class="link small">이름·가격·조건 직접 적기</button></div>
       <div id="stay-details" class="stack" hidden>
       <label>숙소 이름 <span class="muted">(비우면 링크 제목을 가져와요)</span>
         <input type="text" id="stay-title" maxlength="200" placeholder="예: 가평 OO펜션">
@@ -63,10 +73,17 @@
         <div id="stay-amenities" class="toggles"></div>
       </fieldset>
       </div>
-      <button type="submit" id="btn-add" class="btn primary">올리기</button>
+      <button type="submit" id="btn-add" class="btn primary">찾기</button>
+      <!-- 말로 찾은 결과(stays.js searchStays). 지도 번호와 목록 번호가 같다 -->
+      <div id="found" class="stack" hidden>
+        <p id="found-note" class="muted small" aria-live="polite"></p>
+        <div id="found-map" class="car-map" hidden></div>
+        <ol id="found-list" class="place-list"></ol>
+      </div>
     </form>
   </main>
 </div>
+<script th:src="@{/js/places.js}"></script>
 <script th:src="@{/js/stays.js}"></script>
 </body>
 </html>

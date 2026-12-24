@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.contains;
@@ -255,6 +256,77 @@ class StayControllerTest {
 
         mvc.perform(get("/api/trips/1/stays").session(minji))
                 .andExpect(jsonPath("$.stays", empty()));
+    }
+
+    @Test
+    void 말로_적으면_AI_검색어로_지도에서_찾고_겹친_곳은_한_번만() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        aiAnswers("{ \"words\": [\"독채펜션\", \"풀빌라\"] }");
+        when(kakaoMapClient.searchStays("가평 독채펜션")).thenReturn(List.of(place("8", "숲속 독채"), place("9", "강변 독채")));
+        when(kakaoMapClient.searchStays("가평 풀빌라")).thenReturn(List.of(place("9", "강변 독채")));
+
+        searchStays("바베큐 되는 조용한 독채")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.words[0]").value("독채펜션"))
+                .andExpect(jsonPath("$.places.length()").value(2))
+                .andExpect(jsonPath("$.places[0].url").value("https://place.map.kakao.com/8"));
+    }
+
+    @Test
+    void AI_가_꺼져_있으면_적은_말의_숙소_종류로_찾는다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        when(kakaoMapClient.searchStays("가평 글램핑")).thenReturn(List.of(place("8", "별빛 글램핑")));
+
+        searchStays("아이랑 갈 글램핑").andExpect(jsonPath("$.places[0].name").value("별빛 글램핑"));
+        verify(claude, never()).send(any(), any());
+    }
+
+    @Test
+    void 지도_키가_없으면_503_이고_빈_말은_400() throws Exception {
+        searchStays("독채").andExpect(status().isServiceUnavailable());
+        searchStays(" ").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 숙소_근처_마트를_가까운_순으로_준다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        when(kakaoMapClient.find("가평")).thenReturn(Optional.of(new KakaoMapClient.Point(127.5, 37.8)));
+        when(kakaoMapClient.nearby("MT1", new KakaoMapClient.Point(127.5, 37.8)))
+                .thenReturn(List.of(new KakaoMapClient.Place("1", "하나로마트", "경기 가평군", 127.51, 37.81, 820)));
+
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\" }");
+        mvc.perform(get("/api/trips/1/stays/nearby?kind=MART").session(minji))
+                .andExpect(jsonPath("$.center").isEmpty());
+
+        mvc.perform(put("/api/trips/1/stays/chosen").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"stayId\": " + stayId + " }"));
+        mvc.perform(get("/api/trips/1/stays/nearby?kind=MART").session(minji))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.center.label").value("가평"))
+                .andExpect(jsonPath("$.places[0].meters").value(820));
+    }
+
+    @Test
+    void 후보_지도에는_지도에서_찾은_숙소만_찍는다() throws Exception {
+        addStay("{ \"url\": \"https://stay.example.com/1\", \"title\": \"숲속 독채\" }");
+        addStay("{ \"url\": \"https://stay.example.com/2\", \"title\": \"없는 집\" }");
+        when(kakaoMapClient.findStay("숲속 독채", "가평"))
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면")));
+        when(kakaoMapClient.find("경기 가평군 청평면")).thenReturn(Optional.of(new KakaoMapClient.Point(127.5, 37.7)));
+
+        mvc.perform(get("/api/trips/1/stays/map").session(minji))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].label").value("숲속 독채"));
+    }
+
+    private ResultActions searchStays(String wish) throws Exception {
+        return mvc.perform(post("/api/trips/1/stays/search").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"wish\": \"" + wish + "\" }"));
+    }
+
+    private static KakaoMapClient.Place place(String id, String name) {
+        return new KakaoMapClient.Place(id, name, "경기 가평군", 127.5, 37.8, null);
     }
 
     @Test

@@ -27,19 +27,16 @@ function shortDday(startDate, endDate) {
 var TRIPS_SHOWN = 3;
 function loadMyTrips() {
   if ($('body').data('logged-in') !== true) return;
+  bindMenu($('#header-trips'), $('#my-trips'));
+  loadMyName();
   $.ajax({ url: '/api/me/trips', type: 'GET' }).done(function (trips) {
-    // 여기 왔으면 로그인돼 있다. 위쪽 "로그인"은 빼고 여행 가방 단추를 띄운다.
-    // 방이 없어도 띄운다: 누구로 들어와 있는지와 로그아웃이 이 안에 있다
-    $('#header-login').remove();
-    $('#header-trips').prop('hidden', false);
-    bindMenu($('#header-trips'), $('#my-trips'));
-    if (location.hash === '#my-trips') $('#header-trips').trigger('click');   // 방 화면 메뉴 "내 여행방 모두 보기"로 왔을 때
-    loadMyName();
+    // 방 화면 메뉴 "내 여행방 모두 보기"로 왔을 때. 목록을 받고 열어야 창이 열린 채로 늘어나지 않는다
+    if (location.hash === '#my-trips' && $('#my-trips').prop('hidden')) $('#header-trips').trigger('click');
+    var list = $('#trip-list').empty();
     if (!trips.length) {
       $('#my-trips-empty').prop('hidden', false);
       return;
     }
-    var list = $('#trip-list').empty();
     // 할 일 수를 다 더하면 방이 많을 때 "39"처럼 큰 수가 떠 겁부터 난다. 들어가 볼 방이 몇 개인지만 센다
     var todoRooms = 0;
     var sorted = trips.slice().sort(function (a, b) { return (b.todo || []).length - (a.todo || []).length; });
@@ -53,6 +50,8 @@ function loadMyTrips() {
     // 머리 배지는 두 자리를 넘지 않게(알림 배지처럼 9 넘으면 9+)
     $('#header-trips-count').text(todoRooms > BADGE_MAX ? BADGE_MAX + '+' : todoRooms).prop('hidden', !todoRooms);
     $('#header-trips').attr('aria-label', todoRooms ? '내 여행방, 할 일 있는 방 ' + todoRooms + '개' : '내 여행방');
+  }).fail(function () {
+    $('#trip-list').children().text('목록을 못 불러왔어요. 새로 고쳐 주세요.');
   });
 }
 

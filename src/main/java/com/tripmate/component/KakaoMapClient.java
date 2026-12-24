@@ -31,6 +31,11 @@ public class KakaoMapClient {
     // AD5 = 숙박. 펜션 이름이 식당·카페와 겹쳐도 숙소만 나온다
     private static final String STAY_URL =
             "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=5";
+    private static final String STAY_LIST_URL =
+            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=6";
+    // 반경 10km 안을 가까운 순으로
+    private static final String NEARBY_URL = "https://dapi.kakao.com/v2/local/search/category.json"
+            + "?category_group_code={code}&x={x}&y={y}&radius=10000&sort=distance&size=5";
     private static final Pattern STAY_WORDS = Pattern.compile(
             "펜션|풀빌라|독채|민박|호텔|모텔|리조트|콘도|게스트하우스|글램핑|캠핑장|카라반|한옥|스테이|하우스|빌라");
     private static final String DIRECTIONS_URL =
@@ -64,6 +69,19 @@ public class KakaoMapClient {
     record Stays(List<Stay> documents) {
     }
 
+    // { "documents": [ { "id": "8", "place_name": "가평 하나로마트", "address_name": "경기 가평군 ...",
+    //     "x": "127.51", "y": "37.83", "distance": "820" } ] }   distance(m)는 좌표를 준 검색에만 있다
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Place(String id, @JsonProperty("place_name") String name,
+            @JsonProperty("address_name") String address, double x, double y, Integer distance) {
+        public String pageUrl() { return "https://place.map.kakao.com/" + id; }
+        public Point point() { return new Point(x, y); }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record PlaceList(List<Place> documents) {
+    }
+
     // { "routes": [ { "result_code": 0,
     //   "summary": { "distance": 62310, "duration": 4210, "fare": { "toll": 3200 } } } ] }
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -88,6 +106,8 @@ public class KakaoMapClient {
     private final Map<String, Point> places = new ConcurrentHashMap<>();
     // 같은 출발·도착 길은 다시 묻지 않는다. 역할 카드를 옮길 때마다 열린 화면이 길을 다시 읽어서, 두면 하루 호출 한도를 금방 쓴다
     private final Map<String, Drive> drives = new ConcurrentHashMap<>();
+    // 지도를 열 때마다 같은 숙소를 다시 찾지 않는다
+    private final Map<String, Stay> stays = new ConcurrentHashMap<>();
 
     public KakaoMapClient(RestTemplate restTemplate, @Value("${tripmate.kakao.rest-key}") String restKey) {
         this.restTemplate = restTemplate;
@@ -124,15 +144,42 @@ public class KakaoMapClient {
     // (틀린 사진은 없는 사진보다 나쁘다). 지역이 주소에 든 것을 먼저 고른다
     public Optional<Stay> findStay(String name, String region) {
         if (name == null || name.isBlank()) return Optional.empty();
+        var key = name.strip() + "|" + region;
+        var cached = stays.get(key);
+        if (cached != null) return Optional.of(cached);
         var hasRegion = region != null && !region.isBlank() && !name.contains(region.strip());
         var queries = hasRegion ? List.of(region.strip() + " " + name.strip(), name.strip()) : List.of(name.strip());
         for (var query : queries) {
             var found = get(STAY_URL, Stays.class, query)
                     .map(Stays::documents)
                     .flatMap(stays -> pickStay(stays, name, region));
-            if (found.isPresent()) return found;
+            if (found.isPresent()) {
+                if (stays.size() >= CACHE_SIZE) stays.clear();
+                stays.put(key, found.get());
+                return found;
+            }
         }
         return Optional.empty();
+    }
+
+    // "가평 독채펜션" 처럼 지역을 붙인 말로 숙박 장소를 여섯까지
+    public List<Place> searchStays(String query) {
+        return places(get(STAY_LIST_URL, PlaceList.class, query));
+    }
+
+    // 가까운 곳 다섯. code 는 카카오 장소 분류(MT1 마트, OL7 주유소, FD6 음식점)
+    public List<Place> nearby(String code, Point center) {
+        return places(get(NEARBY_URL, PlaceList.class, code, center.x(), center.y()));
+    }
+
+    private static List<Place> places(Optional<PlaceList> found) {
+        return found.map(PlaceList::documents).orElse(List.of());
+    }
+
+    // 사람이 적은 말에 든 숙소 종류. "바비큐 되는 독채" -> 독채, 하나도 없으면 펜션
+    public static String stayWord(String text) {
+        var words = STAY_WORDS.matcher(text);
+        return words.find() ? words.group() : "펜션";
     }
 
     static Optional<Stay> pickStay(List<Stay> stays, String name, String region) {

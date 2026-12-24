@@ -34,9 +34,13 @@ function goWithToast(url, message) {
 
 // $.ajax 를 JSON 으로 부른다. 로그인이 풀려 있으면(401) 로그인 화면으로 보낸다
 // 예) api('PUT', '/api/trips/1/votes/2', { stayId: 3 })
+// 카카오 길찾기를 부르는 느린 길. 화면을 처음 보일 때 이것까지 기다리지 않는다(showWhenReady)
+var SLOW_API = /\/(roles\/travel|cars\/map)$/;
+
 function api(method, url, body) {
   return $.ajax({
     url: url,
+    global: !SLOW_API.test(url),   // false 면 ajaxStop 이 이 요청을 세지 않는다
     type: method,
     contentType: 'application/json',
     // jQuery 도 같은 사이트 요청에 붙이지만 서버가 이 머리글로 다른 사이트 요청을 거르므로(SecurityConfig) 적어 둔다
@@ -178,6 +182,11 @@ function won(amount) {
   return amount.toLocaleString('ko-KR') + '원';
 }
 
+// 총무 빼고 모두 회비를 냈나
+function duesAllPaid(dues, members) {
+  return members.every(function (m) { return m.id === dues.collectorId || dues.paidIds.indexOf(m.id) >= 0; });
+}
+
 // 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
 function shareLabel(phone, pc) {
   return CAN_SHARE ? phone : pc;
@@ -233,11 +242,34 @@ function renderNudge(box, trip, members, message) {
     }));
 }
 
-// POST: /api/trips/1/nudges  { "memberIds": [3, 4], "kind": "VOTE" }  -> { "sent": 2, "skipped": 0 }
+// 카톡을 우리 앱에서 바로 보낼 수 있나. 'off' 서버에서 꺼 뒀거나 손님, 'ask' 아직 동의 안 함, 'on' 됨(SiteInfo.kakaoTalk)
+function talkState() {
+  return $('meta[name="kakao-talk"]').attr('content') || 'off';
+}
+
+// 정해진 것을 방 친구들에게 알린다. 카톡을 켠 사람은 누르면 바로 가고, 아니면 전처럼 공유 창·복사로 간다.
+// 예) tellFriends(trip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.')
+function tellFriends(trip, kind, text, copiedMessage) {
+  var friends = appMembersOf(trip).filter(function (m) { return m.id !== trip.meId; });
+  if (talkState() !== 'on' || !friends.length) return shareText(text, copiedMessage);
+  return sendNudges(trip.id, [{ ids: friends.map(function (m) { return m.id; }), kind: kind, text: text }], text);
+}
+
+// 위 단추에 쓸 이름. 카톡이 바로 가면 PC 에서도 "복사하기"가 아니다
+function tellLabel(phone, pc) {
+  return talkState() === 'on' ? phone : shareLabel(phone, pc);
+}
+
+// POST: /api/trips/1/nudges  { "memberIds": [3, 4], "kind": "VOTE" }
+// -> { "sent": 2, "skipped": 0, "talk": { "connected": true, "sent": 2 } }   talk 는 카톡 보내기를 꺼 둔 서버면 null
 // groups 는 할 일마다 한 번씩 보낸다. 다 보내면 "단톡에도 알리기" 띠를 띄운다(공유 창은 누른 뒤에만 열려서 띠 단추로)
 function sendNudges(tripId, groups, shareTextForChat) {
   var calls = groups.map(function (group) {
-    return api('POST', '/api/trips/' + tripId + '/nudges', { memberIds: group.ids, kind: group.kind });
+    // 카톡에는 "열어 보기" 단추가 따로 붙어 주소가 든 줄은 뺀다
+    var lines = (group.text || '').split('\n').filter(function (line) { return !/https?:/.test(line); });
+    var talkText = lines.join('\n') || null;
+    return api('POST', '/api/trips/' + tripId + '/nudges',
+      { memberIds: group.ids, kind: group.kind, talkText: talkText, appOnlyIds: group.appOnlyIds });
   });
   return $.when.apply($, calls).done(function () {
     // $.when 은 요청이 하나면 답을 그대로, 여럿이면 [답, 상태, xhr] 묶음으로 준다
@@ -245,9 +277,38 @@ function sendNudges(tripId, groups, shareTextForChat) {
       ? [arguments[0]]
       : Array.prototype.map.call(arguments, function (res) { return res[0]; });
     var sent = results.reduce(function (sum, r) { return sum + r.sent; }, 0);
+    var talks = results.map(function (r) { return r.talk; }).filter(Boolean);
+    var talkSent = talks.reduce(function (sum, talk) { return sum + talk.sent; }, 0);
+    if (talkSent) {
+      offerShare('친구 ' + talkSent + '명에게 카톡을 보냈어요.', shareTextForChat);
+      return;
+    }
+    if (talks.length && talks[0].connected && sent) {
+      offerShare('앱에는 알렸는데 카톡은 못 보냈어요. 친구도 카톡을 켜 둬야 가요.', shareTextForChat);
+      return;
+    }
     var message = sent ? '콕 찔렀어요. 친구가 방에 들어오면 맨 위에 떠요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
     offerShare(message + ' 앱을 안 여는 친구는', shareTextForChat);
+    if (talks.length && !talks[0].connected) offerTalk({ tripId: tripId, groups: groups, text: shareTextForChat });
   });
+}
+
+// 카톡 보내기에 아직 동의하지 않은 사람에게 띠에 단추 하나 더. 동의하고 돌아오면 누르려던 콕을 이어서 보낸다
+var TALK_KEY = 'tripmate.talk';  // 동의하러 간 사이 맡겨 둔 콕(sessionStorage)
+function offerTalk(nudge) {
+  $('<a class="btn small" href="/oauth2/authorization/kakao-talk">').text('카톡으로 바로 보내기').click(function () {
+    rememberReturnPath(location.pathname);
+    try { sessionStorage.setItem(TALK_KEY, JSON.stringify(nudge)); } catch (e) { /* 돌아와서 한 번 더 누르면 된다 */ }
+  }).appendTo('#share-offer');
+}
+
+function resumeTalk() {
+  if (!$('body').data('trip-id')) return;  // 로그인 중간 화면에서 보내면 넘어가면서 끊긴다
+  try {
+    var nudge = JSON.parse(sessionStorage.getItem(TALK_KEY));
+    sessionStorage.removeItem(TALK_KEY);
+    if (nudge) sendNudges(nudge.tripId, nudge.groups, nudge.text);
+  } catch (e) { /* 저장이 막힌 브라우저면 이어서 보낼 것도 없다 */ }
 }
 
 // 내가 받은 콕을 화면 맨 위에. "바로 하기"는 그 화면으로 가고, 같은 일로 받은 콕은 다 지운다
@@ -262,16 +323,19 @@ function loadNudges(tripId) {
       if (seen[nudge.kind]) return;  // 같은 일로 둘이 찔렀으면 한 줄
       seen[nudge.kind] = true;
       var dismiss = function () { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
-      var go = $('<a class="btn small primary">').text('바로 하기').attr('href', '/trips/' + tripId + nudge.path)
+      var go = $('<a class="btn small primary">').text(nudge.news ? '보기' : '바로 하기')
+        .attr('href', '/trips/' + tripId + nudge.path)
         .click(function (e) {
           e.preventDefault();
           var href = this.href;
           dismiss().always(function () { location.href = href; });
         });
       var close = $('<button type="button" class="link small" aria-label="닫기">').text('닫기')
-        .click(function () { dismiss().done(function () { loadNudges(tripId); }); });
+        // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
+        .click(function () { dismiss().always(function () { loadNudges(tripId); }); });
+      var said = nudge.news ? ' 님: ' + nudge.label : ' 님이 콕: ' + nudge.label + ' 남았어요';
       bar.append($('<p class="nudge-row">').append(
-        $('<span>').append($('<b>').text(nudge.fromName), document.createTextNode(' 님이 콕: ' + nudge.label + ' 남았어요')),
+        $('<span>').append($('<b>').text(nudge.fromName), document.createTextNode(said)),
         $('<span class="nudge-actions">').append(go, close)));
     });
     bar.prop('hidden', !nudges.length);
@@ -471,6 +535,16 @@ function showToast(message) {
   }, TOAST_MS);
 }
 
+// 날짜·숙소를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
+// 예) offerNews(trip, 'DATES_SET', '날짜를 정했어요.', '[겨울 펜션] 날짜 정했어요: 1월 15일(금) ~ 17일(일)')
+function offerNews(trip, kind, message, text) {
+  offerShare(message, text);
+  if (talkState() !== 'on') return;
+  $('#share-offer .btn').text('친구들에게 카톡 보내기').off('click').click(function () {
+    tellFriends(trip, kind, text);
+  });
+}
+
 // 정한 것을 단톡방에 알리는 띠. 화면을 안 열어 둔 친구는 실시간 알림을 못 받아서, 정한 사람이 한 번 보내게 한다.
 // 공유 창은 사람이 직접 누른 뒤에만 열려서(서버 답을 기다린 뒤엔 막힘) 단추를 띠에 둔다
 // 예) offerShare('날짜를 정했어요.', '[겨울 펜션] 날짜: 1월 15일(금) ~ 17일(일)')
@@ -480,12 +554,12 @@ function offerShare(message, text) {
   var bar = $('#share-offer');
   if (!bar.length) bar = $('<div id="share-offer" class="toast share-offer" role="status">').appendTo('body');
   var hide = function () { leave(bar, function () { bar.prop('hidden', true); }); };
-  var send = $('<button type="button" class="btn small">').text(shareLabel('단톡에 알리기', '알릴 글 복사'))
+  var share = $('<button type="button" class="btn small">').text(shareLabel('단톡에 알리기', '알릴 글 복사'))
     .click(function () {
       shareText(text, '복사했어요. 단톡방에 붙여 넣어 주세요.');
       hide();
     });
-  bar.removeClass('closing').empty().append($('<span>').text(message), send).prop('hidden', false);
+  bar.removeClass('closing').empty().append($('<span>').text(message), share).prop('hidden', false);
   clearTimeout(shareOfferTimer);
   shareOfferTimer = setTimeout(hide, SHARE_OFFER_MS);
 }
@@ -572,11 +646,13 @@ function duesPot(dues) {
 // GET: /api/trips/1/stays   당일치기 방에서만 한 번 더 읽는다
 function showStaysTab(trip) {
   var staysTab = $('#tab-stays');
-  staysTab.prop('hidden', false);
-  if (!isDayTrip(trip) || staysTab.hasClass('active')) return;
-  staysTab.prop('hidden', true);
+  if (!isDayTrip(trip) || staysTab.hasClass('active')) {
+    staysTab.prop('hidden', false);
+    return;
+  }
   api('GET', '/api/trips/' + trip.id + '/stays').done(function (res) {
     staysTab.prop('hidden', !res.stays.length);
+    rememberTripHead(trip);
   });
 }
 
@@ -584,9 +660,11 @@ function showStaysTab(trip) {
 // 탭을 옮길 때마다 방 이름이 "불러오는 중…"으로 깜빡이지 않게, 이 탭에서 본 방 이름을 먼저 그려 둔다
 var TRIP_HEAD_KEY = 'trip-head-';
 
-function rememberTripHead(tripId) {
-  var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text() };
-  try { sessionStorage.setItem(TRIP_HEAD_KEY + tripId, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
+function rememberTripHead(trip) {
+  var me = findMe(trip);
+  var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text(), name: me.name, imageUrl: me.imageUrl,
+    staysHidden: $('#tab-stays').prop('hidden') };
+  try { sessionStorage.setItem(TRIP_HEAD_KEY + trip.id, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
 }
 
 function showTripHead() {
@@ -595,9 +673,30 @@ function showTripHead() {
   try {
     var head = JSON.parse(sessionStorage.getItem(TRIP_HEAD_KEY + tripId));
     if (!head) return;
+    document.title = head.title + ' | TripMate';
     $('#trip-title').text(head.title);
     $('#trip-meta').text(head.meta);
+    $('#tab-stays').prop('hidden', head.staysHidden);
+    showMyName(head);
   } catch (e) { /* 저장소가 막힌 창이면 그냥 불러온다 */ }
+}
+
+// 방 머리 오른쪽의 내 이름 단추
+// me: { name: '민지', imageUrl: null }
+function showMyName(me) {
+  $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
+  $('#btn-me').prop('hidden', false);
+}
+
+// 방 화면 본문은 처음 부른 API 가 다 온 뒤 한 번에 보인다. 오는 대로 그리면 아래 상자가 먼저 떴다가 밀려 내려간다.
+// 답을 이어서 부르는 요청까지 끝나야 ajaxStop 이 온다. 실패해도 오고, 너무 오래 걸리면 온 것까지만 보인다
+var READY_LIMIT_MS = 6000;
+function showWhenReady() {
+  var main = $('main[aria-busy="true"]');
+  if (!main.length) return;
+  var show = function () { main.attr('aria-busy', 'false'); };
+  $(document).one('ajaxStop', show);
+  setTimeout(show, READY_LIMIT_MS);
 }
 
 // 단추로 여닫는 작은 메뉴(내 이름, 첫 화면의 내 여행방, 제목 옆 ? 설명). 바깥을 눌러도 닫힌다. Esc 는 onShortcut 이 닫는다
@@ -633,10 +732,9 @@ function loadTrip(tripId) {
     document.title = trip.title + ' | TripMate';
     $('#trip-title').text(trip.title).attr('title', trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
-    $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
-    $('#btn-me').prop('hidden', false);
-    rememberTripHead(tripId);
+    showMyName(me);
     showStaysTab(trip);
+    rememberTripHead(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
   });
@@ -750,13 +848,20 @@ function withSubject(name) {
   return name + (code % 28 ? '이' : '가');
 }
 
+// 다음 방 이름 끝에 붙는 말. 지금 방이 "가평 2박 3일"이면 "2탄", "가평 2박 3일 2탄"이면 "3탄"(Trip.sequelOf 와 같은 규칙)
+function nextRound(title) {
+  var round = title.match(/ (\d{1,4})탄$/);
+  return (round ? Number(round[1]) + 1 : 2) + '탄';
+}
+
 // POST: /api/trips/1/next  -> { "tripId": 7, "created": true, "memberCount": 8 }
 // 같은 멤버로 다음 여행. 새 방(누가 먼저 만들었으면 그 방)으로 옮겨 가고, 옮겨 간 화면에서 한 줄로 알린다
-function startNextTrip(tripId, button) {
+function startNextTrip(trip, button) {
   $(button).prop('disabled', true);
-  return api('POST', '/api/trips/' + tripId + '/next').done(function (res) {
-    var message = '먼저 열린 2탄 방으로 왔어요.';
-    if (res.created) message = '2탄 방을 열었어요. ' + res.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
+  return api('POST', '/api/trips/' + trip.id + '/next').done(function (res) {
+    var room = nextRound(trip.title) + ' 방';
+    var message = '먼저 열린 ' + room + '으로 왔어요.';
+    if (res.created) message = room + '을 열었어요. ' + res.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
     goWithToast('/trips/' + res.tripId, message);
   }).fail(function () { $(button).prop('disabled', false); });
 }
@@ -769,6 +874,9 @@ $(function () {
   } catch (e) { /* 저장소가 막힌 창(사생활 보호)이면 알림 없이 */ }
   $('#btn-logout').click(logout);
   showTripHead();
+  resumeTalk();
+  $('#talk-connect').click(function () { rememberReturnPath(location.pathname); });
+  showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();
   bindMenu($('#btn-me'), $('#me-menu'));

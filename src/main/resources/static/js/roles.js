@@ -103,6 +103,7 @@ function columnSection(col, isHost) {
 
   var section = $('<section class="column">')
     .toggleClass('empty-required', role.required && col.cards.length === 0 && board.assignments.length > 0)
+    .toggleClass('empty', !role.required && col.cards.length === 0 && board.assignments.length > 0)
     .append(title);
   if (role.tasks.length) section.append($('<p class="muted small">').text(role.tasks.join(' · ')));
 
@@ -112,6 +113,12 @@ function columnSection(col, isHost) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
     if (!board.assignments.length) emptyText = '설문이 모이면 들어가요';
     list.append($('<li class="muted small">').text(emptyText));
+  }
+
+  // 모두 역할이 있으면 빈 칸이다. 끌어다 뺄 수 있는 PC 에서만 남긴다(style.css)
+  if (!col.cards.length && role.id === UNASSIGNED) {
+    section.addClass('drop-only');
+    list.append($('<li class="muted small">').text('카드를 여기로 끌어 놓으면 역할에서 빠져요'));
   }
 
   section.on('dragover', function (e) { e.preventDefault(); });
@@ -323,7 +330,7 @@ function recommend() {
 //      "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
 function loadTravel() {
   $('#btn-travel').prop('disabled', true).text('계산 중…');
-  api('GET', '/api/trips/' + tripId + '/roles/travel')
+  return api('GET', '/api/trips/' + tripId + '/roles/travel')
     .done(function (res) {
       travel = res;
       renderTravel();
@@ -439,7 +446,7 @@ function travelShareLine() {
 }
 
 function copyResult() {
-  shareText(resultText(), '복사했어요. 단톡방에 붙여 넣어 주세요.');
+  tellFriends(trip, 'ROLES_SET', resultText(), '복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // 역할 결과 카드(폭 1080 그림). 글은 단톡방에서 길게 늘어져 안 읽히는데 그림은 한눈에 보이고,
@@ -610,8 +617,11 @@ function shareRoleCard() {
 $(function () {
   $('#btn-recommend').click(askRecommend);
   $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
-  $('#btn-copy').text(shareLabel('글로 보내기', '글로 복사하기')).click(copyResult);
-  $('#btn-travel').click(loadTravel);
+  $('#btn-copy').text(tellLabel('카톡으로 글 보내기', '글로 복사하기')).click(copyResult);
+  // 숫자가 그대로일 때가 많아 말로 알려 준다
+  $('#btn-travel').click(function () {
+    loadTravel().done(function () { showToast('지금 길과 기름값으로 다시 계산했어요.'); });
+  });
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });

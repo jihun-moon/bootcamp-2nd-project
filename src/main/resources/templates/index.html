@@ -141,101 +141,69 @@
     </div>
   </section>
 
-  <!-- 이렇게 굴러가요: 실제 앱 화면(8명 예시 방을 돌리며 찍었다. 화면이 바뀌면 다시 찍는다).
+  <!-- 이렇게 굴러가요: 들어오기·날짜·설문·차는 바로 위 영상이, 영수증은 아래 절이 보여 주니 겹치는 장면은 뺐다. 실제 앱 화면(8명 예시 방을 돌리며 찍었다. 화면이 바뀌면 다시 찍는다).
        PC 는 오른쪽 휴대폰이 화면에 붙어 있고, 내리는 만큼 왼쪽 이야기가 지나가며 화면이 바뀐다. 휴대폰은 카드를 옆으로 넘긴다.
        동그라미는 그 장면에서 누르는 곳 -->
   <section id="how" class="section tour">
     <h2>8명이 가평 2박 3일 다녀온 이야기</h2>
-    <p class="muted">예시로 만든 방이지만 화면은 진짜예요. 날짜 잡고, 차 두 대로 나눠 타고, 돌아와서 돈 나누는 데까지 보여 드릴게요.</p>
+    <p class="muted">예시로 만든 방이지만 화면은 진짜예요. 역할 나눈 날부터 돌아와서 돈 나눈 날까지, 싸울 뻔한 순간만 모았어요.</p>
     <div class="tour-grid">
       <ol class="tour-steps">
-        <li class="tour-step" data-shot="join" style="--x:50%;--y:80%">
-          <span class="tour-no">1</span>
-          <p class="tour-when">3주 전</p>
-          <h3>이름만 쓰면 들어와요</h3>
-          <p class="muted">앱을 깔거나 회원가입할 필요가 없어요. 카카오로 로그인해 두면 휴대폰을 바꿔도 내 자리가 그대로예요.</p>
-          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/join.webp}" alt="초대 링크를 연 화면. 이름 칸과 &quot;이름만 쓰고 들어가기&quot; 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
-        </li>
-        <li class="tour-step" data-shot="dates" style="--x:23.6%;--y:23.8%">
-          <span class="tour-no">2</span>
-          <p class="tour-when">3주 전</p>
-          <h3>되는 날에 콕콕</h3>
-          <p class="muted">많이 겹친 날일수록 색이 진해요. 다 같이 2박이 되는 날도 찾아 줘요. 아직 안 누른 친구는 콕 찔러 주세요.</p>
-          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/dates.webp}" alt="날짜 맞추기 달력. 여럿이 겹친 날이 진하게 칠해져 있다" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
-        </li>
         <li class="tour-step" data-shot="roles" style="--x:24.6%;--y:14.7%">
-          <span class="tour-no">3</span>
+          <span class="tour-no">1</span>
           <p class="tour-when">2주 전</p>
           <h3>운전은 재현이랑 민지</h3>
           <p class="muted">둘 다 차가 있다고 답했거든요. 왜 나인지 이름 옆에 적혀 있어서 떠넘겼다는 말이 안 나와요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/roles.webp}" alt="역할 보드. 총무 도윤 하고 싶다고 해서, 운전 재현·민지 차가 있어서" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
-        <li class="tour-step" data-shot="cars" style="--x:26.8%;--y:52.6%">
-          <span class="tour-no">4</span>
-          <p class="tour-when">2주 전</p>
-          <h3>차 두 대에 나눠 타기</h3>
-          <p class="muted">합정에서 타는 차, 수원에서 타는 차를 따로 정해요. 기름값도 같이 탄 사람끼리만 나눠요.</p>
-          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/cars.webp}" alt="차 나누기. 재현 차 합정역 오전 9시, 민지 차 수원역 오전 8시, 시우는 따로 가요" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
-        </li>
         <li class="tour-step" data-shot="stays" style="--x:79.8%;--y:59.9%">
-          <span class="tour-no">5</span>
+          <span class="tour-no">2</span>
           <p class="tour-when">2주 전</p>
           <h3>그래서 1인당 얼만데?</h3>
           <p class="muted">숙소 링크를 붙이면 1인당 얼마인지 계산해 줘요. 이름이랑 사진도 알아서 가져와요. 마음에 드는 곳에 한 표씩 던지세요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/stays.webp}" alt="숙소 후보 셋. 1박 48만원 8명이면 1인 약 6만원, 표 4" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="shopping" style="--x:78.6%;--y:34.3%">
-          <span class="tour-no">6</span>
+          <span class="tour-no">3</span>
           <p class="tour-when">1주 전</p>
           <h3>장보기는 &quot;내가 살게&quot;</h3>
           <p class="muted">8명이 2박이면 삼겹살은 3.4kg쯤 필요해요. 먼저 맡은 사람 이름이 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/shopping.webp}" alt="장보기 목록. 삼겹살 3.4kg 서연이 사요, 목살 내가 살게 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="dues" style="--x:50%;--y:40.5%">
-          <span class="tour-no">7</span>
+          <span class="tour-no">4</span>
           <p class="tour-when">1주 전</p>
           <h3>회비 안 낸 사람 찾기</h3>
           <p class="muted">통장 내역이랑 이름을 맞춰 볼 필요가 없어요. 낸 사람이 &quot;냈어요&quot;를 누르면 표시되고, 남은 돈은 정산할 때 돌려받아요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/dues.webp}" alt="회비 카드. 1인 10만원 도윤에게, 4/7명 냈어요" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
-        <li class="tour-step" data-shot="receipt" style="--x:50%;--y:95%">
-          <span class="tour-no">8</span>
-          <p class="tour-when">전날 밤</p>
-          <h3>여행 가기 전에 나오는 영수증</h3>
-          <p class="muted">누가 뭘 맡았고 1인당 얼마 드는지 다 적혀 있어요. 공지 쓰지 말고 이 그림만 단톡방에 올리세요.</p>
-          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/receipt.webp}" alt="여행 영수증. 역할, 숙소, 차마다 교통비, 1인 예상" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
-        </li>
         <li class="tour-step" data-shot="settle" style="--x:44.6%;--y:34%">
-          <span class="tour-no">9</span>
+          <span class="tour-no">5</span>
           <p class="tour-when">다녀온 날</p>
           <h3>다녀와서 누가 누구한테 얼마</h3>
           <p class="muted">회비, 기름값, 장본 돈을 우리 방 규칙대로 계산해 줘요. 쓰던 앱으로 보내고 &quot;보냈어요&quot;만 누르면 목록에서 빠져요. 영수증은 총무가 모아서 한 번에 적어도 돼요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/settle.webp}" alt="정산. 보낼 줄마다 금액과 보냈어요 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="next" style="--x:24.3%;--y:30.7%">
-          <span class="tour-no">10</span>
+          <span class="tour-no">6</span>
           <p class="tour-when">그다음 주</p>
           <h3>재밌었으면 이 멤버로 2탄</h3>
           <p class="muted">친구들도 방 규칙도 그대로 따라와요. 이번엔 날짜만 고르면 돼요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/next.webp}" alt="다녀온 뒤 방 화면. 이 멤버로 2탄, 2탄 방 열기 버튼, 내 할 일에 받을 돈" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
       </ol>
-      <!-- 휴대폰: 열 장을 옆으로 넘긴다(세로로 두면 이 절만 너무 길어진다). PC 는 숨기고 오른쪽 휴대폰 한 대를 쓴다 -->
+      <!-- 휴대폰: 여섯 장을 옆으로 넘긴다(세로로 두면 이 절만 너무 길어진다). PC 는 숨기고 오른쪽 휴대폰 한 대를 쓴다 -->
       <div class="tour-nav">
         <button type="button" class="btn" data-tour-go="-1" aria-label="이전 화면" disabled>‹</button>
-        <span class="tour-count small muted" aria-live="polite"><b>1</b> / 10 · 옆으로 넘겨 보세요</span>
+        <span class="tour-count small muted" aria-live="polite"><b>1</b> / 6 · 옆으로 넘겨 보세요</span>
         <button type="button" class="btn" data-tour-go="1" aria-label="다음 화면">›</button>
       </div>
       <div class="tour-stage" aria-hidden="true">
         <div class="device-phone tour-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view">
-          <img class="tour-shot on" data-shot="join" th:src="@{/img/tour/join.webp}" alt="" width="780" height="1688" decoding="async">
-          <img class="tour-shot" data-shot="dates" th:src="@{/img/tour/dates.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
-          <img class="tour-shot" data-shot="roles" th:src="@{/img/tour/roles.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
-          <img class="tour-shot" data-shot="cars" th:src="@{/img/tour/cars.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
+          <img class="tour-shot on" data-shot="roles" th:src="@{/img/tour/roles.webp}" alt="" width="780" height="1688" decoding="async">
           <img class="tour-shot" data-shot="stays" th:src="@{/img/tour/stays.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
           <img class="tour-shot" data-shot="shopping" th:src="@{/img/tour/shopping.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
           <img class="tour-shot" data-shot="dues" th:src="@{/img/tour/dues.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
-          <img class="tour-shot" data-shot="receipt" th:src="@{/img/tour/receipt.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
           <img class="tour-shot" data-shot="settle" th:src="@{/img/tour/settle.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
           <img class="tour-shot" data-shot="next" th:src="@{/img/tour/next.webp}" alt="" width="780" height="1688" loading="lazy" decoding="async">
           <span class="tap-ring"></span>

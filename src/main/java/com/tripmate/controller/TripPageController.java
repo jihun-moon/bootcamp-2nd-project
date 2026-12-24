@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.service.TripService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,10 +13,14 @@ import java.security.Principal;
 @Controller
 public class TripPageController {
 
-    private final TripService tripService;
+    private static final String UNSET = "unset";
 
-    public TripPageController(TripService tripService) {
+    private final TripService tripService;
+    private final String kakaoJsKey;
+
+    public TripPageController(TripService tripService, @Value("${tripmate.kakao.js-key}") String kakaoJsKey) {
         this.tripService = tripService;
+        this.kakaoJsKey = kakaoJsKey;
     }
 
     // GET: /   로그인 안 했으면 화면이 "내 여행방"을 부르지 않게 알려 준다(부르면 손님마다 401 이 남아 진짜 오류가 묻힌다)
@@ -67,6 +72,7 @@ public class TripPageController {
     public String overview(@PathVariable Long tripId, Model model) {
         model.addAttribute("tripId", tripId);
         model.addAttribute("tab", "overview");
+        if (!UNSET.equals(kakaoJsKey)) model.addAttribute("mapKey", kakaoJsKey);
         return "trip/overview";
     }
 }

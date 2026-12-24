@@ -3,3 +3,5 @@ Allow: /
 Disallow: /api/
 Disallow: /trips/
 Disallow: /join/
+
+Sitemap: https://tripmate-kr.up.railway.app/sitemap.xml

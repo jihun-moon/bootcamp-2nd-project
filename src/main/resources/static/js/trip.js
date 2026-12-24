@@ -685,10 +685,18 @@ function renderMeet(me) {
     // 참여자에게 빈 칸("아직 안 정했어요")은 할 일이 아니라 읽을 거리만 늘린다. 정해진 것만 보인다
     var text = meetText(meet);
     box.empty().prop('hidden', !text);
-    if (text) box.append($('<h2>').text('모이는 곳'), $('<p>').text(text));
+    if (text) box.append($('<h2>').text('모이는 곳'), meetLine(meet));
     return;
   }
-  box.prop('hidden', false);
+  // 떠나기 일주일 전까지는 급하지 않다. 그때까지는 "필요할 때만"의 단추로만 둔다
+  var later = !meetText(meet) && !meetEditing && daysUntilStart() > MEET_ASK_DAYS;
+  box.prop('hidden', later);
+  $('#later-meet').prop('hidden', !later).off('click').click(function () {
+    meetEditing = true;
+    smoothly(function () { renderMeet(me); });
+    box[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
+  });
+  if (later) return;
   if (meetEditing && box.find('input').length) return;   // 방장이 적는 중에 SSE 로 다시 그려 입력이 끊기지 않게
   if (meetEditing) {
     drawMeetForm(box, meet);
@@ -698,8 +706,17 @@ function renderMeet(me) {
   var open = $('<button type="button">').attr('class', decided ? 'link small' : 'btn')
     .text(decided ? '고치기' : '모일 시간·장소 정하기').click(function () { meetEditing = true; renderMeet(me); });
   box.empty().append($('<h2>').text('모이는 곳'));
-  if (decided) box.append($('<p>').text(decided));
+  if (decided) box.append(meetLine(meet));
   box.append($('<div>').append(open));
+}
+
+// "오전 8시 · 합정역 2번 출구  지도"
+function meetLine(meet) {
+  var line = $('<p>').text(meetText(meet));
+  if (meet.place) {
+    line.append(' ', $('<a class="link small" target="_blank" rel="noopener">').text('지도').attr('href', mapUrl(meet.place)));
+  }
+  return line;
 }
 
 function drawMeetForm(box, meet) {
@@ -865,16 +882,15 @@ function loadCars(me) {
 
 function drawCars(me, data) {
   // 태우는 곳을 고르는 중이면 남이 무언가 바꿔도 다시 그리지 않는다(적던 글과 고른 시간이 지워진다)
-  if (carEditing !== null && $('#cars-card .car-form').length) return;
-  var box = $('#cars-card').empty();
-  if (!data.cars.length) {
-    box.prop('hidden', true);
-    return;
-  }
+  if (carEditing !== null && $('#cars .car-form').length) return;
+  var box = $('#cars').empty();
+  $('#cars-card').prop('hidden', !data.cars.length);
+  if (!data.cars.length) return;
   var lead = data.cars.length > 1 ? '차마다 가까운 곳에서 태워요. 기름값은 그 차에 탄 사람끼리 나눠요.' : '기름값은 이 차에 탄 사람끼리 나눠요.';
-  box.prop('hidden', false).append($('<h2>').text('차'), $('<p class="muted small">').text(lead));
+  box.append($('<p class="muted small">').text(lead));
   var driving = data.cars.some(function (car) { return car.driverId === me.id; });
   box.append(carRoute(me, data, driving));
+  watchCarMap(data);
   if (!driving) {
     // 따로 가는 중이면 첫 차로 돌아오고, 아니면 따로 가기로
     var separate = data.separateIds.indexOf(me.id) >= 0;
@@ -921,6 +937,86 @@ function drawRouteLines(route) {
   route.find('.route-lines').html('<svg width="' + width + '" height="' + height + '">' + lines.join('') + '</svg>');
 }
 
+// 카카오 지도. 차 상자가 화면에 보일 때만 받고, 적힌 곳이 그대로면 다시 부르지 않는다
+var mapPlaces = null;   // 지금 지도에 그린 곳들
+var mapWatcher = null;
+function watchCarMap(data) {
+  if (!$('body').data('map-key')) return;
+  var carPlaces = data.cars.map(function (car) { return car.driverName + car.meetPlace; });
+  var places = JSON.stringify([trip.destination, trip.meet, carPlaces]);
+  if (places === mapPlaces) return;
+  if (mapWatcher) mapWatcher.disconnect();
+  mapWatcher = new IntersectionObserver(function (entries) {
+    if (!entries[0].isIntersecting) return;
+    mapWatcher.disconnect();
+    mapPlaces = places;
+    loadCarMap();
+  });
+  mapWatcher.observe($('#cars-card')[0]);
+}
+
+// GET: /api/trips/1/cars/map
+// -> { "goal": { "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }, "stops": [{ "label": "재현 차", "x": 126.91, "y": 37.54 }] }
+function loadCarMap() {
+  api('GET', '/api/trips/' + tripId + '/cars/map').done(function (view) {
+    var drawable = view.goal && view.stops.length;
+    if (!drawable) {
+      showCarMap(false);
+      return;
+    }
+    // autoload=false 로 받고 kakao.maps.load 안에서 써야 한다(카카오 지도 문서, 나중에 받을 때)
+    var sdk = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent($('body').data('map-key'));
+    var ready = window.kakao && window.kakao.maps ? $.Deferred().resolve() : addScript(sdk);
+    ready.done(function () { kakao.maps.load(function () { drawCarMap(view); }); })
+      .fail(function () { showCarMap(false); });
+  });
+}
+
+function addScript(src) {
+  var loaded = $.Deferred();
+  var script = document.createElement('script');
+  script.src = src;
+  script.onload = loaded.resolve;
+  script.onerror = loaded.reject;
+  document.head.appendChild(script);
+  return loaded;
+}
+
+// 지도가 나오면 선 그림은 접는다(같은 말을 두 번 그리지 않게)
+function showCarMap(shown) {
+  $('#car-map').prop('hidden', !shown);
+  $('#cars-card').toggleClass('has-map', shown);
+}
+
+function drawCarMap(view) {
+  showCarMap(true);
+  var box = $('#car-map').empty();
+  var goal = new kakao.maps.LatLng(view.goal.y, view.goal.x);
+  var map = new kakao.maps.Map(box[0], { center: goal, level: 5 });
+  // 휴대폰에서 화면을 내리다 지도에 손가락이 걸리지 않게 붙박이로. 자세히 볼 때는 이름표를 눌러 카카오맵으로 간다
+  map.setDraggable(false);
+  map.setZoomable(false);
+
+  var bounds = new kakao.maps.LatLngBounds();
+  bounds.extend(goal);
+  view.stops.forEach(function (stop) {
+    var from = new kakao.maps.LatLng(stop.y, stop.x);
+    bounds.extend(from);
+    new kakao.maps.Polyline({ map: map, path: [from, goal], strokeWeight: 3, strokeColor: '#0e7c72',
+      strokeOpacity: 0.7, strokeStyle: 'shortdash' });
+    addMapPin(map, stop, from, 'map-pin');
+  });
+  addMapPin(map, view.goal, goal, 'map-pin goal');
+  map.setBounds(bounds, 56, 72, 24, 72);
+}
+
+// 이름표를 누르면 카카오맵에서 그 자리가 열린다
+function addMapPin(map, spot, position, className) {
+  var link = 'https://map.kakao.com/link/map/' + encodeURIComponent(spot.label) + ',' + spot.y + ',' + spot.x;
+  var pin = $('<a target="_blank" rel="noopener">').attr({ href: link, 'class': className }).text(spot.label);
+  new kakao.maps.CustomOverlay({ map: map, position: position, content: pin[0], yAnchor: 1 });
+}
+
 // 카카오맵에서 그 곳을 찾아 여는 주소. 키가 필요 없는 공개 링크다
 function mapUrl(place) {
   return 'https://map.kakao.com/link/search/' + encodeURIComponent(place);
@@ -957,7 +1053,7 @@ function carPickup(me, car, data) {
   var edit = function () {
     carEditing = car.driverId;
     smoothly(function () {
-      $('#cars-card').empty();
+      $('#cars').empty();
       drawCars(me, data);
     });
   };
@@ -1021,7 +1117,13 @@ function drawDues(me, dues) {
   // 금액을 정하는 중이면 남이 무언가 바꿔도 다시 그리지 않는다(적던 금액이 지워진다)
   if (duesEditing && $('#dues-card .dues-form').length) return;
   var box = $('#dues-card').empty();
-  if (!dues && !me.host) {
+  // 안 걷는 방도 많다. 걷기 전에는 방장에게 "필요할 때만"의 단추로만 보인다
+  $('#later-dues').prop('hidden', !!dues || !me.host || duesEditing).off('click').click(function () {
+    duesEditing = true;
+    smoothly(function () { drawDues(me, dues); });
+    box[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'nearest' });
+  });
+  if (!dues && !duesEditing) {
     box.prop('hidden', true);
     return;
   }
@@ -1029,16 +1131,6 @@ function drawDues(me, dues) {
   var canEdit = me.host || (dues && dues.collectorId === me.id);
   if (duesEditing) {
     drawDuesForm(dues, box);
-    return;
-  }
-  // 안 걷는 방도 많다. 금액 칸을 늘 펴 두지 않고 걷을 방만 연다
-  if (!dues) {
-    box.append($('<p class="muted small">').text('미리 걷어 두면 다녀와서 남은 돈만 돌려주면 돼요.'),
-      $('<div>').append($('<button type="button" class="btn">').text('회비 걷기')
-        .click(function () {
-        duesEditing = true;
-        smoothly(function () { drawDues(me, dues); });
-      })));
     return;
   }
 

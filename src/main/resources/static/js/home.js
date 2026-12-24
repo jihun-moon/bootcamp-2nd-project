@@ -47,22 +47,35 @@ function loadMyTrips() {
       if ((trip.todo || []).length) todoRooms++;
       $('<li>').append(tripCard(trip)).appendTo(list);
     });
-    // 방이 많으면 첫 화면이 목록이 된다. 앞의 셋(할 일 있는 방이 먼저)만 두고 나머지는 한 번 눌러 펼친다
-    var more = list.children().slice(TRIPS_SHOWN).prop('hidden', true);
-    if (more.length) {
-      var showMore = $('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
-        .on('click', function () {
-          more.prop('hidden', false).addClass('shown-now');
-          $(this).parent().remove();
-          more.first().find('a').trigger('focus');   // 자판으로 눌렀을 때 자리를 잃지 않게
-        });
-      $('<li class="trip-more">').append(showMore).appendTo(list);
-    }
+    foldTrips(list);
     $('#my-trips-todo').text(todoRooms ? '할 일 있는 방 ' + todoRooms : '').prop('hidden', !todoRooms);
     $('#my-trips-clear').prop('hidden', todoRooms > 0);
     // 머리 배지는 두 자리를 넘지 않게(알림 배지처럼 9 넘으면 9+)
     $('#header-trips-count').text(todoRooms > BADGE_MAX ? BADGE_MAX + '+' : todoRooms).prop('hidden', !todoRooms);
     $('#header-trips').attr('aria-label', todoRooms ? '내 여행방, 할 일 있는 방 ' + todoRooms + '개' : '내 여행방');
+  });
+}
+
+// 방이 많으면 창이 목록으로 꽉 찬다. 앞의 셋(할 일 있는 방이 먼저)만 두고 나머지는 "더 보기"로 펼친다.
+// 창을 닫았다 다시 열면 처음처럼 셋만 보인다(한 번 펼쳤다고 다음에도 긴 목록이면 찾기 어렵다)
+function foldTrips(list) {
+  var more = list.children().slice(TRIPS_SHOWN);
+  if (!more.length) return;
+  var moreRow = $('<li class="trip-more">').appendTo(list);
+  $('<button type="button" class="btn small block">').text('방 ' + more.length + '개 더 보기')
+    .on('click', function () {
+      more.prop('hidden', false).addClass('shown-now');
+      moreRow.prop('hidden', true);
+      more.first().find('a').trigger('focus');   // 자판으로 눌렀을 때 자리를 잃지 않게
+    }).appendTo(moreRow);
+
+  var fold = function () {
+    more.prop('hidden', true).removeClass('shown-now');
+    moreRow.prop('hidden', false);
+  };
+  fold();
+  $('#header-trips').on('click', function () {
+    if ($(this).attr('aria-expanded') === 'true') fold();   // 막 열렸을 때만. 닫히는 중에 접으면 창이 줄며 덜컹인다
   });
 }
 
@@ -102,7 +115,7 @@ function tripCard(trip) {
 }
 
 // 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
-// 앱 화면은 바로 아래 영상 띠와 실제 화면 열 장이 보여 주니 여기서는 단톡방만 보인다.
+// 앱 화면은 바로 아래 영상 띠와 실제 화면 여섯 장이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
 var FIRST_LINES = 3;
 var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
@@ -330,7 +343,7 @@ function tourScroll() {
   steps.forEach(function (step) { observer.observe(step); });
 }
 
-// 휴대폰 둘러보기: 옆으로 넘기는 카드 열 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
+// 휴대폰 둘러보기: 옆으로 넘기는 카드 여섯 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
 function tourSwipe() {
   var list = document.querySelector('.tour-steps');
   var nav = document.querySelector('.tour-nav');

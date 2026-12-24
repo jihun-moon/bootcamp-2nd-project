@@ -340,7 +340,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
    떠나기 전: 방 뽑기는 아직 / 여행 중: 준비 체크·날짜는 지났다 / 다녀온 뒤: 정산·2탄만, 차·모이는 곳·방 뽑기는 지났다 */
 .ov-grid[data-phase="before"] #draw-card { display: none; }
 .ov-grid[data-phase="during"] :is(.ov-progress, #dates-card) { display: none; }
-.ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet) { display: none; }
+.ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet, .ov-later) { display: none; }
+.ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
 /* 처음 온 사람(설문 전 참여자)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, #cars-card, #draw-card) { display: none; }
 #show-all { display: block; margin: 4px auto 0; min-height: var(--tap); padding: 0 12px; }
@@ -873,6 +874,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 모이는 곳: 시간 칸은 좁게, 장소 칸이 나머지. 아래 방 규칙과 선 하나로 나눈다 */
 .meet { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.meet[hidden] + h2 { margin-top: 0; } /* 모이는 곳이 숨으면 방 규칙이 상자 첫 줄이다 */
 .meet-stepper { justify-content: space-between; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .meet-stepper .meet-time { flex: 1; font-size: var(--fs-lg); }
 
@@ -991,6 +993,15 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .route-end { display: grid; justify-items: center; gap: 4px; max-width: 80px; padding-left: 8px; text-align: center; word-break: keep-all; }
 .route-pin { width: 20px; height: 20px; border: 5px solid var(--accent); border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
 .ov-cars .car.alone { border-style: dashed; }
+/* 차 상자의 카카오 지도. 이름표는 지도 색(늘 밝다) 위라 어두운 화면에서도 같은 색을 쓴다 */
+.car-map { height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.has-map .route { grid-template-columns: minmax(0, 1fr); }
+.has-map :is(.route-lines, .route-end) { display: none; }
+.map-pin { position: relative; display: block; margin-bottom: 8px; padding: 4px 10px; border: 1px solid #0e7c72; border-radius: var(--radius-pill);
+  background: #fff; color: #0b5f57; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+.map-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; border: solid #0e7c72; border-width: 0 1px 1px 0;
+  background: inherit; transform: translateX(-50%) rotate(45deg); }
+.map-pin.goal { background: #0e7c72; color: #fff; }
 .leg-line { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .leg-line b { display: flex; flex: 1; align-items: center; gap: 8px; white-space: nowrap; }
 .leg-line b::before, .leg-line b::after { content: ""; flex: 1; height: 2px; background: var(--accent); }

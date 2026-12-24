@@ -1,10 +1,5 @@
 // 개인정보처리방침 화면. 탈퇴 절은 누구에게나 보이고, 단추는 로그인한 사람에게만 뜬다
-// (로그인 안 했으면 /api/me 가 401. api() 는 401 이면 로그인 화면으로 보내서 $.ajax 를 직접 쓴다)
 $(function () {
-  $.ajax({ url: '/api/me', type: 'GET' }).done(function () {
-    $('#withdraw-login').prop('hidden', true);
-    $('#btn-withdraw').prop('hidden', false);
-  });
   $('#btn-withdraw').on('click', withdraw);
 });
 

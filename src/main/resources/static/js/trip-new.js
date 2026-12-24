@@ -200,11 +200,6 @@ $(function () {
   shown = new Date(today().getFullYear(), today().getMonth(), 1);
   renderRegions();
   renderQuickDates();
-  // 로그인 안 했으면 단추 아래 한 줄(누르면 카카오로 간다는 걸 미리). api() 는 401 이면 바로 로그인으로 보내서 $.ajax 로 직접 묻는다
-  // GET: /api/me  -> 401 이면 로그인 전
-  $.ajax({ url: '/api/me', type: 'GET' }).fail(function (xhr) {
-    if (xhr.status === 401) $('#host-login-note').prop('hidden', false);
-  });
   $('#destination').on('input', refreshTitleAndCover);
   $('#btn-title').click(function () {
     unfold($('#title-field'), $(this));

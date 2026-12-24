@@ -4,7 +4,7 @@
 <body th:data-trip-id="${tripId}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <!-- 설문이 하나도 없으면 빈 상자가 맨 위를 차지해서 통째로 숨긴다(stays.js) -->
     <section id="pref-box" class="box" hidden>
       <h2>우리가 숙소에서 중요하게 보는 것</h2>

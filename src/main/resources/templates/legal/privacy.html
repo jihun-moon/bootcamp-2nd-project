@@ -56,8 +56,8 @@
   <section class="stack" id="withdraw">
     <h2>탈퇴하기</h2>
     <p class="muted">혼자 있던 방은 지워지고, 같이 있던 방에서는 나가요(방장이면 다른 사람에게 넘어가요). 되돌릴 수 없어요. 따로 이유를 묻거나 본인 확인을 더 하지 않아요.</p>
-    <p id="withdraw-login" class="muted small">탈퇴는 들어와 있는 계정만 할 수 있어요. <a th:href="@{/login}" class="link">로그인</a>하면 이 자리에 탈퇴 단추가 떠요.</p>
-    <button type="button" id="btn-withdraw" class="btn danger" hidden>탈퇴하고 내 정보 지우기</button>
+    <p th:unless="${loggedIn}" class="muted small">탈퇴는 들어와 있는 계정만 할 수 있어요. <a th:href="@{/login}" class="link">로그인</a>하면 이 자리에 탈퇴 단추가 떠요.</p>
+    <button th:if="${loggedIn}" type="button" id="btn-withdraw" class="btn danger">탈퇴하고 내 정보 지우기</button>
   </section>
 
   <section class="stack">

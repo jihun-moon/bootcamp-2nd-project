@@ -501,6 +501,14 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   @supports not (view-transition-name: none) { .trip-header ~ * { animation: page-in 0.32s var(--ease); } }
 }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+/* 방 화면 본문은 내용이 다 온 뒤 한 번에 나타난다(common.js showWhenReady). 그동안은 상자 셋 자리만 옅게.
+   빠른 인터넷에서는 자리 표시도 번쩍임이라 0.3초 넘게 걸릴 때만 보인다 */
+main[aria-busy] { position: relative; }
+main[aria-busy="true"] { min-height: 100vh; }
+main[aria-busy="true"] > * { visibility: hidden; }
+main[aria-busy="true"]::after { content: ""; position: absolute; inset: 24px 0 auto; height: 112px; border-radius: var(--radius); background: var(--surface);
+  box-shadow: 0 136px 0 var(--surface), 0 272px 0 var(--surface); animation: fade-in var(--dur) var(--ease) 0.3s backwards; }
+main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 @keyframes hero-drift { from { scale: 1.06; translate: 0 0; } to { scale: 1.18; translate: -3% -2%; } }
 /* 내리면 머리 밑에 옅은 그림자. 맨 위에서는 선 하나로 가볍게 */
 .site-header { transition: box-shadow var(--dur) var(--ease); }

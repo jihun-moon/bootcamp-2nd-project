@@ -7,8 +7,6 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 
-import java.security.Principal;
-
 // 화면 틀만 돌려준다. 방 정보는 화면의 jQuery 가 /api/trips/{tripId} 로 읽는다(로그인·참여자 검사는 API 에서)
 @Controller
 public class TripPageController {
@@ -23,10 +21,9 @@ public class TripPageController {
         this.kakaoJsKey = kakaoJsKey;
     }
 
-    // GET: /   로그인 안 했으면 화면이 "내 여행방"을 부르지 않게 알려 준다(부르면 손님마다 401 이 남아 진짜 오류가 묻힌다)
+    // GET: /
     @GetMapping("/")
-    public String home(Principal principal, Model model) {
-        model.addAttribute("loggedIn", principal != null);
+    public String home() {
         return "index";
     }
 

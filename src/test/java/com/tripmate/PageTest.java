@@ -75,6 +75,20 @@ class PageTest {
     @Test
     void 첫_화면_위쪽에_다시_온_사람이_들어올_로그인_길이_있다() throws Exception {
         var html = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
-        assertThat(html).contains("id=\"header-login\"").contains("href=\"/login\"");
+        assertThat(html).contains("id=\"header-login\"").contains("href=\"/login\"")
+                .doesNotContain("id=\"header-trips\"");
+    }
+
+    @Test
+    void 로그인했으면_새로고침해도_로그인_글씨가_비치지_않는다() throws Exception {
+        var session = TestLogin.as(mvc, "재현");
+        var home = mvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(home).contains("id=\"header-trips\"").doesNotContain("id=\"header-login\"");
+
+        var newTrip = mvc.perform(get("/trips/new").session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(newTrip).doesNotContain("방장만 카카오로 한 번 로그인해요");
+
+        var privacy = mvc.perform(get("/privacy").session(session)).andReturn().getResponse().getContentAsString();
+        assertThat(privacy).contains("id=\"btn-withdraw\"");
     }
 }

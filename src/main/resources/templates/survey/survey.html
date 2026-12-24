@@ -4,7 +4,7 @@
 <body th:data-trip-id="${tripId}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <div class="bar thin"><div id="progress" class="fill"></div></div>
 
     <!-- 질문을 한 장씩. 내용은 survey.js 의 QUESTIONS 가 채운다 -->

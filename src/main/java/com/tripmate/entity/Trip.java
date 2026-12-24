@@ -51,6 +51,14 @@ public class Trip {
     private Integer roomDrawCount;
     private String roomDrawBy;
 
+    // 여행 중 당번 뽑기(설거지, 고기 굽기 등). 마지막 한 번만 남긴다
+    @Column(length = 20)
+    private String dutyName;
+    private Long dutyMemberId;
+    private Integer dutyCount;
+    @Column(length = 30)
+    private String dutyBy;
+
     // 같은 멤버로 다음 여행을 만들면 지난 방 id 를 남긴다. 단톡방에서 두 사람이 같이 눌러도 다음 방이 하나만 생기게(unique)
     @Column(unique = true)
     private Long previousTripId;
@@ -124,6 +132,13 @@ public class Trip {
         roomDrawBy = by;
     }
 
+    public void drawDuty(String name, Member picked, String by) {
+        dutyName = name;
+        dutyMemberId = picked.getId();
+        dutyCount = (dutyCount == null ? 0 : dutyCount) + 1;
+        dutyBy = by;
+    }
+
     // 뽑기 결과를 방마다 사람 id 목록으로. 아직 안 뽑았으면 빈 목록
     public List<List<Long>> roomDrawIds() {
         if (roomDraw == null) return List.of();
@@ -181,6 +196,10 @@ public class Trip {
     public String getRoomDraw() { return roomDraw; }
     public Integer getRoomDrawCount() { return roomDrawCount; }
     public String getRoomDrawBy() { return roomDrawBy; }
+    public String getDutyName() { return dutyName; }
+    public Long getDutyMemberId() { return dutyMemberId; }
+    public Integer getDutyCount() { return dutyCount; }
+    public String getDutyBy() { return dutyBy; }
 
     // 지금 방에 있는 사람. 화면·역할·숙소·장보기·인원 셈은 모두 이것만 본다
     public List<Member> getMembers() { return members.stream().filter(m -> !m.isDeparted()).toList(); }

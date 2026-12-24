@@ -99,7 +99,7 @@ class AssistantTest {
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(1200);
-        assertThat(body.path("tools")).hasSize(22);   // 읽기 7 + 대신 채우는 단추 8
+        assertThat(body.path("tools")).hasSize(28);   // 읽기 8 + 대신 채우는 단추 19 + 화면 열기 1
         var messages = body.path("messages");
         assertThat(messages.get(0).path("content").asString()).contains("민지", "member id 2", "장보기 뭐 사?");
         // 받은 블록은 thinking 까지 고치지 않고 돌려보낸다
@@ -265,12 +265,56 @@ class AssistantTest {
     }
 
     @Test
+    void 차를_묻으면_누가_어느_차인지_읽고_탈_차를_고르는_단추를_만든다() throws Exception {
+        claudeCalls("cars", "{}", "아직 차가 없어요.");
+        ask("{ \"question\": \"나 어느 차 타?\" }").andExpect(status().isOk());
+        assertThat(toolResult()).contains("separateIds");
+
+        claudeCalls("choose_car", "{}", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"나는 기차 타고 따로 갈게\" }")
+                .andExpect(jsonPath("$.actions[0].title").value("따로 가요"))
+                .andExpect(jsonPath("$.actions[0].path").value("/cars/rides/2"));
+
+        claudeCalls("choose_car", "{ \"driverId\": 999 }", "그 차는 없어요.");
+        ask("{ \"question\": \"철수 차 탈래\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
     void 이_방에_없는_사람이나_범위를_넘는_금액은_단추가_안_된다() throws Exception {
         claudeCalls("nudge", "{ \"memberIds\": [999], \"kind\": \"SURVEY\" }", "누구인지 모르겠어요.");
         ask("{ \"question\": \"철수 콕 찔러 줘\" }").andExpect(jsonPath("$.actions").isEmpty());
 
         claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": -5 }", "금액을 다시 알려 주세요.");
         ask("{ \"question\": \"고기 -5원\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void 채팅에서_끝낼_수_없는_일은_그_화면을_여는_단추를_만든다() throws Exception {
+        claudeCalls("open_screen", "{ \"screen\": \"SURVEY\", \"todo\": \"설문 1분 답하기\" }", "설문만 하면 돼요.");
+        ask("{ \"question\": \"나 지금 뭐 하면 돼?\" }").andExpect(jsonPath("$.actions[0].method").value("GET"))
+                .andExpect(jsonPath("$.actions[0].path").value("/survey"))
+                .andExpect(jsonPath("$.actions[0].detail").value("설문 화면에서 해요"));
+    }
+
+    @Test
+    void 돈_규칙은_방장만_단추가_나오고_말하지_않은_칸은_그대로_둔다() throws Exception {
+        var input = "{ \"driverPaysFuel\": false }";
+        claudeCalls("set_rules", input, "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"운전자는 기름값 빼 주자\" }").andExpect(jsonPath("$.actions").isEmpty());
+        assertThat(toolResult()).contains("방장만");
+
+        minji = TestLogin.as(mvc, "재현");
+        ask("{ \"question\": \"운전자는 기름값 빼 주자\" }")
+                .andExpect(jsonPath("$.actions[0].path").value("/rules"))
+                .andExpect(jsonPath("$.actions[0].body.driverPaysFuel").value(false));
+    }
+
+    @Test
+    void 당번을_뽑아_달라고_하면_뽑는_단추를_만든다() throws Exception {
+        claudeCalls("draw_duty", "{ \"duty\": \"설거지\" }", "눌러서 뽑아 주세요.");
+        ask("{ \"question\": \"설거지 누가 할지 뽑아 줘\" }")
+                .andExpect(jsonPath("$.actions[0].title").value("설거지 당번"))
+                .andExpect(jsonPath("$.actions[0].path").value("/duty-draw"));
     }
 
     @Test

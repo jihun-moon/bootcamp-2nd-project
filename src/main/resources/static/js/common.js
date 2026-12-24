@@ -525,15 +525,34 @@ function splitLongWords(ctx, text, maxWidth) {
 // 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
 // 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다
 var TOAST_MS = 2500;
+var UNDO_TOAST_MS = 6000;
 var toastTimer = null;
-function showToast(message) {
+function actionLink(label, href, primary) {
+  return $('<a class="btn">').toggleClass('primary', !!primary).attr('href', href).text(label);
+}
+
+// 예) 75 -> "1시간 15분"
+function minutesText(minutes) {
+  var hours = Math.floor(minutes / 60);
+  return (hours ? hours + '시간 ' : '') + (minutes % 60) + '분';
+}
+
+// undo 를 주면 되돌리기 단추가 붙고 더 오래 떠 있다. 글을 안 읽고 눌러 본 사람이 한 번에 돌아가게
+// 예) showToast('따로 가는 걸로 바꿨어요.', function () { chooseCar(me, before); })
+function showToast(message, undo) {
   var toast = $('#toast');
   if (!toast.length) toast = $('<div id="toast" class="toast" role="status" aria-live="polite">').appendTo('body');
   toast.removeClass('closing').text(message).prop('hidden', false);
+  if (undo) {
+    $('<button type="button">').text('되돌리기').appendTo(toast).click(function () {
+      toast.prop('hidden', true);
+      undo();
+    });
+  }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () {
     leave(toast, function () { toast.prop('hidden', true); });
-  }, TOAST_MS);
+  }, undo ? UNDO_TOAST_MS : TOAST_MS);
 }
 
 // 날짜·숙소를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
@@ -712,7 +731,7 @@ function bindMenu(button, panel) {
   button.on('click', function () { setOpen(!isOpen()); });
   $(document).on('click', function (e) {
     // 누르는 사이 사라진 단추("방 n개 더 보기")는 바깥으로 치지 않는다. 치면 펼치자마자 창이 닫힌다
-    if (!document.contains(e.target)) return;
+    if (!document.contains(e.target) || $(e.target).closest('dialog').length) return;
     if (!$(e.target).closest(button.add(panel)).length) setOpen(false);
   });
 }
@@ -734,11 +753,62 @@ function loadTrip(tripId) {
     $('#trip-title').text(trip.title).attr('title', trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     showMyName(me);
+    bindLeave(trip, me);
     showStaysTab(trip);
     rememberTripHead(trip);
   }).fail(function (xhr) {
-    if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
+    if (xhr.status === 404) showNoRoom();
   });
+}
+
+// 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 지우기로 바뀐다
+function bindLeave(trip, me) {
+  var room = { id: trip.id, title: trip.title, memberId: me.id, host: me.host, alone: appMembersOf(trip).length < 2 };
+  $('#btn-leave').prop('hidden', false).text(room.alone ? '이 방 지우기' : '이 방 나가기').off('click')
+    .click(function () {
+      askConfirm(leaveWarning([room]), room.alone ? '방 지우기' : '나가기', true).done(function () {
+        leaveRoom(room)
+          .done(function () { goWithToast('/', room.alone ? '방을 지웠어요.' : '방에서 나왔어요.'); })
+          .fail(function (xhr) { if (xhr.status === 409) showToast('보낼 돈을 다 보낸 뒤에 나갈 수 있어요.'); });
+      });
+    });
+}
+
+// 나가면 무엇이 사라지는지. 방 하나든 여럿이든 같은 말로 묻는다
+// rooms: [{ id: 1, title: '부산 여행', memberId: 7, host: true, alone: false }]
+function leaveWarning(rooms) {
+  // 셋부터는 이름을 늘어놓지 않고 몇 개인지만
+  var titles = function (list) {
+    if (list.length > 2) return '방 ' + list.length + '개';
+    return list.map(function (room) { return '"' + room.title + '"'; }).join(', ');
+  };
+  var shared = rooms.filter(function (room) { return !room.alone; });
+  var alone = rooms.filter(function (room) { return room.alone; });
+  var lines = [];
+  if (shared.length) {
+    lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·장보기 맡은 것이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.');
+  }
+  if (shared.some(function (room) { return room.host; })) lines.push('방장은 남은 사람에게 넘어가요.');
+  if (alone.length) lines.push('혼자 있는 방(' + titles(alone).replace(/^방 /, '') + ')은 방째 지워지고 되돌릴 수 없어요.');
+  return lines.join(' ');
+}
+
+// DELETE: /api/trips/1/members/7   혼자 있는 방이면 DELETE: /api/trips/1
+// 목록을 본 뒤에 친구가 들어왔을 수 있다. 남의 기록까지 지우지 않게 지우기 직전에 아직 혼자인지 다시 본다
+function leaveRoom(room) {
+  var url = '/api/trips/' + room.id;
+  if (!room.alone) return api('DELETE', url + '/members/' + room.memberId);
+  return api('GET', url).then(function (trip) {
+    return api('DELETE', appMembersOf(trip).length < 2 ? url : url + '/members/' + room.memberId);
+  });
+}
+
+// 지워진 방이나 들어가지 않은 방. 빈 상자와 못 쓰는 단추를 남기지 않고 갈 곳 하나만 보인다
+function showNoRoom() {
+  $('#trip-title').text('방을 찾을 수 없어요');
+  $('#trip-meta').text('지워졌거나 아직 들어가지 않은 방이에요. 친구가 보낸 초대 링크로 들어와 주세요.');
+  $('.tabs, .assistant-fab').prop('hidden', true);
+  $('main').empty().append($('<a class="btn primary big block no-room" href="/">').text('처음 화면으로'));
 }
 
 // GET: /api/trips/1/events  (SSE, event: change | ping)

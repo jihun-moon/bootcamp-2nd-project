@@ -34,6 +34,7 @@ function renderSettle(board) {
 // 서버의 낸 돈·몫에는 회비와 보낸 송금도 들어 있어서, 그것을 떼어 따로 적는다
 function renderMySettle(board, duesPending) {
   var mine = board.balances.find(function (balance) { return balance.memberId === settleTrip.meId; });
+  var wasOpen = $('#settle-mine details').prop('open');   // 남이 돈을 적어 다시 그려도 펴 둔 표는 그대로
   var box = $('#settle-mine').empty().prop('hidden', !mine || !board.lines.length);
   if (!mine || !board.lines.length) return;
 
@@ -50,12 +51,83 @@ function renderMySettle(board, duesPending) {
   // 회비를 쓰는 중에는 보낼 돈이 아직 없다. 지금까지 쓴 돈에서 내 몫만 알린다
   if (duesPending) headline = '지금까지 내 몫은 ' + won(mine.share - received);
   box.append($('<p class="strong">').text(headline));
+  // 송금은 100원 단위로 맞춰서 위 숫자를 더한 값과 몇백 원 다를 때가 있다. 그 차이도 한 줄로 보인다
+  var rounding = toSend - toReceive - (mine.share - mine.paid);
+  var hasRounding = !duesPending && (toSend || toReceive);
   [['내 몫', '', duesPending ? 0 : mine.share - received], ['내가 먼저 낸 돈', '- ', mine.paid - sent],
-    ['보낸 돈(회비 포함)', '- ', sent], ['받은 돈(회비 포함)', '+ ', received]].forEach(function (row) {
+    ['보낸 돈(회비 포함)', '- ', sent], ['받은 돈(회비 포함)', '+ ', received],
+    ['100원 단위로 맞춘 돈', rounding < 0 ? '- ' : '+ ', hasRounding ? Math.abs(rounding) : 0]].forEach(function (row) {
     if (!row[2]) return;
     box.append($('<p class="between small">').append($('<span class="muted">').text(row[0]),
       $('<span>').text(row[1] + won(row[2]))));
   });
+  var kinds = myShareByKind(board, mine.share - received);
+  kinds.filter(function (kind) { return !kind.mine; }).forEach(function (kind) { box.append(zeroShareNote(kind)); });
+  box.append(shareTable(kinds).prop('open', !!wasOpen));
+}
+
+// 종류마다 모두 쓴 돈과 내 몫. 줄마다 그 돈을 나눈 사람 수로 나눈다
+function myShareByKind(board, share) {
+  var kinds = KIND_BAR_KINDS.map(function (kind) {
+    var mine = board.lines.filter(function (line) {
+      return line.kind === kind[0] && line.sharerIds.indexOf(settleTrip.meId) >= 0;
+    }).reduce(function (sum, line) { return sum + line.amount / line.sharerIds.length; }, 0);
+    return { kind: kind[0], label: kind[1], all: sumWhere(board.lines, 'kind', kind[0]), mine: Math.round(mine) };
+  }).filter(function (kind) { return kind.all > 0; });
+  // 종류마다 반올림하면 합이 내 몫과 1원쯤 어긋날 수 있다. 가장 큰 줄에서 맞춘다
+  var sum = kinds.reduce(function (total, kind) { return total + kind.mine; }, 0);
+  var biggest = kinds.reduce(function (big, kind) { return kind.mine > big.mine ? kind : big; });
+  if (biggest.mine) biggest.mine += share - sum;
+  return kinds;
+}
+
+// 안 내는 종류는 펴 보지 않아도 까닭이 보이게
+function zeroShareNote(kind) {
+  var note = $('<div class="muted small">');
+  if (kind.kind === 'FUEL') fillFuelNote(note);
+  else if (kind.kind === 'DRINK') note.text('술값은 0원이에요. 안 마시는 걸로 되어 있어요.');
+  else note.text(kind.label + ' 0원 · 나눌 사람에서 빠졌어요.');
+  return note;
+}
+
+// GET: /api/trips/1/cars
+// "따로 가요"를 잘못 눌러 둔 채 다녀오면 혼자 교통비가 빠진다. 까닭을 알리고 여기서 바로 고치게 한다
+function fillFuelNote(note) {
+  var meId = settleTrip.meId;
+  note.text('교통비는 0원이에요.');
+  api('GET', '/api/trips/' + tripId + '/cars').done(function (data) {
+    if (data.cars.some(function (car) { return car.driverId === meId; })) {
+      note.text('교통비는 0원이에요. 운전한 사람은 빼 주기로 했어요.');
+      return;
+    }
+    if (data.separateIds.indexOf(meId) < 0) {
+      note.text('교통비는 0원이에요. 내가 탄 차에서 낸 돈이 아직 없어요.');
+      return;
+    }
+    note.text('교통비는 0원이에요. 따로 가는 걸로 되어 있어요. 차에 탔으면 눌러 주세요.');
+    var cars = data.cars.map(function (car) {
+      return $('<button type="button" class="btn small">').text(car.driverName + ' 차 탔어요')
+        .click(function () { rideAfterAll(car.driverId); });
+    });
+    note.append($('<div class="row wrap">').append(cars));
+  });
+}
+
+// PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }
+function rideAfterAll(driverId) {
+  api('PUT', '/api/trips/' + tripId + '/cars/rides/' + settleTrip.meId, { driverId: driverId }).done(function () {
+    showToast('교통비를 같이 나눠요.');
+    loadSettle();
+  });
+}
+
+function shareTable(kinds) {
+  var table = $('<table class="share-table">').append('<tr><th></th><th>모두</th><th>내 몫</th></tr>');
+  kinds.forEach(function (kind) {
+    $('<tr>').append($('<th scope="row">').text(kind.label), $('<td class="muted">').text(won(kind.all)),
+      $('<td>').text(won(kind.mine))).appendTo(table);
+  });
+  return $('<details class="small">').append($('<summary>').text('내 몫 풀어 보기'), table);
 }
 
 // 예) sumWhere(board.transfers, 'fromId', 2) -> 2번이 보낼 돈의 합. 영수증(receipt.js)도 쓴다
@@ -371,11 +443,12 @@ function addExpense(e) {
     payerId: payerId, spentOn: spentOn };
   api('POST', '/api/trips/' + tripId + '/expenses', body)
     .done(function (board) {
+      var kind = SETTLE_KINDS.find(function (each) { return each[0] === body.kind; });
       renderSettle(board);
       $('#settle-amount, #settle-memo').val('');
       resetSharers();   // 다음 돈은 다시 모두로
       delight($('#settle-transfers')[0]);
-      showToast('적었어요. 보낼 돈을 다시 계산했어요.');
+      showToast(kind[1] + ' ' + won(amount) + ' 적었어요. 보낼 돈을 다시 계산했어요.');
     })
     .always(function () { button.prop('disabled', false); });
 }
@@ -457,6 +530,8 @@ function drawSettleDays() {
 
 function initSettle(trip) {
   settleTrip = trip;
+  // 떠난 뒤 급히 적는 돈은 거의 밥값·간식이다. 숙소로 두면 안 고르고 적은 돈이 숙소비로 섞인다
+  if (trip.startDate && trip.startDate <= isoDate(today())) settleKind = 'FOOD';
   drawSettleDays();
   drawSettleKinds();
   $('#settle-who').click(toggleSharers);

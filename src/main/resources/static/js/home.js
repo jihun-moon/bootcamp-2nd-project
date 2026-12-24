@@ -21,7 +21,7 @@ function shortDday(startDate, endDate) {
 }
 
 // GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
-//                           "memberCount": 8, "surveyDone": 3, "host": true, "todo": ["survey"] }]
+//                           "memberId": 7, "memberCount": 8, "surveyDone": 3, "host": true, "todo": ["survey"] }]
 // 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게).
 // api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 그사이 로그인이 풀려도 그대로 보여야 해서 $.ajax 를 직접 쓴다
 var TRIPS_SHOWN = 3;
@@ -45,6 +45,7 @@ function loadMyTrips() {
       $('<li>').append(tripCard(trip)).appendTo(list);
     });
     foldTrips(list);
+    bindTidy(sorted);
     $('#my-trips-todo').text(todoRooms ? '할 일 있는 방 ' + todoRooms : '').prop('hidden', !todoRooms);
     $('#my-trips-clear').prop('hidden', todoRooms > 0);
     // 머리 배지는 두 자리를 넘지 않게(알림 배지처럼 9 넘으면 9+)
@@ -75,6 +76,56 @@ function foldTrips(list) {
   fold();
   $('#header-trips').on('click', function () {
     if ($(this).attr('aria-expanded') === 'true') fold();   // 막 열렸을 때만. 닫히는 중에 접으면 창이 줄며 덜컹인다
+  });
+}
+
+// 방 정리: 고른 방에서 한 번에 나간다. 방이 열 개여도 하나씩 들어가 나가지 않게
+function bindTidy(trips) {
+  var list = $('#tidy-list');
+  var leaveButton = $('#tidy-leave');
+  var show = function (tidying) {
+    $('#tidy-form').prop('hidden', !tidying);
+    $('#trip-list, #trips-tidy').prop('hidden', tidying);
+  };
+  trips.forEach(function (trip) {
+    var alone = trip.memberCount < 2;
+    var room = { id: trip.id, title: trip.title, memberId: trip.memberId, host: trip.host, alone: alone };
+    var note = formatPeriod(trip.startDate, trip.endDate) + (alone ? ' · 혼자 있는 방이라 나가면 지워져요' : '');
+    $('<li>').append($('<label class="tidy-row">').append(
+      $('<input type="checkbox">').data('room', room),
+      $('<span>').append($('<span class="strong">').text(trip.title), $('<span class="muted small">').text(note))))
+      .appendTo(list);
+  });
+  $('#trips-tidy').prop('hidden', false).on('click', function () { show(true); });
+  $('#tidy-cancel').on('click', function () { show(false); });
+  list.on('change', function () {
+    var count = list.find(':checked').length;
+    leaveButton.prop('disabled', !count).text(count ? count + '개 방에서 나가기' : '나가기');
+  });
+  $('#tidy-form').on('submit', function (e) {
+    e.preventDefault();
+    var rooms = list.find(':checked').map(function () { return $(this).data('room'); }).get();
+    askConfirm(leaveWarning(rooms), '나가기', true).done(function () {
+      leaveButton.prop('disabled', true).text('나가는 중…');
+      leaveRooms(rooms);
+    });
+  });
+}
+
+// 하나가 막혀도 나머지는 나간다. 막힌 방은 이름과 까닭을 알린다
+function leaveRooms(rooms) {
+  var blocked = [];
+  var calls = rooms.map(function (room) {
+    return leaveRoom(room).then(null, function () {
+      blocked.push(room.title);
+      return $.Deferred().resolve();
+    });
+  });
+  $.when.apply($, calls).done(function () {
+    var left = rooms.length - blocked.length;
+    var message = left ? '방 ' + left + '개에서 나왔어요.' : '';
+    if (blocked.length) message += ' 못 나간 방: ' + blocked.join(', ') + '. 보낼 돈이 남았는지 정산을 봐 주세요.';
+    goWithToast('/', message.trim());
   });
 }
 
@@ -232,13 +283,15 @@ function fillScanOnScroll() {
 
 // 물어보기 예시 대화. 말풍선과 저장 칸은 실제 물어보기 창(assistant.js)과 같은 모양·같은 말이다
 var AI_TALKS = {
-  todo: { question: '나 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
+  todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
     title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
   stay: { question: '우리한테 맞는 숙소는?',
     answer: '숲속 독채 펜션이요. 다들 원한 독채에 바베큐장이 있고, 1박에 1인 6만 원이에요.\n수영장이 꼭 필요하면 강변 온수풀 풀빌라도 있어요.',
     title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
   paid: { question: '고기 9만 6천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
-    title: '쓴 돈 96,000원', detail: '식비 · 고기 · 민지 님이 냄', button: '적기' }
+    title: '쓴 돈 96,000원', detail: '식비 · 고기 · 민지 님이 냄', button: '적기' },
+  setup: { question: '15일부터 17일, 9시 합정역, 회비 10만 원', answer: '방 설정 세 가지를 한 번에 저장할까요?',
+    title: '여행 날짜 · 모이는 곳 · 회비', detail: '1월 15일~17일 · 오전 9시 합정역 · 1인 100,000원', button: '모두 저장' }
 };
 var aiTalkRound = 0;  // 도중에 다른 말을 누르면 앞 대화는 이 번호가 달라져 멈춘다
 async function playAiTalk(key) {

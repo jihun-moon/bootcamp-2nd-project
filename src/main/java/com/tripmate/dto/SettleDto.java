@@ -65,8 +65,9 @@ public final class SettleDto {
 
     // 낸 돈 한 줄. shopping 이 true 면 장보기 표에서 온 줄이라 여기서는 못 지운다(장보기 화면에서 고친다)
     // sharedBy 는 직접 고른 나눌 사람 수(기본이면 null). 화면에 "2명만"처럼 보인다
+    // sharerIds 는 이 돈을 실제로 나눈 사람. 정산 화면이 "내 몫"을 종류마다 풀어 보일 때 쓴다
     public record Line(Long id, Long payerId, String payerName, String kind, String label, int amount, boolean shopping,
-            Integer sharedBy, LocalDate spentOn) {
+            Integer sharedBy, LocalDate spentOn, List<Long> sharerIds) {
     }
 
     // 사람마다: 낸 돈, 몫, 차이(+ 받을 돈 / - 보낼 돈)

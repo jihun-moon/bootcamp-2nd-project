@@ -165,9 +165,9 @@ function renderMembers(me) {
   });
   $('#name-only-form').prop('hidden', !me.host || $('#add-name-only').attr('aria-expanded') !== 'true')
     .off('submit').on('submit', addNameOnly);
-  // 혼자 남은 방은 나갈 수 없다(서버도 막는다)
-  var alone = appMembersOf(trip).length < 2;
-  $('#leave-trip').prop('hidden', alone).off('click').click(function () { removeMember(me, true); });
+  // 혼자 남은 방은 나갈 수 없다(서버도 막는다). 내 이름 메뉴의 "이 방 나가기"와 같은 일
+  $('#leave-trip').prop('hidden', appMembersOf(trip).length < 2).off('click')
+    .click(function () { $('#btn-leave').trigger('click'); });
 }
 
 // 방장에게만 보이는 사람마다의 단추. 하나도 없으면 null 이라 줄에 붙지 않는다
@@ -185,7 +185,7 @@ function memberActs(member) {
   }
   if (membersEditing) {
     acts.append($('<button type="button" class="link small">').text('빼기')
-      .attr('aria-label', member.name + ' 님 빼기').click(function () { removeMember(member, false); }));
+      .attr('aria-label', member.name + ' 님 빼기').click(function () { removeMember(member); }));
   }
   return acts.children().length ? acts : null;
 }
@@ -302,10 +302,6 @@ function mergeMember(copy, original) {
 }
 
 // 내 상태에 따라 할 일 하나를 크게 보여 준다: 혼자면 초대 → 내 설문 → (방장) 안 한 사람 부르기 → 결과 보기
-function actionLink(label, href, primary) {
-  return $('<a class="btn">').toggleClass('primary', !!primary).attr('href', href).text(label);
-}
-
 // "지금 할 일" 상자가 화면 위로 지나가면 그 단추를 붙어 있는 탭 줄에 띄운다. 아래를 읽다가 다시 올라가지 않게
 var nextWatcher = null;
 
@@ -384,7 +380,7 @@ function renderDayBefore(me, actions) {
   $('#next-title').text(joinsLater(me) ? '친구들은 내일 먼저 떠나요' : '내일 출발이에요');
   if (joinsLater(me)) lead = '나는 ' + dayLabel(me.arriveOn) + '에 가요.';
   $('#next-text').text(lead + ' 챙길 것을 한 번 더 봐 주세요.');
-  // 때맞춰 카톡을 켠 방은 저녁에 저절로 간다. 지금 손으로 보내면 저녁 것은 안 가서 두 번 받는 사람은 없다
+  // 카톡 자동 보내기을 켠 방은 저녁에 저절로 간다. 지금 손으로 보내면 저녁 것은 안 가서 두 번 받는 사람은 없다
   var auto = me.host && trip.autoTalk && talkState() === 'on' && new Date().getHours() < DAY_BEFORE_TALK_HOUR;
   if (auto) $('#next-text').append(document.createTextNode(' 저녁 7시에 모두에게 카톡이 가요.'));
   if (me.host) {
@@ -426,7 +422,7 @@ function joinsLater(me) {
 }
 
 // 내가 만날 시간·장소. 내가 타는 차에 적힌 것이 있으면 그 차, 없거나 따로 가면 방 전체가 모이는 곳.
-// 차가 서는 곳에 방 전체 시간을 섞지 않는다(때맞춰 카톡 ReminderService.usesCarMeet 와 같은 규칙)
+// 차가 서는 곳에 방 전체 시간을 섞지 않는다(카톡 자동 보내기 ReminderService.usesCarMeet 와 같은 규칙)
 function myMeet(me) {
   var car = carBoard.cars.find(function (c) {
     return c.driverId === me.id || c.riderIds.indexOf(me.id) >= 0;
@@ -469,6 +465,8 @@ function renderNextStay(stays) {
   if (!stay) return;
   line.append($('<span>').text('숙소 ' + stay.title),
     $('<a class="link small" target="_blank" rel="noopener">').text('지도').attr('href', mapUrl(stay.title)));
+  if (tripPhase() !== 'during') return;
+  line.append($('<a class="link small">').text('근처 식당').attr('href', '/trips/' + tripId + '/stays#nearby'));
 }
 
 // 내 설문은 끝났을 때. 남은 사람이 있으면 방장은 한 번 더 알리고, 나머지는 기다리며 숙소부터
@@ -577,6 +575,7 @@ function renderMyTodo(roles, stays, items, settle) {
     list.append($('<li>').append(link));
   });
   $('#my-todo').prop('hidden', !rows.length);
+  $('#host-help').prop('hidden', !me.host || tripPhase() !== 'before' || !hostRows().length);
 }
 
 // 다녀온 뒤 보낼 돈이 남았으면 맨 위 큰 단추를 다음 방보다 송금으로. 정산이 끝나야 다음 이야기가 편하다
@@ -739,7 +738,9 @@ function drawBest(me, dateBoard) {
     var match = /(\d)\s*박/.exec(trip.title || '');
     datesNights = match ? Math.min(MAX_NIGHTS, Number(match[1])) : DEFAULT_NIGHTS;
   }
-  var lengths = $('#dates-length').empty();
+  // 아무도 안 골랐으면 몇 박인지 고르는 단추가 무엇인지 알 수 없어 숨긴다
+  var nobody = !dateBoard.responded;
+  var lengths = $('#dates-length').empty().prop('hidden', nobody);
   NIGHT_CHOICES.forEach(function (choice) {
     var pressed = choice[0] === datesNights;
     $('<button type="button" class="toggle">').text(choice[1]).attr('aria-pressed', pressed).click(function () {
@@ -747,7 +748,7 @@ function drawBest(me, dateBoard) {
       drawBest(me, dateBoard);
     }).appendTo(lengths);
   });
-  var list = $('#dates-best').empty();
+  var list = $('#dates-best').empty().prop('hidden', nobody);
   var best = bestWindows(dateBoard, appMembersOf(trip), BEST_DATE_COUNT, datesNights);
   if (!best.length) {
     list.append($('<li class="hint">').text('겹치는 날이 생기면 여기 좋은 날짜가 떠요.'));
@@ -794,7 +795,7 @@ function savePeriod(candidate) {
   });
 }
 
-// 때맞춰 카톡 보내기. 방장이 한 번 켜면 서버가 정해진 시각에 사람마다 필요한 것만 보낸다(ReminderService).
+// 카톡 자동으로 보내기. 방장이 한 번 켜면 서버가 정해진 시각에 사람마다 필요한 것만 보낸다(ReminderService).
 // 방장 이름으로 가는 카톡이라 무엇이 언제 가는지 먼저 다 보이고 켠다
 var AUTO_TALK_GUIDE = '내 이름으로 카톡을 보내요. 할 말이 있는 사람에게만 가요.\n\n'
   + '사흘 전 저녁 7시: 할 일이 남은 사람에게\n'
@@ -805,9 +806,9 @@ function renderAutoTalk(me) {
   var state = talkState();
   var on = trip.autoTalk;
   var lost = on && state === 'ask';  // 켜 뒀는데 서버가 다시 켜져 동의가 사라졌다
-  var label = on ? '때맞춰 카톡 켜짐' : '때맞춰 카톡 보내기';
+  var label = on ? '카톡 자동 켜짐' : '카톡 자동으로 보내기';
   $('#later-talk').prop('hidden', !me.host || state === 'off').toggleClass('primary', lost)
-    .text(lost ? '때맞춰 카톡 다시 켜기' : label)
+    .text(lost ? '카톡 자동 다시 켜기' : label)
     .off('click').click(function () {
       if (lost) return connectTalk();
       if (on) {
@@ -823,7 +824,7 @@ function saveAutoTalk(me, on) {
     trip.autoTalk = saved.autoTalk;
     if (on && talkState() === 'ask') return connectTalk();
     renderAutoTalk(me);
-    showToast(on ? '켰어요. 때가 되면 알아서 보낼게요.' : '이제 저절로 보내지 않아요.');
+    showToast(on ? '켰어요. 때가 되면 알아서 보낼게요.' : '이제 자동으로 보내지 않아요.');
   });
 }
 
@@ -878,7 +879,7 @@ function renderMeet(me) {
 function meetLine(meet) {
   var line = $('<p>').text(meetText(meet));
   if (meet.place) {
-    var link = $('<a class="link small" target="_blank" rel="noopener">').text('지도');
+    var link = $('<a class="link small meet-map" target="_blank" rel="noopener">').text('지도');
     line.append(' ', link.attr('href', mapUrl(meet.place)));
   }
   return line;
@@ -989,7 +990,7 @@ function noRuleYet() {
 function commonRulesButton() {
   var summary = rulesText(COMMON_RULES);
   return $('<div class="stack">').append(
-    $('<button type="button" class="btn block">').text('흔한 규칙으로 한 번에 정하기').click(applyCommonRules),
+    $('<button type="button" class="btn block">').text('많이들 하는 대로 한 번에 정하기').click(applyCommonRules),
     $('<p class="muted small">').text(summary + '. 마음에 안 드는 것만 나중에 고쳐요.'));
 }
 
@@ -999,7 +1000,7 @@ function applyCommonRules() {
   api('PUT', '/api/trips/' + tripId + '/rules', COMMON_RULES)
     .done(function (res) {
       render(res);
-      showToast('흔한 규칙으로 정했어요. 다른 것만 "고치기"로 바꿔요.');
+      showToast('많이들 하는 대로 정했어요. 다른 것만 "고치기"로 바꿔요.');
     })
     .fail(function () { button.prop('disabled', false); });
 }
@@ -1074,7 +1075,7 @@ function drawCars(me, data) {
   if (!driving) {
     // 따로 가는 중이면 첫 차로 돌아오고, 아니면 따로 가기로
     var separate = data.separateIds.indexOf(me.id) >= 0;
-    var label = '나는 따로 가요(기차·버스)';
+    var label = '차 안 타고 따로 가요(기차·버스)';
     var driverId = null;
     if (separate) {
       label = '나도 차 탈래요';
@@ -1137,7 +1138,7 @@ function watchCarMap(data) {
 
 // GET: /api/trips/1/cars/map
 // -> { "goal": { "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 },
-//      "stops": [{ "label": "재현 차", "x": 126.91, "y": 37.54 }] }
+//      "stops": [{ "label": "재현 차", "x": 126.91, "y": 37.54, "way": { "km": 62, "minutes": 70, ... } }] }
 function loadCarMap(box) {
   api('GET', '/api/trips/' + tripId + '/cars/map').done(function (view) {
     if (!view.goal) {
@@ -1165,12 +1166,32 @@ function drawCarMap(box, view) {
   view.stops.forEach(function (stop) {
     var from = new kakao.maps.LatLng(stop.y, stop.x);
     bounds.extend(from);
-    new kakao.maps.Polyline({ map: map, path: [from, goal], strokeWeight: 3, strokeColor: '#0e7c72',
-      strokeOpacity: 0.7, strokeStyle: 'shortdash' });
+    // 길을 못 찾았으면 곧은 점선으로 방향만
+    var path = stop.way
+      ? stop.way.path.map(function (point) { return new kakao.maps.LatLng(point.y, point.x); }) : [from, goal];
+    path.forEach(function (point) { bounds.extend(point); });
+    new kakao.maps.Polyline({ map: map, path: path, strokeWeight: stop.way ? 5 : 3, strokeColor: '#0e7c72',
+      strokeOpacity: 0.8, strokeStyle: stop.way ? 'solid' : 'shortdash' });
     addMapPin(map, stop, from, 'map-pin');
   });
   addMapPin(map, view.goal, goal, 'map-pin goal');
   fitMap(map, box, bounds, { top: 56, side: 72, bottom: 24 });
+  box.siblings('.map-ways').remove();
+  var ways = view.stops.filter(function (stop) { return stop.way; });
+  if (ways.length) box.next('.map-open').after($('<ul class="map-ways">').append(ways.map(function (stop) {
+    return wayRow(stop, view.goal);
+  })));
+}
+
+// 예) 재현 차 · 약 1시간 10분 · 62km / 강변북로 → 서울양양고속도로   [길찾기 ↗]
+function wayRow(stop, goal) {
+  var place = function (spot) { return [encodeURIComponent(spot.label), spot.y, spot.x].join(','); };
+  var url = 'https://map.kakao.com/link/from/' + place(stop) + '/to/' + place(goal);
+  var text = $('<div>').append($('<b>').text(stop.label),
+    $('<span>').text(' 약 ' + minutesText(stop.way.minutes) + ' · ' + stop.way.km + 'km'),
+    $('<p class="small muted">').text(stop.way.roadNames.join(' → ')));
+  return $('<li>').append(text,
+    $('<a class="btn small" target="_blank" rel="noopener">').attr('href', url).text('길찾기 ↗'));
 }
 
 // 카카오맵에서 그 곳을 찾아 여는 주소. 키가 필요 없는 공개 링크다
@@ -1277,10 +1298,15 @@ function carMeetForm(car) {
 
 // PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }   null 이면 따로 가요
 function chooseCar(me, driverId) {
+  var wasSeparate = carBoard.separateIds.indexOf(me.id) >= 0;
+  var car = carBoard.cars.find(function (each) { return each.riderIds.indexOf(me.id) >= 0; });
+  var before = car ? car.driverId : null;
   api('PUT', '/api/trips/' + tripId + '/cars/rides/' + me.id, { driverId: driverId }).done(function (res) {
     carBoard = res;
     render(trip);
-    showToast(driverId === null ? '따로 가는 걸로 바꿨어요. 기름값 나누기에서 빠져요.' : '이 차로 옮겼어요.');
+    var message = driverId === null ? '따로 가는 걸로 바꿨어요. 기름값은 안 내요.' : '이 차로 옮겼어요.';
+    if (car || wasSeparate) showToast(message, function () { chooseCar(me, before); });
+    else showToast(message);
   });
 }
 
@@ -1482,7 +1508,11 @@ function renderRoomDraw() {
   var people = trip.members.length;
   // 당일치기는 잘 방이 없다
   var noDraw = people < 2 || isDayTrip(trip);
-  $('#draw-card').prop('hidden', noDraw);
+  var noDuty = people < 2 || tripPhase() !== 'during';
+  $('#draw-card').prop('hidden', noDraw && noDuty);
+  $('#room-draw').prop('hidden', noDraw);
+  $('#duty-draw').prop('hidden', noDuty);
+  if (!noDuty) renderDuty();
   if (noDraw) return;
   if (roomCount === null) {
     roomCount = trip.roomDraw ? trip.roomDraw.rooms.length : Math.max(ROOMS_MIN, Math.ceil(people / PEOPLE_PER_ROOM));
@@ -1541,6 +1571,49 @@ function shareRoomDraw() {
   var lines = ['[' + trip.title + '] 방 뽑기 (' + result.count + '번째, ' + withSubject(result.by) + ' 뽑음)'];
   result.rooms.forEach(function (names, i) { lines.push((i + 1) + '번 방: ' + names.join(', ')); });
   shareText(lines.join('\n') + '\n' + location.origin + '/trips/' + tripId, '뽑기 결과를 복사했어요. 단톡방에 붙여 넣어 주세요.');
+}
+
+var DUTIES = ['설거지', '고기 굽기', '커피 사기', '심부름'];
+var dutySpinning = false;
+function renderDuty() {
+  if (!$('#duty-kinds').children().length) {
+    DUTIES.forEach(function (duty) {
+      $('<button type="button" class="toggle">').text(duty)
+        .click(function () { runDuty(duty); }).appendTo('#duty-kinds');
+    });
+  }
+  if (dutySpinning) return;
+  var result = trip.dutyDraw;
+  $('#duty-meta').text(result ? withSubject(result.by) + ' 뽑음 · ' + result.count + '번째' : '');
+  $('#duty-result').prop('hidden', !result);
+  if (result) showDuty(result.duty, result.name);
+}
+
+function showDuty(duty, name) {
+  $('#duty-result').prop('hidden', false).empty().append($('<span class="muted">').text(duty), $('<b>').text(name));
+}
+
+// POST: /api/trips/1/duty-draw  { "duty": "설거지" }
+// -> 방 응답의 dutyDraw { "duty": "설거지", "name": "도윤", "count": 3, "by": "민지" }
+function runDuty(duty) {
+  if (dutySpinning) return;
+  dutySpinning = true;
+  api('POST', '/api/trips/' + tripId + '/duty-draw', { duty: duty }).done(function (res) {
+    trip = res;
+    spinDuty(duty, Date.now());
+  }).fail(function () { dutySpinning = false; });
+}
+
+// 이름이 돌다가 서버가 뽑은 사람에서 멈춘다(움직임 줄이기면 바로)
+function spinDuty(duty, started) {
+  if (REDUCE_MOTION || Date.now() - started > SPIN_MS) {
+    dutySpinning = false;
+    renderDuty();
+    delight($('#duty-result')[0]);
+    return;
+  }
+  showDuty(duty, trip.members[Math.floor(Math.random() * trip.members.length)].name);
+  setTimeout(function () { spinDuty(duty, started); }, SPIN_STEP_MS);
 }
 
 // 손님 띠: 카카오로 이으면 손님으로 한 것이 그대로 옮겨진다(GuestUpgraded). 닫은 것은 이 휴대폰에 기억
@@ -1612,25 +1685,17 @@ function renewInvite() {
   });
 }
 
-// DELETE: /api/trips/1/members/7   나가기(본인) 또는 빼기(방장). 설문·숙소 표·장보기 맡은 것도 같이 빠진다
-function removeMember(member, isSelf) {
-  var ask = isSelf
-    ? '이 방에서 나갈까요? 내 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
-    : member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
-      + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
-      + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
-  askConfirm(ask, isSelf ? '나가기' : '빼기', true).done(function () {
+// DELETE: /api/trips/1/members/7   방장이 뺀다. 설문·숙소 표·장보기 맡은 것도 같이 빠진다
+function removeMember(member) {
+  var ask = member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·장보기 맡은 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
+    + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
+    + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
+  askConfirm(ask, '빼기', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
-      if (isSelf) {
-        goWithToast('/', '방에서 나왔어요.');
-      } else {
-        showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
-        reloadSmoothly();
-      }
+      showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
+      reloadSmoothly();
     }).fail(function (xhr) {
-      if (xhr.status === 400) showNotice('혼자 남은 방은 나갈 수 없어요.');
-      var who = isSelf ? '' : member.name + ' 님이 ';
-      if (xhr.status === 409) showNotice(who + '보낼 돈을 다 보낸 뒤에 나갈 수 있어요.');
+      if (xhr.status === 409) showNotice(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 뺄 수 있어요.');
     });
   });
 }

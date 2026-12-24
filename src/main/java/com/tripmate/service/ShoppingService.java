@@ -112,7 +112,7 @@ public class ShoppingService {
     @Transactional
     public ShoppingDto.Board addExtra(Long tripId, Member me, ShoppingDto.ExtraRequest req) {
         if (extraRepository.countByTripId(tripId) >= MAX_EXTRAS) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "직접 더한 줄은 " + MAX_EXTRAS + "줄까지예요");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "직접 더하는 건 " + MAX_EXTRAS + "개까지예요");
         }
         var quantity = req.quantity() == null || req.quantity().isBlank() ? null : req.quantity().strip();
         extraRepository.save(new ShoppingExtra(tripRepository.getReferenceById(tripId), req.label().strip(),
@@ -151,7 +151,7 @@ public class ShoppingService {
         var extra = findExtra(tripId, extraId);
         var allowed = me.isHost() || extra.getAddedBy().getId().equals(me.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        if (extra.getBuyer() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 줄은 못 빼요");
+        if (extra.getBuyer() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 못 빼요");
         extraRepository.delete(extra);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);

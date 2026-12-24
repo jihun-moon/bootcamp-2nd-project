@@ -60,7 +60,7 @@ public final class StayDto {
     }
 
     public enum NearbyKind {
-        MART("MT1"), GAS("OL7"), FOOD("FD6");
+        MART("MT1"), FOOD("FD6"), CAFE("CE7"), STORE("CS2"), GAS("OL7");
 
         private final String code;
 

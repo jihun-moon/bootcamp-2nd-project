@@ -151,8 +151,9 @@ function renderChosenBanner(chosenStay) {
   $('#btn-reopen').prop('hidden', !findMe(trip).host);
 }
 
-// 장 보러 갈 마트, 기름 넣을 곳, 밥 먹을 곳. 마트부터 지도와 같이 보이고, 누르면 바뀐다
-var NEARBY_KINDS = [{ key: 'MART', label: '마트' }, { key: 'GAS', label: '주유소' }, { key: 'FOOD', label: '맛집' }];
+// 장 보러 갈 마트, 밥 먹을 곳, 기름 넣을 곳. 마트부터 지도와 같이 보이고, 누르면 바뀐다
+var NEARBY_KINDS = [{ key: 'MART', label: '마트' }, { key: 'FOOD', label: '식당' }, { key: 'CAFE', label: '카페' },
+  { key: 'STORE', label: '편의점' }, { key: 'GAS', label: '주유소' }];
 
 function renderNearby(chosenStay) {
   $('#nearby').prop('hidden', !chosenStay);
@@ -163,7 +164,10 @@ function renderNearby(chosenStay) {
     $('<button type="button" class="toggle">').attr('data-kind', kind.key).text(kind.label)
       .click(function () { pickNearby(kind.key); }).appendTo(box);
   });
-  whenSeen($('#nearby')[0], function () { pickNearby('MART'); });
+  // 여행 중에 개요의 "근처 식당"을 누르고 왔으면 식당부터
+  var fromTrip = location.hash === '#nearby';
+  whenSeen($('#nearby')[0], function () { pickNearby(fromTrip ? 'FOOD' : 'MART'); });
+  if (fromTrip) $('#nearby')[0].scrollIntoView();
 }
 
 function pickNearby(kind) {
@@ -207,7 +211,7 @@ function renderStays() {
   // 숙소가 없을 때만 올리기가 이 화면의 할 일이다. 있으면 내 표(채움)가 할 일이라 테두리 단추로
   $('#btn-add').toggleClass('primary', !ranked.length);
   var myVotes = myVote ? 1 : 0;
-  var countText = ranked.length ? ranked.length + '곳 · 내 표 ' + myVotes + '/1' : '';
+  var countText = ranked.length ? ranked.length + '곳' + (closed ? '' : ' · 내 표 ' + myVotes + '/1') : '';
   $('#stay-count').text(countText);
   renderNudge($('#vote-nudge'), trip, notVotedMembers(myVote, closed),
     { kind: 'VOTE', state: '숙소 표를 안 냈어요', ask: '숙소 하나만 골라 줘요', path: '/stays' });
@@ -251,10 +255,11 @@ function stayCard(stay, rank, myVote, closed) {
   if (actions) card.append(actions);
 
   var voters = stay.voterIds.map(function (id) { return memberName(trip, id); }).filter(Boolean);
+  // 정한 뒤에는 누를 수 없는 투표 단추를 남기지 않는다. 누가 골랐는지만 보인다
+  if (closed) return voters.length ? card.append($('<p class="muted small">').text(voters.join(', ') + ' 투표')) : card;
   card.append($('<div class="between">').append(
     $('<span class="muted small">').text(voters.length ? voters.join(', ') : '아직 표 없음'),
     $('<button type="button" class="btn">').toggleClass('primary', !!mine)
-      .prop('disabled', closed)
       .text(mine ? '내 표 ✓ ' + stay.voterIds.length : '투표 ' + stay.voterIds.length)
       .attr('aria-pressed', !!mine)
       .click(function () { vote(mine ? null : stay.id); })));
@@ -269,11 +274,11 @@ function hasScore(stay) {
 function stayBadge(stay, rank) {
   if (stay.chosen) {
     var chosenText = '여기로 정했어요';
-    if (hasScore(stay)) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
+    if (hasScore(stay)) chosenText += ' · 우리 취향 ' + (rank + 1) + '위';
     return $('<span class="rank">').text(chosenText);
   }
   if (!hasScore(stay)) return null;
-  return $('<span class="rank">').text((rank + 1) + '위 · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점');
+  return $('<span class="rank">').text('우리 취향 ' + (rank + 1) + '위');
 }
 
 function cardActions(stay) {
@@ -543,7 +548,11 @@ var SEARCH_FAILS = {
 };
 
 function searchStays(wish) {
-  if (!wish) return;
+  if (!wish) {
+    // 빈칸으로 "찾기"부터 누르는 사람이 많다. 아무 일도 안 일어나면 고장으로 보여서 펜션부터 찾아 준다
+    wish = '펜션';
+    $('#stay-url').val(wish);
+  }
   showNotice('');
   var button = $('#btn-add').prop('disabled', true).text('찾는 중…');
   $('#found').prop('hidden', false);

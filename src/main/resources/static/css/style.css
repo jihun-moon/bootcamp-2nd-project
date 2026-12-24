@@ -267,6 +267,13 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   background: var(--accent); color: var(--accent-ink); font-size: var(--fs-xs); font-weight: 700; line-height: 20px; text-align: center; }
 .trips-pop { position: absolute; top: calc(100% + 8px); left: 12px; right: 12px; max-height: calc(100dvh - 96px); overflow-y: auto; padding: 16px;
   background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 24px 48px -20px rgb(0 0 0 / 0.35); }
+.tidy-list { margin: 0; padding: 0; list-style: none; }
+.tidy-row { display: flex; align-items: center; gap: 12px; min-height: var(--tap); padding: 12px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.tidy-row input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.tidy-row span span { display: block; }
+#trips-tidy { justify-self: center; }
+/* 방이 많아 창 안을 내려도 나가기 단추는 늘 보이게 */
+.tidy-actions { position: sticky; bottom: -16px; padding: 12px 0; background: var(--bg); display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
 .trips-pop-foot { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); gap: 12px; }
 .trips-pop-foot .link { display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 4px; } /* 링크(탈퇴)도 단추(로그아웃)와 같은 줄 높이에 */
 .trips-pop-foot .row { gap: 16px; }
@@ -347,7 +354,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 /* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
 @media (max-width: 959px) {
-  .ov-grid.arrived:not(.show-all) :is(#cars-card, #draw-card, .ov-dues.settled) { display: none; }
+  .ov-grid.arrived:not(.show-all) :is(#cars-card, #room-draw, .ov-dues.settled) { display: none; }
   /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
   .ov-grid.trip-day:not(.show-all) .ov-people,
   .ov-grid.trip-day:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
@@ -396,6 +403,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .place-list { display: grid; gap: 12px; }
 .place-list li { display: flex; align-items: flex-start; gap: 12px; }
 .place-list li > div { flex: 1; min-width: 0; }
+/* 글씨 크기와 줄 간격은 그대로 두고 손가락이 닿는 자리만 넓힌다(글씨만 한 16~19px 은 잘 안 눌린다) */
+.place-list a.strong, .meet-map { padding: 12px 8px; margin: -12px -8px; }
 .place-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0e7c72; color: #fff; font-size: var(--fs-sm); font-weight: 600; line-height: 24px; text-align: center; }
 
 /* 숙소 카드 */
@@ -560,7 +569,9 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 56px; cursor: pointer; font-weight: 600; list-style: none; } /* 줄 전체가 누름 칸(30 → 56px) */
 .faq summary::-webkit-details-marker { display: none; } /* 브라우저 기본 ▶ 대신 오른쪽 + 하나 */
 .faq summary::after { content: "+"; font-size: var(--fs-lg); font-weight: 400; color: var(--muted); transition: transform var(--dur) var(--ease); }
-.faq details[open] summary::after { transform: rotate(45deg); }
+.faq details[open] > summary::after { transform: rotate(45deg); }
+.faq-more { border-bottom: 0; }
+.faq .faq-more > summary { color: var(--muted); }
 .faq details p { margin-top: 8px; padding-bottom: 16px; color: var(--muted); }
 /* 자주 묻는 것 안 "다른 앱이랑 뭐가 달라요?": 좁은 칸이라 비교 줄을 한 줄씩 */
 
@@ -571,9 +582,14 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 /* 토스트: 복사됨처럼 결과만 알리는 짧은 말. 화면 아래에 잠깐 떴다 사라진다(누를 것 없음) */
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30; transform: translateX(-50%);
-  max-width: calc(100% - 32px); padding: 12px 16px; border-radius: var(--radius-sm);
+  width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: var(--radius-sm);
   background: var(--ink); color: var(--bg); font-size: var(--fs-sm); box-shadow: var(--shadow);
 }
+/* 방을 못 찾았을 때 갈 곳 하나(common.js showNoRoom) */
+.no-room { margin-top: 24px; }
+/* 되돌리기: 글자는 토스트 안, 손가락이 닿는 자리는 44px */
+.toast button { min-height: 44px; margin: -12px -8px -12px 8px; padding: 0 8px; border: 0; background: none; color: inherit;
+  font: inherit; font-weight: 700; cursor: pointer; }
 /* 토스트는 아래에서 8px 올라오며 뜨고(뜰 때마다 다시 움직인다), 사라질 때는 같은 길로 내려간다(.closing, common.js leave) */
 .toast:not([hidden]) { animation: toast-in 0.24s var(--ease); }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
@@ -774,10 +790,14 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .shop-group { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
 .shop-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 0; }
 .shop-row + .shop-row { border-top: 1px solid var(--line); }
-.shop-row > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.shop-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .shop-qty { font-variant-numeric: tabular-nums; }
 .shop-row.taken:not(.mine) { opacity: 0.7; }
 .shop-row .claimed { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-on-soft); }
+.shop-row .basket { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: 0 -4px 0 -12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.shop-row .basket + .shop-name { flex: 1; }
+.shop-row.in-basket .shop-name { opacity: 0.45; }
+.basket[aria-pressed="true"] .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "빼기"가 두 줄로 깨지지 않게 */
 .extra-fields > input { min-width: 0; }
 .extra-fields > input + input { flex: 0 0 40%; } /* 둘째 칸(양)은 짧게 */
@@ -863,6 +883,15 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .settle-list { display: grid; gap: 8px; }
 .settle-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-md); }
 #settle-total { white-space: nowrap; }
+/* 내 몫 풀어 보기: 종류마다 모두 쓴 돈과 내 몫 */
+#settle-mine summary { min-height: 28px; font-weight: 600; color: var(--ink); cursor: pointer; list-style: none; }
+#settle-mine summary::-webkit-details-marker { display: none; }
+#settle-mine summary::after { content: " ▾"; color: var(--muted); }
+#settle-mine details[open] summary::after { content: " ▴"; }
+.share-table { width: 100%; border-collapse: collapse; }
+.share-table th, .share-table td { padding: 6px 0; border-top: 1px solid var(--line); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.share-table tr:first-child th { border-top: 0; color: var(--muted); font-weight: 400; }
+.share-table th[scope] { text-align: left; font-weight: 600; }
 #settle-mine .strong { color: var(--ink); font-size: var(--fs-lg); }
 .settle-row .arrow { color: var(--muted); }
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
@@ -935,6 +964,13 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .draw-room { display: grid; grid-template-columns: 4.5em 1fr; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .draw-room > span { display: flex; flex-wrap: wrap; gap: 8px; }
 .draw-controls .stepper b { min-width: 4.5em; }
+#room-draw:not([hidden]) + #duty-draw { padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 959px) { .ov-grid.arrived:not(.show-all) #room-draw + #duty-draw { padding-top: 0; border-top: 0; } } /* 위의 방 뽑기를 접었을 때 */
+/* 고를 것 네다섯 개가 휴대폰에서 한 줄에 들어가게 같은 너비로 */
+#duty-kinds, #nearby-kinds { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+#duty-kinds .toggle, #nearby-kinds .toggle { padding-inline: 0; white-space: nowrap; }
+.duty-result { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 12px; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.duty-result b { color: var(--accent-on-soft); font-size: var(--fs-lg); }
 /* 방장 도구(방장 주기·빼기)가 붙으면 두 칸에서는 글자가 한 자씩 꺾인다. 그때는 한 줄에 한 사람 */
 #members:has(.member-acts) { grid-template-columns: 1fr; }
 #members .member-acts .link, #members .chip { white-space: nowrap; }
@@ -1037,18 +1073,26 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .ov-cars .car.alone { border-style: dashed; }
 /* 차 상자의 카카오 지도. 이름표는 지도 색(늘 밝다) 위라 어두운 화면에서도 같은 색을 쓴다 */
 .car-map { height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-/* 움직이는 동안은 테두리로 알린다. 단추는 지도를 가리지 않게 바로 아래 오른쪽 */
-.car-map.moving { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.car-map + .map-move { display: block; width: fit-content; margin: 8px 0 0 auto; }
-@media (pointer: coarse) { .car-map + .map-move { margin: -4px -8px -12px auto; } } /* 누름 칸 여백 12px 을 뺀 값 */
-.car-map[hidden] + .map-move { display: none; }
+/* 단추는 지도를 가리지 않게 바로 아래 오른쪽. 크게 볼 때만 지도 위 왼쪽에 얹는다 */
+.car-map:not(.big) { cursor: zoom-in; }
+.car-map.big { position: fixed; inset: 0; z-index: 50; height: auto; margin: 0; border: 0; border-radius: 0; }
+.car-map + .map-open.big { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 51; margin: 0; padding: 12px 20px;
+  border-radius: var(--radius-pill); background: #fff; color: #1a1d21; box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
+html:has(.car-map.big:not([hidden])) { overflow: hidden; }
+.car-map + .map-open { display: block; width: fit-content; margin: 8px 0 0 auto; }
+@media (pointer: coarse) { .car-map + .map-open { margin: -4px -8px -12px auto; } } /* 누름 칸 여백 12px 을 뺀 값 */
+.car-map[hidden] + .map-open, .car-map[hidden] ~ .map-ways { display: none; }
+.map-ways { margin-top: 12px; padding: 0; list-style: none; }
+.map-ways li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0;
+  border-top: 1px solid var(--line); }
+.map-ways .btn { flex: none; }
 .has-map .route { grid-template-columns: minmax(0, 1fr); }
 .has-map :is(.route-lines, .route-end) { display: none; }
 .map-pin { position: relative; display: block; margin-bottom: 8px; padding: 4px 10px; border: 1px solid #0e7c72; border-radius: var(--radius-pill);
   background: #fff; color: #0b5f57; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .map-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; border: solid #0e7c72; border-width: 0 1px 1px 0;
   background: inherit; transform: translateX(-50%) rotate(45deg); }
-.stay-list, #stay-map { margin-top: 12px; }
+.stay-list, #stay-map:not(.big) { margin-top: 12px; }
 #stay-map .map-pin { max-width: 140px; overflow: clip; overflow-clip-margin: 8px; text-overflow: ellipsis; }
 .map-pin.goal { background: #0e7c72; color: #fff; }
 .leg-line { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
@@ -1373,7 +1417,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 
 
 /* 누르는 칸: 작은 단추(36px)는 손가락으로 누르기에 권장 44px 보다 작다. 손가락 기기에서는 44px.
-   글자 단추("나는 따로 가요", "로그아웃")는 글씨는 그대로 두고 보이지 않는 여백으로 누름 칸만 넓힌다(배치는 안 바뀐다) */
+   글자 단추("차 안 타고 따로 가요", "로그아웃")는 글씨는 그대로 두고 보이지 않는 여백으로 누름 칸만 넓힌다(배치는 안 바뀐다) */
 @media (pointer: coarse) {
   .btn.small, .rename { min-height: var(--tap); } /* 사진 위 "이름·지역 고치기"도 44px 로 */
   button.link, a.link:not(p a.link) { padding: 12px 8px; margin: -12px -8px; }
@@ -1512,6 +1556,7 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-action p { margin: 4px 0 0; }
 .assistant-action p:empty { display: none; }
 .assistant-action .btn { flex: none; }
+#assistant-next, #assistant-all { flex: none; align-self: flex-start; }
 /* 움직임은 첫 화면 단톡방의 .typing 과 같고, 말풍선 안이라 바탕과 여백만 뺀다 */
 .bubble .typing { padding: 0; margin: 0; background: none; }
 .bubble .typing i { background: currentColor; }

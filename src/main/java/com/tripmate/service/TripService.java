@@ -200,6 +200,19 @@ public class TripService {
         return TripDto.Response.of(trip, me);
     }
 
+    // 당번 한 명 뽑기. 바로 앞에 걸린 사람은 빼서 두 번 잇달아 걸리지 않는다. 오늘 아직 안 왔거나 먼저 간 사람도 뺀다
+    @Transactional
+    public TripDto.Response drawDuty(Long tripId, Member me, String duty) {
+        var trip = findTrip(tripId);
+        var today = LocalDate.now();
+        var here = trip.getMembers().stream().filter(member -> !member.isAwayOn(today)).toList();
+        var candidates = here.stream().filter(member -> !member.getId().equals(trip.getDutyMemberId())).toList();
+        if (here.size() < 2) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "두 명부터 뽑을 수 있어요");
+        trip.drawDuty(duty.strip(), candidates.get(RANDOM.nextInt(candidates.size())), me.getName());
+        events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
+        return TripDto.Response.of(trip, me);
+    }
+
     // 모일 시간·장소. 방장이 적으면 모두의 방 머리(D-day 줄)에 뜬다
     @Transactional
     public TripDto.Response updateMeet(Long tripId, Member host, TripDto.Meet meet) {

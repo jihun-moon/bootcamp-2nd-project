@@ -9,7 +9,7 @@
     <!-- 다녀와서 정산: 먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지가 바로 나온다. 송금은 각자 쓰는 앱으로 하고 여기서는 "보냈어요"만 누른다(우리는 돈을 만지지 않는다) -->
     <section class="settle box stack" aria-labelledby="settle-title">
       <div class="between"><div class="with-help"><h2 id="settle-title">누가 누구에게 얼마</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
-        <p class="help-text" hidden>낸 돈을 적으면 누가 누구에게 보낼지 계산해요. 장보기에 적은 돈은 저절로 들어오고, 보낼 돈은 100원 단위로 올려요.</p></div><span id="settle-total" class="muted small"></span></div>
+        <p class="help-text" hidden>낸 돈을 적으면 누가 누구에게 보낼지 계산해요. 장보기에 적은 돈은 저절로 들어오고, 보낼 돈은 100원 단위로 맞춰요.</p></div><span id="settle-total" class="muted small"></span></div>
       <div id="settle-mine" class="hint stack tight" hidden></div>
       <div id="settle-kinds" class="stack tight" hidden></div>
       <ol id="settle-transfers" class="settle-list" aria-live="polite"></ol>
@@ -51,7 +51,7 @@
         </div>
         <!-- 늦게 오거나 일찍 가는 사람이 있을 때만 보인다(settle.js). 고른 날 없던 사람은 나눌 사람에서 저절로 빠진다 -->
         <div id="settle-day-box" class="stack tight" hidden>
-          <span class="small">쓴 날 <span class="muted">(안 고르면 모두 나눠요)</span></span>
+          <span class="small">쓴 날 <span class="muted">(그날 없던 사람은 빼고 나눠요)</span></span>
           <div id="settle-day" class="toggles" role="group" aria-label="쓴 날"></div>
         </div>
         <!-- 나눌 사람: 기본은 모두(규칙대로). 커플 저녁·개인 간식처럼 일부만일 때만 펼쳐 뺀다 -->

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -46,13 +47,13 @@ public class TravelService {
         if (!kakaoMapClient.ready()) {
             // 화면에는 사용자 말만. 설정 까닭은 개발자가 보는 로그에 남긴다
             log.warn("카카오 REST 키가 없어 이동 근거를 건너뜀(secrets.properties 의 KAKAO_CLIENT_ID)");
-            return TravelDto.Summary.unavailable("지금은 길찾기를 쓸 수 없어 이동 근거를 셀 수 없어요. 잠시 뒤 다시 눌러 주세요.");
+            return TravelDto.Summary.unavailable("지금은 길을 찾을 수 없어서 교통비를 계산하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
         }
         if (plan.destination() == null || plan.destination().isBlank()) {
-            return TravelDto.Summary.unavailable("방 지역이 비어 있어요. 방장이 지역을 넣으면 셀 수 있어요.");
+            return TravelDto.Summary.unavailable("방 지역이 비어 있어요. 방장이 지역을 넣으면 계산할 수 있어요.");
         }
         if (plan.cars().isEmpty()) {
-            return TravelDto.Summary.unavailable("차를 가져가는 사람이 아직 없어요. 설문에서 '차 가능'과 출발 동네를 적어 주세요.");
+            return TravelDto.Summary.unavailable("아직 차를 가져가는 사람이 없어요. 차가 있는 친구가 설문에 출발 동네를 적으면 계산돼요.");
         }
         var to = kakaoMapClient.find(plan.destination()).orElse(null);
         if (to == null) {
@@ -69,7 +70,7 @@ public class TravelService {
         Integer perPerson = null;
         Integer perPassenger = null;
         if (driving.isEmpty()) {
-            tips.add("운전 칸에 사람이 들어가면 1인 교통비를 셀게요.");
+            tips.add("운전할 사람이 정해지면 1인 교통비가 나와요.");
         } else {
             var total = driving.stream().mapToInt(l -> (l.fuel() + l.toll()) * ROUND_TRIP).sum();
             perPerson = Money.roundUpToHundred((double) total / plan.memberCount());
@@ -77,9 +78,13 @@ public class TravelService {
             var passengers = plan.memberCount() - driving.size();
             if (passengers > 0) perPassenger = Money.roundUpToHundred((double) total / passengers);
         }
-        driving.stream()
+        // 차가 여럿이어도 같은 말을 되풀이하지 않게 한 줄로
+        var longDrivers = driving.stream()
                 .filter(l -> l.minutes() > LONG_DRIVE_MINUTES)
-                .forEach(l -> tips.add(l.name() + " 차는 편도 " + duration(l.minutes()) + "이에요. 교대할 사람을 정해 두세요."));
+                .map(TravelDto.Leg::name).collect(Collectors.joining("·"));
+        if (!longDrivers.isEmpty()) {
+            tips.add(longDrivers + " 차는 편도 " + duration(LONG_DRIVE_MINUTES) + " 넘게 걸려요. 교대할 사람을 정해 두세요.");
+        }
 
         return new TravelDto.Summary(null, legs, perPerson, perPassenger,
                 price.wonPerLiter(), price.source(), kmPerLiter, tips);
@@ -92,8 +97,27 @@ public class TravelService {
             kakaoMapClient.find(stop.place())
                     .ifPresent(point -> labelByPoint.merge(point, stop.label(), (one, other) -> one + " · " + other));
         }
-        var stops = labelByPoint.entrySet().stream().map(e -> spot(e.getValue(), e.getKey())).toList();
-        return new CarDto.TripMap(goal(plan.region(), plan.stayTitle()), stops);
+        var goal = goal(plan.region(), plan.stayTitle());
+        var stops = labelByPoint.entrySet().stream()
+                .map(e -> new CarDto.Start(e.getValue(), e.getKey().x(), e.getKey().y(), way(e.getKey(), goal)))
+                .toList();
+        return new CarDto.TripMap(goal, stops);
+    }
+
+    private CarDto.Way way(KakaoMapClient.Point from, CarDto.Spot goal) {
+        if (goal == null) return null;
+        return kakaoMapClient.road(from, new KakaoMapClient.Point(goal.x(), goal.y()))
+                .map(road -> new CarDto.Way(toKm(road.meters()), toMinutes(road.seconds()),
+                        road.roadNames(), road.path()))
+                .orElse(null);
+    }
+
+    private static int toKm(int meters) {
+        return Math.round((float) meters / METERS_PER_KM);
+    }
+
+    private static int toMinutes(int seconds) {
+        return Math.round((float) seconds / SECONDS_PER_MINUTE);
     }
 
     // 정한 숙소를 지도에서 못 찾으면 방 지역으로
@@ -143,9 +167,8 @@ public class TravelService {
             perRider = Money.roundUpToHundred((double) carTotal / peopleInCar);
             if (!carRiders.isEmpty()) perPassenger = Money.roundUpToHundred((double) carTotal / carRiders.size());
         }
-        var km = Math.round((float) drive.meters() / METERS_PER_KM);
-        var minutes = Math.round((float) drive.seconds() / SECONDS_PER_MINUTE);
-        return new TravelDto.Leg(car.memberId(), car.name(), car.driving(), km, minutes,
+        return new TravelDto.Leg(car.memberId(), car.name(), car.driving(),
+                toKm(drive.meters()), toMinutes(drive.seconds()),
                 drive.toll(), fuel, null, carRiders, perRider, perPassenger);
     }
 

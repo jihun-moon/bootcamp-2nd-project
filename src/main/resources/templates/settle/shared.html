@@ -32,7 +32,7 @@
       <li class="muted">끝난 송금</li>
       <li th:each="p : ${settle.payments()}" th:text="'✓ ' + ${p.dues() ? '회비 ' : ''} + ${p.fromName()} + ' → ' + ${p.toName()} + ' ' + ${#numbers.formatInteger(p.amount(), 1, 'COMMA')} + '원'">✓ 도윤 → 재현 20,000원</li>
     </ul>
-    <p class="muted small">토스·카카오페이로 보내고, 보낸 사람이 방에서 "보냈어요"나 받은 사람이 "받았어요"를 누르면 그 줄이 여기서도 빠져요.</p>
+    <p class="muted small">토스·카카오페이로 보내고, 보낸 사람이 방에서 "보냈어요"나 받은 사람이 "받았어요"를 누르면 여기서도 사라져요.</p>
   </section>
 
   <details class="box" th:unless="${settle.lines().isEmpty()}">

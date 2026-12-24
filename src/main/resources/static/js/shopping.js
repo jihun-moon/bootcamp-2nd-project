@@ -3,6 +3,8 @@ var tripId = $('body').data('trip-id');
 var trip = null;
 var board = null;
 var eachAmount = false; // 줄마다 쓴 돈 칸을 폈나
+var BASKET_KEY = 'tripmate.basket.' + tripId; // 마트에서 담은 줄(localStorage). 장 보는 그 휴대폰에만 남긴다
+var basket = readBasket();
 var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
@@ -53,10 +55,34 @@ function renderLines(lines) {
     var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
       .toggleClass('mine', item.buyerId === trip.meId);
     var name = $('<span class="strong">').text(item.label);
-    row.append($('<div>').append(name, $('<b class="shop-qty">').text(item.quantity)));
+    if (item.buyerId === trip.meId && !isTripOver()) row.append(basketMark(item, row));
+    row.append($('<div class="shop-name">').append(name, $('<b class="shop-qty">').text(item.quantity)));
     row.append(claimPart(item));
     rows.append(row);
   });
+}
+
+// 마트에서 하나씩 담으며 누르는 동그라미. 담은 줄은 흐려져서 남은 것만 눈에 들어온다
+function basketMark(item, row) {
+  var key = String(item.id || item.key);
+  var mark = $('<button type="button" class="basket">').attr('aria-label', item.label + ' 담았어요');
+  var show = function () {
+    var inBasket = basket.indexOf(key) >= 0;
+    row.toggleClass('in-basket', inBasket);
+    mark.attr('aria-pressed', inBasket).empty()
+      .append($('<span class="progress-mark" aria-hidden="true">').text(inBasket ? '✓' : ''));
+  };
+  show();
+  return mark.click(function () {
+    basket = basket.indexOf(key) >= 0 ? basket.filter(function (other) { return other !== key; }) : basket.concat(key);
+    try { localStorage.setItem(BASKET_KEY, JSON.stringify(basket)); } catch (e) { /* 이 화면에서만 기억한다 */ }
+    show();
+    if ($('.shop-row.mine').length === $('.shop-row.in-basket').length) showToast('다 담았어요!');
+  });
+}
+
+function readBasket() {
+  try { return JSON.parse(localStorage.getItem(BASKET_KEY)) || []; } catch (e) { return []; }
 }
 
 // 다녀온 뒤에는 "남은 것 다 내가 살게"를 권하지 않는다. 쓴 돈은 줄마다 그대로 적을 수 있다
@@ -77,9 +103,9 @@ function renderSpent(lines) {
   var mine = lines.filter(function (line) { return line.buyerId === trip.meId && !line.bring; });
   $('#shop-write').prop('hidden', !mine.length);
   $('#shop-write-note').text(trip.rules.drinksSeparate
-    ? '술값은 마신 사람끼리 나누니 술은 줄마다 적고, 나머지를 합계로 적어요.'
+    ? '술값은 마신 사람끼리 나누니 술은 따로 적고, 나머지만 합계로 적어요.'
     : '영수증 합계를 한 번만 적으면 정산까지 넘어가요.');
-  $('#btn-each-amount').text(eachAmount ? '줄마다 적기 닫기' : '줄마다 따로 적기').attr('aria-expanded', eachAmount);
+  $('#btn-each-amount').text(eachAmount ? '따로 적기 닫기' : '하나씩 따로 적기').attr('aria-expanded', eachAmount);
 }
 
 // 안 맡은 살 것이 둘 이상이면 한 번에 맡는다(장 보는 사람이 열한 번 누르지 않게). 챙겨 갈 것은 집마다 달라 뺀다
@@ -93,10 +119,14 @@ function renderClaimAll(lines) {
 function claimAll(items, button) {
   button.prop('disabled', true);
   var skipped = 0;
+  var claimed = [];
   var chain = $.Deferred().resolve().promise();
   items.forEach(function (item) {
     chain = chain.then(function () {
-      return api('PUT', itemUrl(item), { amount: null }).then(applyBoard, function () {
+      return api('PUT', itemUrl(item), { amount: null }).then(function (res) {
+        claimed.push(item);
+        applyBoard(res);
+      }, function () {
         skipped += 1;
         return $.Deferred().resolve().promise();
       });
@@ -104,7 +134,10 @@ function claimAll(items, button) {
   });
   chain.then(function () {
     button.prop('disabled', false);
-    if (skipped) showToast(skipped + '개는 방금 다른 사람이 맡았어요.');
+    var message = claimed.length + '개를 내가 사기로 했어요.';
+    if (skipped) message += ' ' + skipped + '개는 방금 다른 사람이 맡았어요.';
+    if (claimed.length) showToast(message, function () { claimed.forEach(release); });
+    else showToast(message);
     loadBoard();
   });
 }
@@ -180,7 +213,7 @@ function amountInput(item) {
 }
 
 function releaseButton(item) {
-  return $('<button type="button" class="link small">').text('내려놓기').click(function () { release(item); });
+  return $('<button type="button" class="link small">').text('안 살래요').click(function () { release(item); });
 }
 
 function itemUrl(item) {

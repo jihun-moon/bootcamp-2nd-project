@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -40,6 +42,12 @@ public class KakaoMapClient {
             "펜션|풀빌라|독채|민박|호텔|모텔|리조트|콘도|게스트하우스|글램핑|캠핑장|카라반|한옥|스테이|하우스|빌라");
     private static final String DIRECTIONS_URL =
             "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=true";
+    // 도로 이름과 좌표까지 받는다. 답이 커서 지도에 길을 그릴 때만 쓴다
+    private static final String ROAD_URL =
+            "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=false";
+    // 먼 길은 좌표가 수천 개다. 작은 지도에서는 이만큼이면 도로 모양이 그대로 보인다
+    private static final int MAX_PATH_POINTS = 200;
+    private static final int MAX_ROAD_NAMES = 3;
     // 동네 이름 기억 칸. 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
     private static final int CACHE_SIZE = 500;
 
@@ -49,6 +57,10 @@ public class KakaoMapClient {
     }
 
     public record Drive(int meters, int seconds, int toll) {
+    }
+
+    // 지도에 그릴 길. roadNames 는 많이 달리는 도로를 지나는 차례로
+    public record Road(int meters, int seconds, List<String> roadNames, List<Point> path) {
     }
 
     // { "documents": [ { "address_name": "경기 가평군", "x": "127.5096", "y": "37.8315" } ] }
@@ -89,7 +101,17 @@ public class KakaoMapClient {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Route(@JsonProperty("result_code") int resultCode, Summary summary) {
+    record Route(@JsonProperty("result_code") int resultCode, Summary summary, List<Section> sections) {
+    }
+
+    // "sections": [ { "roads": [ { "name": "중앙고속도로", "distance": 5120, "vertexes": [128.60, 35.87, 128.61, ...] } ] } ]
+    // vertexes 는 x, y 가 번갈아 온다. summary=true 로 물으면 roads 가 없다
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Section(List<RoadPart> roads) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record RoadPart(String name, int distance, List<Double> vertexes) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -106,6 +128,7 @@ public class KakaoMapClient {
     private final Map<String, Point> places = new ConcurrentHashMap<>();
     // 같은 출발·도착 길은 다시 묻지 않는다. 역할 카드를 옮길 때마다 열린 화면이 길을 다시 읽어서, 두면 하루 호출 한도를 금방 쓴다
     private final Map<String, Drive> drives = new ConcurrentHashMap<>();
+    private final Map<String, Road> roads = new ConcurrentHashMap<>();
     // 지도를 열 때마다 같은 숙소를 다시 찾지 않는다
     private final Map<String, Stay> stays = new ConcurrentHashMap<>();
 
@@ -217,15 +240,69 @@ public class KakaoMapClient {
         var key = from.param() + ">" + to.param();
         var cached = drives.get(key);
         if (cached != null) return Optional.of(cached);
-        var found = get(DIRECTIONS_URL, Directions.class, from.param(), to.param())
-                .filter(d -> d.routes() != null && !d.routes().isEmpty() && d.routes().get(0).resultCode() == 0)
-                .map(d -> d.routes().get(0).summary())
+        var found = findRoute(DIRECTIONS_URL, from, to)
+                .map(Route::summary)
                 .map(s -> new Drive(s.distance(), s.duration(), s.fare() == null ? 0 : s.fare().toll()));
         found.ifPresent(drive -> {
             if (drives.size() >= CACHE_SIZE) drives.clear();
             drives.put(key, drive);
         });
         return found;
+    }
+
+    // 실제 도로를 따라가는 길
+    public Optional<Road> road(Point from, Point to) {
+        var key = from.param() + ">" + to.param();
+        var cached = roads.get(key);
+        if (cached != null) return Optional.of(cached);
+        var found = findRoute(ROAD_URL, from, to).filter(route -> route.sections() != null).map(route -> {
+            var parts = route.sections().stream().flatMap(section -> section.roads().stream()).toList();
+            var summary = route.summary();
+            return new Road(summary.distance(), summary.duration(), mainRoadNames(parts), path(parts));
+        });
+        found.ifPresent(road -> {
+            if (roads.size() >= CACHE_SIZE) roads.clear();
+            roads.put(key, road);
+        });
+        return found;
+    }
+
+    private Optional<Route> findRoute(String url, Point from, Point to) {
+        return get(url, Directions.class, from.param(), to.param())
+                .filter(d -> d.routes() != null && !d.routes().isEmpty())
+                .map(d -> d.routes().get(0))
+                .filter(route -> route.resultCode() == 0);
+    }
+
+    // 가장 많이 달리는 도로 셋을 지나는 차례대로. 이름 없는 길은 뺀다
+    private static List<String> mainRoadNames(List<RoadPart> parts) {
+        var metersByName = new LinkedHashMap<String, Integer>();
+        for (var part : parts) {
+            if (part.name() != null && !part.name().isBlank()) {
+                metersByName.merge(part.name(), part.distance(), Integer::sum);
+            }
+        }
+        var longest = metersByName.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .limit(MAX_ROAD_NAMES)
+                .map(Map.Entry::getKey)
+                .toList();
+        return metersByName.keySet().stream().filter(longest::contains).toList();
+    }
+
+    // 좌표를 고르게 솎는다. 도착점은 늘 남긴다
+    private static List<Point> path(List<RoadPart> parts) {
+        var points = new ArrayList<Point>();
+        for (var part : parts) {
+            for (int i = 0; i + 1 < part.vertexes().size(); i += 2) {
+                points.add(new Point(part.vertexes().get(i), part.vertexes().get(i + 1)));
+            }
+        }
+        int step = points.size() / MAX_PATH_POINTS + 1;
+        var thinned = new ArrayList<Point>();
+        for (int i = 0; i < points.size(); i += step) thinned.add(points.get(i));
+        if (step > 1) thinned.add(points.get(points.size() - 1));
+        return thinned;
     }
 
     private <T> Optional<T> get(String url, Class<T> type, Object... params) {

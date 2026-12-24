@@ -327,7 +327,7 @@ public class SettleService {
 
             var sharedBy = sharers.size() < defaultSharers.size() || !picked.isEmpty() ? sharers.size() : null;
             lines.add(new SettleDto.Line(expense.getId(), payer.getId(), nameOf(payer), expense.getKind().name(),
-                    labelOf(expense), expense.getAmount(), false, sharedBy, expense.getSpentOn()));
+                    labelOf(expense), expense.getAmount(), false, sharedBy, expense.getSpentOn(), idsOf(sharers)));
         }
         return lines;
     }
@@ -384,9 +384,10 @@ public class SettleService {
         for (var claim : claimRepository.findByTripId(trip.getId())) {
             if (claim.getAmount() == null || claim.getAmount() <= 0) continue;
             var buyer = claim.getMember();
-            ledger.split(buyer, claim.getAmount(), claim.getItem().isDrink() ? drinkers : members);
+            var sharers = claim.getItem().isDrink() ? drinkers : members;
+            ledger.split(buyer, claim.getAmount(), sharers);
             lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
-                    "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null, null));
+                    "장보기 · " + claim.getItem().getLabel(), claim.getAmount(), true, null, null, idsOf(sharers)));
         }
         // 직접 더한 줄은 무엇인지 모르니 모두가 똑같이 나눈다
         for (var extra : extraRepository.findByTripIdOrderById(trip.getId())) {
@@ -394,7 +395,7 @@ public class SettleService {
             var buyer = extra.getBuyer();
             ledger.split(buyer, extra.getAmount(), members);
             lines.add(new SettleDto.Line(null, buyer.getId(), nameOf(buyer), SHOPPING_KIND,
-                    "장보기 · " + extra.getLabel(), extra.getAmount(), true, null, null));
+                    "장보기 · " + extra.getLabel(), extra.getAmount(), true, null, null, idsOf(members)));
         }
         return lines;
     }
@@ -441,6 +442,10 @@ public class SettleService {
         seating.cars().forEach((driver, riders) -> riders.stream().filter(rider -> !rider.equals(driver))
                 .forEach(rider -> driverByRider.put(rider, driver)));
         return driverByRider;
+    }
+
+    private static List<Long> idsOf(List<Member> members) {
+        return members.stream().map(Member::getId).toList();
     }
 
     private static String nameOf(Member member) {

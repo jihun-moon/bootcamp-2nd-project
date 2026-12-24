@@ -14,6 +14,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
@@ -86,8 +87,8 @@ class TravelTest {
                 .andExpect(jsonPath("$.legs[0].fuel").value(14_200))
                 .andExpect(jsonPath("$.perPerson").value(9_600))
                 .andExpect(jsonPath("$.perPassenger").value(12_800))
-                .andExpect(jsonPath("$.tips", hasSize(2)))
-                .andExpect(jsonPath("$.tips[0]", containsString("편도 2시간 10분")))
+                .andExpect(jsonPath("$.tips", hasSize(1)))
+                .andExpect(jsonPath("$.tips[0]", containsString(" 차는 편도 2시간 넘게")))
                 .andExpect(jsonPath("$.legs[0].departure").doesNotExist());
     }
 
@@ -100,7 +101,7 @@ class TravelTest {
                 .andExpect(jsonPath("$.legs", hasSize(1)))
                 .andExpect(jsonPath("$.legs[0].driver").value(false))
                 .andExpect(jsonPath("$.perPerson").doesNotExist())
-                .andExpect(jsonPath("$.tips[0]", containsString("운전 칸")));
+                .andExpect(jsonPath("$.tips[0]", containsString("운전할 사람")));
     }
 
     @Test
@@ -128,7 +129,7 @@ class TravelTest {
 
         mvc.perform(get("/api/trips/1/roles/travel").session(host))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.message", containsString("길찾기를 쓸 수 없어")));
+                .andExpect(jsonPath("$.message", containsString("지금은 길을 찾을 수 없어서")));
     }
 
     @Test
@@ -164,12 +165,17 @@ class TravelTest {
         mvc.perform(put("/api/trips/1/cars/1/meet").session(host).contentType(MediaType.APPLICATION_JSON).content(meet))
                 .andExpect(status().isOk());
 
+        var road = new KakaoMapClient.Road(62_310, 4_210, List.of("강변북로"), List.of(station));
+        when(kakaoMapClient.road(any(), any())).thenReturn(Optional.of(road));
+
         // 같은 곳이면 이름표 하나로 모은다
         mvc.perform(get("/api/trips/1/cars/map").session(minji))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stops", hasSize(1)))
                 .andExpect(jsonPath("$.stops[0].label").value("모이는 곳 · 재현 차"))
                 .andExpect(jsonPath("$.stops[0].x").value(126.91))
+                .andExpect(jsonPath("$.stops[0].way.km").value(62))
+                .andExpect(jsonPath("$.stops[0].way.minutes").value(70))
                 .andExpect(jsonPath("$.goal.x").value(127.0));
         verify(kakaoMapClient, never()).find("서울 마포구");
     }

@@ -42,6 +42,7 @@
     <section id="my-todo" class="box stack" hidden>
       <div class="between"><h2>내 할 일</h2><span id="my-role" class="muted small"></span></div>
       <ol id="my-todo-list" class="progress-list"></ol>
+      <div id="host-help" hidden><button type="button" class="link small ai-only" data-ask="방 설정 도와줘" hidden>방 설정, 말로 한 번에 하기</button></div>
     </section>
     <!-- 준비 체크: 탭마다 흩어진 날짜·설문·역할·숙소·장보기를 다 눌러 보지 않고 "뭐가 남았지?"를 알게. 한눈에 다섯 줄(당일치기는 숙소 빼고 넷), 누르면 그 화면 -->
     <section class="ov-progress box stack">
@@ -68,7 +69,7 @@
       <div class="row wrap">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
-        <button type="button" id="later-talk" class="btn small" hidden>때맞춰 카톡 보내기</button>
+        <button type="button" id="later-talk" class="btn small" hidden>카톡 자동으로 보내기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
@@ -127,6 +128,7 @@
     </section>
     <!-- 방·침대 뽑기: 서버가 섞고(몰래 다시 뽑아도 몇 번째인지 보인다), 화면은 이름이 잠깐 돌다 멈춘다 -->
     <section id="draw-card" class="ov-draw box stack" hidden>
+      <div id="room-draw" class="stack">
       <div class="between"><div class="with-help"><h2>방·침대 뽑기</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p></div><span id="draw-meta" class="muted small"></span></div>
       <div class="between draw-controls">
@@ -139,6 +141,13 @@
       </div>
       <ol id="draw-result" class="draw-result"></ol>
       <button type="button" id="btn-draw-share" class="btn block" hidden>결과 단톡방에 보내기</button>
+      </div>
+      <!-- 여행 중에만. 누르면 바로 한 명이 걸리고 모두의 화면에 뜬다(trip.js renderDuty) -->
+      <div id="duty-draw" class="stack" hidden>
+        <div class="between"><h2>당번 뽑기</h2><span id="duty-meta" class="muted small"></span></div>
+        <p id="duty-result" class="duty-result" aria-live="polite" hidden></p>
+        <div id="duty-kinds" class="toggles" role="group" aria-label="무슨 당번을 뽑을까요"></div>
+      </div>
     </section>
     </div>
   </main>

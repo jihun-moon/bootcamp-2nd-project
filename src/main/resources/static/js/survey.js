@@ -138,7 +138,7 @@ function renderDeparture(box) {
   var field = $('<input type="text" maxlength="30" placeholder="예: 서울 마포구" enterkeyhint="next">')
     .val(answers.departure || '');
   // 다 같이 떠나는 것이 보통이라 따로 떠나는 사람만 누른다
-  var separate = $('<button type="button" class="toggle">').text('저는 따로 출발해요')
+  var separate = $('<button type="button" class="toggle">').text('나는 따로 출발해요')
     .attr('aria-pressed', answers.separateDeparture).click(function () {
       answers.separateDeparture = !answers.separateDeparture;
       $(this).attr('aria-pressed', answers.separateDeparture);

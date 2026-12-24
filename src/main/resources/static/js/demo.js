@@ -8,6 +8,18 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 
+var DEMO_NAMES = ['재현', '민지', '도윤', '서연', '하준', '지우', '예린', '시우'];
+var DUTY_SPINS = 10;
+var dutyTimer = null;
+// 이름이 돌다가 멈춘 사람이 당번. 바로 앞에 나온 이름은 다시 나오지 않는다
+function drawDemoDuty(duty, left) {
+  clearTimeout(dutyTimer);
+  var others = DEMO_NAMES.filter(function (name) { return name !== $('#duty-result b').text(); });
+  var picked = others[Math.floor(Math.random() * others.length)];
+  $('#duty-result').empty().append($('<span class="muted">').text(duty), $('<b>').text(picked));
+  if (left > 0 && !REDUCE_MOTION) dutyTimer = setTimeout(function () { drawDemoDuty(duty, left - 1); }, 90);
+}
+
 $(function () {
   $('.tab').on('click', function () {
     var name = this.dataset.tab;
@@ -23,6 +35,12 @@ $(function () {
     $(this).closest('li').siblings().prop('hidden', false);
     $(this).closest('li').remove();
   });
+  $('.basket').on('click', function () {
+    var inBasket = $(this).attr('aria-pressed') !== 'true';
+    $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
+    $(this).find('.progress-mark').text(inBasket ? '✓' : '');
+  });
+  $('#duty-kinds .toggle').on('click', function () { drawDemoDuty($(this).text(), DUTY_SPINS); });
   $('.member-card, [data-demo-action]').on('click', function () {
     showToast('체험 방이라 바뀌지 않아요. 내 여행방을 만들면 바로 쓸 수 있어요.');
   });

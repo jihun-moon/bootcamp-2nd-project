@@ -33,26 +33,38 @@ function letMove(map, on) {
   map.setZoomable(on);
 }
 
-// 다 찍은 지도를 한눈에 맞추고 바로 아래 줄에 "지도 움직이기"를 단다. 지도 위에 얹으면 이름표와 길을 가린다.
-// 누른 동안만 끌고 키울 수 있고, 다시 누르면 처음 자리로 돌아온다
+// 다 찍은 지도를 한눈에 맞추고 바로 아래 줄에 "크게 보기"를 단다. 지도 위에 얹으면 이름표와 길을 가린다.
+// 크게 보기나 지도를 누르면 화면 가득 커지고, 그동안만 끌고 키울 수 있다. 닫으면 처음 자리로 돌아온다
 // padding 은 이름표가 잘리지 않게 두는 틈 { top, side, bottom }
 function fitMap(map, box, bounds, padding) {
-  var fit = function () {
-    map.setBounds(bounds, padding.top, padding.side, padding.bottom, padding.side);
+  var zoom = new kakao.maps.ZoomControl();
+  var button = $('<button type="button" class="link map-open" data-esc>');
+  var show = function (big) {
+    $(box).add(button).toggleClass('big', big);
+    button.attr('aria-expanded', big).text(big ? '닫기' : '크게 보기');
+    letMove(map, big);
+    if (big) $(window).off('popstate.map').one('popstate.map', function () { show(false); });
+    if (big) map.addControl(zoom, kakao.maps.ControlPosition.RIGHT);
+    else map.removeControl(zoom);
+    map.relayout();
+    var top = big ? padding.top + 48 : padding.top;  // 왼쪽 위 닫기 단추에 이름표가 가리지 않게
+    map.setBounds(bounds, top, padding.side, padding.bottom, padding.side);
     // 찍은 곳이 하나면 골목까지 당겨져 어디쯤인지 모른다. 동네가 보일 만큼 물러선다
     if (map.getLevel() < CLOSEST_LEVEL) map.setLevel(CLOSEST_LEVEL);
   };
-  var moving = false;
-  var button = $('<button type="button" class="link map-move">').text('지도 움직이기').click(function () {
-    moving = !moving;
-    $(box).toggleClass('moving', moving);
-    letMove(map, moving);
-    button.text(moving ? '처음 자리로' : '지도 움직이기');
-    if (!moving) fit();
+  var open = function () {
+    if ($(box).hasClass('big')) return;
+    history.pushState(null, '');      // 휴대폰 뒤로 가기가 화면을 떠나지 않고 지도만 닫게
+    show(true);
+  };
+  button.click(function () {
+    if ($(box).hasClass('big')) history.back();
+    else open();
   });
-  fit();
-  $(box).removeClass('moving').next('.map-move').remove();  // 다시 그릴 때 단추가 둘이 되지 않게
+  kakao.maps.event.addListener(map, 'click', open);
+  $(box).next('.map-open').remove();  // 다시 그릴 때 단추가 둘이 되지 않게
   $(box).after(button);
+  show($(box).hasClass('big'));       // 크게 보는 사이 누가 고쳐 다시 그려도 닫히지 않게
 }
 
 // 이름표를 누르면 카카오맵에서 그 자리가 열린다. spot.url 이 있으면 그 장소 소개로

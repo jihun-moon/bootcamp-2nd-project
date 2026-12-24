@@ -35,7 +35,7 @@ public final class AssistantDto {
 
     // { "title": "쓴 돈 96,000원", "detail": "식비 · 고기 · 재현 님이 냄", "button": "적기",
     //   "method": "POST", "path": "/expenses", "body": { "kind": "FOOD", "memo": "고기", "amount": 96000 } }
-    // 화면은 누르면 /api/trips/{이 방} 뒤에 path 를 붙여 부른다
+    // 화면은 누르면 /api/trips/{이 방} 뒤에 path 를 붙여 부른다. method 가 GET 이면 그 화면을 연다
     public record Action(String title, String detail, String button, String method, String path, Object body) {
     }
 }

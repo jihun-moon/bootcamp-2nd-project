@@ -154,6 +154,14 @@ public class TripController {
         return ResponseEntity.ok(tripService.drawRooms(tripId, me, req.rooms()));
     }
 
+    // POST: /api/trips/1/duty-draw  { "duty": "설거지" }   방 사람 누구나
+    @PostMapping("/trips/{tripId}/duty-draw")
+    public ResponseEntity<TripDto.Response> drawDuty(@PathVariable Long tripId,
+            @Valid @RequestBody TripDto.DutyRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(tripService.drawDuty(tripId, me, req.duty()));
+    }
+
     // PUT: /api/trips/1/meet  { "time": "08:00", "place": "합정역 2번 출구" }   방장만
     @PutMapping("/trips/{tripId}/meet")
     public ResponseEntity<TripDto.Response> meet(@PathVariable Long tripId, @Valid @RequestBody TripDto.Meet meet) {

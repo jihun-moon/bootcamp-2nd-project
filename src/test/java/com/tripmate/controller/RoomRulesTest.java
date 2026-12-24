@@ -93,6 +93,24 @@ class RoomRulesTest {
     }
 
     @Test
+    void 당번은_바로_앞에_걸린_사람을_빼고_뽑는다() throws Exception {
+        String before = null;
+        for (var i = 1; i <= 20; i++) {
+            var body = mvc.perform(post("/api/trips/1/duty-draw").session(TestLogin.as(mvc, "민지"))
+                            .contentType(MediaType.APPLICATION_JSON).content("{ \"duty\": \"설거지\" }"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.dutyDraw.count").value(i))
+                    .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            var draw = tools.jackson.databind.json.JsonMapper.builder().build().readTree(body).get("dutyDraw");
+            var picked = draw.get("name").asString();
+            org.assertj.core.api.Assertions.assertThat(picked).isNotEqualTo(before);
+            before = picked;
+        }
+        mvc.perform(post("/api/trips/1/duty-draw").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"duty\": \" \" }"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 방_뽑기는_고르게_나누고_누가_몇_번째로_뽑았는지_남는다() throws Exception {
         var body = mvc.perform(post("/api/trips/1/room-draw").session(TestLogin.as(mvc, "민지"))
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"rooms\": 3 }"))

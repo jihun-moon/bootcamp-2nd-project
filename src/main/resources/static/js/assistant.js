@@ -5,7 +5,9 @@
 var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
 // 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
-var ASSISTANT_SUGGESTIONS = [{ text: '내가 할 일 정리해 줘' }, { text: '단톡에 보낼 준비 현황 공지 써 줘' }];
+// 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다
+var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
+var ASSISTANT_SUGGESTIONS = [{ text: '단톡에 보낼 준비 현황 공지 써 줘' }];
 var ASSISTANT_TAB_SUGGESTIONS = {
   overview: [{ text: '설문 안 한 사람 콕 찔러 줘' }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
   roles: [{ text: '내 역할은 뭘 하면 돼?' }, { text: '이 역할 할래요', start: '내가 맡을 역할: ' }],
@@ -209,7 +211,7 @@ function bindFabFold() {
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
 function showAssistantLeft(left) {
   assistantLeft = left;
-  var text = left > 5 ? '저장은 내가 눌러야 돼요'
+  var text = left > 5 ? '단추를 누르기 전에는 저장 안 돼요'
       : left > 0 ? '이번 한 시간에 ' + left + '번 더 물을 수 있어요'
       : '이번 한 시간은 다 물었어요. 조금 뒤 다시 열려요';
   $('#assistant-left').text(text);
@@ -237,23 +239,28 @@ function addAssistantBubble(who, text) {
   $('#assistant-hello').prop('hidden', true);
   $('#assistant-new').prop('hidden', false);
   $('#assistant-log').append(bubble);
-  // 긴 답은 끝이 아니라 첫머리부터 읽게 답 위쪽에 맞춘다
-  var log = $('#assistant-log')[0];
-  if (who === 'ai') log.scrollTo({ top: bubble[0].offsetTop - log.offsetTop, behavior: SCROLL_BEHAVIOR });
-  else scrollAssistantToEnd();
+  scrollAssistantToEnd();
   return bubble;
+}
+
+// 긴 답이나 단추가 여럿인 답은 끝이 아니라 첫머리부터 읽게 답 위쪽에 맞춘다
+function scrollToAnswer(bubble) {
+  var log = $('#assistant-log')[0];
+  log.scrollTo({ top: bubble[0].offsetTop - log.offsetTop, behavior: SCROLL_BEHAVIOR });
 }
 
 // 칸을 다 채운 저장 단추: { title: '쓴 돈 96,000원', detail: '식비 · 고기 · 재현 님이 냄', button: '적기', ... }
 function addAssistantAction(action) {
-  var button = $('<button type="button" class="btn primary">').text(action.button);
+  var opens = action.method === 'GET';   // 채팅에서 끝낼 수 없는 일은 그 화면을 연다
+  var button = opens ? actionLink(action.button, '/trips/' + assistantTripId() + action.path, true)
+    : $('<button type="button" class="btn primary">').text(action.button);
   var result = $('<p class="muted small" role="status">');
   var card = $('<div class="assistant-action">').append(
     $('<div>').append($('<strong>').text(action.title), $('<p class="muted small">').text(action.detail), result),
     button);
   // 탭을 옮겼다 와도 두 번 저장하지 않게, 한 것은 단추 없이 보인다
   if (action.done) showAssistantActionDone(card, action.done);
-  button.click(function () { runAssistantAction(action, card); });
+  if (!opens) button.click(function () { runAssistantAction(action, card); });
   $('#assistant-log').append(card);
 }
 
@@ -266,18 +273,51 @@ function showAssistantActionDone(card, text) {
 // POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
 function runAssistantAction(action, card) {
   var button = card.find('button').prop('disabled', true);
-  api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body)
+  return api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body)
     .done(function (res) {
       // 콕은 한 시간 안에 이미 찌른 사람을 건너뛴다. 하나도 안 갔으면 갔다고 하지 않는다
       var nobody = action.path === '/nudges' && res.sent === 0 && !(res.talk && res.talk.sent);
       action.done = nobody ? '조금 전에 이미 알렸어요' : '됐어요';
       showAssistantActionDone(card, action.done);
       saveAssistantTurns();
+      offerNextTodo();
     })
     .fail(function () {
       button.prop('disabled', false);
       card.find('[role=status]').text('저장하지 못했어요. 그새 바뀐 게 없는지 화면을 보고 다시 눌러 주세요.');
     });
+}
+
+// "25일부터 27일, 9시 합정역, 회비 10만 원"처럼 여러 일을 한 번에 시켰으면 하나씩 누르지 않게 한 번에 저장한다.
+// 숙소 표처럼 하나만 골라야 하는 단추(같은 주소로 PUT)가 섞였으면 띄우지 않는다
+function offerSaveAll(actions) {
+  var paths = actions.filter(function (action) { return action.method !== 'POST'; })
+    .map(function (action) { return action.path; });
+  var pickOne = new Set(paths).size < paths.length;
+  var opens = actions.some(function (action) { return action.method === 'GET'; });
+  if (actions.length < 2 || pickOne || opens) return;
+  var cards = $('#assistant-log .assistant-action').slice(-actions.length);
+  $('<button type="button" class="btn primary" id="assistant-all">').text(actions.length + '개 모두 저장')
+    .click(function () {
+      $(this).remove();
+      // 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다
+      var saveFrom = function (i) {
+        if (i === actions.length) return;
+        if (actions[i].done) saveFrom(i + 1);
+        else runAssistantAction(actions[i], cards.eq(i)).always(function () { saveFrom(i + 1); });
+      };
+      saveFrom(0);
+    }).insertBefore(cards.first());  // 아래에 두면 휴대폰에서 넷을 다 내려야 보인다
+}
+
+// 하나를 끝내면 다시 칠 것 없이 다음 할 일로 이어진다
+function offerNextTodo() {
+  $('#assistant-next').remove();
+  $('<button type="button" class="btn small" id="assistant-next">').text('다음 할 일 보기').click(function () {
+    $(this).remove();
+    askAssistant(ASSISTANT_TODO);
+  }).appendTo('#assistant-log');
+  scrollAssistantToEnd();
 }
 
 function addAssistantWaiting() {
@@ -292,7 +332,7 @@ function addAssistantWaiting() {
 function startNewAssistantChat() {
   assistantTurns = [];
   saveAssistantTurns();
-  $('#assistant-log').find('.bubble, .assistant-action').remove();
+  $('#assistant-log').find('.bubble, .assistant-action, #assistant-next, #assistant-all').remove();
   $('#assistant-hello').prop('hidden', false);
   $('#assistant-new').prop('hidden', true);
   focusAssistantInput();
@@ -326,6 +366,7 @@ function askAssistant(question) {
   question = (question || '').trim();
   if (!question || assistantBusy) return;
   assistantBusy = true;
+  $('#assistant-all, #assistant-next').remove();  // 앞 답의 것이 남아 있으면 무엇을 저장하는지 헷갈린다
   $('#assistant-input').val('').trigger('input');
   // 방금 누른 말 단추를 잠그면 초점이 사라져 Esc 가 안 듣는다. 창으로 옮겨 둔다
   $('#assistant').trigger('focus');
@@ -337,9 +378,10 @@ function askAssistant(question) {
     .done(function (res) {
       waiting.remove();
       if (!res.answer) { addAssistantBubble('wait', res.message); return; }
-      addAssistantBubble('ai', res.answer);
+      var bubble = addAssistantBubble('ai', res.answer);
       res.actions.forEach(addAssistantAction);
-      if (res.actions.length) scrollAssistantToEnd();
+      if (question !== ASSISTANT_TODO) offerSaveAll(res.actions);
+      scrollToAnswer(bubble);
       assistantTurns.push({ question: question, answer: res.answer.slice(0, 2000), actions: res.actions });
       saveAssistantTurns();
       if (assistantLeft !== null) showAssistantLeft(assistantLeft - 1);
@@ -366,7 +408,8 @@ function onAssistantInput() {
 
 $(function () {
   if (!$('#assistant').length) return;
-  (ASSISTANT_TAB_SUGGESTIONS[assistantTab()] || []).concat(ASSISTANT_SUGGESTIONS).forEach(function (chip) {
+  var tabChips = ASSISTANT_TAB_SUGGESTIONS[assistantTab()] || [];
+  [{ text: ASSISTANT_TODO }].concat(tabChips, ASSISTANT_SUGGESTIONS).forEach(function (chip) {
     $('<button type="button" class="chip">').text(chip.text).click(function () {
       if (chip.start) startAssistantSentence(chip.start);
       else askAssistant(chip.text);

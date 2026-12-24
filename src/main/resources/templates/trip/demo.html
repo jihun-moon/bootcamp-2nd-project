@@ -64,6 +64,14 @@
             <li class="between"><span class="strong">2번 방</span><span>민지 · 서연 · 지우 · 예린</span></li>
           </ul>
         </div>
+        <!-- 저장할 것이 없어 체험 방에서도 진짜로 뽑힌다(demo.js) -->
+        <div id="duty-draw" class="box stack">
+          <div class="between"><h2>당번 뽑기</h2><span class="muted small">여행 가서 써요</span></div>
+          <p id="duty-result" class="duty-result" aria-live="polite"><span class="muted">설거지</span><b>도윤</b></p>
+          <div id="duty-kinds" class="toggles" role="group" aria-label="무슨 당번을 뽑을까요">
+            <button type="button" class="toggle">설거지</button><button type="button" class="toggle">고기 굽기</button><button type="button" class="toggle">커피 사기</button><button type="button" class="toggle">심부름</button>
+          </div>
+        </div>
       </div>
       <div class="ov-side">
         <div class="ov-people box stack">
@@ -111,7 +119,7 @@
             <path d="M0 25 C22 25 22 50 44 50"/><path class="mine" d="M0 75 C22 75 22 50 44 50"/></svg></div>
           <div class="route-end"><span class="route-pin" aria-hidden="true"></span><b>가평</b></div>
           </div>
-          <button type="button" class="link small" data-demo-action>나는 따로 가요(기차·버스)</button>
+          <button type="button" class="link small" data-demo-action>차 안 타고 따로 가요(기차·버스)</button>
         </div>
       </div>
     </section>
@@ -165,21 +173,21 @@
       <ul class="stay-list">
         <li class="box stay best">
           <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">숲속 독채 펜션</span><span class="rank">1위 · 취향 11.9점</span></div>
+          <div class="between"><span class="strong">숲속 독채 펜션</span><span class="rank">우리 취향 1위</span></div>
           <p class="price">1박 32만원 <small>2박 8명이면 1인 약 8만원</small></p>
           <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span></div>
           <div class="between"><span class="muted small">재현, 도윤, 서연, 하준, 예린</span><button type="button" class="btn primary" data-demo-action>투표 5</button></div>
         </li>
         <li class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-sea.jpg}" alt="바다 앞 수영장이 있는 빌라" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">바다뷰 풀빌라</span><span class="rank">2위 · 취향 6.3점</span></div>
+          <div class="between"><span class="strong">바다뷰 풀빌라</span><span class="rank">우리 취향 2위</span></div>
           <p class="price">1박 41만원 <small>2박 8명이면 1인 약 10.3만원</small></p>
           <div class="row wrap"><span class="chip on">온수풀</span><span class="chip on">방 3개 이상</span><span class="chip warn">독채 없음</span></div>
           <div class="between"><span class="muted small">민지, 지우</span><button type="button" class="btn" data-demo-action>투표 2</button></div>
         </li>
         <li class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-valley.jpg}" alt="계곡 개울가의 작은 집" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">계곡 앞 민박</span><span class="rank">3위 · 취향 4.0점</span></div>
+          <div class="between"><span class="strong">계곡 앞 민박</span><span class="rank">우리 취향 3위</span></div>
           <p class="price">1박 18만원 <small>2박 8명이면 1인 약 4.5만원</small></p>
           <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">독채 없음</span></div>
           <div class="between"><span class="muted small">시우</span><button type="button" class="btn" data-demo-action>투표 1</button></div>
@@ -199,23 +207,23 @@
       <button type="button" class="btn" data-demo-action>남은 것 다 내가 살게 (6)</button>
       <ul class="shop-list">
         <li class="box shop-box"><h3 class="shop-group">고기</h3><ul>
-        <li class="shop-row taken"><div><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>
-        <li class="shop-row"><div><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row taken"><div class="shop-name"><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">곁들임</h3><ul>
-        <li class="shop-row taken"><div><span class="strong">쌈채소</span><b class="shop-qty">4봉</b></div><span class="muted small">서연이 사요</span></li>
-        <li class="shop-row"><div><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row taken"><div class="shop-name"><span class="strong">쌈채소</span><b class="shop-qty">4봉</b></div><span class="muted small">서연이 사요</span></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">술</h3><ul>
-        <li class="shop-row taken"><div><span class="strong">소주</span><b class="shop-qty">10병</b></div><span class="muted small">도윤이 사요 · 21,000원</span></li>
-        <li class="shop-row"><div><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row taken"><div class="shop-name"><span class="strong">소주</span><b class="shop-qty">10병</b></div><span class="muted small">도윤이 사요 · 21,000원</span></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">바베큐</h3><ul>
-        <li class="shop-row taken"><div><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><span class="muted small">하준이 사요 · 18,000원</span></li>
+        <li class="shop-row taken"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><span class="muted small">하준이 사요 · 18,000원</span></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">챙겨 갈 것</h3><ul>
-        <li class="shop-row taken"><div><span class="strong">블루투스 스피커</span><b class="shop-qty">1개</b></div><span class="muted small">지우가 챙겨요</span></li>
-        <li class="shop-row"><div><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-demo-action>내가 챙길게</button></li>
+        <li class="shop-row taken"><div class="shop-name"><span class="strong">블루투스 스피커</span><b class="shop-qty">1개</b></div><span class="muted small">지우가 챙겨요</span></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-demo-action>내가 챙길게</button></li>
         </ul></li>
       </ul>
       <div class="box stack">
@@ -253,12 +261,19 @@
       <!-- 다녀와서 정산(settle.js 와 같은 꼴). 도윤이 회비로 숙소 640,000원과 소주 21,000원, 재현·민지가 기름값, 서연이 96,000원,
            하준이 18,000원을 냈을 때 실제 방이 낸 값. 나는 하준 -->
       <div class="settle box stack">
-        <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small">다녀와서 · 모두 827,200원</span></div>
+        <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small">모두 827,200원</span></div>
         <div class="hint stack tight" id="settle-mine">
           <p class="strong">나는 10,600원 받아요</p>
           <p class="between small"><span class="muted">내 몫</span><span>107,317원</span></p>
           <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 18,000원</span></p>
           <p class="between small"><span class="muted">보낸 돈(회비 포함)</span><span>- 100,000원</span></p>
+          <details class="small"><summary>내 몫 풀어 보기</summary><table class="share-table">
+            <tr><th></th><th>모두</th><th>내 몫</th></tr>
+            <tr><th scope="row">숙소</th><td class="muted">640,000원</td><td>80,000원</td></tr>
+            <tr><th scope="row">교통</th><td class="muted">52,200원</td><td>10,067원</td></tr>
+            <tr><th scope="row">식비</th><td class="muted">114,000원</td><td>14,250원</td></tr>
+            <tr><th scope="row">술</th><td class="muted">21,000원</td><td>3,000원</td></tr>
+          </table></details>
         </div>
         <ol class="settle-list">
           <li class="settle-row mine"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>하준</b></span><span class="settle-right"><b class="settle-amount">10,600원</b><button type="button" class="btn small" data-demo-action>받았어요</button></span></li>

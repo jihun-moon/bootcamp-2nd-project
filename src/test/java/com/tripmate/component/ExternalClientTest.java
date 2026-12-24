@@ -83,6 +83,27 @@ class ExternalClientTest {
     }
 
     @Test
+    void 지도에_그릴_길은_도로_좌표와_많이_달리는_도로_이름을_준다() {
+        server.expect(requestTo(startsWith("https://apis-navi.kakaomobility.com/v1/directions")))
+                .andRespond(withSuccess("""
+                        { "routes": [ { "result_code": 0, "summary": { "distance": 9100, "duration": 600 },
+                          "sections": [ { "roads": [
+                            { "name": "", "distance": 100, "vertexes": [128.60, 35.87, 128.61, 35.86] },
+                            { "name": "동대구로", "distance": 1500, "vertexes": [128.62, 35.85] },
+                            { "name": "골목길", "distance": 200, "vertexes": [128.63, 35.84] },
+                            { "name": "중앙고속도로", "distance": 5000, "vertexes": [128.64, 35.83] },
+                            { "name": "낙동대로", "distance": 2300, "vertexes": [128.65, 35.82] } ] } ] } ] }
+                        """, MediaType.APPLICATION_JSON));
+
+        var road = new KakaoMapClient(restTemplate, "test-key")
+                .road(new KakaoMapClient.Point(128.6, 35.87), new KakaoMapClient.Point(128.65, 35.82)).orElseThrow();
+
+        assertThat(road.roadNames()).containsExactly("동대구로", "중앙고속도로", "낙동대로");
+        assertThat(road.path()).hasSize(6).startsWith(new KakaoMapClient.Point(128.60, 35.87))
+                .endsWith(new KakaoMapClient.Point(128.65, 35.82));
+    }
+
+    @Test
     void 길을_못_찾거나_서버가_실패하면_빈_값() {
         server.expect(requestTo(startsWith("https://apis-navi.kakaomobility.com/v1/directions")))
                 .andRespond(withSuccess("{ \"routes\": [ { \"result_code\": 104, \"result_msg\": \"너무 가까움\" } ] }",

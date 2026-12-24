@@ -45,7 +45,7 @@ public final class TripDto {
     // nextTripId 는 이 방에서 이어 만든 다음 여행 방(없으면 null). 개요가 "2탄 방이 열렸어요"를 띄운다
     public record Response(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
             String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
-            Meet meet, RoomDraw roomDraw, boolean autoTalk) {
+            Meet meet, RoomDraw roomDraw, DutyDraw dutyDraw, boolean autoTalk) {
 
         public static Response of(Trip trip, Member me) {
             return of(trip, me, null);
@@ -56,7 +56,7 @@ public final class TripDto {
             var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
             return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
                     trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.from(trip), nextTripId,
-                    meet, RoomDraw.from(trip), me.isAutoTalk());
+                    meet, RoomDraw.from(trip), DutyDraw.from(trip), me.isAutoTalk());
         }
     }
 
@@ -68,7 +68,7 @@ public final class TripDto {
     // todo 는 이 방에서 "내가" 아직 안 한 일(급한 순서): invite(혼자 있는 방장) → survey → dates(방 날짜가 없고 내 되는 날도 없음).
     // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다. 다녀온 방은 이제 와서 할 일이 아니라 비운다
     public record Summary(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
-            int memberCount, long surveyDone, boolean host, List<String> todo) {
+            Long memberId, int memberCount, long surveyDone, boolean host, List<String> todo) {
 
         public static Summary of(Trip trip, AppUser user) {
             var members = trip.getMembers();
@@ -84,7 +84,7 @@ public final class TripDto {
             var appMembers = trip.getAppMembers();
             var surveyDone = appMembers.stream().filter(Member::isSurveyDone).count();
             return new Summary(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
-                    trip.getEndDate(), appMembers.size(), surveyDone, host, todo);
+                    trip.getEndDate(), me == null ? null : me.getId(), appMembers.size(), surveyDone, host, todo);
         }
     }
 
@@ -157,6 +157,22 @@ public final class TripDto {
                     .map(room -> room.stream().filter(names::containsKey).map(names::get).toList())
                     .toList();
             return new RoomDraw(rooms, trip.getRoomDrawCount(), trip.getRoomDrawBy());
+        }
+    }
+
+    // POST /api/trips/1/duty-draw  { "duty": "설거지" }   방 사람 누구나
+    public record DutyRequest(@NotBlank @Size(max = 20) String duty) {
+    }
+
+    // 마지막 당번: { "duty": "설거지", "name": "도윤", "count": 3, "by": "민지" }. 아직이거나 그 사람이 나갔으면 null
+    public record DutyDraw(String duty, String name, int count, String by) {
+
+        static DutyDraw from(Trip trip) {
+            return trip.getMembers().stream()
+                    .filter(member -> member.getId().equals(trip.getDutyMemberId())).findFirst()
+                    .map(member -> new DutyDraw(trip.getDutyName(), member.getName(), trip.getDutyCount(),
+                            trip.getDutyBy()))
+                    .orElse(null);
         }
     }
 

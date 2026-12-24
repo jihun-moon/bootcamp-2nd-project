@@ -40,7 +40,8 @@ class MyTripsTest {
                 .andExpect(jsonPath("$[0].memberCount").value(8))
                 .andExpect(jsonPath("$[0].host").value(true));
         mvc.perform(get("/api/me/trips").session(TestLogin.as(mvc, "민지")))
-                .andExpect(jsonPath("$[0].host").value(false));
+                .andExpect(jsonPath("$[0].host").value(false))
+                .andExpect(jsonPath("$[0].memberId").value(2)); // 내 여행방에서 바로 나갈 때 쓴다
     }
 
     @Test

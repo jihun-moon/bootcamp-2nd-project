@@ -75,6 +75,14 @@
       <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·장보기는 방에 들어가 같이 정해요.</p>
       <p id="my-trips-empty" class="muted small" hidden>아직 들어간 방이 없어요. 친구에게 받은 초대 링크를 누르거나 새 방을 만들어요.</p>
       <ul id="trip-list" class="trip-list"><li class="muted small">불러오는 중…</li></ul>
+      <button type="button" id="trips-tidy" class="link small" hidden>여러 방 한 번에 나가기</button>
+      <!-- 방 정리: 방마다 들어가 나가지 않고 여기서 골라 한 번에 나간다 -->
+      <form id="tidy-form" class="stack" hidden>
+        <p class="muted small">나갈 방을 골라 주세요. 다른 사람이 있는 방은 그대로 남아요.</p>
+        <ul id="tidy-list" class="tidy-list"></ul>
+        <div class="tidy-actions"><button type="button" id="tidy-cancel" class="btn">취소</button>
+          <button id="tidy-leave" class="btn danger" disabled>나가기</button></div>
+      </form>
       <!-- 로그인한 사람이 첫 화면에서도 나갈 수 있게. 방 화면 머리의 로그아웃과 같은 단추(common.js 가 묶는다) -->
       <!-- 탈퇴도 로그인한 첫 화면에서 한 번에 닿게 둔다(공정위 다크패턴 가이드라인: 가입은 첫 화면, 탈퇴는 숨김 금지) -->
       <div class="trips-pop-foot between">
@@ -105,6 +113,7 @@
         <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 주고받기 켜기</a>
         <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
         <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
+        <button type="button" id="btn-leave" hidden>이 방 나가기</button>
         <button type="button" id="btn-logout">로그아웃</button>
         <a th:href="@{/privacy#withdraw}">탈퇴</a>
       </div>
@@ -140,7 +149,7 @@
     <div class="assistant-head">
       <div>
         <strong id="assistant-title">물어보기</strong>
-        <p id="assistant-left" class="muted small">저장은 내가 눌러야 돼요</p>
+        <p id="assistant-left" class="muted small">단추를 누르기 전에는 저장 안 돼요</p>
       </div>
       <button type="button" id="assistant-new" class="link small" hidden>새 대화</button>
       <button type="button" id="assistant-close" class="icon-btn" data-esc aria-label="물어보기 닫기" title="닫기 (Esc)">
@@ -150,7 +159,7 @@
     </div>
     <div id="assistant-log" class="assistant-log" aria-live="polite">
       <div id="assistant-hello" class="assistant-hello">
-        <p>"나 뭐 하면 돼?"처럼 물어보세요.</p>
+        <p>"나 지금 뭐 하면 돼?"라고 물으면 할 일을 단추로 띄워 줘요. 누르면 여기서 바로 끝나요.</p>
         <p>"고기 9만 6천 원 내가 냈어"처럼 말하면 칸을 대신 채워 줘요. 맞으면 누르기만 하세요.</p>
       </div>
     </div>

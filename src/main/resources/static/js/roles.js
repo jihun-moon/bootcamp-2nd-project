@@ -43,7 +43,7 @@ function render() {
   var isHost = findMe(trip).host;
   renderWait(isHost);
   renderMine();
-  $('#btn-card').prop('hidden', !board.assignments.length);
+  $('#btn-card, #btn-copy').prop('hidden', !board.assignments.length);
   var sections = columns().map(function (col) { return columnSection(col, isHost); });
   var unassigned = sections.pop().addClass('unassigned'); // 역할 칸들 아래에 한 줄로 넓게
   box.append(sections);
@@ -54,7 +54,10 @@ function render() {
   }
   box.append(unassigned);
   // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
-  $('#btn-recommend').prop('hidden', !isHost).toggleClass('primary', !board.assignments.length)
+  // 두 명이 답하기 전에는 눌러도 나눌 것이 없어 숨긴다
+  var answered = trip.members.filter(function (m) { return m.surveyDone; }).length;
+  var canRecommend = isHost && (answered >= MIN_ANSWERS || board.assignments.length > 0);
+  $('#btn-recommend').prop('hidden', !canRecommend).toggleClass('primary', !board.assignments.length)
     .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
 }
 
@@ -118,7 +121,7 @@ function columnSection(col, isHost) {
   if (!col.cards.length && role.id !== UNASSIGNED) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
     if (role.required && everyoneBusy()) emptyText = '사람이 모자라요. 다 같이 해요';
-    if (!board.assignments.length) emptyText = '설문이 모이면 들어가요';
+    if (!board.assignments.length) emptyText = '설문하면 정해져요';
     list.append($('<li class="muted small">').text(emptyText));
   }
 
@@ -418,11 +421,6 @@ function splitChoices() {
 function splitChoice(label, amount, chosen) {
   return $('<p>').toggleClass('chosen', chosen)
     .append($('<span class="muted small">').text(chosen ? '우리 규칙 · ' + label : label), $('<b>').text(won(amount)));
-}
-
-function minutesText(minutes) {
-  var hours = Math.floor(minutes / 60);
-  return (hours ? hours + '시간 ' : '') + (minutes % 60) + '분';
 }
 
 // 단톡방에 붙여 넣을 글. 링크는 방 주소 대신 초대 링크라 아직 안 들어온 사람도 눌러서 들어온다

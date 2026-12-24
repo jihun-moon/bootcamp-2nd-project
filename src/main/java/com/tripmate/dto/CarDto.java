@@ -1,5 +1,6 @@
 package com.tripmate.dto;
 
+import com.tripmate.component.KakaoMapClient;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalTime;
@@ -29,8 +30,16 @@ public final class CarDto {
 
     // GET /api/trips/1/cars/map
     // { "goal": { "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 },
-    //   "stops": [ { "label": "재현 차", "x": 126.91, "y": 37.54 } ] }   못 찾은 곳은 빠지고, goal 은 null 일 수 있다
-    public record TripMap(Spot goal, List<Spot> stops) {
+    //   "stops": [ { "label": "재현 차", "x": 126.91, "y": 37.54, "way": { "km": 62, "minutes": 70,
+    //                "roadNames": ["강변북로", "서울양양고속도로"], "path": [ { "x": 126.91, "y": 37.54 }, ... ] } } ] }
+    // 못 찾은 곳은 빠진다. goal 과 way(길을 못 찾음)는 null 일 수 있다
+    public record TripMap(Spot goal, List<Start> stops) {
+    }
+
+    public record Start(String label, double x, double y, Way way) {
+    }
+
+    public record Way(int km, int minutes, List<String> roadNames, List<KakaoMapClient.Point> path) {
     }
 
     public record Spot(String label, double x, double y) {

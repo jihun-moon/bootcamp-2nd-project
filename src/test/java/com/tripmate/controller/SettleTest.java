@@ -218,6 +218,7 @@ class SettleTest {
         var settlement = JSON.readTree(pay("재현", dinner)
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         assertThat(settlement.get("lines").get(0).get("sharedBy").asInt()).isEqualTo(2);
+        assertThat(settlement.get("lines").get(0).get("sharerIds")).hasSize(2);
         assertThat(settlement.get("transfers").size()).isEqualTo(1);
         var transfer = settlement.get("transfers").get(0);
         var line = transfer.get("fromName").asString() + "→" + transfer.get("toName").asString()

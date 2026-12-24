@@ -19,7 +19,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-// 출시 뒤에 볼 숫자. 예시 방(id 1)은 2027년 1월이라 아직 안 끝난 방이다
+// 출시 뒤에 볼 숫자. 예시 방(id 1)은 스무 날 뒤라 아직 안 끝난 방이다
 @SpringBootTest
 @Transactional
 class TripStatsTest {

@@ -18,6 +18,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 다른 브라우저로 다시 온 사람 합치기. 예시 방(id 1): 1 재현(방장), 2 민지, 3 도윤 ... 8명
@@ -83,5 +84,22 @@ class MemberMergeTest {
         merge(TestLogin.as(mvc, "재현"), 1, copyId).andExpect(status().isConflict());
         // 카카오 계정 자리(2 민지)를 손님 자리로 옮겨 진짜 손님을 몰래 밀어내지 못한다
         merge(TestLogin.as(mvc, "재현"), 2, copyId).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 합쳐서_비운_자리는_숙소_몫을_또_지지_않는다() throws Exception {
+        var host = TestLogin.as(mvc, "재현");
+        mvc.perform(put("/api/trips/1/rules").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"driverPaysFuel\": null, \"refundNoShow\": false, \"drinksSeparate\": null }"));
+        var originalId = read(guest("민재"), "/api/trips/1").get("meId").asLong();
+        var copyId = read(guest("민재"), "/api/trips/1").get("meId").asLong();
+        merge(host, copyId, originalId).andExpect(status().isOk());
+
+        // 8명 + 민재 하나 = 9명이 90,000 을 10,000 씩. 비운 자리까지 세면 9,000 이 된다
+        mvc.perform(post("/api/trips/1/expenses").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"STAY\", \"amount\": 90000 }")).andExpect(status().isCreated());
+        var transfers = read(host, "/api/trips/1/settlement").get("transfers");
+        assertThat(transfers.size()).isEqualTo(8);
+        for (var transfer : transfers) assertThat(transfer.get("amount").asInt()).isEqualTo(10_000);
     }
 }

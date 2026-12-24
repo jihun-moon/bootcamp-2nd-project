@@ -95,7 +95,6 @@ public final class TripDto {
     public record PeriodRequest(@NotNull LocalDate startDate, @NotNull LocalDate endDate) {
     }
 
-    // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
     // POST /api/trips/1/members  { "name": "할머니" }   이름만 넣기(방장)
     public record NameOnlyRequest(String name) {
     }
@@ -104,6 +103,7 @@ public final class TripDto {
     public record Invite(String inviteCode) {
     }
 
+    // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
     public record Joined(Long tripId) {
     }
 

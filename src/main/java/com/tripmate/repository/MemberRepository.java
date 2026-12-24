@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +24,9 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // 다른 방 참여자 id 를 넣어도 통과하지 않게 방까지 같이 본다
     // select ... from member where id = ? and trip_id = ?
     Optional<Member> findByIdAndTripId(Long id, Long tripId);
+
+    // select ... from member where trip_id = ? and id in (?, ?)
+    List<Member> findByTripIdAndIdIn(Long tripId, Collection<Long> ids);
 
     // select ... from member where trip_id = ? and user_id = ?
     Optional<Member> findByTripIdAndUserId(Long tripId, Long userId);

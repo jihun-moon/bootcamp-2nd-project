@@ -56,6 +56,7 @@ var me = null;
 var trip = null;
 var dateBoard = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
 var myDates = new Set();
+var hadDates = false; // 저장해 둔 되는 날이 있나
 var step = 0;
 var answers = { separateDeparture: false, mobilityLimited: false, avoid: [], want: [] };
 var preferences = {};
@@ -170,7 +171,8 @@ function renderDates(box) {
   availabilityCalendar(cal, { mine: myDates, available: available, total: appMembersOf(trip).length,
     editable: true, onChange: refresh });
   next.click(function () {
-    if (myDates.size) saveDates();
+    if (myDates.size || hadDates) saveDates();   // 골랐던 날을 다 지운 것도 저장한다
+    hadDates = myDates.size > 0;
     goToStep(step + 1);
   });
   refresh();
@@ -209,7 +211,7 @@ function renderAvoid(box) {
       paint();
     }).appendTo(avoidChips);
   });
-  // 이동 제약은 남에게 사정이 보이지 않아야 한다. 고른 사람과 방장만 보고, 다른 사람에게는 "이동 적은 역할 우선"으로만 보인다
+  // 이동 제약은 남에게 사정이 보이지 않아야 한다. 고른 사람과 방장만 보고, 역할 근거에도 적히지 않는다
   $('<button type="button" class="toggle">').text('오래 걷거나 이동 많은 일').attr('aria-pressed', mobility).click(function () {
     mobility = !mobility;
     $(this).attr('aria-pressed', mobility);
@@ -277,7 +279,8 @@ function renderPreferences() {
 
 // PUT: /api/trips/1/members/2/survey
 // { "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
-//   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"], "preferences": { "DETACHED": 5, ... } }
+//   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"],
+//   "preferences": { "DETACHED": 5, ... } }
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   $('#save-error').prop('hidden', true);
@@ -310,6 +313,7 @@ function loadDates() {
     Object.keys(res.available).forEach(function (date) {
       if (res.available[date].indexOf(me.id) >= 0) myDates.add(date);
     });
+    hadDates = myDates.size > 0;
   });
 }
 

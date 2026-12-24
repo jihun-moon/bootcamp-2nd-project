@@ -67,7 +67,7 @@ GET 이 아닌 `/api` 요청은 `X-Requested-With` 머리글이 있어야 받고
 | 여행방 만들기 | POST | `/api/trips` | 201 방 JSON(만든 사람이 방장)<br>요청 `{"title": "겨울 펜션", "destination": "가평", "startDate": "2027-01-15", "endDate": "2027-01-17"}` | 여행 이름이 비거나 도착일이 출발일보다 앞이면 400, 내가 방장인 진행 중 방이 이미 20개면 400, 손님이면 403 | 박재현 |
 | 여행방 보기 | GET | `/api/trips/{id}` | 200 `{"id": 1, "title": "...", "inviteCode": "...", "meId": 2, "members": [...]}` | | 박재현 |
 | 방 지우기 | DELETE | `/api/trips/{id}` | 204 (설문·역할·숙소·장보기·정산이 같이 지워지고 되돌릴 수 없다. 보던 사람은 SSE `deleted` 로 첫 화면으로) | 방장이 아니면 403, 방이 없으면 404 | 문지훈 |
-| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 40번(틀린 코드로 한 것도 센다)·서버 전체 한 시간 600번 넘음 429 | 박재현 |
+| 손님으로 참여(로그인 없이) | POST | `/api/invites/{inviteCode}/guest` | 200 `{"tripId": 1}`, 손님 계정이 생기고 로그인·기억 쿠키(`tm_remember`, 60일)<br>요청 `{"name": "민재"}` | 이름 비거나 20자 넘음 400, 코드 틀림 404, form 전송 415, 한 방 손님 30명·같은 곳 한 시간 40번(틀린 코드로 한 것도 센다)·서버 전체 한 시간 600번(맞는 코드만 센다) 넘음 429 | 박재현 |
 | 초대 링크로 참여 | POST | `/api/invites/{inviteCode}` | 200 `{"tripId": 1}` (이미 있으면 그대로, 스스로 나갔던 사람은 돌아온다) | 코드가 틀리면 404, 방장이 뺀 사람 403 | 박재현 |
 | 이름만 넣기 | POST | `/api/trips/{id}/members` | 201 방<br>요청 `{"name": "할머니"}` (계정 없는 자리. 설문·역할·날짜에서는 빠지고 1인 금액·정산에만 들어간다. 나중에 본인이 들어오면 합치기로 이 자리에 붙인다) | 방장이 아니면 403, 빈 이름·20자 넘음 400, 한 방 10명 넘음 429 | 박재현 |
 | 초대 링크 새로 만들기 | POST | `/api/trips/{id}/invite-code` | 200 `{"inviteCode": "..."}`, 옛 링크는 404 | 방장이 아니면 403 | 박재현 |
@@ -83,7 +83,7 @@ GET 이 아닌 `/api` 요청은 `X-Requested-With` 머리글이 있어야 받고
 | 역할 더하기 | POST | `/api/trips/{id}/roles` | 201 보드<br>요청 `{"title": "설거지", "required": false, "capacity": 2, "tasks": ["저녁 설거지"]}` | 방장이 아니면 403, 역할이 12개 넘거나 이름이 비거나 정원이 1~8 밖이면 400 | 문지훈 |
 | 역할 고치기 | PATCH | `/api/trips/{id}/roles/{roleId}` | 200 보드<br>요청은 더하기와 같다(칸을 다 보낸다) | 방장이 아니면 403, 검사에 걸리면 400, 역할이 없으면 404 | 문지훈 |
 | 역할 지우기 | DELETE | `/api/trips/{id}/roles/{roleId}` | 204 (그 역할에 있던 사람은 미배정으로) | 방장이 아니면 403, 역할이 없으면 404 | 문지훈 |
-| 역할 카드 옮기기 | PATCH | `/api/trips/{id}/roles/assignments/{memberId}` | 200 보드<br>요청 `{"roleId": 4, "version": 0}` (roleId null = 미배정) | 그 사이 누가 옮겼으면(version 다름) 409 | 문지훈 |
+| 역할 카드 옮기기 | PATCH | `/api/trips/{id}/roles/assignments/{memberId}` | 200 보드<br>요청 `{"roleId": 4, "version": 0}` (roleId null = 미배정) | 그 사이 누가 옮겼으면(version 다름) 409, 방장이 아닌데 총무 자리로 옮기면 403 | 문지훈 |
 | 숙소 목록·그룹 취향 | GET | `/api/trips/{id}/stays` | 200 `{"amenities": [...], "preferences": {"DETACHED": {"avg": 4.5, "min": 3}}, "surveyed": 3, "stays": [...]}` | | 김현수 |
 | 숙소 링크 미리보기 | POST | `/api/trips/{id}/stays/preview` | 200 `{"title": "가평 무지개 독채펜션", "imageUrl": "https://...", "price": 238640, "amenities": ["DETACHED"], "photoFromMap": false, "aiFilled": false}`(사진은 https 만, 아니면 null. 1박 값이나 조건을 낱말로 못 찾았고 AI 키가 있으면 AI 가 페이지 공개 소개 글(2000자까지)을 읽고 빈 칸만 채운다(`aiFilled: true`). 값은 글에 그 숫자가 적혀 있을 때만 받고, 조건은 7가지 안에서만. AI 한도에 걸리거나 실패하면 낱말로 찾은 그대로 준다)<br>요청 `{"url": "https://...", "title": "브룩5"}` 또는 지도 앱 공유 글 통째(`"[카카오맵] 가평 숲속펜션 ... https://kko.to/x"`), 이름은 공유 글에서 꺼낸다. 사이트마다 따로 맞추지 않고 이름은 숙소 구조화 데이터(schema.org) → og 태그 → `<title>` → 공유 글 → 적은 `title` 차례, 사진이 없으면 그 이름으로 카카오맵 숙박 장소를 찾아 대표 사진을 쓴다(`photoFromMap: true`, 방 지역에 있고 이름이 겹칠 때만) | 글 안에 `http(s)://` 링크가 하나도 없으면 400, 한 방에서 한 시간에 60번 넘게 읽으면 429(숙소 올리기도 같이 센다) | 김현수 |
 | 숙소 올리기 | POST | `/api/trips/{id}/stays` | 201 숙소<br>요청 `{"url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"]}` | 링크나 공유 글 안에 `http(s)://` 링크가 없거나 가격이 음수면 400, 숙소가 30개 넘으면 400 | 김현수 |
@@ -116,7 +116,7 @@ GET 이 아닌 `/api` 요청은 `X-Requested-With` 머리글이 있어야 받고
 | 정산 받는 링크 | PUT | `/api/trips/{id}/settlement/link` | 200 `{"code": "Z5jq4fKf-iABoZdPWWGhtA"}` (없으면 만들고 있으면 그대로). 화면은 `GET /s/{code}`, 로그인 없이 보낼 줄·낸 돈·끝난 줄만 | 방 사람이 아니면 404, 틀린 코드·지운 방 404 | 문지훈 |
 | 보냈어요·받았어요 | POST / DELETE | `/api/trips/{id}/payments`, `/payments/{paymentId}` | 201 / 200 판(끝난 줄은 `payments`, 남은 줄만 `transfers`)<br>요청 `{"fromId": 2, "toId": 1, "amount": 20000}` | 보낸·받은 사람·방장이 아니면 403, 같은 사람·이 방 사람이 아니면 400(나간 사람과의 줄은 된다) | 문지훈 |
 | 영수증 사진 읽기 | POST | `/api/trips/{id}/expenses/photo` | 200 `{"amount": 64000, "kind": "FUEL", "memo": "GS칼텍스 가평점"}`(못 읽으면 amount 0, 적지는 않음)<br>요청 `{"image": "/9j/4AAQ..."}`(화면이 긴 변 1600px JPEG 로 줄여 base64, 서버는 저장하지 않음) | JPEG 아님 400, 한 사람(계정) 한 시간 AI 20번(손님 5번)·한 방 60번 넘음 429, 키 없음·AI 응답 못 함 503 | 문지훈 |
-| 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리. `payerId` 를 주면 그 사람이 낸 돈, 방장·총무만. 판의 `recorderIds` 가 대신 적을 수 있는 사람. `spentOn` 을 주면 그날 아직 안 왔거나 벌써 간 사람은 숙소 말고는 빠진다) | 금액 0 이하 400, 방장·총무가 아닌데 남 이름 403, 남이 적은 것 지우기 403(방장·총무는 됨) | 문지훈 |
+| 먼저 낸 돈 적기·지우기 | POST / DELETE | `/api/trips/{id}/expenses`, `/expenses/{expenseId}` | 201 / 200 판<br>요청 `{"kind": "FUEL", "memo": "주유", "amount": 64000}` (kind: STAY·FUEL·FOOD·DRINK·OTHER, `sharerIds` 를 주면 그 사람들끼리만, 안 주면 모두· 규칙이 켜지면 FUEL 은 운전자 빼고, DRINK·장보기 술은 마신 사람끼리. `payerId` 를 주면 그 사람이 낸 돈, 방장·총무만. 판의 `recorderIds` 가 대신 적을 수 있는 사람. `spentOn` 을 주면 그날 아직 안 왔거나 벌써 간 사람은 숙소 말고는 빠진다) | 금액 0 이하·모두 더해 10억원 넘음 400, 방장·총무가 아닌데 남 이름 403, 남이 적은 것 지우기 403(방장·총무는 됨) | 문지훈 |
 
 API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤 `JSESSIONID` 쿠키를 IntelliJ HTTP Client 나 Talend API Tester 에 붙인다. 테스트는 `TestLogin`(src/test)이 같은 세션을 바로 만든다.
 
@@ -160,11 +160,11 @@ API 를 직접 불러 보려면 브라우저에서 카카오로 로그인한 뒤
 
 ```
 src/main/java/com/tripmate/   층 폴더 일곱 개. 클래스 이름이 기능 이름으로 시작한다
-  controller/  17  화면(XxxPageController)·JSON(XxxController)
-  service/     22  계산·트랜잭션(XxxService), 기능 사이 이벤트, 돈 올림(Money)
-  repository/  17  DB(Spring Data JPA)
-  entity/      25  표마다 하나와 칸에 쓰는 enum
-  dto/          9  기능마다 XxxDto 하나(record)
+  controller/  19  화면(XxxPageController)·JSON(XxxController)
+  service/     23  계산·트랜잭션(XxxService), 기능 사이 이벤트, 돈 올림(Money)
+  repository/  18  DB(Spring Data JPA)
+  entity/      26  표마다 하나와 칸에 쓰는 enum
+  dto/         10  기능마다 XxxDto 하나(record)
   component/   10  바깥 부르기(카카오·오피넷·Claude)·권한 확인·SSE·매일 도는 부품
   config/       4  보안·RestTemplate·409 처리(GlobalExceptionHandler)
   기능별 주인: 박재현 Trip·Member·AppUser·Auth·Login·Guest·Kakao, 문지훈 Survey·Role·Car·Travel·Shopping·Settle·Dues·Assistant·Claude·Legal·TripCleanup·TripStats·AuthService(탈퇴), 김현수 Stay·Vote·LinkPreview
@@ -176,31 +176,379 @@ src/main/resources/
 
 ## 설계
 
+소프트웨어공학에서 배운 순서대로 요구사항 → 유스케이스 → 구조 → DB → 클래스 → 시퀀스 → 상태를 그렸다.
+
+| 보고 싶은 것 | 그림 |
+|---|---|
+| 무엇을 만들었나 | [요구사항](#요구사항) |
+| 누가 무엇을 하나 | [유스케이스](#유스케이스) |
+| 요청이 어디를 지나가나 | [시스템 구조](#시스템-구조) |
+| 무엇을 저장하나 | [데이터베이스](#데이터베이스) · [표와 관계](#표와-관계) |
+| 클래스가 어떻게 나뉘나 | [클래스](#클래스) |
+| 한 기능이 어떤 순서로 도나 | [시퀀스](#시퀀스) |
+| 방과 참여자가 어떻게 바뀌나 | [상태](#상태) |
+| 역할을 어떻게 정하나 | [역할 추천](#역할-추천) |
+
+### 요구사항
+
+| 번호 | 요구사항 | 담당 |
+|---|---|---|
+| REQ-01 | 카카오로 로그인하고 로그아웃한다 | 박재현 |
+| REQ-02 | 여행방을 만들면 방장이 된다 | 박재현 |
+| REQ-03 | 초대 링크로 들어온다(이름만 써도 된다) | 박재현 |
+| REQ-04 | 방 참여자만 그 방을 본다 | 박재현 |
+| REQ-05 | 방장은 방 정보를 고치고 방을 지운다 | 박재현 |
+| REQ-06 | 참여자는 나가고, 방장은 참여자를 뺀다 | 박재현 |
+| REQ-07 | 설문은 본인 것만 쓰고 고친다 | 문지훈 |
+| REQ-08 | 이동이 불편한 사정은 본인과 방장만 본다 | 문지훈 |
+| REQ-09 | 방장이 설문으로 역할을 추천받는다 | 문지훈 |
+| REQ-10 | 역할 카드를 옮긴다. 동시에 옮기면 늦은 쪽이 막히고, 총무는 방장만 정한다 | 문지훈 |
+| REQ-11 | 남이 바꾼 것이 새로고침 없이 보인다 | 문지훈 |
+| REQ-12 | 방장은 역할을 더하고 고치고 지운다 | 문지훈 |
+| REQ-13 | 숙소 링크를 올리면 제목·사진·조건이 채워진다 | 김현수 |
+| REQ-14 | 한 사람 한 표로 투표하고, 방장이 정하면 마감된다 | 김현수 |
+| REQ-15 | 조건마다 평균과 가장 낮은 점수를 본다 | 김현수 |
+| REQ-16 | 올린 사람과 방장은 숙소를 고치고 지운다 | 김현수 |
+| REQ-17 | 그룹 취향을 방사형 차트로 본다 | 김현수 |
+| REQ-18 | 차의 거리·시간·통행료·기름값과 1인 교통비를 본다 | 문지훈 |
+| REQ-19 | 설문 끝에 나의 여행 유형을 본다 | 문지훈 |
+| REQ-20 | 방 비서에게 물으면 이 방 정보로 답한다 | 문지훈 |
+| REQ-21 | 처리방침·약관을 로그인 없이 보고 언제든 탈퇴한다 | 문지훈 |
+| REQ-22 | 끝난 지 1년 지난 방은 지워진다 | 문지훈 |
+
+날짜 맞추기·장보기·회비·정산은 처음 요구사항을 정한 뒤에 더했다. 맨 위 기능 표에 있다.
+
+### 유스케이스
+
+방장은 참여자가 하는 일을 다 하고 몇 가지를 더 한다.
+
+```mermaid
+flowchart LR
+    member([참여자])
+    host([방장])
+    outside[[카카오]]
+    ai[[Claude]]
+    subgraph TripMate
+        join((초대 링크로 들어오기))
+        survey((설문하기))
+        dates((되는 날 누르기))
+        move((역할 카드 옮기기))
+        vote((숙소 올리기·투표))
+        shop((장보기 맡기))
+        settle((쓴 돈 적기·정산))
+        ask((방 비서에게 묻기))
+        create((여행방 만들기))
+        recommend((역할 추천받기))
+        decide((날짜·숙소·총무 정하기))
+        manage((사람 빼기·방장 넘기기))
+    end
+    member --- join & survey & dates & move & vote & shop & settle & ask
+    host --- create & recommend & decide & manage
+    host -. 참여자 일도 한다 .-> member
+    join --- outside
+    ask --- ai
+```
+
+### 시스템 구조
+
+```mermaid
+flowchart LR
+    subgraph 브라우저
+        page[Thymeleaf 화면]
+        js[jQuery]
+    end
+    subgraph 서버["Spring Boot (Railway)"]
+        security[Spring Security<br>로그인·다른 사이트 요청 막기]
+        controller[Controller<br>TripAccess 로 방 권한 확인]
+        service[Service<br>계산·트랜잭션]
+        repository[Repository<br>Spring Data JPA]
+        events[TripEvents<br>SSE]
+        client[component<br>바깥 부르기]
+    end
+    db[(PostgreSQL<br>로컬은 H2)]
+    kakao[[카카오<br>로그인·지도·길찾기]]
+    opinet[[오피넷<br>기름값]]
+    claude[[Claude<br>방 비서·영수증]]
+
+    page --> security
+    js -- "/api JSON" --> security --> controller --> service --> repository --> db
+    service -- 바뀜 알림 --> events -- "event: change" --> js
+    service --> client --> kakao & opinet & claude
+```
+
+### 데이터베이스
+
+| 어디서 | DB | 표 만들기 | 데이터 |
+|---|---|---|---|
+| 내 컴퓨터·시험 | H2(메모리) | 뜰 때 엔티티대로 새로 만든다(`create-drop`) | 서버를 끄면 사라진다 |
+| 배포(Railway) | PostgreSQL | 엔티티와 맞는지 검사만 한다(`validate`). 새 칸은 `schema-postgres.sql` 이 더한다 | 계속 남는다 |
+
+코드는 둘이 같다. 어느 DB 에 붙을지는 `DB_URL`·`DB_USER`·`DB_PASSWORD` 환경 변수로 정한다([배포](#배포)).
+
 ### 표와 관계
+
+엔티티 19개가 표 19개다. 한 장에 다 그리면 선이 엉켜서 둘로 나눴다. 가운데는 늘 `TRIP`(방)과 `MEMBER`(그 방의 참여자)다. 칸은 관계와 규칙에 필요한 것만 적었다.
+
+**사람·역할·숙소**
 
 ```mermaid
 erDiagram
-    APP_USER ||--o{ MEMBER : "방마다 참여"
-    TRIP ||--o{ MEMBER : "참여"
+    APP_USER |o--o{ MEMBER : "방마다 참여"
+    TRIP ||--o{ MEMBER : "참여자"
     TRIP ||--o{ ROLE : "역할 목록"
     TRIP ||--o{ STAY : "후보 숙소"
     MEMBER ||--o| SURVEY_ANSWER : "설문 1장"
     MEMBER ||--o| ASSIGNMENT : "역할 1개"
-    ROLE ||--o{ ASSIGNMENT : "capacity 명까지"
+    ROLE ||--o{ ASSIGNMENT : "맡은 사람"
     MEMBER ||--o| VOTE : "1표"
     STAY ||--o{ VOTE : "받은 표"
-    TRIP ||--o| SHOPPING_PLAN : "장보기 기준"
-    TRIP ||--o{ SHOPPING_CLAIM : "줄마다 맡은 사람"
+    MEMBER ||--o| RIDE : "누구 차에 타나"
+    MEMBER ||--o| CAR_MEET : "운전자가 정한 곳"
+    MEMBER ||--o{ NUDGE : "받은 콕"
+
+    APP_USER {
+        bigint id PK
+        varchar login_id UK "카카오 번호 또는 손님"
+        boolean guest
+    }
+    TRIP {
+        bigint id PK
+        varchar invite_code UK
+        varchar title
+        date start_date
+        date end_date
+        bigint previous_trip_id UK "2탄이면 지난 방"
+    }
+    MEMBER {
+        bigint id PK
+        bigint trip_id FK
+        bigint user_id FK "이름만 넣은 사람은 빔"
+        varchar name
+        boolean host
+        boolean departed "나감"
+        boolean kicked "방장이 뺌"
+        boolean merged "다른 자리로 합침"
+    }
+    SURVEY_ANSWER {
+        bigint member_id FK,UK
+        boolean has_car
+        boolean mobility_limited "본인과 방장만"
+    }
+    ROLE {
+        bigint trip_id FK
+        varchar kind
+        boolean required
+        int capacity
+    }
+    ASSIGNMENT {
+        bigint member_id FK,UK
+        bigint role_id FK
+        bigint version "동시에 옮기면 409"
+    }
+    STAY {
+        bigint trip_id FK
+        varchar url
+        int price "1박"
+        boolean chosen "최종 숙소"
+    }
+    VOTE {
+        bigint member_id FK,UK
+        bigint stay_id FK
+    }
+```
+
+**장보기·돈**
+
+```mermaid
+erDiagram
+    TRIP ||--o| SHOPPING_PLAN : "인원·고기 양"
+    TRIP ||--o{ SHOPPING_CLAIM : "맡은 줄"
     TRIP ||--o{ SHOPPING_EXTRA : "직접 더한 줄"
     TRIP ||--o{ EXPENSE : "먼저 낸 돈"
     TRIP ||--o{ PAYMENT : "보냈어요"
-    TRIP ||--o| DUES : "미리 걷는 회비"
-    TRIP ||--o| SETTLE_LINK : "정산 받는 링크"
-    MEMBER ||--o{ NUDGE : "받은 콕"
+    TRIP ||--o| DUES : "회비"
+    TRIP ||--o| SETTLE_LINK : "정산 보는 링크"
+    MEMBER ||--o{ SHOPPING_CLAIM : "내가 살게"
+    MEMBER ||--o{ EXPENSE : "낸 사람"
+    MEMBER ||--o{ PAYMENT : "보낸·받은 사람"
+    MEMBER ||--o{ DUES : "걷는 사람"
+
+    EXPENSE {
+        bigint trip_id FK
+        bigint payer_id FK
+        varchar kind "숙소·교통·식비·술·기타"
+        int amount
+        date spent_on "없던 사람은 안 나눈다"
+    }
+    PAYMENT {
+        bigint sender_id FK
+        bigint receiver_id FK
+        int amount
+        boolean dues "회비로 낸 돈"
+    }
+    DUES {
+        bigint trip_id FK,UK
+        bigint collector_id FK
+        int amount "1인"
+    }
+    SHOPPING_CLAIM {
+        bigint trip_id FK
+        varchar item "방마다 한 줄에 한 명"
+        bigint member_id FK
+        int amount
+    }
+    SETTLE_LINK {
+        bigint trip_id FK,UK
+        varchar code UK
+    }
 ```
 
-방을 나간 사람(`member.departed`)은 행을 지우지 않는다. 먼저 낸 돈·보낸 돈은 정산에 남고, 다른 화면과 셈에서는 빠진다. 방장이 뺀 사람은 `member.kicked` 도 서서 옛 초대 링크로 다시 못 들어온다. 방장이 이름만 넣은 사람은 `member.user_id` 가 비어 있다(앱을 안 여는 할머니·아이). `member.arrive_on`·`leave_on` 과 `expense.spent_on` 이 있으면 늦게 온 사람은 오기 전 쓴 밥·술·기름값을 안 나눈다.
-한 사람 한 표, 한 방 한 번 참여 같은 규칙은 DB 유일 제약으로도 막고, 역할 카드처럼 여럿이 같이 고치는 곳은 `@Version` 으로 409 를 준다.
+- 여러 값을 담는 칸은 보조 표 8개로 따로 있다(`stay_amenity`, `survey_want` 등). `persistent_logins` 는 로그인 유지용이라 다른 표와 이어지지 않는다
+- 나간 사람은 줄을 지우지 않고 `departed` 만 세운다. 먼저 낸 돈이 정산에 남아야 해서다
+- 한 사람 한 표, 한 방 한 번 참여는 DB 유일 제약으로도 막는다
+- `arrive_on`·`leave_on` 을 적은 사람은 없던 날 쓴 밥·술·기름값을 안 나눈다
+
+### 클래스
+
+기능마다 모양이 같다. 역할 기능을 예로 들면 이렇다. 숙소면 `StayController` → `StayService` → `StayRepository` 다.
+
+```mermaid
+classDiagram
+    direction LR
+    class RolePageController {
+        roles() 화면
+    }
+    class RoleController {
+        getBoard() 보드
+        move() 카드 옮기기
+        recommend() 추천
+    }
+    class TripAccess {
+        requireMember()
+        requireHost()
+    }
+    class RoleService {
+        board()
+        move()
+        recommend()
+        recommendWhenAllDone()
+    }
+    class RoleScorer {
+        score() 점수와 근거
+    }
+    class HungarianAssigner {
+        assign() 가장 좋은 배정
+    }
+    class RoleRepository {
+        <<interface>>
+    }
+    class AssignmentRepository {
+        <<interface>>
+    }
+    class Assignment {
+        Member member
+        Role role
+        Long version
+    }
+    class Role {
+        RoleKind kind
+        boolean required
+        int capacity
+    }
+    RoleController --> TripAccess : 권한
+    RoleController --> RoleService
+    RoleService --> RoleScorer
+    RoleService --> HungarianAssigner
+    RoleService --> RoleRepository
+    RoleService --> AssignmentRepository
+    RoleRepository ..> Role
+    AssignmentRepository ..> Assignment
+    Assignment --> Role
+```
+
+### 시퀀스
+
+**친구가 들어와서 역할이 정해지기까지**
+
+```mermaid
+sequenceDiagram
+    actor F as 민지
+    participant T as TripController
+    participant S as SurveyController
+    participant SS as SurveyService
+    participant R as RoleService
+    participant DB
+    F->>T: POST /api/invites/{code}/guest (이름만)
+    T->>DB: 손님 계정과 참여자 저장
+    T-->>F: 방 번호, 로그인 쿠키
+    F->>S: PUT /api/trips/1/members/2/survey
+    S->>SS: save
+    SS->>DB: 설문 저장
+    alt 처음 쓴 설문
+        SS->>R: recommendWhenAllDone
+        opt 다 답했고 손으로 옮긴 카드가 없으면
+            R->>DB: 역할 저장
+        end
+    end
+    S-->>F: 200 저장한 설문
+```
+
+**둘이 같은 카드를 옮길 때**
+
+```mermaid
+sequenceDiagram
+    actor A as 민지 화면
+    actor B as 도윤 화면
+    participant C as RoleController
+    participant S as RoleService
+    participant E as TripEvents
+    A->>C: PATCH .../assignments/3 (version 0)
+    C->>S: move
+    S-->>E: 역할이 바뀌었다
+    C-->>A: 200 새 보드 (version 1)
+    B->>C: PATCH .../assignments/3 (아직 version 0)
+    C->>S: move
+    S-->>C: version 이 다르다
+    C-->>B: 409, "다른 사람이 먼저 옮겼어요"
+    E-->>B: event: change, data: roles
+    B->>C: GET /api/trips/1/roles
+    C-->>B: 200 새 보드로 다시 그린다
+```
+
+### 상태
+
+방은 날짜에 따라 단계가 바뀌고, 단계마다 보이는 상자가 다르다.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "준비 중" as before
+    state "전날" as soon
+    state "여행 중" as during
+    state "다녀옴" as after
+    [*] --> before : 방 만들기
+    before --> soon : 출발 하루 전
+    soon --> during : 출발일
+    during --> after : 끝난 다음 날
+    after --> before : 2탄(새 방)
+    after --> [*] : 1년 뒤 지움
+```
+
+참여자 자리는 지우지 않고 상태만 바꾼다.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    state "참여 중" as active
+    state "나감" as departed
+    state "방장이 뺌" as kicked
+    state "합쳐짐" as merged
+    [*] --> active : 초대 링크
+    active --> departed : 방 나가기
+    departed --> active : 같은 링크로 다시
+    active --> kicked : 빼기
+    active --> merged : 같은 사람 합치기
+```
 
 ### 역할 추천
 
@@ -210,38 +558,13 @@ erDiagram
 2. 정원이 2 이상인 역할은 칸을 그만큼 늘리고, 필수 역할의 첫 칸에 +100 을 얹어 사람이 모자라도 필수가 먼저 찬다
 3. `HungarianAssigner`(헝가리안 알고리즘)가 점수 합이 가장 큰 배정을 고른다. 사람마다 "미배정" 칸이 있어 맞는 역할이 없으면 비워 둔다
 
-<details>
-<summary>유스케이스</summary>
-
-```mermaid
-flowchart LR
-    host([방장])
-    member([참여자])
-    subgraph TripMate
-        create((여행방 만들기))
-        recommend((역할 추천받기))
-        join((초대 링크로 참여))
-        survey((설문하기))
-        move((역할 카드 옮기기))
-        vote((숙소 올리기·투표))
-    end
-    host --- create
-    host --- recommend
-    member --- join
-    member --- survey
-    member --- move
-    member --- vote
-```
-
-</details>
-
 ## 테스트
 
 ```bash
 ./gradlew test
 ```
 
-API 와 화면 테스트 270개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 숙소 빈 칸 AI 채우기, 장보기 직접 더한 줄, 송금 링크, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 다른 사이트 요청 막기, AI 방 한도·손님 한도, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
+API 와 화면 테스트 288개(3·7·8·15명 방을 처음부터 끝까지 도는 시나리오, 당일치기·4박·차 없음 같은 유연성, 손님 참여, 정산 셈, 방 지우기, 공유 글, 정산 받는 링크, 회비, 차 두 대, 영수증 사진 읽기, 숙소 빈 칸 AI 채우기, 장보기 직접 더한 줄, 같은 사람 합치기, 총무가 대신 적기, 차 없는 모임 운전 칸, 남용 상한(진행 중 방 20개·쓴 돈 300줄·모두 10억원·2탄은 다녀온 뒤·보낼 돈 남은 사람 나가기), 탈퇴, 카카오 연결 해제 웹훅, 다른 사이트 요청 막기, 4MB 짜리 요청·끝없이 끄는 서버·없는 초대 코드 600번, AI 방 한도·손님 한도, 오래된 방 지우기, 운영 숫자 세기 포함). PR 을 올리기 전에 통과해야 한다.
 
 ## 같이 작업하기
 

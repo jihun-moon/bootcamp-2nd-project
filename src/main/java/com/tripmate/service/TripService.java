@@ -92,8 +92,7 @@ public class TripService {
     @Transactional
     public TripDto.Response create(AppUser user, TripDto.CreateRequest req) {
         if (user.isGuest()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "카카오로 시작하면 방을 만들 수 있어요");
-        // 날짜는 나중에 정해도 된다. 둘 다 적었을 때만 차례를 본다
-        if (req.startDate() != null && req.endDate() != null) checkPeriod(req.startDate(), req.endDate());
+        checkNewPeriod(req.startDate(), req.endDate());
         if (memberRepository.countOpenTripsHostedBy(user.getId(), LocalDate.now()) >= MAX_OPEN_TRIPS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "진행 중인 방은 " + MAX_OPEN_TRIPS + "개까지 만들 수 있어요. 안 쓰는 방을 지우고 다시 만들어 주세요");
@@ -144,7 +143,7 @@ public class TripService {
         return TripDto.Response.of(trip, host);
     }
 
-    // 방 지우기(방장, REQ-05). 각 기능이 자기 표를 지운 뒤(TripDeleting) 방과 참여자를 지운다. 되돌릴 수 없다
+    // 방 지우기(방장). 각 기능이 자기 표를 지운 뒤(TripDeleting) 방과 참여자를 지운다. 되돌릴 수 없다
     @Transactional
     public void delete(Long tripId) {
         var trip = tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -167,6 +166,8 @@ public class TripService {
     // 방장 넘기기. 방장이 바쁘거나 다른 사람이 총대를 메기로 했을 때
     @Transactional
     public TripDto.Response handOver(Long tripId, Member host, Long memberId) {
+        // 넘기는 사이 받을 사람이 나가면 방장 없는 방이 되니 나가기와 한 줄로 세운다
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var trip = findTrip(tripId);
         var from = memberOf(trip, host.getId());
         var to = memberOf(trip, memberId);
@@ -239,11 +240,11 @@ public class TripService {
 
     // 탈퇴할 때 그 사람이 있던 방을 정리한다(AuthService.withdraw).
     // 혼자 있던 방은 지우고, 아니면 나가기와 같게 설문·표·맡은 것을 지운다.
-    // 정산에 이름이 남아야 다른 사람 셈이 안 깨져서 자리(이름)는 두고 계정 연결과 송금 링크만 끊는다
+    // 정산에 이름이 남아야 다른 사람 셈이 안 깨져서 자리(이름)는 두고 계정 연결만 끊는다
     @Transactional
     public void leaveAllTrips(AppUser user) {
         for (var member : memberRepository.findByUserId(user.getId())) {
-            var trip = member.getTrip();
+            var trip = tripRepository.lockById(member.getTrip().getId()).orElseThrow();
             if (!member.isDeparted() && trip.getAppMembers().size() == 1) {
                 delete(trip.getId());
                 continue;
@@ -303,6 +304,7 @@ public class TripService {
         var account = copy.getUser();
         events.publishEvent(new MemberLeaving(tripId, copyId));
         trip.departMember(copy);
+        copy.markMerged();
         // (방, 계정)이 한 행이라 새 자리에서 계정을 먼저 떼고 DB 에 내린 뒤 원래 자리에 붙인다
         copy.reassign(null);
         memberRepository.flush();
@@ -313,7 +315,7 @@ public class TripService {
     }
 
     // 초대 링크 미리보기(og 태그). "몇 명 중 몇 명 했는지"를 넣는다. 친구가 이미 했다는 걸 보면 누를 마음이 생긴다.
-    // shortcut: 카톡은 같은 주소의 미리보기를 한동안 들고 있어서 숫자가 늦게 바뀐다. 초대 글을 다시 보낼 때 새로 읽힌다
+    // 알고 둔 한계: 카톡은 같은 주소의 미리보기를 한동안 들고 있어서 숫자가 늦게 바뀐다. 초대 글을 다시 보낼 때 새로 읽힌다
     @Transactional(readOnly = true)
     public Optional<TripDto.InvitePreview> invitePreview(String inviteCode) {
         return tripRepository.findByInviteCode(inviteCode).map(trip -> {
@@ -350,7 +352,8 @@ public class TripService {
     }
 
     // 손님이던 브라우저가 카카오로 로그인했다: 손님 참여 자리를 카카오 계정으로 옮긴다.
-    // 그 방에 카카오 계정이 이미 있으면 손님 자리는 나감 처리(한 방에 한 사람 한 행)
+    // 그 방에 카카오 계정이 이미 있으면 손님 자리는 합쳐진 것으로 비운다(한 방에 한 사람 한 행).
+    // 방장이 뺀 계정이면 되살리지 않는다. 손님으로 다시 들어온 뒤 로그인해서 돌아오지 못하게
     @EventListener
     @Transactional
     public void onGuestUpgraded(GuestUpgraded e) {
@@ -362,11 +365,12 @@ public class TripService {
             var existing = memberOf(trip.getEveryone(), account);
             if (existing == null) {
                 guestMember.reassign(account);
-            } else {
-                if (existing.isDeparted() && !guestMember.isDeparted()) existing.rejoin();
-                if (!guestMember.isDeparted()) trip.departMember(guestMember);
+                events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
+            } else if (!guestMember.isDeparted()) {
+                if (existing.isDeparted() && !existing.isKicked()) existing.rejoin();
+                departAndTell(trip, guestMember);
+                guestMember.markMerged();
             }
-            events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
         }
     }
 
@@ -400,12 +404,13 @@ public class TripService {
 
     private TripDto.Next joinExistingNext(Trip next, AppUser user) {
         var myMember = memberOf(next.getEveryone(), user);
-        // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 처음 보는 사람만 넣는다
-        if (myMember != null && myMember.isDeparted()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 스스로 나간 사람은 초대 링크처럼 되살린다
+        if (myMember != null && myMember.isKicked()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 뺐어요. 방장에게 물어봐 주세요");
         }
-        if (myMember == null) {
-            next.addMember(user, user.getNickname(), false);
+        if (myMember == null || myMember.isDeparted()) {
+            if (myMember == null) next.addMember(user, uniqueName(next, user.getNickname()), false);
+            else myMember.rejoin();
             events.publishEvent(new TripChanged(next.getId(), TripChanged.MEMBERS));
         }
         return new TripDto.Next(next.getId(), false, next.getMembers().size());
@@ -416,7 +421,7 @@ public class TripService {
         var me = memberOf(trip.getMembers(), user);
         if (me == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         // 다녀온 뒤에만. 2탄에서 바로 3탄, 4탄을 열어 친구들 "내 여행방"을 빈 방으로 채우지 못하게.
-        // 날짜는 오늘 이후로만 고를 수 있어서(saveDates·checkPeriod) 다음 방도 실제로 다녀와야 또 열린다
+        // 알고 둔 한계: 방장이 날짜 고치기(updatePeriod)로 지난 날을 넣으면 바로 열린다. 다녀온 뒤 날짜를 바로잡는 일이 있어 막지 않았다
         if (trip.getEndDate() == null || !trip.getEndDate().isBefore(LocalDate.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다녀온 뒤에 2탄 방을 열 수 있어요");
         }
@@ -479,6 +484,17 @@ public class TripService {
     // 이 계정의 자리. 없으면 null
     private static Member memberOf(List<Member> members, AppUser user) {
         return members.stream().filter(member -> member.belongsTo(user)).findFirst().orElse(null);
+    }
+
+    // 날짜는 나중에 정해도 되지만, 정하면 가는 날과 오는 날을 같이. 이미 끝난 여행은 새로 만들지 않는다
+    // (끝난 방은 진행 중인 방 수에 안 들어서 지난 날짜로 방을 끝없이 만들 수 있다)
+    private static void checkNewPeriod(LocalDate start, LocalDate end) {
+        if (start == null && end == null) return;
+        if (start == null || end == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가는 날과 오는 날을 둘 다 골라 주세요");
+        }
+        checkPeriod(start, end);
+        if (end.isBefore(LocalDate.now())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지난 날짜예요");
     }
 
     private static void checkPeriod(LocalDate start, LocalDate end) {

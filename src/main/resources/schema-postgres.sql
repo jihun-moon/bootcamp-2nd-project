@@ -1,6 +1,7 @@
 -- 운영(Postgres)에서 뜰 때마다 먼저 돈다(application-prod.yaml 의 spring.sql.init). 표 검사(validate) 전에 새 열을 더한다.
 -- 처음 띄우는 빈 DB 에는 표가 아직 없어 IF EXISTS 로 넘어간다(그때는 DDL_AUTO=update 로 한 번 띄운다)
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS kicked boolean;
+ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS merged boolean;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS arrive_on date;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS leave_on date;
 ALTER TABLE IF EXISTS expense ADD COLUMN IF NOT EXISTS spent_on date;
@@ -20,7 +21,9 @@ CREATE TABLE IF NOT EXISTS nudge (
     trip_id bigint NOT NULL,
     target_id bigint NOT NULL,
     kind varchar(20) NOT NULL,
-    from_name varchar(20) NOT NULL,
+    from_name varchar(30) NOT NULL,
     created_at timestamp(6) with time zone NOT NULL
 );
+-- 처음에 20자로 만든 표를 넓힌다. 같은 이름에 붙는 "(2)" 까지 들어가야 한다
+ALTER TABLE IF EXISTS nudge ALTER COLUMN from_name SET DATA TYPE varchar(30);
 CREATE INDEX IF NOT EXISTS nudge_target_idx ON nudge (target_id);

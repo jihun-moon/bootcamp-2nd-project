@@ -45,8 +45,9 @@ public class Nudge {
     @Column(nullable = false, length = 20)
     private Kind kind;
 
-    // 찌른 사람 이름. 그 사람이 방을 나가도 "누가 찔렀는지"는 남게 글자로 둔다
-    @Column(nullable = false, length = 20)
+    // 찌른 사람 이름. 그 사람이 방을 나가도 "누가 찔렀는지"는 남게 글자로 둔다.
+    // 이름은 20자까지지만 같은 이름이면 "(2)" 가 붙어 더 길어진다
+    @Column(nullable = false, length = 30)
     private String fromName;
 
     @Column(nullable = false)
@@ -64,6 +65,7 @@ public class Nudge {
     }
 
     public Long getId() { return id; }
+    public Member getTarget() { return target; }
     public Kind getKind() { return kind; }
     public String getFromName() { return fromName; }
     public Instant getCreatedAt() { return createdAt; }

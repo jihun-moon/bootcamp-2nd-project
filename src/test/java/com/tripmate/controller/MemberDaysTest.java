@@ -108,4 +108,14 @@ class MemberDaysTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"leaveOn\": \"" + START + "\" }"))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void 여행_날짜를_바꾸면_새_날짜_밖의_오는_날은_비운다() throws Exception {
+        twoNightTrip();
+        late.changeDays(START.plusDays(1), null);
+        var period = "{ \"startDate\": \"" + START.plusDays(10) + "\", \"endDate\": \"" + START.plusDays(12) + "\" }";
+        mvc.perform(put("/api/trips/1/period").session(TestLogin.as(mvc, host.getName()))
+                .contentType(MediaType.APPLICATION_JSON).content(period)).andExpect(status().isOk());
+        assertThat(late.getArriveOn()).isNull();
+    }
 }

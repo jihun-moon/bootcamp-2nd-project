@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.entity.Assignment;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,13 +15,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,7 +85,7 @@ class RoleControllerTest {
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId").value(hasItem(1)))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", containsInAnyOrder(3, 5)))
                 .andExpect(jsonPath("$.assignments[?(@.memberId == 7)].roleId").value(hasItem(4)))
-                .andExpect(jsonPath("$.assignments[?(@.memberId == 7)].reasons[*]", hasItem("이동 적은 역할 우선 +2")));
+                .andExpect(content().string(not(containsString("이동"))));
     }
 
     @Test
@@ -106,6 +111,15 @@ class RoleControllerTest {
         mvc.perform(get("/api/trips/1/roles").session(minji))
                 .andExpect(jsonPath("$.assignments", hasSize(8)))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", containsInAnyOrder(1, 2)));
+    }
+
+    @Test
+    void 방장이_미배정으로_빼_둔_사람은_남이_설문을_고쳐도_그대로다() throws Exception {
+        for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id <= 2);
+        for (var id = 1; id <= 8; id++) move(id, null, 0).andExpect(status().isOk());
+
+        survey(3, "PLANNER", false);
+        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
     }
 
     @Test
@@ -150,6 +164,21 @@ class RoleControllerTest {
         move(2, 5, 0).andExpect(status().isOk())
                 .andExpect(jsonPath("$.assignments[?(@.memberId == 2)].roleId").value(hasItem(5)))
                 .andExpect(jsonPath("$.assignments[?(@.memberId == 2)].version").value(hasItem(1)));
+    }
+
+    @Test
+    void 예전에_저장된_이동_사정_근거는_내주지_않는다() {
+        var saved = new Assignment(null, null, List.of("숙소 휴식 선호 +2", "이동 적은 역할 우선 +2"));
+        assertThat(saved.getReasons()).containsExactly("숙소 휴식 선호 +2");
+    }
+
+    @Test
+    void 총무_자리에는_방장만_앉힌다() throws Exception {
+        // 1 총무·일정. 총무는 남의 이름으로 쓴 돈을 적고 지울 수 있다
+        move(2, 1, null).andExpect(status().isForbidden());
+
+        mvc.perform(patch("/api/trips/1/roles/assignments/2").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"roleId\": 1, \"version\": null }")).andExpect(status().isOk());
     }
 
     @Test

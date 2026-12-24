@@ -5,6 +5,7 @@ import com.tripmate.dto.TravelDto;
 import com.tripmate.entity.Assignment;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Role;
+import com.tripmate.entity.RoleKind;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.entity.Trip;
 import com.tripmate.repository.AssignmentRepository;
@@ -99,10 +100,14 @@ public class RoleService {
 
     // 화면이 본 version 과 지금 version 이 다르면 그 사이 누가 옮긴 것이라 409 로 막는다
     @Transactional
-    public RoleDto.Board move(Long tripId, Long memberId, RoleDto.MoveRequest req) {
+    public RoleDto.Board move(Long tripId, Member me, Long memberId, RoleDto.MoveRequest req) {
         var member = memberRepository.findByIdAndTripId(memberId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var target = (req.roleId() == null) ? null : findRole(tripId, req.roleId());
+        // 총무는 남의 이름으로 쓴 돈을 적고 지울 수 있다. 아무나 스스로 총무가 되면 정산을 흔들 수 있어 방장만 앉힌다
+        if (target != null && target.getKind() == RoleKind.TREASURER && !me.isHost()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "총무는 방장만 정할 수 있어요");
+        }
         var current = assignmentRepository.findByMemberId(memberId);
 
         if (!Objects.equals(current.map(Assignment::getVersion).orElse(null), req.version())) {

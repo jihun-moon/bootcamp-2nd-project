@@ -45,8 +45,8 @@ function openAssistant() {
   scrollAssistantToEnd();
   focusAssistantInput();
   if ($('#assistant').data('checked')) return;
-  $('#assistant').data('checked', true);
   api('GET', '/api/trips/' + assistantTripId() + '/assistant').done(function (res) {
+    $('#assistant').data('checked', true);   // 실패했으면 다음에 열 때 다시 묻는다
     $('#assistant-off').prop('hidden', res.enabled);
     $('#assistant-form, #assistant-chips').prop('hidden', !res.enabled);
     if (res.enabled) showAssistantLeft(res.left);
@@ -54,12 +54,12 @@ function openAssistant() {
 }
 
 // 닫는 움직임(.closing)이 끝난 뒤 숨긴다. 움직임 줄이기면 바로 숨긴다
-var REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)');
 function closeAssistant() {
   var panes = $('#assistant, #assistant-scrim');
   $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
-  if (REDUCED_MOTION.matches) {
+  if (REDUCE_MOTION) {
     panes.prop('hidden', true);
+    $('#assistant').css('transform', '');
     return;
   }
   panes.addClass('closing');
@@ -93,7 +93,7 @@ function bindSheetDrag() {
       closeAssistant();
       return;
     }
-    // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(순간이동하면 끊겨 보였다)
+    // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(바로 옮기면 끊겨 보인다)
     sheet.css({ transition: 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)', transform: '' });
     setTimeout(function () { sheet.css('transition', ''); }, 200);
   });
@@ -110,10 +110,10 @@ function bindFabFold() {
     queued = true;
     requestAnimationFrame(function () {
       queued = false;
-      var y = window.scrollY;
-      if (Math.abs(y - lastY) < 6) return;
-      fab.toggleClass('compact', y > lastY && y > FAB_FOLD_AFTER);
-      lastY = y;
+      var scrollY = window.scrollY;
+      if (Math.abs(scrollY - lastY) < 6) return;
+      fab.toggleClass('compact', scrollY > lastY && scrollY > FAB_FOLD_AFTER);
+      lastY = scrollY;
     });
   });
 }

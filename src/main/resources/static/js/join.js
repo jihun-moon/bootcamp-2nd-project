@@ -12,6 +12,11 @@ function wrongLink(message) {
   $('#wrong-home').prop('hidden', false);
 }
 
+// 서버가 잠깐 안 될 때. 링크 탓이 아니니 링크를 다시 받으라고 하지 않는다
+function tryLater() {
+  $('#message').text('지금 연결이 안 돼요. 잠시 뒤 새로 고쳐 주세요.').prop('hidden', false);
+}
+
 function askName() {
   $('#message').prop('hidden', true);
   $('#guest-form').prop('hidden', false);
@@ -25,11 +30,12 @@ function joinIfLoggedIn() {
     api('POST', '/api/invites/' + inviteCode).done(enterTrip)
       .fail(function (xhr) {
         if (xhr.status === 404) wrongLink();
-        if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
+        else if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
+        else tryLater();
       });
   }).fail(function (xhr) {
     if (xhr.status === 401) askName();
-    else wrongLink();
+    else tryLater();
   });
 }
 

@@ -46,6 +46,18 @@ class SettlePayerTest {
     }
 
     @Test
+    void 쓴_돈을_다_더해_10억원을_넘기면_안_받는다() throws Exception {
+        var host = TestLogin.as(mvc, "재현");
+        var biggest = "{ \"kind\": \"FOOD\", \"amount\": 100000000 }";
+        for (var i = 0; i < 10; i++) {
+            mvc.perform(post("/api/trips/1/expenses").session(host).contentType(MediaType.APPLICATION_JSON)
+                    .content(biggest)).andExpect(status().isCreated());
+        }
+        mvc.perform(post("/api/trips/1/expenses").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"amount\": 1 }")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 방장도_총무도_아니면_남_이름으로_못_적는다() throws Exception {
         var trip = tripRepository.findWithMembersById(1L).orElseThrow();
         var recorders = settleService.board(1L).recorderIds();

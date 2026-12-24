@@ -7,14 +7,12 @@ import com.tripmate.entity.SurveyAnswer;
 import java.util.ArrayList;
 import java.util.List;
 
-// 설문 한 장과 역할 하나로 점수와 근거를 낸다. 근거는 보드 카드에 그대로 보여 준다
+// 설문 한 장과 역할 하나로 점수와 근거를 낸다. 근거는 보드 카드에 그대로 보여 준다.
+// 이동이 불편한 사정은 본인과 방장만 보기로 해서 점수에만 넣고 근거에는 적지 않는다(근거는 방 비서 AI 도 읽는다)
 final class RoleScorer {
 
     // 차 없는 사람을 운전에 넣지 않으려고 아주 큰 감점을 준다. 0 칸(빈자리)보다 늘 나쁘다
     static final int FORBIDDEN = -1000;
-
-    // 이동 제약은 다른 사람에게도 보이는 근거라 사정을 드러내지 않는 말로만 쓴다
-    private static final String LOW_MOVEMENT = "이동 적은 역할 우선";
 
     record Score(int value, List<String> reasons) {
     }
@@ -39,20 +37,20 @@ final class RoleScorer {
                 if (!survey.isHasCar()) return new Score(FORBIDDEN, List.of("차 없음"));
                 total += add(reasons, "차 있음", 4);
                 if (survey.isSeparateDeparture()) total += add(reasons, "따로 출발", -2);
-                if (survey.isMobilityLimited()) total += add(reasons, LOW_MOVEMENT, -3);
+                if (survey.isMobilityLimited()) total -= 3;
             }
             case GROCERY -> {
                 if (survey.isHasCar()) total += add(reasons, "차 있음", 1);
                 if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖 활동 선호", 1);
-                if (survey.isMobilityLimited()) total += add(reasons, LOW_MOVEMENT, -3);
+                if (survey.isMobilityLimited()) total -= 3;
             }
             case BBQ -> {
                 if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소 휴식 선호", 2);
-                if (survey.isMobilityLimited()) total += add(reasons, LOW_MOVEMENT, 2);
+                if (survey.isMobilityLimited()) total += 2;
             }
             case DJ -> {
                 if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소 휴식 선호", 1);
-                if (survey.isMobilityLimited()) total += add(reasons, LOW_MOVEMENT, 2);
+                if (survey.isMobilityLimited()) total += 2;
             }
             case RECORDER -> {
                 if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖 활동 선호", 2);

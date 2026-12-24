@@ -43,7 +43,7 @@ class NextTripTest {
         return JSON.readTree(body).path("tripId").asLong();
     }
 
-    // 2탄은 다녀온 뒤에만 열린다. 지난 날짜는 API 로 못 넣어서 시험에서 방을 끝난 여행으로 바꿔 둔다
+    // 2탄은 다녀온 뒤에만 열린다. 예시 방을 끝난 여행으로 바꿔 둔다
     @BeforeEach
     void 다녀온_여행으로() {
         var today = LocalDate.now();
@@ -109,6 +109,8 @@ class NextTripTest {
         assertThat(Trip.sequelOf("가평 2박 3일")).isEqualTo("가평 2박 3일 2탄");
         assertThat(Trip.sequelOf("가평 2박 3일 2탄")).isEqualTo("가평 2박 3일 3탄");
         assertThat(Trip.sequelOf("MT 9탄")).isEqualTo("MT 10탄");
+        // 숫자가 너무 크면 몇 탄인지 세지 않고 새로 붙인다
+        assertThat(Trip.sequelOf("MT 99999999999탄")).isEqualTo("MT 99999999999탄 2탄");
         assertThat(Trip.sequelOf("가".repeat(100))).hasSize(100);
     }
 

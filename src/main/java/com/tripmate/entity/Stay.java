@@ -34,7 +34,7 @@ public class Stay {
 
     private boolean chosen;
 
-    // 크롤링 대신 올린 사람이 체크한다. 그래서 정해진 목록(enum) 안에서만 고른다
+    // 링크 글에서 찾아 미리 채우고 올린 사람이 고친다. 정해진 목록(enum) 안에서만 고른다
     @ElementCollection
     @CollectionTable(name = "stay_amenity")
     @Enumerated(EnumType.STRING)

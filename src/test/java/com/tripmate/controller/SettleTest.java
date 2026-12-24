@@ -115,7 +115,7 @@ class SettleTest {
 
     @Test
     void 먼저_낸_사람이_나가도_그_돈은_남아_돌려받는다() throws Exception {
-        // 리뷰 #10: 전에는 나가면 그 사람이 낸 돈이 정산에서 사라져 못 돌려받았다
+        // 나갔다고 그 사람이 낸 돈이 정산에서 사라지면 못 돌려받는다
         pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 70000 }");
         pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 14000 }");
         mvc.perform(delete("/api/trips/1/members/2").session(TestLogin.as(mvc, "민지")))
@@ -130,7 +130,7 @@ class SettleTest {
         assertThat(toMinji).isEqualTo(70_000);
         assertThat(settlement.get("balances").size()).isEqualTo(8);
 
-        // 나간 민지에게 보낼 줄도 "보냈어요"로 끝낼 수 있다(전에는 400)
+        // 나간 민지에게 보낼 줄도 "보냈어요"로 끝낼 수 있다
         for (var transfer : settlement.get("transfers")) {
             if (transfer.get("toId").asInt() != 2) continue;
             markPaid("재현", transfer.get("fromId").asInt(), 2, transfer.get("amount").asInt())
@@ -273,5 +273,23 @@ class SettleTest {
                     transfer.get("amount").asInt()).andExpect(status().isCreated());
         }
         assertThat(board("시우").get("transfers").size()).isZero();
+    }
+
+    @Test
+    void 두_사람에게_나눠_보내도_다_보내면_거꾸로_받을_줄이_안_생긴다() throws Exception {
+        // 48,000 을 넷이 12,000 씩. 서연은 재현·민지 두 곳에 보내는데, 줄마다 따로 올리면 100원 넘게 더 보낸다
+        var sharers = ", \"sharerIds\": [1, 2, 3, 4] }";
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 27080" + sharers).andExpect(status().isCreated());
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 15040" + sharers).andExpect(status().isCreated());
+        pay("도윤", "{ \"kind\": \"FOOD\", \"amount\": 1960" + sharers).andExpect(status().isCreated());
+        pay("서연", "{ \"kind\": \"FOOD\", \"amount\": 3920" + sharers).andExpect(status().isCreated());
+
+        for (var transfer : board("재현").get("transfers")) {
+            var body = "{ \"fromId\": " + transfer.get("fromId") + ", \"toId\": " + transfer.get("toId")
+                    + ", \"amount\": " + transfer.get("amount") + " }";
+            mvc.perform(post("/api/trips/1/payments").session(TestLogin.as(mvc, "재현"))
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is2xxSuccessful());
+        }
+        assertThat(board("재현").get("transfers").size()).isZero();
     }
 }

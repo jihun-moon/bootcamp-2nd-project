@@ -59,7 +59,7 @@ class ShareTextTest {
         var html = "<meta property=\"og:title\" content=\"네이버 지도\">"
                 + "<meta property=\"og:image\" content=\"https://a/og-map.png\">";
         assertThat(LinkPreview.parse(html, naverPlace)).isEqualTo(LinkPreview.Result.EMPTY);
-        // 지금 네이버 지도는 제목 없이 기본 사진만 준다(2026-11-21)
+        // 네이버 지도는 제목 없이 기본 사진만 준다(2026-11-21)
         var untitled = "<meta property=\"og:image\" "
                 + "content=\"https://ssl.pstatic.net/static/maps/assets/images/og-map-400x200.png\">";
         assertThat(LinkPreview.parse(untitled, naverPlace)).isEqualTo(LinkPreview.Result.EMPTY);

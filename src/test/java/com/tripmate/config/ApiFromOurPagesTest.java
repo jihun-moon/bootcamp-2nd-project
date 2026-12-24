@@ -9,6 +9,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.net.URI;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,6 +39,12 @@ class ApiFromOurPagesTest {
     @Test
     void 읽기와_화면_jQuery_요청은_그대로() throws Exception {
         bare.perform(get("/api/auth/options")).andExpect(status().isOk());
-        bare.perform(post("/api/logout").header("X-Requested-With", "XMLHttpRequest")).andExpect(status().isNoContent());
+        bare.perform(post("/api/logout").header("X-Requested-With", "XMLHttpRequest"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 주소를_바꿔_써도_머리글이_없으면_403() throws Exception {
+        bare.perform(post(URI.create("/%61pi/logout"))).andExpect(status().isForbidden());
     }
 }

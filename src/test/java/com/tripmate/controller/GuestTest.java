@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -149,6 +150,21 @@ class GuestTest {
     }
 
     @Test
+    void 로그인_전에_보낸_너무_큰_요청은_읽다가_멈춘다() throws Exception {
+        // 이름은 멀쩡하고 앞 빈칸만 400만 자다. 이름 길이 검사가 아니라 크기 제한이 막는지 본다
+        var body = " ".repeat(4_000_000) + "{ \"name\": \"민재\" }";
+        mvc.perform(post("/api/invites/" + inviteCode() + "/guest")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 없는_초대_코드를_아무리_넣어도_다른_방_손님은_들어온다() throws Exception {
+        // 서버 전체 한도(600번)를 넘게 넣는다. IP 하나는 40번에서 막히니 30번마다 바꾼다
+        for (var i = 0; i < 610; i++) guest("없는코드", "장난", "10.9.0." + i / 30);
+        assertThat(guest(inviteCode(), "민재", freshIp()).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void 한_방_손님은_30명까지() throws Exception {
         var code = inviteCode();
         for (var i = 0; i < 30; i++) {
@@ -156,5 +172,27 @@ class GuestTest {
         }
         assertThat(guest(code, "서른한번째", freshIp()).getResponse().getStatus()).isEqualTo(429);
         mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현"))).andExpect(jsonPath("$.members", hasSize(38)));
+    }
+
+    @Test
+    void 기억_쿠키로_돌아온_손님도_카카오로_로그인하면_자리가_옮겨지게_세션에_남는다() throws Exception {
+        var joined = guest(inviteCode(), "예진", freshIp());
+        var loginId = joined.getRequest().getSession().getAttribute(GuestService.GUEST_SESSION_KEY);
+        var returned = mvc.perform(get("/api/me").cookie(joined.getResponse().getCookie("tm_remember")))
+                .andExpect(status().isOk()).andReturn();
+        assertThat(returned.getRequest().getSession().getAttribute(GuestService.GUEST_SESSION_KEY)).isEqualTo(loginId);
+    }
+
+    @Test
+    void 방장이_뺀_계정은_손님으로_들어와_카카오로_로그인해도_못_돌아온다() throws Exception {
+        mvc.perform(delete("/api/trips/1/members/2").session(TestLogin.as(mvc, "재현")))
+                .andExpect(status().isNoContent());
+        var session = (MockHttpSession) guest(inviteCode(), "몰래", freshIp()).getRequest().getSession();
+        var guestLoginId = (String) session.getAttribute(GuestService.GUEST_SESSION_KEY);
+
+        events.publishEvent(new GuestUpgraded(guestLoginId, "test:민지"));
+
+        mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "민지"))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "재현"))).andExpect(jsonPath("$.members", hasSize(7)));
     }
 }

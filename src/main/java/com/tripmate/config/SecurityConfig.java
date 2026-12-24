@@ -18,6 +18,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
@@ -31,8 +32,10 @@ import org.springframework.security.web.authentication.rememberme.PersistentToke
 import org.springframework.security.web.authentication.logout.LogoutFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,6 +53,7 @@ public class SecurityConfig {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfig.class);
 
     private static final String REMEMBER_COOKIE = "tm_remember";
+    private static final String GUEST_ROLE = "ROLE_GUEST";
     private static final Duration REMEMBER_FOR = Duration.ofDays(60);
     // 우리 화면의 jQuery 가 같은 사이트 요청에 늘 붙이는 머리글. 다른 사이트의 form 은 못 붙이고, 다른 사이트 스크립트가 붙이면 CORS 사전 요청에서 막힌다
     private static final String AJAX_HEADER = "X-Requested-With";
@@ -79,7 +83,7 @@ public class SecurityConfig {
     UserDetailsService userDetailsService(AppUserRepository appUserRepository) {
         return loginId -> appUserRepository.findByLoginId(loginId)
                 .map(user -> User.withUsername(loginId).password("")
-                        .authorities(user.isGuest() ? "ROLE_GUEST" : "ROLE_USER").build())
+                        .authorities(user.isGuest() ? GUEST_ROLE : "ROLE_USER").build())
                 .orElseThrow(() -> new UsernameNotFoundException(loginId));
     }
 
@@ -89,7 +93,17 @@ public class SecurityConfig {
             @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
         // 키가 없으면 켤 때마다 새로 만든다. 기억 토큰은 표에서 확인하므로 키가 바뀌어도 이미 받은 쿠키는 그대로 쓴다
         var rememberKey = key.isBlank() ? UUID.randomUUID().toString() : key;
-        var services = new PersistentTokenBasedRememberMeServices(rememberKey, userDetailsService, tokens);
+        var services = new PersistentTokenBasedRememberMeServices(rememberKey, userDetailsService, tokens) {
+            // 쿠키로 다시 들어온 손님도 손님이었다고 새 세션에 남긴다. 안 남기면 카카오로 로그인할 때 자리가 안 옮겨진다
+            @Override
+            protected UserDetails processAutoLoginCookie(String[] cookieTokens, HttpServletRequest request,
+                    HttpServletResponse response) {
+                var user = super.processAutoLoginCookie(cookieTokens, request, response);
+                var guest = user.getAuthorities().stream().anyMatch(role -> GUEST_ROLE.equals(role.getAuthority()));
+                if (guest) request.getSession().setAttribute(GuestService.GUEST_SESSION_KEY, user.getUsername());
+                return user;
+            }
+        };
         services.setAlwaysRemember(true);
         services.setTokenValiditySeconds((int) REMEMBER_FOR.toSeconds());
         services.setCookieName(REMEMBER_COOKIE);
@@ -113,9 +127,12 @@ public class SecurityConfig {
                 // 쿠키가 SameSite=Lax 이고, /api 를 바꾸는 요청은 X-Requested-With 머리글이 있어야 받는다(apiFromOurPages).
                 // 다른 사이트의 form 은 이 머리글을 못 붙이고 스크립트는 CORS 사전 요청에서 막힌다. 그래서 CSRF 토큰을 따로 두지 않는다
                 .csrf(AbstractHttpConfigurer::disable)
-                .addFilterBefore(apiFromOurPages(), LogoutFilter.class)
+                .addFilterBefore(apiFromOurPages(paths.matcher("/api/**")), LogoutFilter.class)
                 // 화면(Thymeleaf)은 누구나 열 수 있고, 데이터는 화면의 jQuery 가 /api 로 읽는다. 로그인 검사는 /api 에서 한다
                 .authorizeHttpRequests(auth -> auth
+                        // 실시간 알림(SSE)이 끝날 때 서버가 같은 요청을 안에서 한 번 더 돌린다. 들어올 때 이미 검사했고
+                        // 그사이 로그아웃·탈퇴했으면 여기서 막혀 AuthorizationDeniedException 만 로그에 쌓인다
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                         .requestMatchers("/api/auth/options").permitAll()
                         // 손님 참여는 로그인 전에 부른다. JSON 만 받아(@RequestBody) 다른 사이트의 form POST 는 415 라 로그인 CSRF 가 안 된다
                         .requestMatchers(HttpMethod.POST, "/api/invites/*/guest").permitAll()
@@ -141,12 +158,13 @@ public class SecurityConfig {
     }
 
     // 몸통 없는 POST(초대 링크 새로 만들기, 초대 코드로 들어가기 같은 것)는 JSON 검사(415)에 안 걸리므로 머리글로 한 번 더 막는다
-    private static OncePerRequestFilter apiFromOurPages() {
+    private static OncePerRequestFilter apiFromOurPages(RequestMatcher api) {
         return new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
                     throws IOException, ServletException {
-                var changesData = req.getRequestURI().startsWith("/api/") && !SAFE_METHODS.contains(req.getMethod());
+                // 주소 글자로 견주면 /%61pi/ 처럼 바꿔 쓴 것이 빠져나간다
+                var changesData = api.matches(req) && !SAFE_METHODS.contains(req.getMethod());
                 if (changesData && req.getHeader(AJAX_HEADER) == null) {
                     res.sendError(HttpStatus.FORBIDDEN.value());
                     return;

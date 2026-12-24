@@ -30,7 +30,7 @@ function percentOf(points) {
   return (points / MAX_SCORE * 100) + '%';
 }
 
-// 바깥 사이트 사진은 https 주소만 그린다(코드 규칙 5). http 는 https 화면에서 막히고, 그 밖의 꼴은 넣지 않는다
+// 바깥 사이트 사진은 https 주소만 그린다. http 는 https 화면에서 막히고, 그 밖의 꼴은 넣지 않는다
 function isHttps(url) {
   return !!url && url.startsWith('https://');
 }
@@ -173,7 +173,7 @@ function renderStays() {
 
   var list = $('#stay-list').empty();
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
-  // 후보가 많으면 표 많은 앞의 여섯만. 사진 카드 서른 장이면 휴대폰에서 1만 px 넘게 내려야 했다
+  // 후보가 많으면 표 많은 앞의 여섯만. 사진 카드를 다 펴면 휴대폰에서 끝없이 내려야 한다
   foldList(list, STAYS_SHOWN, '숙소');
 }
 
@@ -488,7 +488,7 @@ $(function () {
     loadBoard();
     // 설문을 끝낸 사람이 생기면 그룹 취향이 바뀐다
     listen(tripId, function (changed) {
-      if (changed === 'members' || changed === 'all') {
+      if (changed === 'members' || changed === 'trip' || changed === 'all') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
       } else if (changed === 'stays') {
         loadBoard();

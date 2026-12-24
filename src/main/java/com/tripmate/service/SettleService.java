@@ -48,6 +48,7 @@ public class SettleService {
     // 한 방에 적을 수 있는 쓴 돈·보냈어요 줄. 8명이 2박 3일에 많아야 수십 줄이라 넉넉하고, 끝없이 눌러 정산 화면을 망가뜨리는 것은 막는다
     private static final int MAX_EXPENSES = 300;
     private static final int MAX_PAYMENTS = 300;
+    private static final long MAX_TOTAL = 1_000_000_000;
 
     private final TripRepository tripRepository;
     private final ExpenseRepository expenseRepository;
@@ -122,6 +123,10 @@ public class SettleService {
         if (expenseRepository.countByTripId(tripId) >= MAX_EXPENSES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 방에 " + MAX_EXPENSES + "줄까지 적을 수 있어요");
         }
+        // 합계를 int 로 더한다. 1억짜리를 수십 줄 적어 21억을 넘기면 정산이 음수로 뒤집힌다
+        if (expenseRepository.sumAmountByTripId(tripId) + req.amount() > MAX_TOTAL) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 방에 모두 10억원까지 적을 수 있어요");
+        }
         var trip = findTrip(tripId);
         var memo = req.memo() == null ? null : req.memo().strip();
         // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
@@ -137,13 +142,13 @@ public class SettleService {
         return board(tripId);
     }
 
-    // 낸 사람 본인이나 방장·총무만 지운다(잘못 적은 것 고치기)
+    // 낸 사람 본인이나 방장·총무만 지운다. 총무가 대신 적은 줄을 총무가 고칠 수 있게
     @Transactional
     public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
         var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        // 총무가 대신 적은 줄을 총무가 고칠 수 있게 총무도 지운다
-        var allowed = expense.getPayer().getId().equals(me.getId()) || recorderIds(findTrip(tripId)).contains(me.getId());
+        var allowed = expense.getPayer().getId().equals(me.getId())
+                || recorderIds(findTrip(tripId)).contains(me.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         expenseRepository.delete(expense);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
@@ -151,7 +156,7 @@ public class SettleService {
     }
 
     // 회비 정하기·고치기: 방장이나 지금 총무. 총무는 이 방에 있는 사람만.
-    // shortcut: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
+    // 알고 둔 한계: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
     @Transactional
     public SettleDto.Board setDues(Long tripId, Member me, SettleDto.DuesRequest req) {
         var trip = findTrip(tripId);
@@ -356,7 +361,7 @@ public class SettleService {
     private static List<Member> staySharers(Trip trip) {
         var sharers = new ArrayList<>(trip.getMembers());
         if (trip.isStayOwedAfterLeaving()) {
-            trip.getEveryone().stream().filter(Member::isDeparted).forEach(sharers::add);
+            trip.getEveryone().stream().filter(m -> m.isDeparted() && !m.isMerged()).forEach(sharers::add);
         }
         return sharers;
     }
@@ -398,7 +403,7 @@ public class SettleService {
         return rows;
     }
 
-    // 회비 판. 여행이 끝나기 전(pending)에는 보낼 줄 대신 "다녀와서 남은 회비를 나눠요"로 보인다. 회비가 없으면 null
+    // 회비 화면. 여행이 끝나기 전(pending)에는 보낼 줄 대신 "다녀와서 남은 회비를 나눠요"로 보인다. 회비가 없으면 null
     private SettleDto.Dues duesBoard(Trip trip, List<SettleDto.Paid> payments) {
         var dues = duesRepository.findByTripId(trip.getId()).orElse(null);
         if (dues == null) return null;
@@ -463,6 +468,8 @@ public class SettleService {
     private static class Remaining {
         final Member member;
         double left;
+        // 앞 줄에서 100원 단위로 올려 더 보낸 돈. 다음 줄에서 뺀다
+        double overpaid;
 
         Remaining(Member member, double left) {
             this.member = member;
@@ -473,8 +480,8 @@ public class SettleService {
     // 받을 사람과 보낼 사람을 큰 금액부터 짝짓는다. 8명이면 보내는 줄이 많아야 7줄.
     // 차를 나눴으면 먼저 탄 사람이 자기 차 운전자에게 보낸다. 큰 금액끼리만 짝지으면 합은 맞아도 남의 차 운전자에게
     // 보내는 줄이 나와 헷갈린다. driverByRider = 탄 사람 id -> 그 차 운전자 id
-    // shortcut: 줄마다 100원 단위로 올려서 받는 사람이 몇십 원 더 받는다(10,000 ÷ 3 → 3,400 × 2 = 6,800). 회비를 100원 단위로
-    //   걷는 관습을 따른 것이고, 남는 자투리는 100원 아래라 끝난 것으로 본다. 원 단위가 필요해지면 마지막 줄에서 차액을 빼서 맞춘다
+    // 알고 둔 한계: 보내는 사람마다 100원 단위로 올려서 받는 사람이 몇십 원 더 받는다(10,000 ÷ 3 → 3,400 × 2 = 6,800).
+    //   회비를 100원 단위로 걷는 관습을 따른 것이고, 남는 자투리는 100원 아래라 끝난 것으로 본다
     private static List<SettleDto.Transfer> transfers(List<Member> members, Ledger ledger,
             Map<Long, Long> driverByRider) {
         var creditors = new ArrayList<Remaining>();
@@ -507,7 +514,9 @@ public class SettleService {
 
     private static void send(Remaining from, Remaining to, List<SettleDto.Transfer> out) {
         var amount = Math.min(to.left, from.left);
-        var won = Money.roundUpToHundred(amount);
+        // 줄마다 따로 올리면 두 줄에서 100원 넘게 더 보내, 다 보낸 뒤에 거꾸로 받을 줄이 생긴다
+        var won = Money.roundUpToHundred(amount - from.overpaid);
+        from.overpaid += won - amount;
         if (won > 0) out.add(new SettleDto.Transfer(from.member.getId(), nameOf(from.member),
                 to.member.getId(), nameOf(to.member), won));
         to.left -= amount;
@@ -523,7 +532,7 @@ public class SettleService {
         return trip.getMembers().stream().filter(m -> m.getId().equals(memberId)).findFirst();
     }
 
-    // 그 사람이 총무에게 낸 회비 줄인가
+    // 회비 냈어요·되돌리기는 낸 사람 본인, 총무, 방장만
     private static void checkCanMarkDues(Member me, Long memberId, Member collector) {
         var allowed = me.isHost() || me.getId().equals(memberId) || me.getId().equals(collector.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);

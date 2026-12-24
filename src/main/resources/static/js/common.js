@@ -150,7 +150,6 @@ function meetText(meet) {
   return [meet.time ? koreanTime(meet.time) : null, meet.place].filter(Boolean).join(' · ');
 }
 
-// 12000 -> "12,000원"
 // 이름이 많으면 앞의 몇만 적고 나머지는 수로. 서른 명 방에서 이름 줄이 몇 줄짜리 글 덩이가 되지 않게
 // 예) shortNames(['민지', '도윤', '서연', '하준'], 3) -> '민지, 도윤, 서연 외 1명'
 var NAMES_SHOWN = 3;
@@ -161,12 +160,14 @@ function shortNames(names, shown) {
 }
 
 // 목록이 길면 앞의 shown 줄만 두고 "N개 더 보기" 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
+// 한 번 펼친 목록은 다시 그려도 펼친 채로 둔다
 function foldList(list, shown, unit) {
   var more = list.children().slice(shown);
-  if (!more.length) return;
+  if (!more.length || list.data('unfolded')) return;
   more.prop('hidden', true);
   var open = $('<button type="button" class="link small">').text(unit + ' ' + more.length + '개 더 보기')
     .click(function () {
+      list.data('unfolded', true);
       more.prop('hidden', false);
       $(this).closest('li').remove();
     });
@@ -238,7 +239,10 @@ function sendNudges(tripId, groups, shareTextForChat) {
     return api('POST', '/api/trips/' + tripId + '/nudges', { memberIds: group.ids, kind: group.kind });
   });
   return $.when.apply($, calls).done(function () {
-    var results = groups.length === 1 ? [arguments[0]] : Array.prototype.map.call(arguments, function (a) { return a[0]; });
+    // $.when 은 요청이 하나면 답을 그대로, 여럿이면 [답, 상태, xhr] 묶음으로 준다
+    var results = groups.length === 1
+      ? [arguments[0]]
+      : Array.prototype.map.call(arguments, function (res) { return res[0]; });
     var sent = results.reduce(function (sum, r) { return sum + r.sent; }, 0);
     var message = sent ? '콕 찔렀어요. 방 화면을 열면 바로 보여요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
     offerShare(message + ' 앱을 안 여는 친구는', shareTextForChat);
@@ -292,7 +296,7 @@ function rulesText(rules) {
     }).join(' · ');
 }
 
-// 손맛: 누른 것이 톡 튀고, 휴대폰은 12ms 짧게 떤다(안드로이드. 아이폰 사파리는 진동이 없어 튀기만).
+// 누른 느낌: 누른 것이 톡 튀고, 휴대폰은 12ms 짧게 떤다(안드로이드. 아이폰 사파리는 진동이 없어 튀기만).
 // 움직임 줄이기를 켠 사람은 둘 다 안 한다
 var REDUCE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function delight(el) {
@@ -317,6 +321,7 @@ var STAMP_BUZZ = [20, 40, 30];  // 도장이 쾅 찍힐 때: 떨고 · 쉬고 ·
 function buzz(pattern) {
   if (navigator.vibrate && window.matchMedia('(pointer: coarse)').matches) navigator.vibrate(pattern);
 }
+
 // 공유 그림(canvas): 역할 카드(roles.js)·테스트 결과 카드(home.js)·영수증(receipt.js)이 같이 쓴다.
 // 그림 안에서는 CSS 변수를 못 읽어서 style.css 라이트 판 값을 그대로 적는다(글 --ink, 보조 --muted, 강조 --accent)
 var IMAGE_FONT = '"Pretendard Variable", Pretendard, sans-serif';
@@ -441,7 +446,12 @@ function askConfirm(message, okLabel, danger) {
   return answer.promise();
 }
 
+// 방 화면 밖(첫 화면·초대·로그인)에는 #notice 칸이 없다. 거기서는 잠깐 뜨는 알림으로 보인다
 function showNotice(message) {
+  if (!$('#notice').length) {
+    if (message) showToast(message);
+    return;
+  }
   $('#notice').text(message).prop('hidden', !message);
 }
 
@@ -451,13 +461,13 @@ function avatar(name, imageUrl) {
   return $('<span class="avatar"></span>').text(name.slice(0, 1));
 }
 
-// 방 사람 찾기. 화면마다 같은 find 를 다시 쓰지 않게 여기 둔다
-// 예) findMember(trip, 3) -> { id: 3, name: '민지', ... }   없으면 undefined
 // 앱을 여는 사람만. 방장이 이름만 넣은 사람(할머니·아이)은 돈만 같이 나누고 설문·투표·역할 숫자에서는 빠진다
 function appMembersOf(trip) {
   return trip.members.filter(function (m) { return !m.nameOnly; });
 }
 
+// 방 사람 찾기. 화면마다 같은 find 를 다시 쓰지 않게 여기 둔다
+// 예) findMember(trip, 3) -> { id: 3, name: '민지', ... }   없으면 undefined
 function findMember(trip, id) {
   return trip.members.find(function (member) { return member.id === id; });
 }

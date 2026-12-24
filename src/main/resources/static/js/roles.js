@@ -336,8 +336,8 @@ function recommend() {
 }
 
 // GET: /api/trips/1/roles/travel
-// -> { "message": null, "legs": [{ "name", "driver", "km", "minutes", "toll", "fuel", "note" }], "perPerson": 6000,
-//      "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
+// -> { "message": null, "goal": "숲속 독채 펜션", "legs": [{ "name", "driver", "km", "minutes", "toll", "fuel", "note" }],
+//      "perPerson": 6000, "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
 function loadTravel() {
   $('#btn-travel').prop('disabled', true).text('계산 중…');
   return api('GET', '/api/trips/' + tripId + '/roles/travel')
@@ -377,7 +377,7 @@ function renderTravel() {
     box.append($('<p class="muted small">').text(basis));
   }
   travel.tips.forEach(function (t) { box.append($('<p class="notice">').text(t)); });
-  var note = '길·통행료: 카카오모빌리티 · 휘발유 ' + won(travel.fuelPrice) + '/L(' + travel.fuelSource + ')'
+  var note = travel.goal + '까지 잰 값 · 길·통행료: 카카오모빌리티 · 휘발유 ' + won(travel.fuelPrice) + '/L(' + travel.fuelSource + ')'
     + ' · 연비 ' + travel.kmPerLiter + 'km/L로 계산';
   box.append($('<p class="muted small">').text(note));
 }
@@ -666,6 +666,9 @@ $(function () {
         loadTravelSoon();
       } else if (changed === 'cars') {
         // 누가 차를 옮기면 차마다 1인 교통비가 바뀐다
+        loadTravelSoon();
+      } else if (changed === 'stays' && travel) {
+        // 숙소를 정하면 도착지가 방 지역에서 숙소로 바뀐다
         loadTravelSoon();
       }
     });

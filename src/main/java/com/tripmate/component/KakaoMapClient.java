@@ -45,6 +45,7 @@ public class KakaoMapClient {
     // 도로 이름과 좌표까지 받는다. 답이 커서 지도에 길을 그릴 때만 쓴다
     private static final String ROAD_URL =
             "https://apis-navi.kakaomobility.com/v1/directions?origin={origin}&destination={destination}&summary=false";
+    private static final String VIA_ROAD_URL = ROAD_URL + "&waypoints={waypoint}";
     // 먼 길은 좌표가 수천 개다. 작은 지도에서는 이만큼이면 도로 모양이 그대로 보인다
     private static final int MAX_PATH_POINTS = 200;
     private static final int MAX_ROAD_NAMES = 3;
@@ -240,7 +241,7 @@ public class KakaoMapClient {
         var key = from.param() + ">" + to.param();
         var cached = drives.get(key);
         if (cached != null) return Optional.of(cached);
-        var found = findRoute(DIRECTIONS_URL, from, to)
+        var found = findRoute(DIRECTIONS_URL, from.param(), to.param())
                 .map(Route::summary)
                 .map(s -> new Drive(s.distance(), s.duration(), s.fare() == null ? 0 : s.fare().toll()));
         found.ifPresent(drive -> {
@@ -252,10 +253,19 @@ public class KakaoMapClient {
 
     // 실제 도로를 따라가는 길
     public Optional<Road> road(Point from, Point to) {
-        var key = from.param() + ">" + to.param();
+        return readRoad(from.param() + ">" + to.param(), ROAD_URL, from.param(), to.param());
+    }
+
+    // 마트처럼 한 곳을 들렀다 가는 길. 거리와 시간은 들른 길 전체다
+    public Optional<Road> roadVia(Point from, Point stop, Point to) {
+        var key = from.param() + ">" + stop.param() + ">" + to.param();
+        return readRoad(key, VIA_ROAD_URL, from.param(), to.param(), stop.param());
+    }
+
+    private Optional<Road> readRoad(String key, String url, Object... places) {
         var cached = roads.get(key);
         if (cached != null) return Optional.of(cached);
-        var found = findRoute(ROAD_URL, from, to).filter(route -> route.sections() != null).map(route -> {
+        var found = findRoute(url, places).filter(route -> route.sections() != null).map(route -> {
             var parts = route.sections().stream().flatMap(section -> section.roads().stream()).toList();
             var summary = route.summary();
             return new Road(summary.distance(), summary.duration(), mainRoadNames(parts), path(parts));
@@ -267,8 +277,8 @@ public class KakaoMapClient {
         return found;
     }
 
-    private Optional<Route> findRoute(String url, Point from, Point to) {
-        return get(url, Directions.class, from.param(), to.param())
+    private Optional<Route> findRoute(String url, Object... places) {
+        return get(url, Directions.class, places)
                 .filter(d -> d.routes() != null && !d.routes().isEmpty())
                 .map(d -> d.routes().get(0))
                 .filter(route -> route.resultCode() == 0);

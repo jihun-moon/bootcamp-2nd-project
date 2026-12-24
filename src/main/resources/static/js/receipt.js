@@ -279,7 +279,9 @@ function loadReceipt(trip, settlement) {
         settlement: settled[0] };
       receiptLines = buildLines(trip, parts);
       renderReceipt();
-      $('#btn-receipt-share').prop('disabled', false);
+      // 역할도 숙소도 없으면 빈 종이라 보내라고 하지 않는다
+      var blank = !parts.roleBoard.assignments.length && !parts.stays.length && !parts.settlement.lines.length;
+      $('#btn-receipt-share').prop({ disabled: false, hidden: blank });
       // "영수증 뽑기"로 왔으면 정산 아래에 있는 영수증까지 내려 준다(휴대폰은 정산이 먼저다)
       if (location.hash === '#receipt') {
         $('.receipt-left')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'start' });

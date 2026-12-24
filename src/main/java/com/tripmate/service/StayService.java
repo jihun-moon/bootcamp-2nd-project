@@ -240,11 +240,21 @@ public class StayService {
         return StayDto.StayView.of(stay, voterIds);
     }
 
+    // 체크인 시간·비밀번호는 예약한 사람이 알아서, 올린 사람과 방장만이 아니라 방 사람 누구나 적는다
+    @Transactional
+    public void writeMemo(Long tripId, Long stayId, StayDto.MemoRequest req) {
+        var stay = stayRepository.findByIdAndTripId(stayId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        stay.writeMemo(req.memo());
+        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
+    }
+
     // 숙소를 지우면 그 숙소에 던진 표도 같이 지운다. 올린 본인과 방장만 지울 수 있다
     @Transactional
     public void delete(Long tripId, Member me, Long stayId) {
         var stay = requireOwnStay(tripId, me, stayId);
         voteRepository.deleteByStayId(stayId);
+        if (stay.isChosen()) stay.getTrip().skipMart();
         stayRepository.delete(stay);
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
@@ -275,7 +285,10 @@ public class StayService {
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         }
         for (var stay : stayRepository.findByTripIdOrderById(tripId)) {
-            stay.choose(target != null && stay.getId().equals(target.getId()));
+            var chosen = target != null && stay.getId().equals(target.getId());
+            // 다른 곳으로 가게 됐으면 전에 고른 마트는 길에서 벗어난다
+            if (chosen != stay.isChosen()) stay.getTrip().skipMart();
+            stay.choose(chosen);
         }
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }

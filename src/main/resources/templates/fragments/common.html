@@ -165,13 +165,18 @@
     </div>
     <div id="assistant-log" class="assistant-log" aria-live="polite">
       <div id="assistant-hello" class="assistant-hello">
-        <p>"나 지금 뭐 하면 돼?"라고 물으면 할 일을 단추로 띄워 줘요. 누르면 여기서 바로 끝나요.</p>
-        <p>"고기 9만 6천 원 내가 냈어"처럼 말하면 칸을 대신 채워 줘요. 자판의 마이크를 누르고 말해도 돼요.</p>
+        <p>생각나는 대로 길게 말하세요. 여러 가지를 한 번에 말해도 하나씩 다 챙겨 줘요. 영수증은 사진만 올리면 돼요.</p>
+        <p class="muted small">"고기 9만 원 내가 냈고 과자는 내가 살게. 근데 숙소는 어디가 나아?"</p>
       </div>
     </div>
     <div id="assistant-chips" class="chips assistant-chips" hidden></div>
     <form id="assistant-form" class="assistant-form" hidden>
-      <textarea id="assistant-input" rows="1" maxlength="300" placeholder="묻거나, 적을 걸 말하세요" aria-label="질문이나 부탁"
+      <button type="button" id="assistant-photo" class="icon-btn" aria-label="영수증 사진 올리기" title="영수증 사진 올리기">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      </button>
+      <input type="file" id="assistant-photo-file" accept="image/*" multiple hidden>
+      <textarea id="assistant-input" rows="1" maxlength="1000" placeholder="묻거나, 적을 걸 말하세요" aria-label="질문이나 부탁"
                 enterkeyhint="send"></textarea>
       <button type="submit" id="assistant-send" class="send-btn" aria-label="보내기" title="보내기 (Enter)" disabled>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
@@ -181,8 +186,8 @@
     <p id="assistant-off" class="assistant-off" hidden>지금은 물어보기를 쓸 수 없어요. 위쪽 탭에서 바로 볼 수 있어요.</p>
     <details class="assistant-privacy">
       <summary>AI로 보내는 것</summary>
-      <p>질문과 이 방 정보(이름·역할·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고
-        AI(Anthropic, 미국)로 보내져요. 서버는 대화를 저장하지 않고, 이 창의 대화는 브라우저 탭을 닫으면 사라져요.</p>
+      <p>질문, 올린 영수증 사진, 이 방 정보(이름·역할·차·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고
+        AI(Anthropic, 미국)로 보내져요. 서버는 대화와 사진을 저장하지 않고, 이 창의 대화는 브라우저 탭을 닫으면 사라져요.</p>
     </details>
   </section>
   <script th:src="@{/js/assistant.js}" defer></script>

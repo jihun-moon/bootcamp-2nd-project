@@ -88,19 +88,63 @@ function whenSeen(element, run) {
 
 // GET: /api/trips/1/stays/nearby?kind=MART
 // -> { "center": { "label", "x", "y" }, "places": [{ "name", "address", "url", "x", "y", "meters": 820 }] }
-// 정한 숙소가 없으면 center 가 null 이고 상자째 숨긴다
-function loadNearby(tripId, kind) {
-  var note = $('#nearby-note').text('숙소 근처를 찾고 있어요.');
-  return api('GET', '/api/trips/' + tripId + '/stays/nearby?kind=' + kind).done(function (found) {
+// 정한 숙소가 없으면 center 가 null 이고 상자째 숨긴다. 마트는 가는 길에 들르게 고를 수 있어 차도 같이 읽는다
+var nearbyMarts = null;  // 지금 목록에 보이는 마트. 다른 것(식당·카페)을 보고 있으면 null
+function loadNearby(trip, kind) {
+  $('#nearby-note').text('숙소 근처를 찾고 있어요.');
+  var nearby = api('GET', '/api/trips/' + trip.id + '/stays/nearby?kind=' + kind);
+  var cars = kind === 'MART' ? api('GET', '/api/trips/' + trip.id + '/cars') : null;
+  return $.when(nearby, cars).done(function (nearbyRes, carsRes) {
+    var found = nearbyRes[0];
     $('#nearby').prop('hidden', !found.center);
     if (!found.center) return;
-    note.text(found.places.length ? found.center.label + '에서 가까운 순이에요.' : '10km 안에는 없어요.');
+    var from = found.center.label + '에서 가까운 순이에요.';
+    $('#nearby-note').text(found.places.length ? from : '10km 안에는 없어요.');
     showPlaces('#nearby', found.places, found.center);
+    nearbyMarts = kind === 'MART' ? found.places : null;
+    if (nearbyMarts) paintMarts(trip, carsRes[0]);
   }).fail(function () { $('#nearby').prop('hidden', true); });
+}
+
+// 누가 마트를 골랐거나 차가 바뀌었을 때 지도는 두고 단추만 다시
+function refreshMarts(trip) {
+  if (!nearbyMarts) return;
+  api('GET', '/api/trips/' + trip.id + '/cars').done(function (board) { paintMarts(trip, board); });
+}
+
+// 떠나기 전이고 차가 있으면 마트마다 "들르기". 하나를 고르면 그 줄에 들를 차가 뜨고 나머지 단추는 사라진다
+function paintMarts(trip, board) {
+  if (!nearbyMarts) return;
+  var canStop = board.cars.length > 0 && (!trip.startDate || trip.startDate >= isoDate(new Date()));
+  var change = function (method, mart) {
+    api(method, '/api/trips/' + trip.id + '/cars/mart', mart).done(function (changed) {
+      paintMarts(trip, changed);
+      showToast(mart ? '가는 길에 들러요. 개요 지도에도 그려져요.' : '안 들르는 걸로 바꿨어요.');
+    }).fail(function (xhr) {
+      if (xhr.status !== 401) showNotice('바꾸지 못했어요. 다시 눌러 주세요.');
+    });
+  };
+  showPlaceRows('#nearby', nearbyMarts, function (place) {
+    if (!canStop) return null;
+    if (!board.mart) {
+      return $('<button type="button" class="btn small">').text('들르기')
+        .attr('aria-label', place.name + ' 가는 길에 들르기')
+        .click(function () { change('PUT', { name: place.name, x: place.x, y: place.y }); });
+    }
+    if (board.mart.name !== place.name || board.mart.x !== place.x) return null;
+    return $('<div class="mart-on">').append(
+      $('<span class="chip on">').text(memberName(trip, board.mart.driverId) + ' 차가 들러요'),
+      $('<button type="button" class="link small">').text('안 들러요').click(function () { change('DELETE'); }));
+  });
 }
 
 // 찾은 곳을 번호 붙인 목록과 지도로. box 는 "#nearby"·"#found", center 가 있으면 그 자리도 찍는다
 function showPlaces(box, places, center, action) {
+  showPlaceRows(box, places, action);
+  showPlaceMap(box, places, center);
+}
+
+function showPlaceRows(box, places, action) {
   var list = $(box + '-list').empty();
   places.forEach(function (place, i) {
     var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', place.url).text(place.name + ' ↗');
@@ -109,6 +153,9 @@ function showPlaces(box, places, center, action) {
     var number = $('<span class="place-no" aria-hidden="true">').text(i + 1);
     list.append($('<li>').append(number, words, action ? action(place) : null));
   });
+}
+
+function showPlaceMap(box, places, center) {
   var mapBox = $(box + '-map').prop('hidden', true).empty();
   if (!places.length && !center) return;
   loadKakaoMap().done(function () {
@@ -135,7 +182,10 @@ function drawPlaces(box, spots, center) {
   fitMap(map, box, bounds, { top: 48, side: 40, bottom: 24 });
 }
 
-// "차로 평균 1시간 10분" 또는 "820m"·"3.2km"
+var WALK_LIMIT = 1000;      // 이보다 멀면 장 본 것을 들고 걷기 힘들다(m)
+var WALK_PER_MINUTE = 50;   // 어른은 1분에 67m 쯤인데, 길은 곧은 거리보다 1.3배쯤 길다
+
+// "차로 평균 1시간 10분" 또는 "820m · 걸어서 17분쯤"·"3.2km"
 function placeFar(place) {
   if (place.minutes) {
     var hours = Math.floor(place.minutes / 60);
@@ -143,5 +193,6 @@ function placeFar(place) {
     return '차로 평균 ' + [hours ? hours + '시간' : '', rest ? rest + '분' : ''].filter(Boolean).join(' ');
   }
   if (place.meters === null) return '';
-  return place.meters < 1000 ? place.meters + 'm' : (place.meters / 1000).toFixed(1) + 'km';
+  if (place.meters > WALK_LIMIT) return (place.meters / 1000).toFixed(1) + 'km';
+  return place.meters + 'm · 걸어서 ' + Math.ceil(place.meters / WALK_PER_MINUTE) + '분쯤';
 }

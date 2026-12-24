@@ -20,8 +20,17 @@
       <div>
         <span class="muted small">우리가 갈 숙소로 정했어요</span>
         <h2 id="chosen-title" style="margin:2px 0 0"></h2>
+        <!-- 도착해서 문 앞에서 단톡방을 뒤지지 않게. 개요 맨 위에도 뜬다(trip.js renderNextStay) -->
+        <p id="stay-memo" class="small keep-lines" hidden></p>
+        <button type="button" id="btn-memo" class="link small" aria-expanded="false"></button>
       </div>
       <button type="button" id="btn-reopen" class="btn" hidden>다시 투표하기</button>
+      <form id="memo-form" class="stack tight wide" hidden>
+        <label for="memo-text">체크인 시간, 문 비밀번호, 와이파이</label>
+        <textarea id="memo-text" class="paste-box" rows="3" maxlength="200" placeholder="예: 체크인 3시, 문 비밀번호 1234*, 와이파이 pension5g"></textarea>
+        <p class="muted small">이 방 사람에게만 보여요. AI에게도 안 넘겨요.</p>
+        <button type="submit" class="btn primary">저장</button>
+      </form>
     </section>
 
     <!-- 숙소를 정한 뒤에만. 마트부터 지도와 목록으로 보인다(stays.js renderNearby) -->

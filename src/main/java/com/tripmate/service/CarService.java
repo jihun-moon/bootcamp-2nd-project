@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -67,7 +68,8 @@ public class CarService {
 
     @Transactional(readOnly = true)
     public CarDto.Cars cars(Long tripId) {
-        var members = members(tripId);
+        var trip = findTrip(tripId);
+        var members = trip.getMembers();
         var seating = seat(tripId, members);
         var nameById = members.stream().collect(Collectors.toMap(Member::getId, Member::getName));
         var meetByDriver = meetRepository.findByDriverTripId(tripId).stream()
@@ -81,7 +83,8 @@ public class CarService {
             cars.add(new CarDto.Car(driverId, nameById.get(driverId), meetTime, meetPlace,
                     seating.riders(driverId)));
         }
-        return new CarDto.Cars(cars, seating.separate().stream().sorted().toList());
+        return new CarDto.Cars(cars, seating.separate().stream().sorted().toList(), chosenStayTitle(tripId),
+                mart(trip, seating));
     }
 
     @Transactional(readOnly = true)
@@ -93,16 +96,57 @@ public class CarService {
     @Transactional(readOnly = true)
     public CarDto.MapPlan mapPlan(Long tripId) {
         var trip = findTrip(tripId);
-        var drivers = driverIds(tripId, trip.getMembers());
+        var seating = seat(tripId, trip.getMembers());
+        var mart = mart(trip, seating);
+        var martDriver = (mart == null) ? null : mart.driverId();
         var stops = new ArrayList<CarDto.Stop>();
-        if (trip.getMeetPlace() != null) stops.add(new CarDto.Stop("모이는 곳", trip.getMeetPlace()));
+        var martCarPicksUp = false;
         for (var meet : meetRepository.findByDriverTripId(tripId)) {
             var driver = meet.getDriver();
-            if (meet.getMeetPlace() == null || !drivers.contains(driver.getId())) continue;
-            stops.add(new CarDto.Stop(driver.getName() + " 차", meet.getMeetPlace()));
+            if (meet.getMeetPlace() == null || !seating.cars().containsKey(driver.getId())) continue;
+            var viaMart = driver.getId().equals(martDriver);
+            martCarPicksUp |= viaMart;
+            stops.add(new CarDto.Stop(driver.getName() + " 차", meet.getMeetPlace(), viaMart));
         }
-        var stayTitle = stayRepository.findFirstByTripIdAndChosenTrue(tripId).map(Stay::getTitle).orElse(null);
-        return new CarDto.MapPlan(trip.getDestination(), stayTitle, stops);
+        // 마트에 들를 차가 태우는 곳을 따로 안 적었으면 방 전체가 모이는 곳에서 떠난다
+        if (trip.getMeetPlace() != null) {
+            stops.add(0, new CarDto.Stop("모이는 곳", trip.getMeetPlace(), martDriver != null && !martCarPicksUp));
+        }
+        return new CarDto.MapPlan(trip.getDestination(), chosenStayTitle(tripId), stops, mart);
+    }
+
+    // 차가 갈 곳. 숙소를 아직 안 정했으면 null
+    @Transactional(readOnly = true)
+    public String chosenStayTitle(Long tripId) {
+        return stayRepository.findFirstByTripIdAndChosenTrue(tripId).map(Stay::getTitle).orElse(null);
+    }
+
+    // 들를 차를 사람에게 묻지 않는다. 장보기 맡은 사람이 탄 차, 그 사람이 없거나 따로 가면 첫 차
+    private CarDto.Mart mart(Trip trip, Seating seating) {
+        if (trip.getMartName() == null || seating.cars().isEmpty()) return null;
+        var shoppers = assignmentRepository.findByRoleTripIdOrderById(trip.getId()).stream()
+                .filter(assignment -> assignment.getRole().getKind() == RoleKind.GROCERY)
+                .map(assignment -> assignment.getMember().getId())
+                .collect(Collectors.toSet());
+        var driverId = seating.cars().entrySet().stream()
+                .filter(car -> !Collections.disjoint(car.getValue(), shoppers))
+                .map(Map.Entry::getKey).findFirst()
+                .orElseGet(() -> seating.cars().keySet().iterator().next());
+        return new CarDto.Mart(trip.getMartName(), trip.getMartX(), trip.getMartY(), driverId);
+    }
+
+    @Transactional
+    public CarDto.Cars stopAtMart(Long tripId, CarDto.MartRequest req) {
+        findTrip(tripId).stopAtMart(req.name().strip(), req.x(), req.y());
+        events.publishEvent(new TripChanged(tripId, TripChanged.CARS));
+        return cars(tripId);
+    }
+
+    @Transactional
+    public CarDto.Cars skipMart(Long tripId) {
+        findTrip(tripId).skipMart();
+        events.publishEvent(new TripChanged(tripId, TripChanged.CARS));
+        return cars(tripId);
     }
 
     // driverId 가 null 이면 따로 가요

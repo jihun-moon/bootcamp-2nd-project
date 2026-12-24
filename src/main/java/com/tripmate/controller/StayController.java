@@ -80,6 +80,15 @@ public class StayController {
         return ResponseEntity.ok(stayService.update(tripId, me, stayId, req));
     }
 
+    // PUT: /api/trips/1/stays/3/memo  { "memo": "체크인 3시, 문 비밀번호는 전날 문자로" }   방 사람 누구나
+    @PutMapping("/stays/{stayId}/memo")
+    public ResponseEntity<Void> writeMemo(@PathVariable Long tripId, @PathVariable Long stayId,
+            @Valid @RequestBody StayDto.MemoRequest req) {
+        tripAccess.requireMember(tripId);
+        stayService.writeMemo(tripId, stayId, req);
+        return ResponseEntity.noContent().build();
+    }
+
     // DELETE: /api/trips/1/stays/3
     @DeleteMapping("/stays/{stayId}")
     public ResponseEntity<Void> deleteStay(@PathVariable Long tripId, @PathVariable Long stayId) {

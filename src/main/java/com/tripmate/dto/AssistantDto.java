@@ -8,7 +8,7 @@ import java.util.List;
 
 public final class AssistantDto {
 
-    public static final int MAX_QUESTION = 300;
+    public static final int MAX_QUESTION = 1000;
 
     private AssistantDto() {
     }

@@ -65,14 +65,27 @@ public class StaySearchService {
     }
 
     public StayDto.SearchResult search(Long tripId, Member me, String wish) {
+        checkCanSearch(tripId);
+        return findPlaces(tripId, searchWords(me, wish));
+    }
+
+    // 방 비서는 검색어를 스스로 정해 오므로 AI 를 한 번 더 부르지 않는다
+    public StayDto.SearchResult searchByWords(Long tripId, List<String> words) {
+        checkCanSearch(tripId);
+        return findPlaces(tripId, words);
+    }
+
+    private void checkCanSearch(Long tripId) {
         requireMap();
         var region = region(tripId);
         if (region == null || region.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "방 지역이 비어 있어요. 방장이 지역을 넣으면 찾을 수 있어요");
         }
         stayService.countLinkRead(tripId);
+    }
 
-        var words = searchWords(me, wish);
+    private StayDto.SearchResult findPlaces(Long tripId, List<String> words) {
+        var region = region(tripId);
         var placeById = new LinkedHashMap<String, KakaoMapClient.Place>();
         for (var word : words) {
             kakaoMapClient.searchStays(region + " " + word).forEach(place -> placeById.putIfAbsent(place.id(), place));

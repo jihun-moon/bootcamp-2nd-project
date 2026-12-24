@@ -162,7 +162,7 @@ class ReminderServiceTest {
     void 전날_저녁에는_사람마다_탈_차와_챙길_것이_간다() {
         makeDriver(minji);
         carService.updateMeet(trip.getId(), minji.getId(), new CarDto.MeetRequest(LocalTime.of(8, 30), "수원역 4번 출구"));
-        shoppingService.addExtra(trip.getId(), doyun, new ShoppingDto.ExtraRequest("블루투스 스피커", null, true));
+        shoppingService.addExtra(trip.getId(), doyun, new ShoppingDto.ExtraRequest("블루투스 스피커", null, true, null));
         var speaker = shoppingService.board(trip.getId()).extras().get(0);
         shoppingService.claimExtra(trip.getId(), doyun, speaker.id(), new ShoppingDto.ClaimRequest(null));
 
@@ -235,7 +235,7 @@ class ReminderServiceTest {
 
     @Test
     void 다녀온_다음_날에는_보낼_돈이_남은_사람에게만_금액까지_간다() {
-        shoppingService.addExtra(trip.getId(), minji, new ShoppingDto.ExtraRequest("장작", null, false));
+        shoppingService.addExtra(trip.getId(), minji, new ShoppingDto.ExtraRequest("장작", null, false, null));
         var firewood = shoppingService.board(trip.getId()).extras().get(0);
         shoppingService.claimExtra(trip.getId(), minji, firewood.id(), new ShoppingDto.ClaimRequest(30000));
 

@@ -164,7 +164,8 @@ public class RoleService {
         // 차마다 탄 사람(운전자 빼고). 운전 칸이 비었으면 빈 표
         var riders = new HashMap<Long, List<Long>>();
         for (var driver : drivers) riders.put(driver, seating.riders(driver));
-        return new TravelDto.Plan(trip.getDestination(), trip.getMembers().size(), cars, riders);
+        return new TravelDto.Plan(trip.getDestination(), carService.chosenStayTitle(tripId),
+                trip.getMembers().size(), cars, riders);
     }
 
     // 방을 지우면 역할 카드와 역할 칸도 지운다(카드가 칸을 가리켜 카드부터)

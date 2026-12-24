@@ -1,6 +1,9 @@
 package com.tripmate.dto;
 
 import com.tripmate.component.KakaoMapClient;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalTime;
@@ -14,29 +17,42 @@ public final class CarDto {
     // GET /api/trips/1/cars
     // { "cars": [ { "driverId": 1, "driverName": "재현", "meetTime": "08:30", "meetPlace": "합정역 2번 출구",
     //               "riderIds": [3, 4] } ],
-    //   "separateIds": [8] }   riderIds 는 운전자를 뺀 탄 사람, separateIds 는 따로 가는 사람
-    public record Cars(List<Car> cars, List<Long> separateIds) {
+    //   "separateIds": [8], "stayTitle": "숲속 독채 펜션",
+    //   "mart": { "name": "가평 하나로마트", "x": 127.51, "y": 37.83, "driverId": 2 } }
+    // riderIds 는 운전자를 뺀 탄 사람, separateIds 는 따로 가는 사람, stayTitle 은 정한 숙소(아직이면 null),
+    // mart 는 가는 길에 들를 마트(안 들르면 null)이고 driverId 는 들를 차
+    public record Cars(List<Car> cars, List<Long> separateIds, String stayTitle, Mart mart) {
+    }
+
+    public record Mart(String name, double x, double y, Long driverId) {
+    }
+
+    // PUT /api/trips/1/cars/mart  { "name": "가평 하나로마트", "x": 127.51, "y": 37.83 }   좌표는 우리나라 안만
+    public record MartRequest(@NotBlank @Size(max = 60) String name,
+            @DecimalMin("124") @DecimalMax("132") double x, @DecimalMin("33") @DecimalMax("39") double y) {
     }
 
     public record Car(Long driverId, String driverName, LocalTime meetTime, String meetPlace, List<Long> riderIds) {
     }
 
     // 지도에 찍을 곳들의 이름. DB 에서 읽은 그대로이고 좌표는 TravelService 가 찾는다
-    public record MapPlan(String region, String stayTitle, List<Stop> stops) {
+    public record MapPlan(String region, String stayTitle, List<Stop> stops, Mart mart) {
     }
 
-    public record Stop(String label, String place) {
+    // viaMart 는 여기서 떠나는 차가 마트에 들르는지
+    public record Stop(String label, String place, boolean viaMart) {
     }
 
     // GET /api/trips/1/cars/map
     // { "goal": { "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 },
     //   "stops": [ { "label": "재현 차", "x": 126.91, "y": 37.54, "way": { "km": 62, "minutes": 70,
     //                "roadNames": ["강변북로", "서울양양고속도로"], "path": [ { "x": 126.91, "y": 37.54 }, ... ] } } ] }
-    // 못 찾은 곳은 빠진다. goal 과 way(길을 못 찾음)는 null 일 수 있다
+    // 못 찾은 곳은 빠진다. goal 과 way(길을 못 찾음)는 null 일 수 있다.
+    // 마트에 들르는 차는 way 가 마트를 거친 길이고 martMinutes 는 들러서 더 걸리는 분(안 들르면 null)
     public record TripMap(Spot goal, List<Start> stops) {
     }
 
-    public record Start(String label, double x, double y, Way way) {
+    public record Start(String label, double x, double y, Way way, Integer martMinutes) {
     }
 
     public record Way(int km, int minutes, List<String> roadNames, List<KakaoMapClient.Point> path) {

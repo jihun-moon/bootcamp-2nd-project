@@ -84,6 +84,10 @@ public final class StayDto {
     public record UpdateRequest(Set<Amenity> amenities) {
     }
 
+    // { "memo": "체크인 3시, 문 비밀번호는 전날 문자로" }
+    public record MemoRequest(@Size(max = 200) String memo) {
+    }
+
     // { "stayId": 3 }   stayId null = 표 취소
     public record VoteRequest(Long stayId) {
     }
@@ -95,6 +99,11 @@ public final class StayDto {
     // amenities 는 칸 순서와 한글 이름. 화면(stays.js)이 이름을 따로 들고 있지 않게 여기서 준다
     public record Board(List<AmenityView> amenities, Map<Amenity, Preference> preferences, int surveyed,
             List<StayView> stays) {
+
+        // 문 비밀번호가 적혀 있을 수 있어 AI 에게 줄 때는 메모를 뺀다
+        public Board withoutMemo() {
+            return new Board(amenities, preferences, surveyed, stays.stream().map(StayView::withoutMemo).toList());
+        }
     }
 
     public record AmenityView(Amenity key, String label) {
@@ -105,12 +114,16 @@ public final class StayDto {
     }
 
     public record StayView(Long id, Long addedById, String title, String url, String imageUrl, Integer price,
-            boolean chosen, Set<Amenity> amenities, List<Long> voterIds) {
+            boolean chosen, Set<Amenity> amenities, List<Long> voterIds, String memo) {
 
         public static StayView of(Stay stay, List<Long> voterIds) {
             var addedById = (stay.getAddedBy() == null) ? null : stay.getAddedBy().getId();
             return new StayView(stay.getId(), addedById, stay.getTitle(), stay.getUrl(), stay.getImageUrl(),
-                    stay.getPrice(), stay.isChosen(), Set.copyOf(stay.getAmenities()), voterIds);
+                    stay.getPrice(), stay.isChosen(), Set.copyOf(stay.getAmenities()), voterIds, stay.getMemo());
+        }
+
+        StayView withoutMemo() {
+            return new StayView(id, addedById, title, url, imageUrl, price, chosen, amenities, voterIds, null);
         }
     }
 }

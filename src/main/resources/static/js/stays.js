@@ -172,16 +172,16 @@ function pickNearby(kind) {
 }
 
 // GET: /api/trips/1/stays/map  -> [{ "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }]
-// 후보끼리 얼마나 떨어져 있는지. 견줄 것이 둘은 있어야 그리고, 정한 뒤에는 근처 지도가 대신한다
+// 후보가 어디쯤인지. 하나만 올려도 그리고, 정한 뒤에는 근처 지도가 대신한다
 var mappedStays = null; // 지금 지도에 그린 후보들
 function renderStayMap(closed) {
   var titles = JSON.stringify(board.stays.map(function (stay) { return stay.title; }));
-  var few = closed || board.stays.length < 2;
-  if (few) $('#stay-map').prop('hidden', true);
-  if (few || titles === mappedStays) return;
+  var needless = closed || !board.stays.length;
+  if (needless) $('#stay-map').prop('hidden', true);
+  if (needless || titles === mappedStays) return;
   mappedStays = titles;
   api('GET', '/api/trips/' + tripId + '/stays/map').done(function (spots) {
-    if (titles !== mappedStays || spots.length < 2) return;
+    if (titles !== mappedStays || !spots.length) return;
     loadKakaoMap().done(function () {
       var box = $('#stay-map').prop('hidden', false).empty();
       drawPlaces(box[0], spots, null);
@@ -216,7 +216,7 @@ function renderStays() {
   ranked.forEach(function (stay, i) { list.append(stayCard(stay, i, myVote, closed)); });
   // 후보가 많으면 앞의 여섯만. 사진 카드를 다 펴면 휴대폰에서 끝없이 내려야 한다
   // 이미 정했으면 정한 숙소 한 장만
-  foldList(list, closed ? 1 : STAYS_SHOWN, '숙소');
+  foldList(list, closed ? 1 : STAYS_SHOWN, '숙소', '곳');
 }
 
 // 표를 안 낸 사람(나 빼고). 후보가 둘 이상이고(하나면 고를 게 없다) 내가 표를 낸 뒤에만 찌른다. 마감됐으면 숨긴다

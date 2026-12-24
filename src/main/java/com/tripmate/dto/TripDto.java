@@ -66,7 +66,7 @@ public final class TripDto {
 
     // GET /api/me/trips 의 한 줄. 첫 화면에서 들어갈 방을 고르는 데 필요한 것만.
     // todo 는 이 방에서 "내가" 아직 안 한 일(급한 순서): invite(혼자 있는 방장) → survey → dates(방 날짜가 없고 내 되는 날도 없음).
-    // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다
+    // 알림을 보내는 대신 로그인해 첫 화면에 오면 바로 보이게 한다. 다녀온 방은 이제 와서 할 일이 아니라 비운다
     public record Summary(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
             int memberCount, long surveyDone, boolean host, List<String> todo) {
 
@@ -75,7 +75,8 @@ public final class TripDto {
             var me = members.stream().filter(m -> m.belongsTo(user)).findFirst().orElse(null);
             var host = me != null && me.isHost();
             var todo = new ArrayList<String>();
-            if (me != null) {
+            var over = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
+            if (me != null && !over) {
                 if (host && members.size() == 1) todo.add("invite");
                 if (!me.isSurveyDone()) todo.add("survey");
                 else if (trip.getStartDate() == null && me.getAvailableDates().isEmpty()) todo.add("dates");

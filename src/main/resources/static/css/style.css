@@ -112,6 +112,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .row.wrap { gap: 8px 12px; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stack > * + * { margin-top: 16px; }
+/* 앞이 다 숨은 칸이면 맨 위다. 안 그러면 제목 위에 빈 줄이 하나 더 생긴다 */
+.stack > [hidden]:first-child + h2, .stack > [hidden]:first-child + [hidden] + h2 { margin-top: 0; }
 .stack.loose > * + * { margin-top: 32px; }
 .stack.tight > * + * { margin-top: 8px; }
 .stack > .kakao-why { margin-top: 32px; }
@@ -344,7 +346,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
 /* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
-@media (max-width: 959px) { /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
+@media (max-width: 959px) {
+  .ov-grid.arrived:not(.show-all) :is(#cars-card, #draw-card, .ov-dues.settled) { display: none; }
+  /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
   .ov-grid.trip-day:not(.show-all) .ov-people,
   .ov-grid.trip-day:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
 }
@@ -858,6 +862,8 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 /* 정산: 보낼 줄은 크게 한 줄씩, 내가 보내거나 받는 줄은 청록 테로 먼저 눈에 */
 .settle-list { display: grid; gap: 8px; }
 .settle-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: var(--fs-md); }
+#settle-total { white-space: nowrap; }
+#settle-mine .strong { color: var(--ink); font-size: var(--fs-lg); }
 .settle-row .arrow { color: var(--muted); }
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
 /* 이름 칸이 자리를 먼저 차지하고, 모자라면 금액·단추가 아래 줄로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
@@ -1046,6 +1052,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 #stay-map .map-pin { max-width: 140px; overflow: clip; overflow-clip-margin: 8px; text-overflow: ellipsis; }
 .map-pin.goal { background: #0e7c72; color: #fff; }
 .leg-line { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.leg-line span:first-child { flex-shrink: 0; }
 .leg-line b { display: flex; flex: 1; align-items: center; gap: 8px; white-space: nowrap; }
 .leg-line b::before, .leg-line b::after { content: ""; flex: 1; height: 2px; background: var(--accent); }
 .kind-bar { display: flex; gap: 2px; height: 12px; overflow: hidden; border-radius: var(--radius-pill); }

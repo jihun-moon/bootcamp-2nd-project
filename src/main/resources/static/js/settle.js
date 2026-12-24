@@ -19,6 +19,7 @@ function renderSettle(board) {
   // 회비를 걷는 중(여행 전·중)이면 "총무가 돌려줄 줄"이 미리 뜨지 않게 안내만. 보낼 글도 숨긴다
   var duesPending = board.dues && board.dues.pending;
   $('#settle-total').text(board.total ? '모두 ' + won(board.total) : '');
+  renderMySettle(board, duesPending);
   renderKindBar(board);
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
@@ -29,12 +30,44 @@ function renderSettle(board) {
   renderDrinkers(board);
 }
 
+// 내 차례 한 줄과 까닭. 보낼 금액만 보이면 왜 그만큼인지 몰라 단톡에서 다시 묻는다
+// 서버의 낸 돈·몫에는 회비와 보낸 송금도 들어 있어서, 그것을 떼어 따로 적는다
+function renderMySettle(board, duesPending) {
+  var mine = board.balances.find(function (balance) { return balance.memberId === settleTrip.meId; });
+  var box = $('#settle-mine').empty().prop('hidden', !mine || !board.lines.length);
+  if (!mine || !board.lines.length) return;
+
+  var meId = settleTrip.meId;
+  var sent = sumWhere(board.payments, 'fromId', meId);
+  var received = sumWhere(board.payments, 'toId', meId);
+  var toSend = sumWhere(board.transfers, 'fromId', meId);
+  var toReceive = sumWhere(board.transfers, 'toId', meId);
+
+  var headline = '더 보내거나 받을 돈이 없어요';
+  if (toSend) headline = won(toSend) + ' 보내면 돼요';
+  if (toReceive) headline = won(toReceive) + ' 받아요';
+  headline = '나는 ' + headline;
+  // 회비를 쓰는 중에는 보낼 돈이 아직 없다. 지금까지 쓴 돈에서 내 몫만 알린다
+  if (duesPending) headline = '지금까지 내 몫은 ' + won(mine.share - received);
+  box.append($('<p class="strong">').text(headline));
+  [['내 몫', '', duesPending ? 0 : mine.share - received], ['내가 먼저 낸 돈', '- ', mine.paid - sent],
+    ['보낸 돈(회비 포함)', '- ', sent], ['받은 돈(회비 포함)', '+ ', received]].forEach(function (row) {
+    if (!row[2]) return;
+    box.append($('<p class="between small">').append($('<span class="muted">').text(row[0]),
+      $('<span>').text(row[1] + won(row[2]))));
+  });
+}
+
+// 예) sumWhere(board.transfers, 'fromId', 2) -> 2번이 보낼 돈의 합. 영수증(receipt.js)도 쓴다
+function sumWhere(rows, key, value) {
+  return rows.filter(function (row) { return row[key] === value; })
+    .reduce(function (sum, row) { return sum + row.amount; }, 0);
+}
+
 // 어디에 많이 썼는지 띠 하나로. 띠의 길이가 금액이고 아래에 이름과 금액을 적는다
 function renderKindBar(board) {
   var sums = KIND_BAR_KINDS.map(function (kind) {
-    var amount = 0;
-    board.lines.forEach(function (line) { if (line.kind === kind[0]) amount += line.amount; });
-    return { kind: kind[0], label: kind[1], amount: amount };
+    return { kind: kind[0], label: kind[1], amount: sumWhere(board.lines, 'kind', kind[0]) };
   }).filter(function (each) { return each.amount > 0; });
   var box = $('#settle-kinds').empty().prop('hidden', !sums.length);
   var bar = $('<div class="kind-bar" aria-hidden="true">').appendTo(box);
@@ -50,7 +83,8 @@ function settleRulesText(board) {
   if (board.driverPaysFuel === false) rules.push('기름값·톨비는 운전한 사람 빼고');
   if (board.drinksSeparate === true) rules.push('술은 마신 사람끼리');
   if (board.refundNoShow === false) rules.push('숙소값은 빠진 사람도 똑같이');
-  return rules.length ? '우리 규칙: ' + rules.join(', ') + ' 나눠요.' : '';
+  var text = rules.length ? '우리 규칙: ' + rules.join(', ') + ' 나눠요. ' : '';
+  return text + '보낼 돈은 100원 단위로 맞춰요.';
 }
 
 // 아직 남은 보낼 줄
@@ -59,11 +93,13 @@ function renderTransfers(board, me, duesPending) {
   if (duesPending) {
     var allPaid = duesAllPaid(board.dues, settleTrip.members);
     var collecting = '회비 ' + won(duesPot(board.dues)) + (allPaid ? '이 다 모였어요. ' : ' 모이는 중. ')
-      + '다녀오면 남은 회비를 돌려받을지 더 내야 할지 여기에 나와요. '
+      + '누가 누구에게 보낼지는 다녀오면 여기에 나와요. '
       + '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 아래 "먼저 낸 돈 적기"에 적어요.';
     list.append($('<li class="muted">').text(collecting));
   } else if (!board.lines.length) {
-    list.append($('<li class="muted">').text('먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지 바로 나와요.'));
+    list.append($('<li class="muted">').text(board.dues
+      ? '총무 ' + board.dues.collectorName + ' 님이 회비로 낸 돈을 적으면 얼마씩 돌려받는지 바로 나와요.'
+      : '먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지 바로 나와요.'));
   } else if (!board.transfers.length) {
     list.append($('<li class="settled muted">').append($('<span>').text(board.payments.length
       ? '다 보냈어요. 이번 여행 정산 끝!' : '모두 딱 맞게 냈어요. 보낼 돈이 없어요.')));
@@ -71,7 +107,11 @@ function renderTransfers(board, me, duesPending) {
   settledStamp(board.lines.length > 0 && !board.transfers.length);
   renderOwedNudge(duesPending ? [] : board.transfers);
   if (duesPending) return;
-  board.transfers.forEach(function (t) { list.append(transferRow(t, me)); });
+  // 내가 보내거나 받을 줄이 맨 위
+  var isMine = function (transfer) { return transfer.fromId === me.id || transfer.toId === me.id; };
+  board.transfers.filter(isMine).forEach(function (t) { list.append(transferRow(t, me)); });
+  board.transfers.filter(function (t) { return !isMine(t); })
+    .forEach(function (t) { list.append(transferRow(t, me)); });
 }
 
 // 내가 받을 돈이 남았으면 아직 안 보낸 사람을 콕. 돈 얘기를 단톡에서 직접 꺼내지 않아도 된다
@@ -130,7 +170,7 @@ function renderPaid(board, me) {
     paid.append(row);
   });
   // 첫 줄은 "끝난 송금" 머리라 그 아래 두 줄까지. 끝난 일이 남은 일보다 길면 안 된다
-  foldList(paid, PAID_SHOWN + 1, '송금');
+  foldList(paid, PAID_SHOWN + 1, '송금', '건');
 }
 var PAID_SHOWN = 2;
 
@@ -163,7 +203,7 @@ function renderLines(board, me) {
     }
     list.append(row);
   });
-  foldList(list, LINES_SHOWN, '건');
+  foldList(list, LINES_SHOWN, '쓴 돈', '건');
 }
 
 // 방장·총무는 남이 낸 돈도 대신 적는다. 나머지 사람에게는 칸 자체가 없다

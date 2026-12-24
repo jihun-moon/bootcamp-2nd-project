@@ -14,18 +14,20 @@ import java.util.Optional;
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
     // select count(*) from member m join trip t on t.id = m.trip_id
-    //  where m.user_id = ? and m.host and not m.departed and (t.end_date is null or t.end_date >= ?)
+    //  where m.user_id = ? and m.host and not m.departed
+    //    and (t.start_date is null or coalesce(t.end_date, t.start_date) >= ?)
     @Query("""
             select count(m) from Member m
             where m.user.id = :userId and m.host = true and (m.departed is null or m.departed = false)
-              and (m.trip.endDate is null or m.trip.endDate >= :today)""")
+              and (m.trip.startDate is null or coalesce(m.trip.endDate, m.trip.startDate) >= :today)""")
     long countOpenTripsHostedBy(@Param("userId") Long userId, @Param("today") LocalDate today);
 
     // 때맞춰 카톡 보내기를 켠 방 가운데 출발이 가깝거나 여행 중이거나 막 끝난 방
     @Query("""
             select m.trip.id from Member m
             where m.host = true and m.autoTalk = true
-              and m.trip.startDate <= :lastStart and m.trip.endDate >= :firstEnd""")
+              and m.trip.startDate <= :lastStart
+              and coalesce(m.trip.endDate, m.trip.startDate) >= :firstEnd""")
     List<Long> findAutoTalkTripIds(@Param("lastStart") LocalDate lastStart, @Param("firstEnd") LocalDate firstEnd);
 
     // 다른 방 참여자 id 를 넣어도 통과하지 않게 방까지 같이 본다

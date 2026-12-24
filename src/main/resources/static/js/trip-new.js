@@ -116,6 +116,9 @@ function autoTitle() {
 
 function refreshTitleAndCover() {
   $('#title').attr('placeholder', autoTitle());
+  // 휴대폰에서는 고른 날 글이 아래 붙은 단추에 가려서, 고른 것을 단추 바로 위에 한 번 더
+  var chosen = [destination(), picked.end ? formatPeriod(picked.start, picked.end) : ''].filter(Boolean);
+  $('#picked').text(chosen.join(' · ')).prop('hidden', !chosen.length);
   updateCover();
 }
 

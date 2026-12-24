@@ -189,7 +189,7 @@ function renderStayMap(closed) {
   });
 }
 
-// 그룹 취향 점수가 높은 순으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
+// 그룹 취향 점수가 높은 순(같으면 표 많은 순)으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
 function renderStays() {
   var chosenStay = board.stays.find(function (stay) { return stay.chosen; });
   var closed = !!chosenStay;
@@ -200,7 +200,8 @@ function renderStays() {
   var myVote = board.stays.find(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
   var ranked = board.stays.slice().sort(function (a, b) {
     var chosenDiff = Number(b.chosen) - Number(a.chosen);
-    return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities) || a.id - b.id;
+    return chosenDiff || groupScore(b.amenities) - groupScore(a.amenities)
+      || b.voterIds.length - a.voterIds.length || a.id - b.id;
   });
   $('#stay-empty').prop('hidden', ranked.length > 0);
   // 숙소가 없을 때만 올리기가 이 화면의 할 일이다. 있으면 내 표(채움)가 할 일이라 테두리 단추로
@@ -230,7 +231,7 @@ function notVotedMembers(myVote, closed) {
 
 function stayCard(stay, rank, myVote, closed) {
   var mine = myVote && myVote.id === stay.id;
-  var highlight = stay.chosen || (!closed && rank === 0 && board.surveyed > 0);
+  var highlight = stay.chosen || (!closed && rank === 0 && hasScore(stay));
   var card = $('<li class="box stay">').toggleClass('best', highlight).css('view-transition-name', 'stay-' + stay.id);
   if (isHttps(stay.imageUrl)) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
@@ -260,13 +261,18 @@ function stayCard(stay, rank, myVote, closed) {
   return card;
 }
 
+// 지도에서 찾은 숙소는 바베큐·독채 같은 조건을 모른다. 모르는 곳에 "1위 · 취향 0.0점"을 붙이면 거짓 순위가 된다
+function hasScore(stay) {
+  return board.surveyed > 0 && stay.amenities.length > 0;
+}
+
 function stayBadge(stay, rank) {
   if (stay.chosen) {
     var chosenText = '여기로 정했어요';
-    if (board.surveyed > 0) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
+    if (hasScore(stay)) chosenText += ' · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점';
     return $('<span class="rank">').text(chosenText);
   }
-  if (board.surveyed === 0) return null;
+  if (!hasScore(stay)) return null;
   return $('<span class="rank">').text((rank + 1) + '위 · 취향 ' + groupScore(stay.amenities).toFixed(1) + '점');
 }
 
@@ -616,7 +622,10 @@ $(function () {
 
   loadTrip(tripId).done(function (res) {
     trip = res;
-    loadBoard();
+    // 후보가 하나도 없으면 이 화면의 할 일은 찾기라 맨 위로. 처음 열 때만 옮긴다(찾는 도중에 칸이 내려가지 않게)
+    loadBoard().done(function () {
+      if (!board.stays.length) $('#stay-form').prependTo('main');
+    });
     // 설문을 끝낸 사람이 생기면 그룹 취향이 바뀐다
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'trip' || changed === 'all') {

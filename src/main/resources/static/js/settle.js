@@ -193,21 +193,24 @@ function deleteExpense(line) {
 }
 
 // 규칙 "술값은 마신 사람만"일 때만 보인다. 누를 때마다 바로 저장하고 보낼 줄을 다시 센다.
-// 내 것은 내가, 남의 것은 방장이(못 온 사람 대신) 바꾼다
+// 내 것 하나만 보이고, 방장은 못 온 사람 대신 고칠 때만 모두의 이름을 편다
+var drinkersOpen = false;
 function renderDrinkers(board) {
   var box = $('#settle-drinkers').prop('hidden', board.drinksSeparate !== true);
   if (board.drinksSeparate !== true) return;
   var me = findMe(settleTrip);
   var list = $('#settle-drinkers-list').empty();
-  settleTrip.members.forEach(function (member) {
-    var mine = member.id === settleTrip.meId;
-    $('<button type="button" class="toggle">').text(member.name)
-      .attr('aria-pressed', member.drinks).attr('aria-label', member.name + (member.drinks ? ' 마심' : ' 안 마심'))
-      .prop('disabled', !mine && !me.host)
-      .click(function () { toggleDrinks(member, $(this)); })
+  (drinkersOpen ? settleTrip.members : [me]).forEach(function (member) {
+    $('<button type="button" class="toggle">').text(member.id === me.id ? '나는 마셔요' : member.name)
+      .attr('aria-pressed', member.drinks).click(function () { toggleDrinks(member, $(this)); })
       .appendTo(list);
   });
-  box.find('.muted').text(me.host ? '누르면 바뀌어요. 안 마신 사람을 꺼 주세요.' : '내 것만 바꿀 수 있어요.');
+  var sober = settleTrip.members.filter(function (m) { return !m.drinks; }).map(function (m) { return m.name; });
+  box.find('.muted').text(sober.length ? '안 마신 사람: ' + shortNames(sober) : '지금은 모두 마신 걸로 나눠요.');
+  $('#btn-drinkers').prop('hidden', !me.host || drinkersOpen).off('click').click(function () {
+    drinkersOpen = true;
+    renderDrinkers(board);
+  });
 }
 
 // PUT: /api/trips/1/members/2/drinks  { "drinks": false }  -> 바뀐 방(TripDto.Response)
@@ -426,10 +429,16 @@ function initSettle(trip) {
     if (opening) $('#settle-amount').focus();
   });
   if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
+  // 장보기의 "영수증 합계로 적기"에서 왔으면 무엇에 냈나까지 골라 둔다
+  if (new URLSearchParams(location.search).get('kind') === 'FOOD') {
+    settleKind = 'FOOD';
+    drawSettleKinds();
+    $('#settle-memo').val('장보기');
+  }
   $('#btn-settle-share').text(tellLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
     tellFriends(settleTrip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
   });
-  loadSettle();
+  var settlement = loadSettle();
   // 공유 단추를 누른 뒤 서버를 기다리면 휴대폰 공유 창이 "사용자가 누른 것"으로 안 쳐져 막힌다. 그래서 미리 받아 둔다
   loadSettleCode(false);
   // 누가 돈을 적거나 장보기 금액을 고치면 모두의 화면이 다시 센다. 사람·규칙이 바뀌면(술 표시, 나가기) 방부터 다시 읽는다
@@ -437,4 +446,5 @@ function initSettle(trip) {
     if (changed === 'members' || changed === 'trip' || changed === 'all') loadTrip(tripId).done(settleTripChanged);
     else if (changed !== 'roles' && changed !== 'stays') loadSettle();
   });
+  return settlement;
 }

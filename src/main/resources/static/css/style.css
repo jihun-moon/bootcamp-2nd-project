@@ -342,8 +342,13 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-grid[data-phase="during"] :is(.ov-progress, #dates-card) { display: none; }
 .ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet, .ov-later) { display: none; }
 .ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
-/* 처음 온 사람(설문 전 참여자)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
-.ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, #cars-card, #draw-card) { display: none; }
+/* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
+.ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
+@media (max-width: 959px) { /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
+  .ov-grid.trip-day:not(.show-all) .ov-people,
+  .ov-grid.trip-day:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
+}
+@media (min-width: 960px) { .ov-grid.trip-day #show-all { display: none; } } /* 넓은 화면은 접은 것이 없다 */
 #show-all { display: block; margin: 4px auto 0; min-height: var(--tap); padding: 0 12px; }
 @media (min-width: 960px) { .ov-grid:is([data-phase="soon"], [data-phase="during"]) .ov-people { order: 1; } }
 #pref-view { margin-top: 12px; } /* 설명 글과 첫 막대가 붙지 않게 */
@@ -355,6 +360,10 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .column h3 .link.tag { margin-left: auto; }
 .column { min-height: 8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .column.empty-required { border-color: var(--warn); background: color-mix(in srgb, var(--warn-soft) 40%, var(--surface)); }
+@media (max-width: 719px) { /* 빈 역할은 이름만. 큰 빈 칸이 줄줄이 서면 덜 된 화면처럼 보인다 */
+  .column.empty { min-height: 0; }
+  .column.empty > :not(h3) { display: none; }
+}
 .column.unassigned { grid-column: 1 / -1; min-height: 0; } /* 아직 역할 없는 사람은 옆으로 펼친다. 세로로 쌓으면 여덟 줄이라 화면이 길어진다 */
 .column.unassigned .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .column.unassigned .stack > * { margin: 0; }
@@ -751,19 +760,20 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .cal-day.avail[aria-pressed="true"], .cal-day.avail[data-heat="3"], .cal-day.avail[data-heat="4"] { color: var(--ink); }
 .cal-day.avail[aria-pressed="true"] small, .cal-day.avail[data-heat="4"] small { color: var(--ink); opacity: 0.75; }
 
-/* 장보기: 무리(고기·술…) 머리, 줄마다 이름·양(크게) + 오른쪽 "내가 살게". 맡은 줄은 옅게, 내가 맡은 줄은 청록 테 */
+/* 장보기: 무리(고기·술…)마다 상자 하나, 그 안은 줄. 이름·양 + 오른쪽 "내가 살게". 남이 맡은 줄은 옅게 */
 .shop-plan { display: grid; gap: 8px; }
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper .btn { min-width: var(--tap); padding: 0; font-size: var(--fs-lg); }
 .stepper b { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 .shop-list { display: grid; gap: 8px; }
-.shop-group { margin-top: 12px; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
-.shop-group .link { letter-spacing: 0; font-weight: 600; }
-.shop-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.shop-row > div:first-child { display: grid; gap: 2px; }
-.shop-qty { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.shop-box { padding: 12px 16px 4px; }
+.shop-group { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+.shop-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 0; }
+.shop-row + .shop-row { border-top: 1px solid var(--line); }
+.shop-row > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.shop-qty { font-variant-numeric: tabular-nums; }
 .shop-row.taken:not(.mine) { opacity: 0.7; }
-.shop-row.mine { border-color: var(--accent); }
+.shop-row .claimed { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-on-soft); }
 .shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "빼기"가 두 줄로 깨지지 않게 */
 .extra-fields > input { min-width: 0; }
 .extra-fields > input + input { flex: 0 0 40%; } /* 둘째 칸(양)은 짧게 */
@@ -780,6 +790,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 /* 준비 체크: 줄 전체가 링크. 끝난 줄은 청록 체크, 남은 줄은 빈 동그라미 */
 .progress-list { display: grid; gap: 0; }
 .progress-row { display: grid; grid-template-columns: 28px 64px 1fr; align-items: center; gap: 8px; min-height: var(--tap); padding: 8px 0; border-top: 1px solid var(--line); color: inherit; }
+.progress-row.todo-row { grid-template-columns: 64px 1fr auto; }
 .progress-list li:first-child .progress-row { border-top: 0; }
 .progress-mark { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line-strong); border-radius: 50%; font-size: var(--fs-xs); font-weight: 800; }
 .progress-row.done .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
@@ -819,10 +830,9 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
   .ov-people { order: -1; }
   .ov-people .grid4 { grid-template-columns: 1fr 1fr; }
 }
-/* 장보기: 넓은 화면은 목록을 두 칸으로(무리 머리는 칸 전체) */
+/* 장보기: 넓은 화면은 상자를 두 칸으로 */
 @media (min-width: 720px) {
-  .shop-list { grid-template-columns: 1fr 1fr; column-gap: 12px; }
-  .shop-group { grid-column: 1 / -1; }
+  .shop-list { grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
   .shop-plan { grid-template-columns: 1fr 1fr; column-gap: 48px; }
 }
 
@@ -1399,7 +1409,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   .trip-dday { left: 6px; bottom: 6px; padding: 2px 8px; font-size: var(--fs-xs); }
 }
 .trip-more { grid-column: 1 / -1; }
-.fold-more { list-style: none; padding: 8px 0; }
+.fold-more { grid-column: 1 / -1; list-style: none; padding: 8px 0; }
 .stay .strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 이백 자 숙소 이름이 카드마다 일곱 줄이 되지 않게 */
 
 /* 방 비서(assistant.js). 오른쪽 아래 단추, 누르면 휴대폰은 아래에서 올라오는 창, PC 는 오른쪽 아래 창 */

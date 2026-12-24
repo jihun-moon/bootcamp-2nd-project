@@ -103,6 +103,7 @@ function columnSection(col, isHost) {
 
   var section = $('<section class="column">')
     .toggleClass('empty-required', role.required && col.cards.length === 0 && board.assignments.length > 0)
+    .toggleClass('empty', !role.required && col.cards.length === 0 && board.assignments.length > 0)
     .append(title);
   if (role.tasks.length) section.append($('<p class="muted small">').text(role.tasks.join(' · ')));
 

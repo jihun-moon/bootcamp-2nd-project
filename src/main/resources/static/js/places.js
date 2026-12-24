@@ -19,12 +19,34 @@ function loadKakaoMap() {
   return ready;
 }
 
-// 휴대폰에서 화면을 내리다 지도에 손가락이 걸리지 않게 붙박이로. 자세히 볼 때는 이름표를 눌러 카카오맵으로 간다
+// 휴대폰에서 화면을 내리다 지도에 손가락이 걸리지 않게 붙박이로 시작한다. 길찾기는 이름표를 눌러 카카오맵으로 간다
 function fixedMap(box, center) {
   var map = new kakao.maps.Map(box, { center: center, level: 5 });
-  map.setDraggable(false);
-  map.setZoomable(false);
+  letMove(map, false);
   return map;
+}
+
+function letMove(map, on) {
+  map.setDraggable(on);
+  map.setZoomable(on);
+}
+
+// 다 찍은 지도를 한눈에 맞추고 바로 아래 줄에 "지도 움직이기"를 단다. 지도 위에 얹으면 이름표와 길을 가린다.
+// 누른 동안만 끌고 키울 수 있고, 다시 누르면 처음 자리로 돌아온다
+// padding 은 이름표가 잘리지 않게 두는 틈 { top, side, bottom }
+function fitMap(map, box, bounds, padding) {
+  var fit = function () { map.setBounds(bounds, padding.top, padding.side, padding.bottom, padding.side); };
+  var moving = false;
+  var button = $('<button type="button" class="link map-move">').text('지도 움직이기').click(function () {
+    moving = !moving;
+    $(box).toggleClass('moving', moving);
+    letMove(map, moving);
+    button.text(moving ? '처음 자리로' : '지도 움직이기');
+    if (!moving) fit();
+  });
+  fit();
+  $(box).removeClass('moving').next('.map-move').remove();  // 다시 그릴 때 단추가 둘이 되지 않게
+  $(box).after(button);
 }
 
 // 이름표를 누르면 카카오맵에서 그 자리가 열린다. spot.url 이 있으면 그 장소 소개로
@@ -92,7 +114,7 @@ function drawPlaces(box, spots, center) {
     bounds.extend(at(center));
     addMapPin(map, center, at(center), 'map-pin goal');
   }
-  map.setBounds(bounds, 48, 40, 24, 40);
+  fitMap(map, box, bounds, { top: 48, side: 40, bottom: 24 });
 }
 
 // "차로 평균 1시간 10분" 또는 "820m"·"3.2km"

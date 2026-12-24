@@ -579,7 +579,7 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
   background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .confirm-dialog[open] { animation: confirm-in 0.2s var(--ease); }
 .confirm-dialog::backdrop { background: rgb(16 24 40 / 0.5); animation: fade-in 0.2s var(--ease); }
-.confirm-dialog p { margin: 0; line-height: 1.6; }
+.confirm-dialog p { margin: 0; line-height: 1.6; white-space: pre-line; }
 .confirm-actions { display: flex; gap: 8px; margin-top: 24px; }
 .confirm-actions .btn { flex: 1; } /* 둘이 같은 폭이라 엄지로 어느 쪽이든 누르기 쉽다 */
 .confirm-actions .btn.danger { border-color: var(--error); }
@@ -862,7 +862,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
 /* 이름 칸이 자리를 먼저 차지하고, 모자라면 금액·단추가 아래 줄로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
    그때만 낱말 사이에서 꺾는다(nowrap 이면 페이지가 옆으로 밀린다) */
-.settle-row > span:first-child { flex: 1 1 10em; min-width: 0; }
+.settle-row > span:first-child { flex: 1 1 6em; min-width: 0; }
 .settle-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settle-ways { display: flex; gap: 8px; }
 .settle-ways .btn { flex: 1; padding-inline: 8px; }
@@ -1021,6 +1021,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .route-stops { display: grid; gap: 12px; }
 .route-lines { align-self: stretch; }
 .route-lines svg { display: block; overflow: visible; }
+.demo-lines { width: 100%; height: 100%; } /* 체험 방: 스크립트 없이 칸 높이에 맞춰 늘어나는 선 */
+.demo-lines path { vector-effect: non-scaling-stroke; }
 .route-lines path { fill: none; stroke: var(--line-strong); stroke-width: 2; stroke-linecap: round; }
 .route-lines path.mine { stroke: var(--accent); stroke-width: 3; }
 .route-lines path.alone { stroke-dasharray: 2 6; }
@@ -1029,6 +1031,11 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .ov-cars .car.alone { border-style: dashed; }
 /* 차 상자의 카카오 지도. 이름표는 지도 색(늘 밝다) 위라 어두운 화면에서도 같은 색을 쓴다 */
 .car-map { height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+/* 움직이는 동안은 테두리로 알린다. 단추는 지도를 가리지 않게 바로 아래 오른쪽 */
+.car-map.moving { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.car-map + .map-move { display: block; width: fit-content; margin: 8px 0 0 auto; }
+@media (pointer: coarse) { .car-map + .map-move { margin: -4px -8px -12px auto; } } /* 누름 칸 여백 12px 을 뺀 값 */
+.car-map[hidden] + .map-move { display: none; }
 .has-map .route { grid-template-columns: minmax(0, 1fr); }
 .has-map :is(.route-lines, .route-end) { display: none; }
 .map-pin { position: relative; display: block; margin-bottom: 8px; padding: 4px 10px; border: 1px solid #0e7c72; border-radius: var(--radius-pill);
@@ -1435,6 +1442,10 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 /* 아래로 읽는 중: 44px 동그라미 하나만 */
 .assistant-fab.compact { padding: 0; gap: 0; }
 .assistant-fab.compact .assistant-fab-label { max-width: 0; opacity: 0; }
+/* 휴대폰은 화면이 좁아 동그라미도 줄 끝 글자(값·단추)를 덮는다. 읽으며 내리는 동안은 치우고, 올리거나 맨 아래면 다시 나온다 */
+@media (max-width: 719px) {
+  .assistant-fab.compact:not(:focus-visible) { visibility: hidden; opacity: 0; transform: translateY(16px); }
+}
 /* 물어보기는 쓰면 좋은 보조라 채움이 아니다. 채우면 화면마다 "다음 할 일" 단추와 같은 색으로 시선이 둘로 갈린다 */
 @media (hover: hover) {
   .assistant-fab:hover { background: var(--surface-2); transform: translateY(-2px); }

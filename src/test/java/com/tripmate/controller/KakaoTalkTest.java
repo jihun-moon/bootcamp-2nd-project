@@ -14,6 +14,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.authentication.TestingAuthenticationToken;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -27,6 +33,8 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -37,6 +45,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -60,6 +69,10 @@ class KakaoTalkTest {
     TripRepository trips;
     @Autowired
     RestTemplate restTemplate;
+    @Autowired
+    OAuth2AuthorizedClientService authorizedClients;
+    @Autowired
+    ClientRegistrationRepository registrations;
 
     private MockRestServiceServer kakao;
     private Long receiverId;
@@ -214,6 +227,23 @@ class KakaoTalkTest {
     }
 
     @Test
+    void 여섯_시간이_지나_토큰이_끝나도_다시_묻지_않고_새로_받아_보낸다() throws Exception {
+        var hyunsu = agreeToTalk();
+        var longAgo = Instant.now().minus(Duration.ofHours(7));
+        var expired = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "old-token", longAgo,
+                longAgo.plus(Duration.ofHours(6)));
+        var login = new TestingAuthenticationToken("kakao:" + HYUNSU, null);
+        authorizedClients.saveAuthorizedClient(new OAuth2AuthorizedClient(
+                registrations.findByRegistrationId("kakao-talk"), login.getName(), expired,
+                new OAuth2RefreshToken("refresh-token", longAgo)), login);
+        friendsAnswer();  // 새로 받은 talk-token 으로 묻는지 본다
+        sendAnswer("숙소 한 표");
+
+        nudge(hyunsu, "\"kind\": \"VOTE\"").andExpect(jsonPath("$.talk.sent").value(1));
+        kakao.verify();
+    }
+
+    @Test
     void 손님에게는_켜기_단추가_안_보인다() throws Exception {
         var code = trips.findById(1L).orElseThrow().getInviteCode();
         var joined = mvc.perform(post("/api/invites/" + code + "/guest").contentType(MediaType.APPLICATION_JSON)
@@ -222,6 +252,18 @@ class KakaoTalkTest {
         mvc.perform(get("/trips/1").session(guest))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("name=\"kakao-talk\" content=\"off\"")));
+    }
+
+    @Test
+    void 때맞춰_보내기는_방장만_켜고_방장에게만_보인다() throws Exception {
+        var jaehyun = TestLogin.as(mvc, "재현");
+        var minji = TestLogin.as(mvc, "민지");
+        var on = put("/api/trips/1/auto-talk").contentType(MediaType.APPLICATION_JSON).content("{ \"on\": true }");
+
+        mvc.perform(on.session(minji)).andExpect(status().isForbidden());
+        mvc.perform(on.session(jaehyun)).andExpect(jsonPath("$.autoTalk").value(true));
+        mvc.perform(get("/api/trips/1").session(jaehyun)).andExpect(jsonPath("$.autoTalk").value(true));
+        mvc.perform(get("/api/trips/1").session(minji)).andExpect(jsonPath("$.autoTalk").value(false));
     }
 
     @Test

@@ -28,3 +28,6 @@ server:
         secure: true
   # 앞단 프록시(Railway·클라우드 부하분산기)가 https 를 풀고 넘겨도 카카오 redirect-uri 가 https 로 나오게
   forward-headers-strategy: framework
+
+tripmate:
+  site-url: ${SITE_URL:https://tripmate-kr.up.railway.app}

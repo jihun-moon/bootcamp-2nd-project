@@ -10,8 +10,13 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.web.client.HttpClientErrorException;
@@ -20,12 +25,14 @@ import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 // 카카오톡 "친구에게 메시지 보내기". 회사 채널이 보내는 알림톡(사업자 필요)과 달리 로그인한 본인 이름으로 간다.
 // 카카오 심사를 받기 전에는 콘솔 [앱] > [멤버]에 넣은 사람끼리만 되고 하루 30건까지다.
@@ -41,6 +48,10 @@ public class KakaoTalkClient {
     private static final String NEEDS_CONSENT = "\"code\":-402";
     private static final String FRIENDS_URL = "https://kapi.kakao.com/v1/api/talk/friends?limit=100";
     private static final String SEND_URL = "https://kapi.kakao.com/v1/api/talk/friends/message/default/send";
+    // 나에게 보내기. 친구 목록에는 내가 없어서 내 것은 이 길로 간다
+    private static final String SEND_ME_URL = "https://kapi.kakao.com/v2/api/talk/memo/default/send";
+    // 카카오 텍스트 메시지 글자 한도
+    private static final int MAX_TEXT = 200;
     // 카카오가 한 번에 받는 사람 수
     private static final int MAX_RECEIVERS = 5;
 
@@ -63,15 +74,20 @@ public class KakaoTalkClient {
     private final RestTemplate restTemplate;
     private final JsonMapper jsonMapper;
     private final OAuth2AuthorizedClientService authorizedClients;
+    private final AuthorizedClientServiceOAuth2AuthorizedClientManager tokenRefresher;
     private final boolean enabled;
 
     public KakaoTalkClient(RestTemplate restTemplate, JsonMapper jsonMapper,
-                           OAuth2AuthorizedClientService authorizedClients,
+                           OAuth2AuthorizedClientService authorizedClients, ClientRegistrationRepository registrations,
                            @Value("${tripmate.kakao.talk}") boolean enabled) {
         this.restTemplate = restTemplate;
         this.jsonMapper = jsonMapper;
         this.authorizedClients = authorizedClients;
         this.enabled = enabled;
+        this.tokenRefresher =
+                new AuthorizedClientServiceOAuth2AuthorizedClientManager(registrations, authorizedClients);
+        this.tokenRefresher.setAuthorizedClientProvider(
+                OAuth2AuthorizedClientProviderBuilder.builder().refreshToken().build());
     }
 
     // 손님은 뺀다. 동의 화면을 거치면 카카오 계정으로 바뀌어 손님으로 들어온 방을 잃는다
@@ -82,7 +98,14 @@ public class KakaoTalkClient {
 
     // 지금 로그인한 사람이 카톡 보내기에 동의했나
     public boolean isConnected() {
-        return isAvailable() && myToken() != null;
+        return isAvailable() && isConnected(myLoginId());
+    }
+
+    // 화면을 그릴 때마다 불러서 카카오에는 묻지 않는다. 토큰이 지났어도 갱신 토큰(두 달)이 있으면 켜진 것으로 본다
+    public boolean isConnected(String loginId) {
+        if (!enabled) return false;
+        var client = authorizedClients.loadAuthorizedClient(REGISTRATION, loginId);
+        return client != null && (client.getRefreshToken() != null || !isExpired(client.getAccessToken()));
     }
 
     // 탈퇴하면 메모리에 둔 토큰도 지운다. 토큰은 DB 에 적지 않아 서버를 다시 켜도 사라진다
@@ -90,18 +113,33 @@ public class KakaoTalkClient {
         authorizedClients.removeAuthorizedClient(REGISTRATION, loginId);
     }
 
-    // 지금 로그인한 사람이 보낸다(남의 이름으로는 못 보낸다). 실제로 간 사람의 loginId 를 돌려준다.
-    // 빈 Optional = 아직 동의하지 않았거나 토큰(6시간)이 끝나 다시 동의 화면을 거쳐야 한다
+    // 지금 로그인한 사람이 여럿에게 같은 글을 보낸다
     public Optional<Set<String>> send(Collection<String> receiverLoginIds, String text, String url) {
-        var token = myToken();
+        var textByLoginId = receiverLoginIds.stream().collect(Collectors.toMap(loginId -> loginId, loginId -> text));
+        return sendAs(myLoginId(), textByLoginId, url);
+    }
+
+    // senderLoginId 의 이름으로 사람마다 다른 글을 보낸다. 동의해 둔 사람의 이름으로만 간다.
+    // 때맞춰 보내기는 방장이 화면을 안 열었을 때 돌아서 보내는 사람을 인자로 받는다.
+    // 실제로 간 사람의 loginId 를 돌려준다. 빈 Optional = 동의 화면을 (다시) 거쳐야 한다
+    public Optional<Set<String>> sendAs(String senderLoginId, Map<String, String> textByLoginId, String url) {
+        var token = freshToken(senderLoginId);
         if (token == null) return Optional.empty();
-        if (receiverLoginIds.isEmpty()) return Optional.of(Set.of());
+        if (textByLoginId.isEmpty()) return Optional.of(Set.of());
         var delivered = new HashSet<String>();
         try {
-            var friends = findFriends(token, receiverLoginIds);
-            for (int i = 0; i < friends.size(); i += MAX_RECEIVERS) {
-                var group = friends.subList(i, Math.min(i + MAX_RECEIVERS, friends.size()));
-                delivered.addAll(sendTo(token, group, text, url));
+            var myText = textByLoginId.get(senderLoginId);
+            if (myText != null) {
+                restTemplate.postForObject(SEND_ME_URL, form(token, myText, url), String.class);
+                delivered.add(senderLoginId);
+            }
+            // 나 말고 받을 사람이 없으면 친구 목록도 읽지 않는다
+            if (myText != null && textByLoginId.size() == 1) return Optional.of(delivered);
+            // 글이 같은 친구끼리 묶어 부르는 횟수를 줄인다
+            var friendsByText = findFriends(token, textByLoginId.keySet()).stream()
+                    .collect(Collectors.groupingBy(friend -> textByLoginId.get(friend.loginId())));
+            for (var entry : friendsByText.entrySet()) {
+                delivered.addAll(sendInGroups(token, entry.getValue(), entry.getKey(), url));
             }
         } catch (HttpClientErrorException.Unauthorized e) {
             return Optional.empty();
@@ -115,13 +153,25 @@ public class KakaoTalkClient {
         return Optional.of(delivered);
     }
 
-    private OAuth2AccessToken myToken() {
-        var loginId = SecurityContextHolder.getContext().getAuthentication().getName();
-        var client = authorizedClients.loadAuthorizedClient(REGISTRATION, loginId);
-        if (client == null) return null;
-        var token = client.getAccessToken();
-        var expired = token.getExpiresAt() == null || token.getExpiresAt().isBefore(Instant.now());
-        return expired ? null : token;
+    private static String myLoginId() {
+        return SecurityContextHolder.getContext().getAuthentication().getName();
+    }
+
+    // 접근 토큰은 6시간이면 끝난다. 끝났으면 갱신 토큰으로 새로 받는다. 갱신도 안 되면 null
+    private OAuth2AccessToken freshToken(String loginId) {
+        if (!isConnected(loginId)) return null;
+        try {
+            var client = tokenRefresher.authorize(
+                    OAuth2AuthorizeRequest.withClientRegistrationId(REGISTRATION).principal(loginId).build());
+            return client == null || isExpired(client.getAccessToken()) ? null : client.getAccessToken();
+        } catch (OAuth2AuthorizationException e) {
+            log.warn("카카오톡 토큰 갱신 실패: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private static boolean isExpired(OAuth2AccessToken token) {
+        return token.getExpiresAt() == null || token.getExpiresAt().isBefore(Instant.now());
     }
 
     private List<Friend> findFriends(OAuth2AccessToken token, Collection<String> loginIds) {
@@ -131,18 +181,30 @@ public class KakaoTalkClient {
         return friends.elements().stream().filter(friend -> loginIds.contains(friend.loginId())).toList();
     }
 
-    private List<String> sendTo(OAuth2AccessToken token, List<Friend> friends, String text, String url) {
+    private List<String> sendInGroups(OAuth2AccessToken token, List<Friend> friends, String text, String url) {
+        var delivered = new ArrayList<String>();
+        for (int i = 0; i < friends.size(); i += MAX_RECEIVERS) {
+            var group = friends.subList(i, Math.min(i + MAX_RECEIVERS, friends.size()));
+            var request = form(token, text, url);
+            request.getBody().add("receiver_uuids",
+                    jsonMapper.writeValueAsString(group.stream().map(Friend::uuid).toList()));
+
+            var sent = restTemplate.postForObject(SEND_URL, request, Sent.class);
+            var uuids = sent == null || sent.uuids() == null ? List.<String>of() : sent.uuids();
+            group.stream().filter(friend -> uuids.contains(friend.uuid())).map(Friend::loginId).forEach(delivered::add);
+        }
+        return delivered;
+    }
+
+    private HttpEntity<LinkedMultiValueMap<String, String>> form(OAuth2AccessToken token, String text, String url) {
+        var shortText = text.length() <= MAX_TEXT ? text : text.substring(0, MAX_TEXT - 1) + "…";
         var link = Map.of("web_url", url, "mobile_web_url", url);
-        var template = Map.of("object_type", "text", "text", text, "link", link, "button_title", "열어 보기");
+        var template = Map.of("object_type", "text", "text", shortText, "link", link, "button_title", "열어 보기");
         var form = new LinkedMultiValueMap<String, String>();
-        form.add("receiver_uuids", jsonMapper.writeValueAsString(friends.stream().map(Friend::uuid).toList()));
         form.add("template_object", jsonMapper.writeValueAsString(template));
         var headers = headers(token);
         headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
-
-        var sent = restTemplate.postForObject(SEND_URL, new HttpEntity<>(form, headers), Sent.class);
-        var uuids = sent == null || sent.uuids() == null ? List.<String>of() : sent.uuids();
-        return friends.stream().filter(friend -> uuids.contains(friend.uuid())).map(Friend::loginId).toList();
+        return new HttpEntity<>(form, headers);
     }
 
     private static HttpHeaders headers(OAuth2AccessToken token) {

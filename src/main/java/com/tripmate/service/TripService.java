@@ -209,6 +209,15 @@ public class TripService {
         return TripDto.Response.of(trip, host);
     }
 
+    // 때맞춰 카톡 보내기를 켜고 끈다. 다른 사람 화면에는 바뀌는 것이 없어 알리지 않는다
+    @Transactional
+    public TripDto.Response updateAutoTalk(Long tripId, Member host, boolean on) {
+        var trip = findTrip(tripId);
+        var me = memberOf(trip, host.getId());
+        me.changeAutoTalk(on);
+        return TripDto.Response.of(trip, me);
+    }
+
     // 방장이 방 규칙을 바꾸면 모두의 화면(개요·역할 보드의 교통비·결과 글)이 다시 읽는다
     @Transactional
     public TripDto.Response updateRules(Long tripId, Member host, TripDto.Rules rules) {
@@ -429,7 +438,7 @@ public class TripService {
         // 다녀온 뒤에만. 2탄에서 바로 3탄, 4탄을 열어 친구들 "내 여행방"을 빈 방으로 채우지 못하게.
         // 알고 둔 한계: 방장이 날짜 고치기(updatePeriod)로 지난 날을 넣으면 바로 열린다. 다녀온 뒤 날짜를 바로잡는 일이 있어 막지 않았다
         if (trip.getEndDate() == null || !trip.getEndDate().isBefore(LocalDate.now())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다녀온 뒤에 2탄 방을 열 수 있어요");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "다녀온 뒤에 다음 방을 열 수 있어요");
         }
         // 방장은 지난 방 방장 그대로. 누른 사람이 방장을 가져가 사람을 빼거나 방 이름을 바꾸지 못하게
         var host = trip.getMembers().stream().filter(Member::isHost).findFirst().orElse(me);

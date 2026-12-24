@@ -48,6 +48,14 @@ public class TripController {
         return ResponseEntity.ok(tripService.find(tripId, me));
     }
 
+    // PUT: /api/trips/1/auto-talk  { "on": true }   때맞춰 카톡 보내기. 방장만
+    @PutMapping("/trips/{tripId}/auto-talk")
+    public ResponseEntity<TripDto.Response> updateAutoTalk(@PathVariable Long tripId,
+                                                           @RequestBody TripDto.AutoTalk autoTalk) {
+        var host = tripAccess.requireHost(tripId);
+        return ResponseEntity.ok(tripService.updateAutoTalk(tripId, host, autoTalk.on()));
+    }
+
     // PUT: /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
     // 방장만. 참여자는 403
     @PutMapping("/trips/{tripId}/rules")

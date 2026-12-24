@@ -47,6 +47,7 @@ var MUST_FROM = 4; // 예전에 4점으로 답한 것도 눌린 것으로 보인
 // 고른 것이 칠해지는 걸 잠깐 보여 주고 넘긴다(바로 넘기면 뭘 눌렀는지 못 본다)
 var PICK_SHOW_MS = 180;
 
+var lastFilled = false;   // 지난 방에서 낸 답을 채워 뒀는지(2탄·3탄 방)
 var me = null;
 var trip = null;
 var dateBoard = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
@@ -95,7 +96,8 @@ function goToStep(next) {
   $('#step-saved').prop('hidden', true);
   // 날짜 장이 빠진 방은 첫 장이 1번 칸이라 장 번호로 본다. 그보다 앞으로 가면 갈 장이 없다
   $('.btn-back').prop('hidden', at.index === 1);
-  $('#q-welcome').prop('hidden', at.index !== 1 || me.surveyDone);
+  $('#q-welcome').prop('hidden', at.index !== 1 || me.surveyDone || lastFilled);
+  $('#same-answers').prop('hidden', !lastFilled || !question || question.key !== 'activity');
   if (moved) slideIn(onPreferences ? '#step-preferences' : '#step-question', forward);
 
   if (onPreferences) {
@@ -281,15 +283,27 @@ function saveSurvey() {
 // GET: /api/trips/1/members/2/survey  -> SurveyDto.Response (처음이면 404)
 // 다시 들어온 사람이 처음부터 다시 고르지 않게 지난 답을 채워 둔다
 function loadMySurvey() {
-  return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(function (survey) {
-    answers = {
-      activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
-      separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
-      mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || []
-    };
-    $.extend(preferences, survey.preferences);
-    $('#wish').val(survey.wish || '');
+  return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey').done(fillAnswers);
+}
+
+// GET: /api/trips/9/members/70/survey/last  -> SurveyDto.Response (지난 방이 없으면 204)
+// 2탄·3탄 방이면 지난번 답을 채워 둔다. 달라진 것만 고치고 넘기면 된다
+function loadLastSurvey() {
+  return api('GET', '/api/trips/' + tripId + '/members/' + me.id + '/survey/last').done(function (survey) {
+    if (!survey) return;
+    fillAnswers(survey);
+    lastFilled = true;
   });
+}
+
+function fillAnswers(survey) {
+  answers = {
+    activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
+    separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
+    mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || []
+  };
+  $.extend(preferences, survey.preferences);
+  $('#wish').val(survey.wish || '');
 }
 
 // GET: /api/trips/1/dates  -> { "memberCount": 8, "responded": 5, "available": { "2027-01-15": [1, 2, 5] } }
@@ -307,7 +321,7 @@ function loadDates() {
 // 이미 했으면 저장 화면부터 보여 준다
 function startSurvey() {
   if (me.surveyDone) loadMySurvey().done(showSaved).fail(function () { goToStep(0); });
-  else goToStep(0);
+  else loadLastSurvey().always(function () { goToStep(0); });
 }
 
 function showSaved() {
@@ -379,6 +393,11 @@ $(function () {
 
   $('.btn-back').click(function () { goToStep(step - 1); });
   $('#btn-save').click(saveSurvey);
+  // 마지막 장으로 옮긴 뒤 저장한다. 저장에 실패하면 그 장의 안내와 "다 했어요"로 다시 누를 수 있다
+  $('#btn-same').click(function () {
+    goToStep(QUESTIONS.length);
+    saveSurvey();
+  });
   $('#btn-type-share').text(shareLabel('카톡으로 자랑하기', '자랑 글 복사하기')).click(shareTravelType);
   $('#btn-type-again').click(function () { loadTravelType(true); });
   $('#btn-restart').click(function () { goToStep(0); });

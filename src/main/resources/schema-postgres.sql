@@ -4,6 +4,7 @@ ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS kicked boolean;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS merged boolean;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS arrive_on date;
 ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS leave_on date;
+ALTER TABLE IF EXISTS member ADD COLUMN IF NOT EXISTS auto_talk boolean;
 ALTER TABLE IF EXISTS expense ADD COLUMN IF NOT EXISTS spent_on date;
 -- 설문 "하고 싶은 일"(두 개까지). 뜰 때 표 검사 전에 표가 있어야 해서 여기서 만든다.
 -- 빈 DB 에서도 깨지지 않게 survey_answer 를 가리키는 외래 키는 걸지 않는다(설문 삭제는 엔티티로 지워 이 줄도 같이 지워진다)

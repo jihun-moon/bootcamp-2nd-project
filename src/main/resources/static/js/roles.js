@@ -330,7 +330,7 @@ function recommend() {
 //      "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
 function loadTravel() {
   $('#btn-travel').prop('disabled', true).text('계산 중…');
-  api('GET', '/api/trips/' + tripId + '/roles/travel')
+  return api('GET', '/api/trips/' + tripId + '/roles/travel')
     .done(function (res) {
       travel = res;
       renderTravel();
@@ -618,7 +618,10 @@ $(function () {
   $('#btn-recommend').click(askRecommend);
   $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
   $('#btn-copy').text(tellLabel('카톡으로 글 보내기', '글로 복사하기')).click(copyResult);
-  $('#btn-travel').click(loadTravel);
+  // 숫자가 그대로일 때가 많아 말로 알려 준다
+  $('#btn-travel').click(function () {
+    loadTravel().done(function () { showToast('지금 길과 기름값으로 다시 계산했어요.'); });
+  });
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });

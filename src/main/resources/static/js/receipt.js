@@ -265,15 +265,20 @@ function loadReceipt(trip, settlement) {
     .fail(function () { $('#receipt .muted').text('영수증을 못 불러왔어요. 새로 고쳐 주세요.'); });
 }
 
-// 2탄은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 2탄 방이 이미 있으면 새로 열지 않고 그 방으로
+// 다음 방(2탄, 3탄)은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 다음 방이 이미 있으면 새로 열지 않고 그 방으로
 function showNextTrip(trip) {
   var ended = trip.endDate && daysFromToday(trip.endDate) < 0;
   $('.again').prop('hidden', !ended && !trip.nextTripId);
   // 다녀온 뒤 이 화면의 할 일은 정산이라 맨 위 영수증 보내기는 테두리 단추로 낮춘다
   $('#btn-receipt-share').toggleClass('primary', !ended);
+  var round = nextRound(trip.title);
+  $('.again h2').text('이 멤버로 ' + round + ' 갈까요?');
+  $('#btn-next-trip').text(round + ' 방 열기').off('click').click(function () { startNextTrip(trip, this); });
   if (!trip.nextTripId) return;
-  $('.again h2').text('2탄 방이 열려 있어요');
-  $('#btn-next-trip').text('2탄 방으로').off('click').click(function () { location.href = '/trips/' + trip.nextTripId; });
+  $('.again h2').text(round + ' 방이 열려 있어요');
+  $('#btn-next-trip').text(round + ' 방으로').off('click').click(function () {
+    location.href = '/trips/' + trip.nextTripId;
+  });
 }
 
 var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 두드리는 중…', '1원까지 맞춰 보는 중…', '잉크 채우는 중…'];
@@ -281,7 +286,6 @@ var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 
 $(function () {
   $('#receipt .muted').text(PRINTING_LINES[Math.floor(Math.random() * PRINTING_LINES.length)]);
   $('#btn-receipt-share').text(shareLabel('카톡으로 영수증 보내기', '영수증 그림 저장하기')).click(shareReceipt);
-  $('#btn-next-trip').click(function () { startNextTrip(tripId, this); });
   loadTrip(tripId).done(function (trip) {
     var settlement = initSettle(trip);
     showNextTrip(trip);

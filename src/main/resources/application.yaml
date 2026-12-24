@@ -36,6 +36,12 @@ spring:
     console:
       enabled: ${H2_CONSOLE:false}
 
+  # 시계 일이 둘 이상이다. 때맞춰 카톡이 카카오 답을 기다리는 동안 실시간 연결의 핑(TripEvents)이 밀리지 않게 줄을 둘로
+  task:
+    scheduling:
+      pool:
+        size: 2
+
   # 카카오 콘솔에 등록할 Redirect URI 는 {서버 주소}/login/oauth2/code/kakao (로컬은 http://localhost:8080/...)
   # 키 없이도 서버가 뜨게 기본값을 unset 으로 둔다. unset 이면 화면에 카카오 버튼을 숨긴다
   security:
@@ -98,6 +104,9 @@ server:
 
 # 역할 보드의 이동·회비 근거. 키가 없으면 그 상자에 안내만 나오고 나머지는 그대로 돈다
 tripmate:
+  # 정해진 시각에 저절로 보내는 카톡의 단추 주소. 보고 있는 화면이 없어 서버 주소를 요청에서 알 수 없다.
+  # 카카오 콘솔 [제품 링크 관리]의 웹 도메인에 넣은 주소여야 단추가 열린다
+  site-url: ${SITE_URL:http://localhost:8080}
   kakao:
     # 카카오는 로그인과 같은 REST API 키를 쓴다(콘솔에서 카카오맵·길찾기를 켜야 한다)
     rest-key: ${KAKAO_REST_KEY:${KAKAO_CLIENT_ID:unset}}

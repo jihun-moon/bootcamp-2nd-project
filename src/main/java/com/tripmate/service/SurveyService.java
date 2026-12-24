@@ -7,6 +7,7 @@ import com.tripmate.entity.Member;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.SurveyAnswerRepository;
+import com.tripmate.repository.TripRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.EnumSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -23,13 +25,15 @@ public class SurveyService {
 
     private final MemberRepository memberRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
+    private final TripRepository tripRepository;
     private final RoleService roleService;
     private final ApplicationEventPublisher events;
 
     public SurveyService(MemberRepository memberRepository, SurveyAnswerRepository surveyAnswerRepository,
-                         RoleService roleService, ApplicationEventPublisher events) {
+                         TripRepository tripRepository, RoleService roleService, ApplicationEventPublisher events) {
         this.memberRepository = memberRepository;
         this.surveyAnswerRepository = surveyAnswerRepository;
+        this.tripRepository = tripRepository;
         this.roleService = roleService;
         this.events = events;
     }
@@ -71,6 +75,15 @@ public class SurveyService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var showPrivate = viewer.getId().equals(memberId) || viewer.isHost();
         return SurveyDto.Response.of(survey, showPrivate);
+    }
+
+    // 2탄·3탄 방에서 지난 방에 낸 내 답. 같은 사람이 같은 설문을 처음부터 다시 고르지 않게 채워 둔다. 저장은 하지 않는다
+    @Transactional(readOnly = true)
+    public Optional<SurveyDto.Response> findLast(Long tripId, Member me) {
+        var trip = tripRepository.findById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (trip.getPreviousTripId() == null) return Optional.empty();
+        return surveyAnswerRepository.findByMemberTripIdAndMemberUserId(trip.getPreviousTripId(), me.getUser().getId())
+                .map(survey -> SurveyDto.Response.of(survey, true));
     }
 
     // 방을 지우면 그 방 설문도 지운다

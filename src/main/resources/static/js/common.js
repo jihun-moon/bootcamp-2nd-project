@@ -331,7 +331,8 @@ function loadNudges(tripId) {
           dismiss().always(function () { location.href = href; });
         });
       var close = $('<button type="button" class="link small" aria-label="닫기">').text('닫기')
-        .click(function () { dismiss().done(function () { loadNudges(tripId); }); });
+        // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
+        .click(function () { dismiss().always(function () { loadNudges(tripId); }); });
       var said = nudge.news ? ' 님: ' + nudge.label : ' 님이 콕: ' + nudge.label + ' 남았어요';
       bar.append($('<p class="nudge-row">').append(
         $('<span>').append($('<b>').text(nudge.fromName), document.createTextNode(said)),
@@ -847,13 +848,20 @@ function withSubject(name) {
   return name + (code % 28 ? '이' : '가');
 }
 
+// 다음 방 이름 끝에 붙는 말. 지금 방이 "가평 2박 3일"이면 "2탄", "가평 2박 3일 2탄"이면 "3탄"(Trip.sequelOf 와 같은 규칙)
+function nextRound(title) {
+  var round = title.match(/ (\d{1,4})탄$/);
+  return (round ? Number(round[1]) + 1 : 2) + '탄';
+}
+
 // POST: /api/trips/1/next  -> { "tripId": 7, "created": true, "memberCount": 8 }
 // 같은 멤버로 다음 여행. 새 방(누가 먼저 만들었으면 그 방)으로 옮겨 가고, 옮겨 간 화면에서 한 줄로 알린다
-function startNextTrip(tripId, button) {
+function startNextTrip(trip, button) {
   $(button).prop('disabled', true);
-  return api('POST', '/api/trips/' + tripId + '/next').done(function (res) {
-    var message = '먼저 열린 2탄 방으로 왔어요.';
-    if (res.created) message = '2탄 방을 열었어요. ' + res.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
+  return api('POST', '/api/trips/' + trip.id + '/next').done(function (res) {
+    var room = nextRound(trip.title) + ' 방';
+    var message = '먼저 열린 ' + room + '으로 왔어요.';
+    if (res.created) message = room + '을 열었어요. ' + res.memberCount + '명이 그대로 들어와 있어요. 되는 날부터 눌러 주세요.';
     goWithToast('/trips/' + res.tripId, message);
   }).fail(function () { $(button).prop('disabled', false); });
 }

@@ -67,6 +67,7 @@
       <div class="row wrap">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
+        <button type="button" id="later-talk" class="btn small" hidden>때맞춰 카톡 보내기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
@@ -119,7 +120,6 @@
       </form>
       <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
       <div class="between">
-        <p id="next-trip" class="small" hidden></p>
         <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
         <button type="button" id="leave-trip" class="link small muted" hidden>방 나가기</button>
       </div>

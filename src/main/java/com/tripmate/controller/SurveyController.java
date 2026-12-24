@@ -40,6 +40,14 @@ public class SurveyController {
         return ResponseEntity.ok(surveyService.find(tripId, viewer, memberId));
     }
 
+    // GET: /api/trips/9/members/70/survey/last   지난 방(2탄이면 1탄)에서 낸 내 답. 없으면 204
+    @GetMapping("/last")
+    public ResponseEntity<SurveyDto.Response> getLastSurvey(@PathVariable Long tripId, @PathVariable Long memberId) {
+        var me = tripAccess.requireSelf(tripId, memberId);
+        return surveyService.findLast(tripId, me).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     // POST: /api/trips/1/members/2/survey/type          나의 여행 유형. 처음이면 AI 가 지어 저장하고, 다음부터는 저장한 것
     // POST: /api/trips/1/members/2/survey/type?again=true "다른 이름으로 다시 짓기". 새로 지어 저장한다(그래서 GET 이 아니다)
     @PostMapping("/type")

@@ -186,7 +186,7 @@ function bindSheetDrag() {
   });
 }
 
-// 아래로 읽는 동안 "물어보기"를 동그라미로 접고, 위로 올리거나 맨 위 근처면 다시 편다
+// 아래로 읽는 동안 "물어보기"를 접고(PC 는 동그라미, 휴대폰은 아예 치움), 위로 올리거나 맨 위·맨 아래면 다시 편다
 var FAB_FOLD_AFTER = 160;
 function bindFabFold() {
   var fab = $('#btn-assistant');
@@ -199,7 +199,8 @@ function bindFabFold() {
       queued = false;
       var scrollY = window.scrollY;
       if (Math.abs(scrollY - lastY) < 6) return;
-      fab.toggleClass('compact', scrollY > lastY && scrollY > FAB_FOLD_AFTER);
+      var atEnd = window.innerHeight + scrollY >= document.documentElement.scrollHeight - 8;
+      fab.toggleClass('compact', scrollY > lastY && scrollY > FAB_FOLD_AFTER && !atEnd);
       lastY = scrollY;
     });
   });

@@ -32,7 +32,7 @@
     <!-- PC 에서 휴대폰 양옆에 뜨는 결과 세 장: 휴대폰 안은 문제(단톡방), 밖은 결과. 휴대폰 화면에서는 숨긴다 -->
     <p class="float-card float-1" aria-hidden="true"><b>운전</b> 재현 <span>차가 있어서</span></p>
     <p class="float-card float-2" aria-hidden="true"><b>총무</b> 도윤 <span>하고 싶다고 해서</span></p>
-    <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 솔숲 독채 <span>1인 8만원</span></p>
+    <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 숲속 독채 <span>1인 8만원</span></p>
     <div class="phone" aria-label="겨울 펜션 계획으로 단톡방이 시끄러운 장면">
       <div class="phone-screen">
         <div class="scene chat-scene">
@@ -124,11 +124,11 @@
           <li><button type="button" data-start="0.1"><b>1</b><span>링크 열고 이름만 쓰기</span></button></li>
           <li><button type="button" data-start="4.2"><b>2</b><span>되는 날 고르기</span></button></li>
           <li><button type="button" data-start="12.5"><b>3</b><span>설문은 몇 번만 누르기</span></button></li>
-          <li><button type="button" data-start="25.7"><b>4</b><span>내 여행 유형 보기</span></button></li>
+          <li><button type="button" data-start="25.6"><b>4</b><span>내 여행 유형 보기</span></button></li>
           <li><button type="button" data-start="29.1"><b>5</b><span>내 역할 확인하기</span></button></li>
-          <li><button type="button" data-start="36.8"><b>6</b><span>탈 차 고르기</span></button></li>
-          <li><button type="button" data-start="42.3"><b>7</b><span>숙소에 한 표 던지기</span></button></li>
-          <li><button type="button" data-start="49.6"><b>8</b><span>영수증 한 장 받기</span></button></li>
+          <li><button type="button" data-start="34.8"><b>6</b><span>탈 차 고르기</span></button></li>
+          <li><button type="button" data-start="42.1"><b>7</b><span>숙소에 한 표 던지기</span></button></li>
+          <li><button type="button" data-start="49.5"><b>8</b><span>영수증 한 장 받기</span></button></li>
         </ol>
       </div>
       <div class="film-player">
@@ -160,15 +160,15 @@
           <span class="tour-no">2</span>
           <p class="tour-when">2주 전</p>
           <h3>그래서 1인당 얼만데?</h3>
-          <p class="muted">숙소 링크를 붙이면 1인당 얼마인지 계산해 줘요. 이름이랑 사진도 알아서 가져와요. 마음에 드는 곳에 한 표씩 던지세요.</p>
+          <p class="muted">숙소 링크를 붙이면 1인당 얼마인지 계산해 줘요. 아직 못 찾았으면 방에서 지도를 보며 골라도 돼요. 마음에 드는 곳에 한 표씩 던지세요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/stays.webp}" alt="숙소 후보 셋. 1박 48만원 8명이면 1인 약 6만원, 표 4" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
-        <li class="tour-step" data-shot="shopping" style="--x:78.6%;--y:34.3%">
+        <li class="tour-step" data-shot="shopping" style="--x:29%;--y:17%">
           <span class="tour-no">3</span>
           <p class="tour-when">1주 전</p>
           <h3>장보기는 &quot;내가 살게&quot;</h3>
-          <p class="muted">8명이 2박이면 삼겹살은 3.4kg쯤 필요해요. 먼저 맡은 사람 이름이 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
-          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/shopping.webp}" alt="장보기 목록. 삼겹살 3.4kg 서연이 사요, 목살 내가 살게 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
+          <p class="muted">8명이 2박이면 삼겹살은 3.4kg쯤 필요해요. 혼자 장 보면 한 번에 다 맡고, 나눠 사면 이름이 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
+          <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/shopping.webp}" alt="장보기 목록. 남은 것 다 내가 살게 버튼, 삼겹살 3.4kg 서연이 사요" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
         <li class="tour-step" data-shot="dues" style="--x:50%;--y:40.5%">
           <span class="tour-no">4</span>
@@ -177,18 +177,18 @@
           <p class="muted">통장 내역이랑 이름을 맞춰 볼 필요가 없어요. 낸 사람이 &quot;냈어요&quot;를 누르면 표시되고, 남은 돈은 정산할 때 돌려받아요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/dues.webp}" alt="회비 카드. 1인 10만원 도윤에게, 4/7명 냈어요" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
-        <li class="tour-step" data-shot="settle" style="--x:44.6%;--y:34%">
+        <li class="tour-step" data-shot="settle" style="--x:75.6%;--y:29.8%">
           <span class="tour-no">5</span>
           <p class="tour-when">다녀온 날</p>
           <h3>다녀와서 누가 누구한테 얼마</h3>
           <p class="muted">회비, 기름값, 장본 돈을 우리 방 규칙대로 계산해 줘요. 쓰던 앱으로 보내고 &quot;보냈어요&quot;만 누르면 목록에서 빠져요. 영수증은 총무가 모아서 한 번에 적어도 돼요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/settle.webp}" alt="정산. 보낼 줄마다 금액과 보냈어요 버튼" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
-        <li class="tour-step" data-shot="next" style="--x:24.3%;--y:30.7%">
+        <li class="tour-step" data-shot="next" style="--x:24.3%;--y:27.3%">
           <span class="tour-no">6</span>
           <p class="tour-when">그다음 주</p>
           <h3>재밌었으면 이 멤버로 2탄</h3>
-          <p class="muted">친구들도 방 규칙도 그대로 따라와요. 이번엔 날짜만 고르면 돼요.</p>
+          <p class="muted">친구들도 방 규칙도 그대로 따라와요. 설문은 "지난번이랑 똑같아요" 한 번이면 끝나요.</p>
           <figure class="tour-inline device-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/next.webp}" alt="다녀온 뒤 방 화면. 이 멤버로 2탄, 2탄 방 열기 버튼, 내 할 일에 받을 돈" width="780" height="1688" loading="lazy" decoding="async"><span class="tap-ring" aria-hidden="true"></span></div></div></figure>
         </li>
       </ol>
@@ -295,7 +295,7 @@
         <ul class="tm-result">
           <li><span><b>운전</b> 재현·민지</span><em>차가 있어서</em></li>
           <li><span><b>총무</b> 도윤</span><em>하고 싶다고 해서</em></li>
-          <li><span><b>숙소</b> 솔숲 독채</span><em>1인 8만원</em></li>
+          <li><span><b>숙소</b> 숲속 독채</span><em>1인 8만원</em></li>
           <li class="tm-total"><span>1인 예상</span><strong>116,300원</strong></li>
         </ul>
         <p class="duel-verdict"><b>왜 나인지 적혀 있으니</b> 재현이도 할 말이 없어요.</p>
@@ -354,7 +354,7 @@
           <p class="r-row"><span>운전  재현·민지</span><b>차가 있어서</b></p>
           <p class="r-row"><span>총무  도윤</span><b>하고 싶다고 해서</b></p>
           <hr class="receipt-cut">
-          <p class="r-row"><span>숙소  솔숲 독채 펜션</span><b>80,000원</b></p>
+          <p class="r-row"><span>숙소  숲속 독채 펜션</span><b>80,000원</b></p>
           <p class="r-row"><span>교통(운전자 빼고)</span><b>8,800원</b></p>
           <p class="r-row"><span>장보기  11가지</span><b>27,500원</b></p>
           <p class="r-total"><span>1인 예상</span><b>116,300원</b></p>
@@ -409,6 +409,7 @@
     <details><summary>링크를 안 누르는 친구도 있어요</summary><p>방장이 이름만 넣어 둘 수 있어요. 1인 금액이랑 정산에도 같이 들어가고, 그 친구가 낸 돈은 총무가 대신 적으면 돼요.</p></details>
     <details><summary>안 하는 친구가 있으면요?</summary><p>"콕 찌르기"를 누르면 그 친구가 방에 들어왔을 때 맨 위에 할 일이 떠요. 단톡방에서 한 명씩 재촉하지 않아도 돼요.</p></details>
     <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. AI에도 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
+    <details><summary>다음에 또 가면 처음부터 다시 해요?</summary><p>아니요. 다녀온 방에서 "2탄 방 열기"를 누르면 친구들과 규칙, 지난번 설문 답까지 그대로 와요. 3탄, 4탄도 돼요.</p></details>
     <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. "바베큐 되는 독채"처럼 적으면 지도에서 후보를 찾아 주고, 투표하고 1인 얼마인지까지 보여 줘요. 예약은 원래 보던 사이트에서 하면 돼요.</p></details>
   </section>
 

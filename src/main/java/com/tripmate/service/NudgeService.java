@@ -32,8 +32,6 @@ public class NudgeService {
     private static final Duration AGAIN_AFTER = Duration.ofHours(1);
     // 사흘 지난 콕은 안 보인다. 그사이 한 일이면 지난 말이다
     private static final Duration SHOW_FOR = Duration.ofDays(3);
-    // 카카오 텍스트 메시지 글자 한도
-    private static final int TALK_MAX = 200;
 
     private final NudgeRepository nudgeRepository;
     private final MemberRepository memberRepository;
@@ -113,8 +111,7 @@ public class NudgeService {
             var what = req.kind().isNews() ? label + "." : "콕! " + label + " 남았어요.";
             return "[%s] %s 님이 %s".formatted(saved.tripTitle(), me.getName(), what);
         }
-        var text = req.talkText().strip();
-        return text.length() <= TALK_MAX ? text : text.substring(0, TALK_MAX - 1) + "…";
+        return req.talkText().strip();
     }
 
     private static boolean canReceive(Member target, Member me) {

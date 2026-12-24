@@ -21,6 +21,13 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
               and (m.trip.endDate is null or m.trip.endDate >= :today)""")
     long countOpenTripsHostedBy(@Param("userId") Long userId, @Param("today") LocalDate today);
 
+    // 때맞춰 카톡 보내기를 켠 방 가운데 출발이 가깝거나 여행 중이거나 막 끝난 방
+    @Query("""
+            select m.trip.id from Member m
+            where m.host = true and m.autoTalk = true
+              and m.trip.startDate <= :lastStart and m.trip.endDate >= :firstEnd""")
+    List<Long> findAutoTalkTripIds(@Param("lastStart") LocalDate lastStart, @Param("firstEnd") LocalDate firstEnd);
+
     // 다른 방 참여자 id 를 넣어도 통과하지 않게 방까지 같이 본다
     // select ... from member where id = ? and trip_id = ?
     Optional<Member> findByIdAndTripId(Long id, Long tripId);

@@ -324,12 +324,14 @@ $(function () {
   loadTrip(tripId).done(function (res) {
     trip = res;
     loadBoard();
-    whenSeen($('#btn-extra')[0], function () { loadNearby(tripId, 'MART'); }); // 바로 아래가 지도 자리
+    whenSeen($('#btn-extra')[0], function () { loadNearby(trip, 'MART'); }); // 바로 아래가 지도 자리
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'all' || changed === 'trip') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
       } else if (changed === 'shopping') {
         loadBoard();
+      } else if (changed === 'cars') {
+        refreshMarts(trip);
       }
     });
   });

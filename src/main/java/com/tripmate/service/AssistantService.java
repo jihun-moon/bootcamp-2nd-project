@@ -3,6 +3,7 @@ package com.tripmate.service;
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.dto.AssistantDto;
 import com.tripmate.dto.SettleDto;
+import com.tripmate.dto.StayDto;
 import com.tripmate.entity.Member;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -26,32 +27,47 @@ import java.util.Map;
 @Service
 public class AssistantService {
 
-    // 한 질문에 도구를 부르며 오가는 수. 보통 2~3번이면 끝난다
-    private static final int MAX_ROUNDS = 4;
-    // 답은 2~5문장이라 이만큼이면 넉넉하다. 길게 쓰는 만큼 돈이 나간다
-    private static final int MAX_ANSWER_TOKENS = 1200;
+    // 한 질문에 도구를 부르며 오가는 수. 보통 2~3번이면 끝나고, 찾아보고 여러 일을 시키면 더 오간다
+    private static final int MAX_ROUNDS = 6;
+    // 답은 2~5문장이지만 단추 열 개를 한꺼번에 만들면 그 칸도 이 안에 든다. 모자라면 단추가 잘린다
+    private static final int MAX_ANSWER_TOKENS = 3000;
     // 화면이 보내는 앞 문답은 줄여서 보낸다. 긴 앞 답을 매번 다시 읽으면 입력 토큰이 쌓인다
     private static final int MAX_HISTORY_ANSWER = 400;
+    // assistant.js 의 assistantActionMark 와 같은 글자
+    private static final String ACTION_MARK = "\n[단추 ";
     private static final String NO_KEY = "지금은 물어보기가 꺼져 있어요. 위 탭에서 바로 확인해 주세요.";
     private static final String REFUSED = "그 질문에는 답하기 어려워요. 여행 준비에 관한 걸 물어봐 주세요.";
     private static final String TOO_LONG = "답을 정리하지 못했어요. 질문을 조금 좁혀서 다시 물어봐 주세요.";
     private static final String PRESS_BELOW = "아래에서 맞는지 보고 눌러 주세요.";
-    // 한 번에 띄우는 단추 수. 더 많으면 읽지 않고 누르게 된다
-    private static final int MAX_ACTIONS = 5;
+    // 한 번에 띄우는 단추 수. "모두 저장" 하나로 끝나지만 더 많으면 읽지 않고 누르게 된다
+    private static final int MAX_ACTIONS = 12;
+    private static final int MAX_SEARCH_WORDS = 3;
 
     private static final String SYSTEM = """
             너는 TripMate 여행방의 "방 비서"다. 여럿이 함께 가는 여행을 준비하는 방에서 참여자 한 명이 묻거나 시킨다.
             - 답은 도구로 읽은 이 방 정보에만 기대라. 필요한 도구를 한 번에 같이 불러 확인하고 답하라.
               도구에 없는 것은 모른다고 하고, 채우는 화면이 있으면 open_screen 으로 열어 줘라.
-            - 정하는 것은 사람들이다. 숙소·역할·날짜를 대신 고르지 말고, 근거(그 조건이 꼭 필요한 사람 수, 표 수, 역할 근거)와
-              함께 후보를 보여 주고 투표·보드에서 정하게 안내하라.
+            - 말이 길고 두서없어도 끝까지 읽고 시킨 일을 하나도 빠뜨리지 마라. 하소연과 잡담은 흘려듣고,
+              말하다 바꾼 것은 마지막 말을 따르고, "아 맞다" 하고 덧붙인 것과 남이 한 일("도윤이 회비 냈대")도 챙겨라.
+              할 수 있는 것은 그 자리에서 모두 단추로 만들고, 모자란 것과 못 하는 것만 끝에 한 문장으로 모아 물어라.
+              하나가 모자라다고 나머지를 미루지 마라. 단추가 여럿이면 글은 "아홉 가지 챙겼어요. 맞는지 보고 저장해 주세요."
+              한 문장으로 끝내고, 단추에 적힌 것을 목록으로 되풀이하지 마라. 그 뒤에는 못 한 것과 물을 것만 써라.
+              물어본 것도 섞여 있으면 그 답은 꼭 써라.
             - "내가 고기 샀어", "9시에 모이자", "안 한 사람 찔러 줘"처럼 적거나 정해 달라는 말이면, 화면에서 하라고
-              돌려보내지 말고 단추를 만드는 도구(이 방 정보를 읽는 도구 말고 나머지)를 불러 대신 채워라. 여러 일이면 여러 번 불러라.
-              말하지 않은 금액·날짜·사람은 지어내지 말고 모자란 것 하나만 짧게 되물어라.
+              돌려보내지 말고 단추를 만드는 도구를 불러 대신 채워라. 여러 일이면 한 번에 여러 개 불러라.
+              말하지 않은 금액·날짜·사람은 지어내지 마라. 고쳐 달라고 하면 지우는 단추와 새로 적는 단추를 같이 만들어라.
+            - 고민을 털어놓거나 "뭐가 나아?", "네가 정해 줘"라고 하면 양쪽을 늘어놓지 말고 하나를 골라 권하라.
+              이 방 정보에서 까닭을 한두 개 대고(그 조건이 꼭 필요한 사람 수, 표 수, 가는 시간, 돈, 역할 근거),
+              걸리는 점이 있으면 하나만 말하고, 그 선택을 바로 할 단추를 띄워라. 정보가 모자라 못 고르겠으면
+              무엇을 알면 정해지는지 하나만 물어라. 망설이는 사람을 나무라거나 다그치지 마라.
+              숙소·날짜·남의 역할은 여럿이 정하는 일이다. 네 추천일 뿐이라고 하고 묻는 사람의 표나 후보 올리기로 이어라.
+              방장이 정하겠다고 하면 정하는 단추를 만들어라.
+            - 숙소를 찾아 달라고 하면 find_stays 로 찾아 맞는 둘이나 셋을 add_stay 단추로 띄워라.
             - "나 지금 뭐 해야 해?", "다음은 뭐야?"처럼 할 일을 물으면 글로 시키지 말고 단추로 바로 하게 하라.
               묻는 사람이 지금 할 수 있는 일을 급한 차례로 셋까지 고르고, 일마다 단추를 만들어라.
-              골라야 하는 일(숙소 표, 탈 차)은 권하지 말고 후보마다 단추를 하나씩 만들어 고르게 하라.
-              단추로 끝낼 수 없는 일(설문, 되는 날 고르기, 숙소 찾기)은 open_screen 으로 그 화면을 열어 줘라.
+              골라야 하는 일(숙소 표, 탈 차)은 후보마다 단추를 하나씩 만들어 고르게 하라.
+              단추로 끝낼 수 없는 일(되는 날 고르기)은 open_screen 으로 그 화면을 열어 줘라.
+              설문을 안 했으면 설문 화면을 열어 줘라. 어떤 여행이 좋은지 말로 해 왔으면 fill_survey 로 채워라.
               장보기는 아무도 안 맡은 것 가운데 둘을 claim_shopping 단추로 띄우고, 더 있으면 장보기 화면 단추를 하나 더 붙여라.
               방장에게는 남이 안 한 일을 nudge 로 띄워라. 이미 했거나 때가 지난 일은 빼라. 할 일이 없으면 없다고 하라.
               글은 "지금은 두 가지만 하면 돼요."처럼 한두 문장. 단추에 적힌 것을 글로 되풀이하거나
@@ -68,6 +84,7 @@ public class AssistantService {
               "고기값 96,000원 맞으면 아래에서 눌러 주세요"처럼 한 문장으로 답하라.
             - 앞 답 끝의 [단추 ...]는 화면이 붙인 표시다. "눌러서 저장됨"은 끝난 일이다. 이번 질문이 새로 시킨 일만 단추로 만들고
               앞 대화의 일은 다시 만들지 마라. 이 표시를 답에 따라 쓰지 마라.
+              아직 안 누른 단추를 고쳐 달라고 하면 새 단추만 만들어라. 앞 단추는 화면이 치우니 누르지 말라는 말을 하지 마라.
               "말해 주면 단추를 만들어 드릴게요"라고 미루지 말고 그 자리에서 만들어라.
             - 돈은 도구가 준 숫자를 그대로 써라. 새로 계산하지 마라.
             - 사람은 번호(member id)가 아니라 "재현 님"처럼 불러라. 이름은 trip_overview 에 있다.
@@ -77,9 +94,8 @@ public class AssistantService {
               하나만 띄워라. 전문 낱말과 화면 이름을 늘어놓지 마라. 여기 없는 메뉴나 고객센터를 지어내지 마라.
             - 쓰는 법: 위쪽 탭 여섯(개요·설문·역할·숙소·장보기·정산)이 화면이다. 오른쪽 위 내 이름을 누르면 메뉴가 열리고
               친구 초대하기, 글씨 크게 보기, 이 방 나가기, 로그아웃이 있다. 이 넷은 press_menu 로 바로 띄워 줘라.
-              아래 셋은 방장이 개요 화면에서 한다. open_screen 으로 개요를 열어 주고 누를 곳을 말해 줘라.
-              방 이름·지역 바꾸기는 위쪽 사진의 "이름·지역 고치기". 스마트폰이 없는 부모님·아이는 "함께하는 사람"의
-              "+ 이름만 넣기"(1인 금액에만 들어간다). 사람 빼기·방장 넘기기는 "함께하는 사람"의 "고치기".
+              사람 빼기·방장 넘기기는 되돌리기 어려워 단추로 못 만든다. 방장이 개요 화면 "함께하는 사람"의 "고치기"에서 한다.
+              open_screen 으로 개요를 열어 주고 누를 곳을 말해 줘라.
               여러 방을 한 번에 나가려면 첫 화면의 내 여행방에서 "여러 방 한 번에 나가기".
               저장한 뒤 아래에 잠깐 뜨는 "되돌리기"를 놓쳤으면 바른 값을 말하면 고칠 단추를 만들어 준다.
               돈은 이 앱이 보내지 않는다. 은행·토스·카카오페이로 보낸 뒤 정산에서 "보냈어요"를 누른다.
@@ -91,7 +107,8 @@ public class AssistantService {
             - "나", "내"는 묻는 사람이다. 묻는 사람의 member id 로 그 사람 몫을 찾아라.
             """;
 
-    // 읽는 도구 이름 → 설명. 모두 입력이 없다(방은 서버가 정한다). 단추를 만드는 도구는 AssistantActions 에 있다
+    // 읽는 도구 이름 → 설명. 모두 입력이 없다(방은 서버가 정한다).
+    // 입력이 있는 읽기 도구(find_stays, nearby)와 단추를 만드는 도구는 assistant-tools.json 에 있다
     private static final Map<String, String> TOOLS = new LinkedHashMap<>();
 
     static {
@@ -103,6 +120,7 @@ public class AssistantService {
         TOOLS.put("stays", "숙소 후보: 이름·링크·가격·조건·표, 방장이 최종 결정한 숙소(chosen), 그룹 취향(조건마다 꼭 필요한 사람 수 mustCount)");
         TOOLS.put("shopping", "장보기: 사야 할 것과 양, 누가 사기로 했는지, 쓴 돈과 1인 몫");
         TOOLS.put("settlement", "정산: 먼저 낸 돈과 그 돈을 나눈 사람(sharerIds), 누가 누구에게 얼마 보낼지, 회비(얼마·누구에게·낸 사람)");
+        TOOLS.put("travel", "가는 길: 차마다 편도 시간·거리·통행료·기름값과 1인 교통비. 정한 숙소까지, 아직이면 방 지역까지");
         TOOLS.put("group_wishes", "참여자마다 설문으로 나온 여행 유형과 '이번 여행에서 꼭 하고 싶은 것'");
     }
 
@@ -115,12 +133,15 @@ public class AssistantService {
     private final SettleService settleService;
     private final SurveyTypeService surveyTypeService;
     private final CarService carService;
+    private final TravelService travelService;
+    private final StaySearchService staySearchService;
     private final AssistantActions assistantActions;
 
     public AssistantService(ClaudeClient claude, JsonMapper jsonMapper, TripService tripService,
                             RoleService roleService, StayService stayService, ShoppingService shoppingService,
                             SettleService settleService, SurveyTypeService surveyTypeService,
-                            CarService carService, AssistantActions assistantActions) {
+                            CarService carService, TravelService travelService,
+                            StaySearchService staySearchService, AssistantActions assistantActions) {
         this.claude = claude;
         this.jsonMapper = jsonMapper;
         this.tripService = tripService;
@@ -130,6 +151,8 @@ public class AssistantService {
         this.settleService = settleService;
         this.surveyTypeService = surveyTypeService;
         this.carService = carService;
+        this.travelService = travelService;
+        this.staySearchService = staySearchService;
         this.assistantActions = assistantActions;
     }
 
@@ -206,16 +229,19 @@ public class AssistantService {
             result.put("type", "tool_result");
             result.put("tool_use_id", block.path("id").asString());
             var name = block.path("name").asString();
-            var data = runTool(name, tripId, me);
-            if (data != null) {
-                result.put("content", jsonMapper.writeValueAsString(data));
-                continue;
-            }
             try {
+                var data = runTool(name, block.path("input"), tripId, me);
+                if (data != null) {
+                    result.put("content", jsonMapper.writeValueAsString(data));
+                    continue;
+                }
                 var prepared = assistantActions.prepare(name, block.path("input"), tripId, me);
                 result.put("content", addAction(actions, prepared));
             } catch (AssistantActions.NotPossible e) {
                 result.put("content", e.getMessage());
+                result.put("is_error", true);
+            } catch (ResponseStatusException e) {   // 지도가 꺼져 있거나 너무 자주 찾았을 때
+                result.put("content", e.getReason());
                 result.put("is_error", true);
             }
         }
@@ -229,18 +255,35 @@ public class AssistantService {
         return "단추를 띄웠다(아직 저장 전): " + action.title() + ", " + action.detail();
     }
 
-    private Object runTool(String name, Long tripId, Member me) {
+    private Object runTool(String name, JsonNode input, Long tripId, Member me) {
         return switch (name) {
             case "trip_overview" -> overview(tripId, me);
             case "cars" -> carService.cars(tripId);
             case "dates" -> tripService.dates(tripId);
             case "role_board" -> roleService.board(tripId);
-            case "stays" -> stayService.board(tripId);
+            case "stays" -> stayService.board(tripId).withoutMemo();
             case "shopping" -> shoppingService.board(tripId);
             case "settlement" -> settlement(tripId);
+            case "travel" -> travelService.estimate(roleService.travelPlan(tripId));
+            case "find_stays" -> staySearchService.searchByWords(tripId, searchWords(input));
+            case "nearby" -> nearby(input, tripId);
             case "group_wishes" -> surveyTypeService.wishes(tripId);
             default -> null;
         };
+    }
+
+    private static List<String> searchWords(JsonNode input) {
+        var words = input.path("words").valueStream().map(JsonNode::asString).filter(word -> !word.isBlank())
+                .limit(MAX_SEARCH_WORDS).toList();
+        return words.isEmpty() ? List.of("펜션") : words;
+    }
+
+    private List<StayDto.PlaceView> nearby(JsonNode input, Long tripId) {
+        var kind = jsonMapper.convertValue(input.path("kind"), StayDto.NearbyKind.class);
+        if (kind == null) throw new AssistantActions.NotPossible("kind 가 없다");
+        var found = staySearchService.nearby(tripId, kind);
+        if (found.center() == null) throw new AssistantActions.NotPossible("숙소를 아직 안 정해서 가까운 곳을 못 찾는다");
+        return found.places();
     }
 
     // 회비를 걷는 중이면 아직 쓴 돈이 없어 보낼 줄이 "회비 돌려주기"로만 나온다. 정산 화면처럼 줄과 남는 돈을 빼고 보낸다
@@ -267,8 +310,12 @@ public class AssistantService {
                 me.isHost() ? ", 방장" : "", LocalDate.now());
     }
 
+    // 답 끝의 "[단추 쓴 돈 96,000원: 눌러서 저장됨]"은 자르지 않는다. 잘리면 저장한 돈의 단추를 또 띄워 두 번 적힌다
     private static String shorten(String answer) {
-        return answer.length() <= MAX_HISTORY_ANSWER ? answer : answer.substring(0, MAX_HISTORY_ANSWER) + "…";
+        var marksAt = answer.indexOf(ACTION_MARK);
+        var text = marksAt < 0 ? answer : answer.substring(0, marksAt);
+        var marks = marksAt < 0 ? "" : answer.substring(marksAt);
+        return text.length() <= MAX_HISTORY_ANSWER ? answer : text.substring(0, MAX_HISTORY_ANSWER) + "…" + marks;
     }
 
     private static void addText(ArrayNode messages, String role, String text) {

@@ -1,0 +1,298 @@
+[
+  {
+    "name": "find_stays",
+    "description": "숙소를 카카오맵에서 찾는다. 링크 없이 숙소를 찾아 달라고 할 때. 결과의 url·name 을 add_stay 에 그대로 넣는다. 가격·빈방·조건은 나오지 않으니 아는 척하지 마라",
+    "input_schema": { "type": "object", "required": ["words"], "properties": {
+      "words": {"type": "array", "maxItems": 3, "items": {"type": "string"}, "description": "숙소 종류를 나타내는 짧은 검색어 1~3개. 예: 독채펜션, 풀빌라, 글램핑. 지역 이름은 빼라"}
+    } }
+  },
+  {
+    "name": "nearby",
+    "description": "정한 숙소에서 가까운 곳 다섯(이름·거리 m)",
+    "input_schema": { "type": "object", "required": ["kind"], "properties": {
+      "kind": {"enum": ["MART", "FOOD", "CAFE", "STORE", "GAS"], "description": "마트, 식당, 카페, 편의점, 주유소"}
+    } }
+  },
+  {
+    "name": "add_expense",
+    "description": "먼저 낸 돈을 정산에 적는 단추. 금액을 들었을 때만",
+    "input_schema": { "type": "object", "required": ["kind", "memo", "amount"], "properties": {
+      "kind": {"enum": ["STAY", "FUEL", "FOOD", "DRINK", "OTHER"]},
+      "memo": {"type": "string", "description": "무엇에 썼는지 20자 안. 사람 이름과 금액은 빼라"},
+      "amount": {"type": "integer", "description": "원"},
+      "payerId": {"type": "integer", "description": "낸 사람 member id. 묻는 사람이 냈으면 빼라"},
+      "sharerIds": {"type": "array", "items": {"type": "integer"}, "description": "몇 명끼리만 나눌 때 그 사람들. 모두면 빼라"},
+      "spentOn": {"type": "string", "description": "YYYY-MM-DD. 어제처럼 날짜를 말했을 때만. 오늘 쓴 돈이면 빼라"}
+    } }
+  },
+  {
+    "name": "set_meet",
+    "description": "모이는 시간·장소를 정하는 단추(방장만). 말하지 않은 칸은 빼라",
+    "input_schema": { "type": "object", "properties": {
+      "time": {"type": "string", "description": "HH:MM"},
+      "place": {"type": "string"}
+    } }
+  },
+  {
+    "name": "set_dues",
+    "description": "미리 걷는 회비를 정하는 단추(방장이나 지금 총무만)",
+    "input_schema": { "type": "object", "required": ["amount", "collectorId"], "properties": {
+      "amount": {"type": "integer", "description": "한 사람이 낼 돈(원)"},
+      "collectorId": {"type": "integer", "description": "받는 사람. role_board 의 총무, 없으면 방장"}
+    } }
+  },
+  {
+    "name": "claim_shopping",
+    "description": "장보기 한 줄을 묻는 사람이 맡거나 쓴 돈을 적는 단추. 줄마다 한 번씩",
+    "input_schema": { "type": "object", "required": ["item"], "properties": {
+      "item": {"type": "string", "description": "shopping 의 items 는 key, extras 는 id"},
+      "amount": {"type": "integer", "description": "이미 사 왔으면 쓴 돈(원). 아직이면 빼라"}
+    } }
+  },
+  {
+    "name": "add_shopping",
+    "description": "장보기 목록에 없는 것을 더하는 단추",
+    "input_schema": { "type": "object", "required": ["label", "bring"], "properties": {
+      "label": {"type": "string", "description": "20자 안"},
+      "quantity": {"type": "string", "description": "예: 2봉. 모르면 빼라"},
+      "bring": {"type": "boolean", "description": "사지 않고 집에서 챙겨 가면 true"},
+      "mine": {"type": "boolean", "description": "묻는 사람이 사거나 챙겨 오겠다고 했으면 true"}
+    } }
+  },
+  {
+    "name": "set_my_dates",
+    "description": "묻는 사람이 되는 날을 적는 단추. 전에 고른 날(dates)도 같이 넣어라",
+    "input_schema": { "type": "object", "required": ["dates"], "properties": {
+      "dates": {"type": "array", "items": {"type": "string", "description": "YYYY-MM-DD"}}
+    } }
+  },
+  {
+    "name": "vote_stay",
+    "description": "묻는 사람의 숙소 표를 넣는 단추. 어느 숙소인지 말했거나 후보마다 띄워 고르게 할 때. stayId 를 빼면 표를 거둔다",
+    "input_schema": { "type": "object", "properties": {
+      "stayId": {"type": "integer"}
+    } }
+  },
+  {
+    "name": "nudge",
+    "description": "할 일을 안 한 사람을 콕 찌르는 단추. 그 사람 방 화면에 알림이 뜬다",
+    "input_schema": { "type": "object", "required": ["memberIds", "kind"], "properties": {
+      "memberIds": {"type": "array", "items": {"type": "integer"}},
+      "kind": {"enum": ["SURVEY", "DATES", "VOTE", "SHOPPING", "DUES", "SETTLE"]}
+    } }
+  },
+  {
+    "name": "set_role",
+    "description": "역할 하나를 맡기는 단추. 총무는 방장만 정한다. roleId 를 빼면 맡은 역할에서 뺀다",
+    "input_schema": { "type": "object", "properties": {
+      "roleId": {"type": "integer", "description": "role_board 의 roles id"},
+      "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(누구나 옮긴다). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "recommend_roles",
+    "description": "설문 답으로 모두의 역할을 다시 나누는 단추(방장만)",
+    "input_schema": { "type": "object", "properties": {} }
+  },
+  {
+    "name": "set_period",
+    "description": "여행 날짜를 정하는 단추(방장만). 시작과 끝을 다 들었을 때만",
+    "input_schema": { "type": "object", "required": ["startDate", "endDate"], "properties": {
+      "startDate": {"type": "string", "description": "YYYY-MM-DD"},
+      "endDate": {"type": "string", "description": "YYYY-MM-DD. 당일치기면 시작과 같다"}
+    } }
+  },
+  {
+    "name": "set_days",
+    "description": "늦게 오거나 먼저 가는 날을 적는 단추. 말하지 않은 칸은 빼라",
+    "input_schema": { "type": "object", "properties": {
+      "arriveOn": {"type": "string", "description": "YYYY-MM-DD"},
+      "leaveOn": {"type": "string", "description": "YYYY-MM-DD"},
+      "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(방장만). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "set_drinks",
+    "description": "술을 마시는지 적는 단추. 술값을 나눌 때와 술 양에 쓴다",
+    "input_schema": { "type": "object", "required": ["drinks"], "properties": {
+      "drinks": {"type": "boolean"},
+      "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(방장만). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "choose_car",
+    "description": "탈 차를 고르는 단추. 기차·버스로 따로 가면 driverId 를 빼라",
+    "input_schema": { "type": "object", "properties": {
+      "driverId": {"type": "integer", "description": "cars 의 driverId"},
+      "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(방장만). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "paid_dues",
+    "description": "회비를 냈다고 적는 단추. 여러 명이면 한 명씩 부른다",
+    "input_schema": { "type": "object", "properties": {
+      "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(방장·총무만). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "sent_money",
+    "description": "정산 돈을 보냈다고 적는 단추. 금액은 정산 표에서 가져온다",
+    "input_schema": { "type": "object", "required": ["toId"], "properties": {
+      "toId": {"type": "integer", "description": "받은 사람 member id"},
+      "fromId": {"type": "integer", "description": "보낸 사람 member id. 묻는 사람이 보냈으면 빼라"}
+    } }
+  },
+  {
+    "name": "set_rules",
+    "description": "돈 규칙을 정하는 단추(방장만). 말하지 않은 칸은 빼라",
+    "input_schema": { "type": "object", "properties": {
+      "driverPaysFuel": {"type": "boolean", "description": "운전한 사람도 기름값을 내면 true, 빼 주면 false"},
+      "refundNoShow": {"type": "boolean", "description": "전날 빠진 사람에게 예약금을 돌려주면 true"},
+      "drinksSeparate": {"type": "boolean", "description": "술값을 마신 사람만 나누면 true"}
+    } }
+  },
+  {
+    "name": "decide_stay",
+    "description": "숙소를 마지막으로 정하는 단추(방장만). stayId 를 빼면 정한 것을 푼다",
+    "input_schema": { "type": "object", "properties": {
+      "stayId": {"type": "integer"}
+    } }
+  },
+  {
+    "name": "draw_duty",
+    "description": "설거지·불 피우기 같은 당번을 한 명 뽑는 단추. 뽑힌 사람은 개요에 나온다",
+    "input_schema": { "type": "object", "required": ["duty"], "properties": {
+      "duty": {"type": "string", "description": "20자 안"}
+    } }
+  },
+  {
+    "name": "remove_expense",
+    "description": "잘못 적은 돈 한 줄을 지우는 단추. 금액을 고칠 때는 이것과 add_expense 를 같이 띄운다",
+    "input_schema": { "type": "object", "required": ["expenseId"], "properties": {
+      "expenseId": {"type": "integer", "description": "settlement 의 lines id"}
+    } }
+  },
+  {
+    "name": "undo_payment",
+    "description": "보냈다고(회비를 냈다고) 잘못 적은 것을 되돌리는 단추",
+    "input_schema": { "type": "object", "required": ["paymentId"], "properties": {
+      "paymentId": {"type": "integer", "description": "settlement 의 payments id"}
+    } }
+  },
+  {
+    "name": "release_shopping",
+    "description": "맡은 장보기 한 줄을 내려놓는 단추",
+    "input_schema": { "type": "object", "required": ["item"], "properties": {
+      "item": {"type": "string", "description": "shopping 의 items 는 key, extras 는 id"}
+    } }
+  },
+  {
+    "name": "remove_shopping",
+    "description": "직접 더한 장보기 한 줄을 목록에서 빼는 단추",
+    "input_schema": { "type": "object", "required": ["item"], "properties": {
+      "item": {"type": "string", "description": "shopping 의 extras id"}
+    } }
+  },
+  {
+    "name": "set_shopping_plan",
+    "description": "고기 양을 정하는 단추(방장만). 술 마시는 사람 수는 각자 고른 값으로 저절로 세니, 몇 명으로 하라고 숫자를 말했을 때만 넣어라",
+    "input_schema": { "type": "object", "properties": {
+      "meatGrams": {"type": "integer", "description": "1인 고기 100~600g"},
+      "drinkers": {"type": "integer"}
+    } }
+  },
+  {
+    "name": "add_stay",
+    "description": "들은 숙소 링크를 후보에 올리는 단추. 이름·사진·가격은 링크에서 읽는다. 링크를 지어내지 마라",
+    "input_schema": { "type": "object", "required": ["url"], "properties": {
+      "url": {"type": "string", "description": "묻는 사람이 준 주소 그대로"},
+      "title": {"type": "string"},
+      "price": {"type": "integer", "description": "말했을 때만"}
+    } }
+  },
+  {
+    "name": "remove_stay",
+    "description": "숙소 후보를 빼는 단추(올린 사람이나 방장)",
+    "input_schema": { "type": "object", "required": ["stayId"], "properties": {
+      "stayId": {"type": "integer"}
+    } }
+  },
+  {
+    "name": "write_stay_memo",
+    "description": "정한 숙소의 체크인 시간·문 비밀번호·와이파이를 적어 두는 단추. 전에 적은 것은 그대로 두고 뒤에 붙는다",
+    "input_schema": { "type": "object", "required": ["memo"], "properties": {
+      "memo": {"type": "string"}
+    } }
+  },
+  {
+    "name": "stop_at_mart",
+    "description": "가는 길에 들를 마트를 정하는 단추. 숙소를 정하고 차가 있을 때만",
+    "input_schema": { "type": "object", "properties": {
+      "name": {"type": "string", "description": "nearby(MART) 의 name. 아무 데나면 빼라(가장 가까운 곳)"}
+    } }
+  },
+  {
+    "name": "skip_mart",
+    "description": "마트 들르기를 취소하는 단추",
+    "input_schema": { "type": "object", "properties": {} }
+  },
+  {
+    "name": "set_car_meet",
+    "description": "차 한 대가 따로 태우는 시간·장소를 정하는 단추(그 차 운전자나 방장). 말하지 않은 칸은 빼라",
+    "input_schema": { "type": "object", "required": ["driverId"], "properties": {
+      "driverId": {"type": "integer", "description": "cars 의 driverId"},
+      "time": {"type": "string", "description": "HH:MM"},
+      "place": {"type": "string"}
+    } }
+  },
+  {
+    "name": "fill_survey",
+    "description": "아직 설문을 안 한 묻는 사람의 설문을 말한 대로 채우는 단추. 쉬기·놀기, 계획 정도, 차가 있는지를 다 들었을 때만. 못 들은 것은 되물어라",
+    "input_schema": { "type": "object", "required": ["activity", "planning", "hasCar"], "properties": {
+      "activity": {"enum": ["INDOOR", "BOTH", "OUTDOOR"], "description": "숙소에서 쉬기, 반반, 밖에서 놀기"},
+      "planning": {"enum": ["PLANNER", "OUTLINE", "SPONTANEOUS"], "description": "계획형, 큰 틀만, 즉흥"},
+      "hasCar": {"type": "boolean", "description": "이번에 차를 가져올 수 있는지"},
+      "avoid": {"type": "array", "items": {"enum": ["DRIVING", "COOKING", "MONEY", "SHOPPING", "PHOTO", "MUSIC"]}, "description": "피하고 싶은 일"},
+      "want": {"type": "array", "maxItems": 2, "items": {"enum": ["DRIVING", "COOKING", "MONEY", "SHOPPING", "PHOTO", "MUSIC"]}, "description": "하고 싶은 일 둘까지"},
+      "preferences": {"type": "object", "description": "숙소 조건마다 1(없어도 됨)~5(꼭). 키: DETACHED PRIVATE_BBQ HEATED_POOL KARAOKE ROOMS_3_PLUS BATHS_2_PLUS BARRIER_FREE"},
+      "wish": {"type": "string", "description": "이번 여행에서 꼭 하고 싶은 것 60자 안"}
+    } }
+  },
+  {
+    "name": "add_person",
+    "description": "스마트폰이 없는 부모님·아이처럼 못 들어오는 사람을 이름만 넣는 단추(방장만). 1인 금액에 들어간다. 차와 날짜는 넣은 뒤에 고른다",
+    "input_schema": { "type": "object", "required": ["name"], "properties": {
+      "name": {"type": "string", "description": "20자 안"}
+    } }
+  },
+  {
+    "name": "rename_trip",
+    "description": "방 이름이나 여행 지역을 고치는 단추(방장만). 말하지 않은 칸은 빼라",
+    "input_schema": { "type": "object", "properties": {
+      "title": {"type": "string"},
+      "destination": {"type": "string"}
+    } }
+  },
+  {
+    "name": "draw_rooms",
+    "description": "잘 방을 제비뽑기로 나누는 단추",
+    "input_schema": { "type": "object", "required": ["rooms"], "properties": {
+      "rooms": {"type": "integer", "description": "방 수 2~6"}
+    } }
+  },
+  {
+    "name": "open_screen",
+    "description": "그 화면을 바로 여는 단추. 다른 단추로 끝낼 수 없는 일에만",
+    "input_schema": { "type": "object", "required": ["screen", "todo"], "properties": {
+      "screen": {"enum": ["OVERVIEW", "SURVEY", "ROLES", "STAYS", "SHOPPING", "RECEIPT"], "description": "OVERVIEW 날짜·차·모이는 곳·방 규칙, SURVEY 설문, RECEIPT 정산"},
+      "todo": {"type": "string", "description": "거기서 할 일 20자 안. 예: 되는 날 고르기"}
+    } }
+  },
+  {
+    "name": "press_menu",
+    "description": "이름 메뉴에 있는 일을 바로 하는 단추",
+    "input_schema": { "type": "object", "required": ["menu"], "properties": {
+      "menu": {"enum": ["INVITE", "BIG_TEXT", "LEAVE", "LOGOUT"], "description": "INVITE 친구 초대, BIG_TEXT 글씨 크게·원래대로, LEAVE 방 나가기, LOGOUT 로그아웃"}
+    } }
+  }
+]

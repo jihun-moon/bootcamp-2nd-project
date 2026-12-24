@@ -37,6 +37,21 @@ public class CarController {
         return ResponseEntity.ok(travelService.map(carService.mapPlan(tripId)));
     }
 
+    // PUT: /api/trips/1/cars/mart  { "name": "가평 하나로마트", "x": 127.51, "y": 37.83 }   가는 길에 들르기. 누구나
+    @PutMapping("/mart")
+    public ResponseEntity<CarDto.Cars> stopAtMart(@PathVariable Long tripId,
+            @Valid @RequestBody CarDto.MartRequest req) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(carService.stopAtMart(tripId, req));
+    }
+
+    // DELETE: /api/trips/1/cars/mart   안 들르기
+    @DeleteMapping("/mart")
+    public ResponseEntity<CarDto.Cars> skipMart(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(carService.skipMart(tripId));
+    }
+
     // PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }   driverId 가 null 이면 따로 가요
     // 내 자리는 내가 고르고, 못 고르는 사람 자리는 방장이 옮겨 준다
     @PutMapping("/rides/{memberId}")

@@ -115,8 +115,9 @@ public class ShoppingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "직접 더하는 건 " + MAX_EXTRAS + "개까지예요");
         }
         var quantity = req.quantity() == null || req.quantity().isBlank() ? null : req.quantity().strip();
-        extraRepository.save(new ShoppingExtra(tripRepository.getReferenceById(tripId), req.label().strip(),
-                quantity, req.bring(), me));
+        var extra = extraRepository.save(new ShoppingExtra(tripRepository.getReferenceById(tripId),
+                req.label().strip(), quantity, req.bring(), me));
+        if (Boolean.TRUE.equals(req.mine())) extra.claim(me, null);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }

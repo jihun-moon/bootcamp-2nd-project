@@ -3,6 +3,9 @@ package com.tripmate.controller;
 import com.tripmate.TestLogin;
 import com.tripmate.component.FuelPriceClient;
 import com.tripmate.component.KakaoMapClient;
+import com.tripmate.entity.Stay;
+import com.tripmate.repository.StayRepository;
+import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +44,12 @@ class TravelTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    StayRepository stayRepository;
+
+    @Autowired
+    TripRepository tripRepository;
 
     @MockitoBean
     KakaoMapClient kakaoMapClient;
@@ -178,6 +189,80 @@ class TravelTest {
                 .andExpect(jsonPath("$.stops[0].way.minutes").value(70))
                 .andExpect(jsonPath("$.goal.x").value(127.0));
         verify(kakaoMapClient, never()).find("서울 마포구");
+    }
+
+    @Test
+    void 숙소를_정하면_지도와_교통비가_모두_숙소까지로_바뀐다() throws Exception {
+        survey(1, host, true, "서울 마포구");
+        mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
+        mvc.perform(get("/api/trips/1/roles/travel").session(host)).andExpect(jsonPath("$.goal").value("가평"));
+
+        var stay = addStay();
+        var spot = new KakaoMapClient.Point(127.3, 37.8);
+        when(kakaoMapClient.findStay(stay.getTitle(), "가평"))
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("1", stay.getTitle(), "경기 가평군 북면")));
+        when(kakaoMapClient.find("경기 가평군 북면")).thenReturn(Optional.of(spot));
+        mvc.perform(put("/api/trips/1/stays/chosen").session(host).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"stayId\": " + stay.getId() + " }"))
+                .andExpect(status().is2xxSuccessful());
+
+        mvc.perform(get("/api/trips/1/roles/travel").session(host))
+                .andExpect(jsonPath("$.goal").value(stay.getTitle()));
+        verify(kakaoMapClient).drive(any(), eq(spot));
+        mvc.perform(get("/api/trips/1/cars").session(host)).andExpect(jsonPath("$.stayTitle").value(stay.getTitle()));
+        mvc.perform(get("/api/trips/1/cars/map").session(host))
+                .andExpect(jsonPath("$.goal.label").value(stay.getTitle()));
+    }
+
+    private Stay addStay() {
+        var trip = tripRepository.findById(1L).orElseThrow();
+        return stayRepository.save(new Stay(trip, null, "숲속 독채", "https://stay.example.com/1", null, null, Set.of()));
+    }
+
+    private void chooseStay(Long stayId) throws Exception {
+        mvc.perform(put("/api/trips/1/stays/chosen").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"stayId\": " + stayId + " }")).andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void 마트를_고르면_장보기_맡은_사람_차만_들르고_숙소를_바꾸면_풀린다() throws Exception {
+        survey(1, host, true, "서울 마포구");
+        mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
+        chooseStay(addStay().getId());
+        var station = new KakaoMapClient.Point(126.91, 37.54);
+        when(kakaoMapClient.find("합정역")).thenReturn(Optional.of(station));
+        mvc.perform(put("/api/trips/1/meet").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"time\": \"08:30\", \"place\": \"합정역\" }")).andExpect(status().isOk());
+
+        // 역할이 없는 사람도 고를 수 있다
+        mvc.perform(put("/api/trips/1/cars/mart").session(minji).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"name\": \"하나로마트\", \"x\": 127.51, \"y\": 37.83 }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mart.name").value("하나로마트"))
+                .andExpect(jsonPath("$.mart.driverId").value(1));
+
+        var straight = new KakaoMapClient.Road(62_310, 4_210, List.of(), List.of(station));
+        var viaMart = new KakaoMapClient.Road(65_000, 4_930, List.of(), List.of(station));
+        when(kakaoMapClient.road(any(), any())).thenReturn(Optional.of(straight));
+        when(kakaoMapClient.roadVia(any(), eq(new KakaoMapClient.Point(127.51, 37.83)), any()))
+                .thenReturn(Optional.of(viaMart));
+        mvc.perform(get("/api/trips/1/cars/map").session(host))
+                .andExpect(jsonPath("$.stops[0].way.km").value(65))
+                .andExpect(jsonPath("$.stops[0].martMinutes").value(12));
+
+        chooseStay(null);
+        mvc.perform(get("/api/trips/1/cars").session(host)).andExpect(jsonPath("$.mart").isEmpty());
+    }
+
+    @Test
+    void 우리나라_밖_좌표나_이름_없는_마트는_400() throws Exception {
+        var abroad = "{ \"name\": \"마트\", \"x\": 10, \"y\": 10 }";
+        var noName = "{ \"name\": \" \", \"x\": 127.5, \"y\": 37.8 }";
+        for (var body : List.of(abroad, noName)) {
+            mvc.perform(put("/api/trips/1/cars/mart").session(host).contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

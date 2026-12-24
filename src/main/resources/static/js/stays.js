@@ -149,6 +149,30 @@ function renderChosenBanner(chosenStay) {
   if (!chosenStay) return;
   $('#chosen-title').text(chosenStay.title);
   $('#btn-reopen').prop('hidden', !findMe(trip).host);
+  $('#stay-memo').prop('hidden', !chosenStay.memo).text(chosenStay.memo || '');
+  $('#btn-memo').text(chosenStay.memo ? '메모 고치기' : '체크인 시간·비밀번호 적어 두기');
+}
+
+// PUT: /api/trips/1/stays/3/memo  { "memo": "체크인 3시, 문 비밀번호 1234*" }
+function saveMemo(e) {
+  e.preventDefault();
+  var chosenStay = board.stays.find(function (stay) { return stay.chosen; });
+  api('PUT', '/api/trips/' + tripId + '/stays/' + chosenStay.id + '/memo', { memo: $('#memo-text').val() })
+    .done(function () {
+      fold($('#memo-form'), $('#btn-memo'));
+      showToast('적어 뒀어요. 떠나기 전날부터 개요 맨 위에도 떠요.');
+      loadBoard();
+    }).fail(function (xhr) {
+      if (xhr.status !== 401) showNotice('저장하지 못했어요. 다시 눌러 주세요.');
+    });
+}
+
+function openMemo() {
+  var form = $('#memo-form');
+  if (!isFolded(form)) return fold(form, $('#btn-memo'));
+  $('#memo-text').val($('#stay-memo').text());
+  unfold(form, $('#btn-memo'));
+  $('#memo-text').focus();
 }
 
 // 장 보러 갈 마트, 밥 먹을 곳, 기름 넣을 곳. 마트부터 지도와 같이 보이고, 누르면 바뀐다
@@ -172,7 +196,7 @@ function renderNearby(chosenStay) {
 
 function pickNearby(kind) {
   $('#nearby-kinds .toggle').each(function () { $(this).attr('aria-pressed', $(this).data('kind') === kind); });
-  loadNearby(tripId, kind);
+  loadNearby(trip, kind);
 }
 
 // GET: /api/trips/1/stays/map  -> [{ "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }]
@@ -624,6 +648,8 @@ $(function () {
   $('#stay-form').submit(submitForm);
   $('#btn-stay-details').click(function () { showDetails(true); });
   $('#btn-reopen').click(function () { chooseStay(null); });
+  $('#btn-memo').click(openMemo);
+  $('#memo-form').submit(saveMemo);
   // 붙여 넣으면 바로, 손으로 치면 멈춘 뒤 읽는다
   var typing = null;
   $('#stay-url').on('paste', function () { setTimeout(function () { paintForm(); previewLink(); }, 0); })
@@ -642,6 +668,8 @@ $(function () {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });
       } else if (changed === 'stays') {
         loadBoard();
+      } else if (changed === 'cars') {
+        refreshMarts(trip);
       }
     });
   });

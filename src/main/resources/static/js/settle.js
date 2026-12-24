@@ -5,7 +5,6 @@ var settle = null;
 var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이라 모두 나눈다
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
-var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
 // 띠에는 장보기 화면에서 저절로 들어온 돈도 보인다. 빠지면 띠의 합이 "모두 얼마"와 어긋난다
 var KIND_BAR_KINDS = SETTLE_KINDS.concat([['SHOPPING', '장보기']]);
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
@@ -159,15 +158,22 @@ function settleRulesText(board) {
   return text + '보낼 돈은 100원 단위로 맞춰요.';
 }
 
+// 총무가 낸 돈은 회비에서 나간 것으로 본다. "회비 얼마 남았어?"를 총무에게 묻지 않게
+function duesLeftText(board) {
+  var pot = duesPot(board.dues);
+  var spent = sumWhere(board.lines, 'payerId', board.dues.collectorId);
+  if (spent > pot) return '모인 회비 ' + won(pot) + '보다 ' + won(spent - pot) + ' 더 썼어요';
+  if (spent) return '모인 회비 ' + won(pot) + ' 중 ' + won(pot - spent) + ' 남았어요';
+  return '회비 ' + won(pot) + (duesAllPaid(board.dues, settleTrip.members) ? '이 다 모였어요' : ' 모이는 중');
+}
+
 // 아직 남은 보낼 줄
 function renderTransfers(board, me, duesPending) {
   var list = $('#settle-transfers').empty();
   if (duesPending) {
-    var allPaid = duesAllPaid(board.dues, settleTrip.members);
-    var collecting = '회비 ' + won(duesPot(board.dues)) + (allPaid ? '이 다 모였어요. ' : ' 모이는 중. ')
-      + '누가 누구에게 보낼지는 다녀오면 여기에 나와요. '
-      + '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 아래 "먼저 낸 돈 적기"에 적어요.';
-    list.append($('<li class="muted">').text(collecting));
+    list.append($('<li class="strong">').text(duesLeftText(board)),
+      $('<li class="muted">').text('보낼 돈은 다녀오면 여기에 나와요. ' + (board.dues.collectorId === me.id
+        ? '회비로 낸 돈은 아래에 적어 주세요.' : '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 적어요.')));
   } else if (!board.lines.length) {
     list.append($('<li class="muted">').text(board.dues
       ? '총무 ' + board.dues.collectorName + ' 님이 회비로 낸 돈을 적으면 얼마씩 돌려받는지 바로 나와요.'
@@ -469,8 +475,6 @@ function addExpense(e) {
 // 적기는 사람이 누른다(AI 가 틀린 숫자가 바로 나뉘지 않게)
 // POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }
 //   -> { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
-var PHOTO_MAX_SIDE = 1600;
-
 function readReceiptPhoto() {
   var file = this.files[0];
   this.value = '';   // 같은 사진을 다시 골라도 change 가 뜨게
@@ -482,22 +486,10 @@ function readReceiptPhoto() {
       if (xhr && xhr.status === 401) return;
       var tooMany = xhr && xhr.status === 429;
       openSettleFields(true);
-      showNotice(tooMany ? '사진 읽기는 한 시간에 30번까지예요. 금액을 직접 적어 주세요.'
+      showNotice(tooMany ? '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 직접 적어 주세요.'
         : '이 사진은 읽지 못했어요. 금액을 직접 적어 주세요.');
     })
     .always(function () { button.prop('disabled', false).text('영수증 사진'); });
-}
-
-// 휴대폰 사진은 4000px 이 넘어 몇 MB 다. 긴 변 1600px 로 줄이면 글자는 읽히고 300KB 안팎이 된다
-function shrinkPhoto(file) {
-  return $.when(createImageBitmap(file)).then(function (bitmap) {
-    var scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    var canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
-  });
 }
 
 // 적는 칸을 펴고 접는다. 처음에는 접혀 있다

@@ -263,6 +263,21 @@ function shareImage(blob, fileName, text, savedMessage) {
   showToast(savedMessage);
 }
 
+// 영수증 사진 읽기(정산 settle.js, 물어보기 assistant.js)가 같이 쓴다
+var PHOTO_MAX_SIDE = 1600;
+var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
+// 휴대폰 사진은 4000px 이 넘어 몇 MB 다. 긴 변 1600px 로 줄이면 글자는 읽히고 300KB 안팎이 된다
+function shrinkPhoto(file) {
+  return $.when(createImageBitmap(file)).then(function (bitmap) {
+    var scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+    var canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/jpeg', 0.85).split(',')[1];
+  });
+}
+
 // 그림을 화면 가득 띄운다. blob 주소는 길게 눌러도 저장이 안 되는 곳이 있어 data 주소로 바꿔 쓴다
 function showImageToSave(blob) {
   var reader = new FileReader();

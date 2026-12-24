@@ -45,6 +45,12 @@ public class Trip {
     private LocalTime meetTime;
     private String meetPlace;
 
+    // 가는 길에 들를 마트. 어느 차가 들를지는 장보기 맡은 사람이 탄 차로 정해진다(CarService)
+    @Column(length = 60)
+    private String martName;
+    private Double martX;
+    private Double martY;
+
     // 방·침대 자리 뽑기 결과. "1,2,3|4,5,6" 처럼 방마다 참여자 id. 누가 몇 번째로 뽑았는지도 남겨
     // 마음에 안 든다고 몰래 다시 뽑으면 다 보이게 한다(커뮤니티 불편 "침대 자리 다툼")
     private String roomDraw;
@@ -153,6 +159,18 @@ public class Trip {
         this.meetPlace = meetPlace == null || meetPlace.isBlank() ? null : meetPlace.strip();
     }
 
+    public void stopAtMart(String name, double x, double y) {
+        this.martName = name;
+        this.martX = x;
+        this.martY = y;
+    }
+
+    public void skipMart() {
+        this.martName = null;
+        this.martX = null;
+        this.martY = null;
+    }
+
     public void updatePeriod(LocalDate startDate, LocalDate endDate) {
         this.startDate = startDate;
         this.endDate = endDate;
@@ -193,6 +211,9 @@ public class Trip {
 
     public LocalTime getMeetTime() { return meetTime; }
     public String getMeetPlace() { return meetPlace; }
+    public String getMartName() { return martName; }
+    public Double getMartX() { return martX; }
+    public Double getMartY() { return martY; }
     public String getRoomDraw() { return roomDraw; }
     public Integer getRoomDrawCount() { return roomDrawCount; }
     public String getRoomDrawBy() { return roomDrawBy; }

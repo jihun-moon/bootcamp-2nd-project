@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -49,16 +50,17 @@ public class TravelService {
             log.warn("카카오 REST 키가 없어 이동 근거를 건너뜀(secrets.properties 의 KAKAO_CLIENT_ID)");
             return TravelDto.Summary.unavailable("지금은 길을 찾을 수 없어서 교통비를 계산하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
         }
-        if (plan.destination() == null || plan.destination().isBlank()) {
-            return TravelDto.Summary.unavailable("방 지역이 비어 있어요. 방장이 지역을 넣으면 계산할 수 있어요.");
-        }
         if (plan.cars().isEmpty()) {
             return TravelDto.Summary.unavailable("아직 차를 가져가는 사람이 없어요. 차가 있는 친구가 설문에 출발 동네를 적으면 계산돼요.");
         }
-        var to = kakaoMapClient.find(plan.destination()).orElse(null);
-        if (to == null) {
-            return TravelDto.Summary.unavailable("방 지역 '" + plan.destination() + "' 을 지도에서 찾지 못했어요.");
+        var goal = goal(plan.destination(), plan.stayTitle());
+        if (goal == null) {
+            var hasRegion = plan.destination() != null && !plan.destination().isBlank();
+            return TravelDto.Summary.unavailable(hasRegion
+                    ? "방 지역 '" + plan.destination() + "' 을 지도에서 찾지 못했어요."
+                    : "방 지역이 비어 있어요. 방장이 지역을 넣으면 계산할 수 있어요.");
         }
+        var to = new KakaoMapClient.Point(goal.x(), goal.y());
 
         var price = fuelPriceClient.gasoline();
         var legs = plan.cars().stream()
@@ -86,30 +88,45 @@ public class TravelService {
             tips.add(longDrivers + " 차는 편도 " + duration(LONG_DRIVE_MINUTES) + " 넘게 걸려요. 교대할 사람을 정해 두세요.");
         }
 
-        return new TravelDto.Summary(null, legs, perPerson, perPassenger,
+        return new TravelDto.Summary(null, goal.label(), legs, perPerson, perPassenger,
                 price.wonPerLiter(), price.source(), kmPerLiter, tips);
     }
 
     // 지도에 찍을 좌표. 같은 곳이면 이름을 한 줄로 모은다("모이는 곳 · 재현 차")
     public CarDto.TripMap map(CarDto.MapPlan plan) {
         var labelByPoint = new LinkedHashMap<KakaoMapClient.Point, String>();
+        var viaMart = new HashSet<KakaoMapClient.Point>();
         for (var stop : plan.stops()) {
-            kakaoMapClient.find(stop.place())
-                    .ifPresent(point -> labelByPoint.merge(point, stop.label(), (one, other) -> one + " · " + other));
+            var point = kakaoMapClient.find(stop.place()).orElse(null);
+            if (point == null) continue;
+            labelByPoint.merge(point, stop.label(), (one, other) -> one + " · " + other);
+            if (stop.viaMart()) viaMart.add(point);
         }
         var goal = goal(plan.region(), plan.stayTitle());
         var stops = labelByPoint.entrySet().stream()
-                .map(e -> new CarDto.Start(e.getValue(), e.getKey().x(), e.getKey().y(), way(e.getKey(), goal)))
+                .map(e -> start(e.getValue(), e.getKey(), goal, viaMart.contains(e.getKey()) ? plan.mart() : null))
                 .toList();
         return new CarDto.TripMap(goal, stops);
     }
 
-    private CarDto.Way way(KakaoMapClient.Point from, CarDto.Spot goal) {
-        if (goal == null) return null;
-        return kakaoMapClient.road(from, new KakaoMapClient.Point(goal.x(), goal.y()))
-                .map(road -> new CarDto.Way(toKm(road.meters()), toMinutes(road.seconds()),
-                        road.roadNames(), road.path()))
-                .orElse(null);
+    // mart 가 있으면 들렀다 가는 길. 들러 가는 길을 못 찾으면 곧장 가는 길로 둔다
+    private CarDto.Start start(String label, KakaoMapClient.Point from, CarDto.Spot goal, CarDto.Mart mart) {
+        if (goal == null) return new CarDto.Start(label, from.x(), from.y(), null, null);
+        var to = new KakaoMapClient.Point(goal.x(), goal.y());
+        var straight = kakaoMapClient.road(from, to).map(TravelService::way).orElse(null);
+        if (mart != null && straight != null) {
+            var stop = new KakaoMapClient.Point(mart.x(), mart.y());
+            var via = kakaoMapClient.roadVia(from, stop, to).map(TravelService::way).orElse(null);
+            if (via != null) {
+                var more = Math.max(0, via.minutes() - straight.minutes());
+                return new CarDto.Start(label, from.x(), from.y(), via, more);
+            }
+        }
+        return new CarDto.Start(label, from.x(), from.y(), straight, null);
+    }
+
+    private static CarDto.Way way(KakaoMapClient.Road road) {
+        return new CarDto.Way(toKm(road.meters()), toMinutes(road.seconds()), road.roadNames(), road.path());
     }
 
     private static int toKm(int meters) {

@@ -117,7 +117,7 @@ function renderNewcomer(me) {
   // 방장은 정할 것이나 설문 안 한 친구가 남았으면 펴 둔다
   var surveyed = trip.members.every(function (member) { return member.surveyDone || member.nameOnly; });
   var hostBusy = me.host && (hostRows().length || (tripPhase() === 'before' && !surveyed));
-  var brief = !newcomer && tripPhase() !== 'after' && !hostBusy;
+  var brief = !newcomer && !hostBusy;
   var grid = $('.ov-grid').toggleClass('newcomer', newcomer).toggleClass('brief', brief);
   // 이튿날부터는 어느 차를 타는지도 지난 일이라 차·방 뽑기까지 접는다
   var arrived = brief && tripPhase() === 'during' && isoDate(new Date()) > trip.startDate;
@@ -464,7 +464,9 @@ function sendDayBefore() {
 // 정한 숙소와 지도. 떠나기 전날부터 끝까지 맨 위 상자에 둔다. 가는 길에 숙소 탭을 찾지 않게
 function renderNextStay(stays) {
   var stay = stays.find(function (s) { return s.chosen; });
-  var line = $('#next-stay').empty().prop('hidden', !stay || ['soon', 'during'].indexOf(tripPhase()) < 0);
+  var closeToTrip = ['soon', 'during'].indexOf(tripPhase()) >= 0;
+  var line = $('#next-stay').empty().prop('hidden', !stay || !closeToTrip);
+  $('#next-memo').prop('hidden', !stay || !stay.memo || !closeToTrip).text(stay && stay.memo || '');
   if (!stay) return;
   line.append($('<span>').text('숙소 ' + stay.title),
     $('<a class="link small" target="_blank" rel="noopener">').text('지도').attr('href', mapUrl(stay.title)));
@@ -492,17 +494,32 @@ function renderAfterMySurvey(me, notYet, actions) {
         actionLink('역할 보기', '/trips/' + tripId + '/roles'));
     }
   } else {
-    $('#next-title').text('모두 설문을 끝냈어요');
-    $('#next-text').text('설문으로 역할이 정해졌어요. 마음에 안 들면 역할 화면에서 눌러 바꿔요.');
-    actions.append(actionLink('역할 보기', '/trips/' + tripId + '/roles', true),
-      isDayTrip(trip) ? null : actionLink('숙소', '/trips/' + tripId + '/stays'));
+    renderWhatsLeft(actions);
   }
+}
+
+// 준비 체크에서 안 끝난 줄마다 맨 위 상자에 띄울 단추 글
+var LEFT_BUTTONS = { '날짜': '되는 날 보기', '역할': '역할 보기', '숙소': '숙소 고르기', '장보기': '장보기 나눠 맡기' };
+
+// 모두 설문을 끝낸 뒤. 이미 끝난 역할을 또 보라고 하지 않고 남은 일을 권한다(progress 는 loadProgress 가 채운다)
+function renderWhatsLeft(actions) {
+  var left = progress.filter(function (step) { return !step.done; });
+  var ready = progress.length > 0 && !left.length;
+  $('#next-title').text(ready ? '준비 끝! 이제 가기만 하면 돼요' : '모두 설문을 끝냈어요');
+  var leftText = left.length ? left.map(function (step) { return step.title; }).join('·') + '만 남았어요. ' : '';
+  $('#next-text').text(leftText + '역할이 마음에 안 들면 역할 화면에서 눌러 바꿔요.');
+  if (left.length) {
+    var href = left[0].title === '날짜' ? '#dates-card' : '/trips/' + tripId + left[0].href;
+    actions.append(actionLink(LEFT_BUTTONS[left[0].title], href, true));
+  }
+  if (!left.length || left[0].title !== '역할') actions.append(actionLink('역할 보기', '/trips/' + tripId + '/roles'));
 }
 
 // 준비 체크 다섯 줄(당일치기는 숙소를 빼고 넷). 역할·숙소·장보기는 각 API 를 한 번씩 읽는다
 // (방 화면이 바뀔 때마다 SSE 로 다시).
 // lastDone 은 지난번에 끝나 있던 줄 이름. 새로 끝난 줄만 튀게 한다
 var lastDone = null;
+var progress = [];
 // 끝난 준비 체크는 한 줄로 접어 둔다. 사람이 한 번 펼치면 실시간으로 다시 그려도 펼친 채로
 var progressOpen = false;
 
@@ -531,14 +548,18 @@ function loadProgress(me, notYet) {
   $.when(roles, stays, shop, settle).done(function (rolesRes, staysRes, shopRes, settleRes) {
     // 정해진 줄과 방 사람이 직접 더한 줄을 같이 센다
     var shopLines = shopRes[0].items.concat(shopRes[0].extras);
+    progress = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
+    renderNextAction(me, notYet);
+    // 보낼 돈이 남았으면 이 안에서 맨 위 상자를 송금으로 바꾼다. 그래서 위 상자를 그린 다음에 부른다
     renderMyTodo(rolesRes[0], staysRes[0].stays, shopLines, settleRes[0]);
+    followNextAction();
     drawDues(me, settleRes[0].dues);
     renderNextStay(staysRes[0].stays);
     bringList = shopLines.filter(function (line) { return line.bring && line.buyerId; })
       .map(function (line) { return line.label + '(' + line.buyerName + ')'; }).join(', ');
     remindPeople = remindList(staysRes[0].stays, shopLines, settleRes[0]);
     renderRemindButton();
-    var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
+    var steps = progress;
     var list = $('#progress').empty();
     steps.forEach(function (step) {
       var mark = $('<span class="progress-mark" aria-hidden="true">').text(step.done ? '✓' : '');
@@ -1049,7 +1070,7 @@ var carEditing = null;
 // -> { "cars": [{ "driverId": 1, "driverName": "재현", "meetTime": "09:00", "meetPlace": "합정역", "riderIds": [3, 4] }],
 //      "separateIds": [5] }
 // 만나는 곳은 내가 타는 차에 달려 있어서 맨 위 상자와 사진 글보다 먼저 읽는다
-var carBoard = { cars: [], separateIds: [] };
+var carBoard = { cars: [], separateIds: [], stayTitle: null, mart: null };
 function loadCars() {
   return api('GET', '/api/trips/' + tripId + '/cars').done(function (cars) { carBoard = cars; });
 }
@@ -1099,7 +1120,7 @@ function carRoute(me, data, driving) {
     stops.append($('<div class="car alone">').append($('<span class="strong">').text('따로 가요'),
       $('<p class="muted small">').text(shortNames(separateNames, 5))));
   }
-  var goal = trip.destination || '여행지';
+  var goal = data.stayTitle || trip.destination || '여행지';
   var end = $('<div class="route-end">').append($('<span class="route-pin" aria-hidden="true">'), $('<b>').text(goal));
   var route = $('<div class="route">').append(stops, $('<div class="route-lines" aria-hidden="true">'), end);
   // 글이 두 줄이 되거나 칸이 펴지면 상자 높이가 달라진다. 그때마다 선을 다시 잇는다
@@ -1128,7 +1149,7 @@ var mapWatcher = null;
 function watchCarMap(data) {
   if (!$('body').data('map-key')) return;
   var carPlaces = data.cars.map(function (car) { return car.driverName + car.meetPlace; });
-  var places = JSON.stringify([trip.destination, trip.meet, carPlaces]);
+  var places = JSON.stringify([trip.destination, data.stayTitle, trip.meet, carPlaces, data.mart]);
   if (places === mapPlaces) return;
   if (mapWatcher) mapWatcher.disconnect();
   var hasCars = data.cars.length > 0;
@@ -1177,22 +1198,60 @@ function drawCarMap(box, view) {
       strokeOpacity: 0.8, strokeStyle: stop.way ? 'solid' : 'shortdash' });
     addMapPin(map, stop, from, 'map-pin');
   });
-  addMapPin(map, view.goal, goal, 'map-pin goal');
+  if (carBoard.mart) {
+    var martSpot = { label: carBoard.mart.name, x: carBoard.mart.x, y: carBoard.mart.y };
+    var martPosition = new kakao.maps.LatLng(martSpot.y, martSpot.x);
+    bounds.extend(martPosition);
+    addMapPin(map, martSpot, martPosition, 'map-pin mart');
+  }
+  var note = goalNote(view.goal);
+  var goalPin = $.extend({}, view.goal, note && !carBoard.stayTitle ? { label: view.goal.label + ' · 숙소 정하기 전' } : {});
+  addMapPin(map, goalPin, goal, 'map-pin goal');
   fitMap(map, box, bounds, { top: 56, side: 72, bottom: 24 });
-  box.siblings('.map-ways').remove();
+  box.siblings('.map-ways, .map-note').remove();
   var ways = view.stops.filter(function (stop) { return stop.way; });
   if (ways.length) box.next('.map-open').after($('<ul class="map-ways">').append(ways.map(function (stop) {
     return wayRow(stop, view.goal);
   })));
+  if (note) box.next('.map-open').after(note);
+}
+
+// 길은 정한 숙소까지다. 숙소를 못 쓰고 방 지역까지로 그렸으면 까닭을 적는다. 당일치기는 지역이 곧 도착지라 없다
+function goalNote(goal) {
+  if (goal.label === carBoard.stayTitle) return martNote();
+  if (carBoard.stayTitle) {
+    return $('<p class="map-note muted small">')
+      .text(carBoard.stayTitle + ' 위치를 지도에서 못 찾아서 ' + goal.label + '까지로 그렸어요.');
+  }
+  if (isDayTrip(trip)) return null;
+  return $('<p class="map-note muted small">').text('지금은 ' + goal.label + '까지예요. 숙소를 정하면 숙소까지로 바뀌어요. ')
+    .append($('<a class="link small">').attr('href', '/trips/' + tripId + '/stays').text('숙소 고르기'));
 }
 
 // 예) 재현 차 · 약 1시간 10분 · 62km / 강변북로 → 서울양양고속도로   [길찾기 ↗]
+
+// 장은 숙소 근처에서 보는 일이 많아서, 숙소를 정한 뒤에만 한 줄로 알려 준다
+function martNote() {
+  if (carBoard.mart || !carBoard.cars.length || ['before', 'soon'].indexOf(tripPhase()) < 0) return null;
+  return $('<p class="map-note muted small">').text('가는 길에 장도 볼 거예요? ')
+    .append($('<a class="link small">').attr('href', '/trips/' + tripId + '/shopping#nearby').text('들를 마트 고르기'));
+}
+
 function wayRow(stop, goal) {
   var place = function (spot) { return [encodeURIComponent(spot.label), spot.y, spot.x].join(','); };
+  var viaMart = stop.martMinutes !== null;
   var url = 'https://map.kakao.com/link/from/' + place(stop) + '/to/' + place(goal);
+  if (viaMart) {
+    var mart = { label: carBoard.mart.name, x: carBoard.mart.x, y: carBoard.mart.y };
+    url = 'https://map.kakao.com/link/by/car/' + [stop, mart, goal].map(place).join('/');
+  }
   var text = $('<div>').append($('<b>').text(stop.label),
     $('<span>').text(' 약 ' + minutesText(stop.way.minutes) + ' · ' + stop.way.km + 'km'),
     $('<p class="small muted">').text(stop.way.roadNames.join(' → ')));
+  if (viaMart) {
+    var more = stop.martMinutes ? ' 들르면 ' + stop.martMinutes + '분 더 걸려요.' : ' 지나는 길이에요.';
+    text.append($('<p class="small">').text(carBoard.mart.name + more));
+  }
   return $('<li>').append(text,
     $('<a class="btn small" target="_blank" rel="noopener">').attr('href', url).text('길찾기 ↗'));
 }
@@ -1216,6 +1275,9 @@ function carBlock(me, car, data, driving) {
     block.append($('<p class="small error">').text(warning));
   }
   block.append(carPickup(me, car, data));
+  if (data.mart && data.mart.driverId === car.driverId) {
+    block.append($('<p class="small">').text('가는 길에 ' + data.mart.name + ' 들러요.'));
+  }
   block.append($('<div class="row wrap">').append(car.riderIds.map(function (id) {
     return $('<span class="chip">').toggleClass('on', id === me.id).text(memberName(trip, id));
   })));

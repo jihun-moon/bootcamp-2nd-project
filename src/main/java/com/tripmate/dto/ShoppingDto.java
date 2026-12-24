@@ -35,9 +35,10 @@ public final class ShoppingDto {
             Integer amount, boolean bring, Long addedById) {
     }
 
-    // POST /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }   quantity 는 몰라도 된다
+    // POST /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }
+    // quantity 는 몰라도 된다. mine 이 true 면 더하면서 바로 내가 맡는다(방 비서 "과자는 내가 살게")
     public record ExtraRequest(@NotBlank @Size(max = 20) String label, @Size(max = 10) String quantity,
-            boolean bring) {
+            boolean bring, Boolean mine) {
     }
 
     // PUT /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   drinkers null = 각자 고른 "술 마셔요"로 센다

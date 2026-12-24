@@ -10,6 +10,12 @@ ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS duty_name varchar(20);
 ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS duty_member_id bigint;
 ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS duty_count integer;
 ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS duty_by varchar(30);
+-- 가는 길에 들를 마트
+ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS mart_name varchar(60);
+ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS mart_x double precision;
+ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS mart_y double precision;
+-- 정한 숙소의 체크인 시간·비밀번호 메모
+ALTER TABLE IF EXISTS stay ADD COLUMN IF NOT EXISTS memo varchar(200);
 -- 설문 "하고 싶은 일"(두 개까지). 뜰 때 표 검사 전에 표가 있어야 해서 여기서 만든다.
 -- 빈 DB 에서도 깨지지 않게 survey_answer 를 가리키는 외래 키는 걸지 않는다(설문 삭제는 엔티티로 지워 이 줄도 같이 지워진다)
 CREATE TABLE IF NOT EXISTS survey_want (

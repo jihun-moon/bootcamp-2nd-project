@@ -34,6 +34,10 @@ public class Stay {
 
     private boolean chosen;
 
+    // 체크인 시간, 문 비밀번호, 와이파이. 방 사람만 보고 AI 에게는 넘기지 않는다
+    @Column(length = 200)
+    private String memo;
+
     // 링크 글에서 찾아 미리 채우고 올린 사람이 고친다. 정해진 목록(enum) 안에서만 고른다
     @ElementCollection
     @CollectionTable(name = "stay_amenity")
@@ -70,16 +74,22 @@ public class Stay {
         this.chosen = chosen;
     }
 
+    public void writeMemo(String memo) {
+        this.memo = (memo == null || memo.isBlank()) ? null : memo.strip();
+    }
+
     public void forgetAddedBy() {
         addedBy = null;
     }
 
     public Long getId() { return id; }
+    public Trip getTrip() { return trip; }
     public Member getAddedBy() { return addedBy; }
     public String getTitle() { return title; }
     public String getUrl() { return url; }
     public String getImageUrl() { return imageUrl; }
     public Integer getPrice() { return price; }
     public boolean isChosen() { return chosen; }
+    public String getMemo() { return memo; }
     public Set<Amenity> getAmenities() { return amenities; }
 }

@@ -374,7 +374,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .column { min-height: 8rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
 .column.empty-required { border-color: var(--warn); background: color-mix(in srgb, var(--warn-soft) 40%, var(--surface)); }
 @media (max-width: 719px) { /* 빈 역할은 이름만. 큰 빈 칸이 줄줄이 서면 덜 된 화면처럼 보인다 */
-  .column.empty { min-height: 0; }
+  .column { min-height: 0; }
   .column.empty > :not(h3) { display: none; }
 }
 .column.unassigned { grid-column: 1 / -1; min-height: 0; } /* 아직 역할 없는 사람은 옆으로 펼친다. 세로로 쌓으면 여덟 줄이라 화면이 길어진다 */
@@ -408,6 +408,10 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 /* 글씨 크기와 줄 간격은 그대로 두고 손가락이 닿는 자리만 넓힌다(글씨만 한 16~19px 은 잘 안 눌린다) */
 .place-list a.strong, .meet-map { padding: 12px 8px; margin: -12px -8px; }
 .place-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0e7c72; color: #fff; font-size: var(--fs-sm); font-weight: 600; line-height: 24px; text-align: center; }
+
+.mart-on { flex: none; display: grid; justify-items: end; gap: 4px; }
+.keep-lines { white-space: pre-line; overflow-wrap: anywhere; }
+#memo-form { flex-basis: 100%; }
 
 /* 숙소 카드 */
 .stay-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
@@ -1084,7 +1088,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 html:has(.car-map.big:not([hidden])) { overflow: hidden; }
 .car-map + .map-open { display: block; width: fit-content; margin: 8px 0 0 auto; }
 @media (pointer: coarse) { .car-map + .map-open { margin: -4px -8px -12px auto; } } /* 누름 칸 여백 12px 을 뺀 값 */
-.car-map[hidden] + .map-open, .car-map[hidden] ~ .map-ways { display: none; }
+.car-map[hidden] + .map-open, .car-map[hidden] ~ :is(.map-ways, .map-note) { display: none; }
 .map-ways { margin-top: 12px; padding: 0; list-style: none; }
 .map-ways li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0;
   border-top: 1px solid var(--line); }
@@ -1098,6 +1102,7 @@ html:has(.car-map.big:not([hidden])) { overflow: hidden; }
 .stay-list, #stay-map:not(.big) { margin-top: 12px; }
 #stay-map .map-pin { max-width: 140px; overflow: clip; overflow-clip-margin: 8px; text-overflow: ellipsis; }
 .map-pin.goal { background: #0e7c72; color: #fff; }
+.map-pin.mart { border-style: dashed; }
 .leg-line { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .leg-line span:first-child { flex-shrink: 0; }
 .leg-line b { display: flex; flex: 1; align-items: center; gap: 8px; white-space: nowrap; }
@@ -1560,6 +1565,10 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-action p:empty { display: none; }
 .assistant-action .btn { flex: none; }
 #assistant-next, #assistant-all { flex: none; align-self: flex-start; }
+/* 저장할 것이 여럿일 때는 말 단추 줄을 접어 카드가 더 보이게 한다. × 는 오른쪽 끝에 붙인다 */
+.assistant:has(#assistant-all) .assistant-chips { display: none; }
+.assistant-action > div { flex: 1; }
+.assistant-action .icon-btn { margin: 0 -8px 0 -8px; color: var(--muted); }
 /* 움직임은 첫 화면 단톡방의 .typing 과 같고, 말풍선 안이라 바탕과 여백만 뺀다 */
 .bubble .typing { padding: 0; margin: 0; background: none; }
 .bubble .typing i { background: currentColor; }
@@ -1580,6 +1589,7 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 /* 테두리는 상자(.assistant-form)가 갖는다. 한 줄일 때 높이가 단추(44px)와 같게 줄 높이를 맞춘다 */
 .assistant-form textarea { flex: 1; min-width: 0; min-height: var(--tap); max-height: 120px; padding: 9px 8px 9px 12px;
   border: 0; outline: 0; background: none; color: var(--ink); font: inherit; line-height: 26px; resize: none; overflow-y: auto; }
+.assistant-form textarea { padding-left: 4px; }
 .assistant-form textarea::placeholder { color: var(--muted); }
 .assistant-off { margin: auto 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-privacy { color: var(--muted); font-size: var(--fs-xs); }

@@ -4,6 +4,7 @@ import com.tripmate.TestLogin;
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
 import com.tripmate.component.LinkPreview;
+import com.tripmate.service.StayService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
@@ -48,6 +50,9 @@ class StayControllerTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    StayService stayService;
 
     @MockitoBean
     LinkPreview linkPreview;
@@ -304,6 +309,17 @@ class StayControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.center.label").value("가평"))
                 .andExpect(jsonPath("$.places[0].meters").value(820));
+    }
+
+    @Test
+    void 숙소_메모는_방_사람_누구나_적고_AI_에게는_안_간다() throws Exception {
+        var stayId = addStay("{ \"url\": \"https://stay.example.com/1\" }");
+        mvc.perform(put("/api/trips/1/stays/" + stayId + "/memo").session(TestLogin.as(mvc, "도윤"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"memo\": \"문 비밀번호 1234*\" }"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/trips/1/stays").session(minji))
+                .andExpect(jsonPath("$.stays[0].memo").value("문 비밀번호 1234*"));
+        assertThat(stayService.board(1L).withoutMemo().stays().get(0).memo()).isNull();
     }
 
     @Test

@@ -4,6 +4,7 @@
 // 탭(개요·역할·숙소…)을 옮겨도 이어지게 대화는 이 브라우저 탭의 sessionStorage 에만 둔다
 var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
+var ASSISTANT_PHOTOS = 5;  // 한 번에 읽는 영수증 수
 // 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
 // 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다. 그다음은 처음 온 사람이 찾는 쓰는 법
 var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
@@ -256,7 +257,7 @@ function addAssistantAction(action) {
   var button = opens ? actionLink(action.button, '/trips/' + assistantTripId() + action.path, true)
     : $('<button type="button" class="btn primary">').text(action.button);
   var result = $('<p class="muted small" role="status">');
-  var card = $('<div class="assistant-action">').append(
+  var card = $('<div class="assistant-action">').data('action', action).append(
     $('<div>').append($('<strong>').text(action.title), $('<p class="muted small">').text(action.detail), result),
     button);
   // 탭을 옮겼다 와도 두 번 저장하지 않게, 한 것은 단추 없이 보인다
@@ -301,25 +302,50 @@ function runAssistantAction(action, card) {
 }
 
 // "25일부터 27일, 9시 합정역, 회비 10만 원"처럼 여러 일을 한 번에 시켰으면 하나씩 누르지 않게 한 번에 저장한다.
-// 숙소 표처럼 하나만 골라야 하는 단추(같은 주소로 PUT)가 섞였으면 띄우지 않는다
+// 화면을 여는 단추와, 숙소 표처럼 하나만 골라야 하는 단추(같은 주소로 PUT)는 빼고 나머지만 저장한다
 function offerSaveAll(actions) {
-  var paths = actions.filter(function (action) { return action.method !== 'POST'; })
-    .map(function (action) { return action.path; });
-  var pickOne = new Set(paths).size < paths.length;
-  var opens = actions.some(function (action) { return action.method === 'GET' || action.method === 'CLICK'; });
-  if (actions.length < 2 || pickOne || opens) return;
   var cards = $('#assistant-log .assistant-action').slice(-actions.length);
-  $('<button type="button" class="btn primary" id="assistant-all">').text(actions.length + '개 모두 저장')
+  var waiting = [];
+  actions.forEach(function (action, i) {
+    if (canSaveTogether(action, actions)) waiting.push({ action: action, card: cards.eq(i) });
+  });
+  if (waiting.length < 2) return;
+  var saveAll = $('<button type="button" class="btn primary" id="assistant-all">').text(waiting.length + '개 모두 저장')
     .click(function () {
-      $(this).remove();
+      saveAll.remove();
       // 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다
       var saveFrom = function (i) {
-        if (i === actions.length) return;
-        if (actions[i].done) saveFrom(i + 1);
-        else runAssistantAction(actions[i], cards.eq(i)).always(function () { saveFrom(i + 1); });
+        if (i === waiting.length) return;
+        if (waiting[i].action.done) saveFrom(i + 1);
+        else runAssistantAction(waiting[i].action, waiting[i].card).always(function () { saveFrom(i + 1); });
       };
       saveFrom(0);
     }).insertBefore(cards.first());  // 아래에 두면 휴대폰에서 넷을 다 내려야 보인다
+
+  // 잘못 알아들은 것만 빼고 나머지를 한 번에 저장한다
+  waiting.slice().forEach(function (item) {
+    item.card.find('.btn').removeClass('primary');   // 채운 단추는 "모두 저장" 하나만
+    dropButton(item.action.title).click(function () {
+      waiting.splice(waiting.indexOf(item), 1);
+      actions.splice(actions.indexOf(item.action), 1);
+      saveAssistantTurns();
+      item.card.remove();
+      saveAll.text(waiting.length > 1 ? waiting.length + '개 모두 저장' : '저장').toggle(waiting.length > 0);
+    }).appendTo(item.card);
+  });
+}
+
+function dropButton(title) {
+  return $('<button type="button" class="icon-btn" title="빼기">').attr('aria-label', title + ' 빼기').append(
+    $('#assistant-close svg').clone());
+}
+
+function canSaveTogether(action, actions) {
+  if (action.method === 'GET' || action.method === 'CLICK') return false;
+  if (action.method === 'POST') return true;
+  return actions.filter(function (other) {
+    return other.method === action.method && other.path === action.path;
+  }).length === 1;
 }
 
 // 하나를 끝내면 다시 칠 것 없이 다음 할 일로 이어진다
@@ -332,10 +358,12 @@ function offerNextTodo() {
   scrollAssistantToEnd();
 }
 
-function addAssistantWaiting() {
+function addAssistantWaiting(reading) {
   var bubble = $('<div class="bubble wait" role="status">');
   $('<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>').appendTo(bubble);
-  $('<span>').text('방 정보를 읽는 중').appendTo(bubble);
+  var text = $('<span>').text(reading + ' 읽는 중').appendTo(bubble);
+  // 여러 일을 시키면 10초 넘게 걸린다. 멈춘 것으로 보이지 않게 한 번 바꿔 준다
+  setTimeout(function () { text.text('하나씩 챙기는 중'); }, 5000);
   $('#assistant-log').append(bubble);
   scrollAssistantToEnd();
   return bubble;
@@ -368,46 +396,132 @@ function assistantHistory() {
   });
 }
 
-// 단추를 이미 눌렀는지 같이 보낸다. 안 보내면 AI 가 저장한 돈을 다시 적으라고 단추를 또 띄워 두 번 적힌다
+// 단추를 이미 눌렀는지 같이 보낸다. 안 보내면 AI 가 저장한 돈을 다시 적으라고 단추를 또 띄워 두 번 적힌다.
+// 무엇이 적힌 단추인지도 보내야 "그거 민지랑 둘이 나눠" 하고 이어 말할 수 있다. 서버 한도(2000자)에 맞게 줄인다
 function assistantActionMark(action) {
-  return '\n[단추 ' + action.title + ': ' + (action.done ? '눌러서 저장됨' : '아직 안 누름') + ']';
+  var what = action.title.slice(0, 40) + ' (' + action.detail.slice(0, 60) + ')';
+  return '\n[단추 ' + what + ': ' + (action.done ? '눌러서 저장됨' : '아직 안 누름') + ']';
 }
 
 // POST: /api/trips/1/assistant  { "question": "...", "history": [{ "question": "...", "answer": "..." }] }
 function askAssistant(question) {
   question = (question || '').trim();
   if (!question || assistantBusy) return;
+  var waiting = startAssistantTurn(question, '방 정보를');
+  sendAssistantQuestion(question, waiting);
+}
+
+function startAssistantTurn(question, reading) {
   assistantBusy = true;
   $('#assistant-all, #assistant-next').remove();  // 앞 답의 것이 남아 있으면 무엇을 저장하는지 헷갈린다
   $('#assistant-input').val('').trigger('input');
   // 방금 누른 말 단추를 잠그면 초점이 사라져 Esc 가 안 듣는다. 창으로 옮겨 둔다
   $('#assistant').trigger('focus');
-  $('#assistant-chips .chip').prop('disabled', true);
+  $('#assistant-chips .chip, #assistant-photo').prop('disabled', true);
   addAssistantBubble('me', question);
-  var waiting = addAssistantWaiting();
+  return addAssistantWaiting(reading);
+}
+
+function endAssistantTurn() {
+  assistantBusy = false;
+  $('#assistant-chips .chip, #assistant-photo').prop('disabled', false);
+  $('#assistant-input').trigger('input');
+  focusAssistantInput();
+}
+
+function sendAssistantQuestion(question, waiting) {
   api('POST', '/api/trips/' + assistantTripId() + '/assistant',
       { question: question, history: assistantHistory() })
     .done(function (res) {
       waiting.remove();
       if (!res.answer) { addAssistantBubble('wait', res.message); return; }
-      var bubble = addAssistantBubble('ai', res.answer);
-      res.actions.forEach(addAssistantAction);
-      if (question !== ASSISTANT_TODO) offerSaveAll(res.actions);
-      scrollToAnswer(bubble);
-      assistantTurns.push({ question: question, answer: res.answer.slice(0, 2000), actions: res.actions });
-      saveAssistantTurns();
+      showAssistantAnswer(question, res.answer, res.actions);
       if (assistantLeft !== null) showAssistantLeft(assistantLeft - 1);
     })
     .fail(function (xhr) {
       waiting.remove();
       addAssistantBubble('wait', assistantErrorText(xhr));
     })
-    .always(function () {
-      assistantBusy = false;
-      $('#assistant-chips .chip').prop('disabled', false);
-      $('#assistant-input').trigger('input');
-      focusAssistantInput();
+    .always(endAssistantTurn);
+}
+
+function showAssistantAnswer(question, answer, actions) {
+  removeReplacedActions(actions);
+  var bubble = addAssistantBubble('ai', answer);
+  actions.forEach(addAssistantAction);
+  if (question !== ASSISTANT_TODO) offerSaveAll(actions);
+  scrollToAnswer(bubble);
+  assistantTurns.push({ question: question, answer: answer.slice(0, 2000), actions: actions });
+  saveAssistantTurns();
+}
+
+// "아까 그 영수증은 민지랑 둘이 나눠"처럼 고쳐 말하면 같은 일의 새 단추가 온다. 앞의 안 누른 단추를 두면 둘 다 눌러 두 번 적힌다
+function removeReplacedActions(actions) {
+  assistantTurns.forEach(function (turn) {
+    turn.actions = (turn.actions || []).filter(function (old) {
+      return old.done || !actions.some(function (action) { return isSameAction(old, action); });
     });
+  });
+  $('#assistant-log .assistant-action').each(function () {
+    var old = $(this).data('action');
+    if (!old.done && actions.some(function (action) { return isSameAction(old, action); })) $(this).remove();
+  });
+}
+
+function isSameAction(old, action) {
+  return old.method === action.method && old.path === action.path && old.title === action.title;
+}
+
+// 영수증 사진: 고르자마자 한꺼번에 읽어 "적기" 단추로 띄운다. 입력칸에 쓰던 말("민지랑 둘이 먹었어")이 있으면
+// 읽은 금액과 그 말을 같이 물어 나눌 사람까지 맞춘다. 사진은 서버도 저장하지 않는다(SettlePhotoService)
+async function readAssistantPhotos(files) {
+  var photos = $.makeArray(files).filter(function (file) { return file.type.indexOf('image/') === 0; });
+  if (!photos.length || assistantBusy) return;
+  photos = photos.slice(0, ASSISTANT_PHOTOS);
+  var words = $('#assistant-input').val().trim();
+  var label = '영수증 사진 ' + photos.length + '장';
+  var waiting = startAssistantTurn(words ? label + '\n' + words : label, '영수증을');
+
+  var trip = await api('GET', '/api/trips/' + assistantTripId()).catch(function () { return {}; });
+  var reads = await Promise.all(photos.map(readAssistantPhoto));
+  var actions = reads.filter(function (read) { return read.amount; })
+    .map(function (read) { return photoAction(read, trip); });
+  if (words && actions.length) {
+    var lines = actions.map(function (action) { return action.title + '(' + action.detail + ')'; });
+    sendAssistantQuestion(('내 영수증에서 읽은 돈: ' + lines.join(', ') + '. ' + words).slice(0, 1000), waiting);
+    return;
+  }
+  waiting.remove();
+  var limited = reads.some(function (read) { return read.limited; });
+  showAssistantAnswer(label, photoAnswer(actions.length, photos.length, limited), actions);
+  endAssistantTurn();
+}
+
+// 한 장을 못 읽어도 나머지는 살린다
+// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." } -> { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
+function readAssistantPhoto(file) {
+  return shrinkPhoto(file).then(function (image) {
+    return api('POST', '/api/trips/' + assistantTripId() + '/expenses/photo', { image: image });
+  }).then(null, function (xhr) { return $.when({ amount: 0, limited: xhr.status === 429 }); });
+}
+
+function photoAnswer(readCount, photoCount, limited) {
+  if (!readCount && limited) return '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 말해 주세요.';
+  if (!readCount) return '사진에서 금액을 못 읽었어요. "고기 9만 원 내가 냈어"처럼 말해 주시면 적어 드릴게요.';
+  var missed = photoCount - readCount;
+  return (missed ? missed + '장은 못 읽었어요. 나머지 금액이' : '금액이') + ' 맞는지 보고 눌러 주세요. '
+    + '몇 명만 나눌 돈이면 "민지랑 둘이"처럼 말해 주세요.';
+}
+
+// 여행 중이면 오늘 쓴 돈으로 적는다(AssistantActions.spentToday 와 같은 규칙)
+function photoAction(read, trip) {
+  var now = isoDate(today());
+  var onTrip = trip.startDate && trip.startDate <= now && now <= trip.endDate;
+  var spentOn = onTrip && read.kind !== 'STAY' ? now : null;
+  var kind = SETTLE_KINDS.find(function (each) { return each[0] === read.kind; })[1];
+  return { title: '쓴 돈 ' + won(read.amount), detail: [kind, read.memo, '내가 냄'].filter(Boolean).join(' · '),
+    button: '적기', method: 'POST', path: '/expenses',
+    body: { kind: read.kind, memo: read.memo, amount: read.amount, sharerIds: null, spentOn: spentOn } };
 }
 
 // 입력칸은 쓰는 만큼 4줄(120px)까지 늘고, 빈 칸이면 묻기 단추를 잠근다
@@ -456,6 +570,13 @@ $(function () {
       askAssistant($(this).val());
     }
   });
+  $('#assistant-photo').click(function () { $('#assistant-photo-file').click(); });
+  $('#assistant-photo-file').on('change', function () {
+    readAssistantPhotos(this.files);
+    this.value = '';   // 같은 사진을 다시 골라도 change 가 뜨게
+  });
+  // PC 는 캡처를 바로 붙여 넣는다. 글을 붙여 넣을 때는 사진이 없어 그냥 지나간다
+  $('#assistant-input').on('paste', function (e) { readAssistantPhotos(e.originalEvent.clipboardData.files); });
   $('#assistant-form').on('submit', function (e) {
     e.preventDefault();
     askAssistant($('#assistant-input').val());

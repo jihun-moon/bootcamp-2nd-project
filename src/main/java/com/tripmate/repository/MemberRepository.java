@@ -25,7 +25,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     // select ... from member where id = ? and trip_id = ?
     Optional<Member> findByIdAndTripId(Long id, Long tripId);
 
-    // select ... from member where trip_id = ? and id in (?, ?)
+    // select ... from member left join app_user where trip_id = ? and id in (?, ?)
+    @EntityGraph(attributePaths = "user")
     List<Member> findByTripIdAndIdIn(Long tripId, Collection<Long> ids);
 
     // select ... from member where trip_id = ? and user_id = ?

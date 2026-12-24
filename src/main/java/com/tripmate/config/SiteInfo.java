@@ -1,5 +1,6 @@
 package com.tripmate.config;
 
+import com.tripmate.component.KakaoTalkClient;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -9,8 +10,21 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 @ControllerAdvice
 public class SiteInfo {
 
+    private final KakaoTalkClient kakaoTalk;
+
+    public SiteInfo(KakaoTalkClient kakaoTalk) {
+        this.kakaoTalk = kakaoTalk;
+    }
+
     @ModelAttribute("baseUrl")
     public String baseUrl() {
         return ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
+    }
+
+    // 카톡으로 바로 보내기: "off" 서버에서 꺼 뒀거나 손님, "ask" 아직 동의 안 함, "on" 바로 보낼 수 있음
+    @ModelAttribute("kakaoTalk")
+    public String kakaoTalk() {
+        if (!kakaoTalk.isAvailable()) return "off";
+        return kakaoTalk.isConnected() ? "on" : "ask";
     }
 }

@@ -572,6 +572,12 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 /* 단톡에 알리기 띠: 글과 단추를 한 줄로. 단추는 어두운 띠 위에서도 보이게 밝은 바탕 */
 .share-offer { display: flex; align-items: center; gap: 12px; width: max-content; }
 .share-offer .btn { background: var(--bg); color: var(--ink); border-color: var(--bg); white-space: nowrap; }
+/* 휴대폰: 글은 윗줄, 단추는 아랫줄. 오른쪽 아래 "물어보기" 단추에 가리지 않게 그 위로 띄운다 */
+@media (max-width: 599px) {
+  .share-offer { flex-wrap: wrap; width: calc(100% - 32px); }
+  .share-offer > span { flex: 1 1 100%; }
+  body:has(.assistant-fab) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .sticky-cta {

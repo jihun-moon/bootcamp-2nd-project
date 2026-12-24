@@ -26,4 +26,6 @@ CREATE TABLE IF NOT EXISTS nudge (
 );
 -- 처음에 20자로 만든 표를 넓힌다. 같은 이름에 붙는 "(2)" 까지 들어가야 한다
 ALTER TABLE IF EXISTS nudge ALTER COLUMN from_name SET DATA TYPE varchar(30);
+-- 카톡으로도 보낸 콕
+ALTER TABLE IF EXISTS nudge ADD COLUMN IF NOT EXISTS talked boolean;
 CREATE INDEX IF NOT EXISTS nudge_target_idx ON nudge (target_id);

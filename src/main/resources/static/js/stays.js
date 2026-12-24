@@ -436,7 +436,7 @@ function saveChosenStay(stayId) {
     }
     var text = '[' + trip.title + '] 숙소 정했어요: ' + stay.title + (isHttps(stay.url) ? '\n' + stay.url : '')
       + '\n' + location.origin + '/trips/' + tripId + '/stays';
-    offerShare('숙소를 정했어요. 투표는 여기까지예요.', text);
+    offerNews(trip, 'STAY_SET', '숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
     if (xhr.status !== 401) showNotice('숙소는 방장만 정할 수 있어요.');
   }).always(reloadSmoothly);

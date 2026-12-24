@@ -4,19 +4,25 @@ import jakarta.persistence.*;
 
 import java.time.Instant;
 
-// 콕 찌르기 하나. 단톡방에 글을 붙여 넣지 않아도 찔린 사람이 방 화면을 열면 맨 위에 뜬다.
+// 콕 찌르기나 방 소식 하나. 단톡방에 글을 붙여 넣지 않아도 찔린 사람이 방 화면을 열면 맨 위에 뜬다.
 // 글은 사람이 쓰지 않고 정해진 할 일(kind)만 고른다. 남의 화면에 아무 글이나 띄우는 길이 되지 않게
 @Entity
 public class Nudge {
 
-    // 할 일과 그 화면 주소(/trips/1 뒤). 화면 JS 의 renderNudge·sendReminder 가 같은 이름을 보낸다
+    // 앞 여섯은 안 한 사람만 찌르는 할 일, 뒤 다섯은 정해졌을 때 모두에게 가는 소식(_SET).
+    // 주소는 /trips/1 뒤. 화면 JS 의 renderNudge·sendReminder·tellFriends 가 같은 이름을 보낸다
     public enum Kind {
         SURVEY("설문 1분", "/survey"),
         DATES("되는 날 고르기", ""),
         VOTE("숙소 한 표", "/stays"),
         SHOPPING("장보기 쓴 돈 적기", "/shopping"),
         DUES("회비 보내기", ""),
-        SETTLE("정산 보내기", "/receipt");
+        SETTLE("정산 보내기", "/receipt"),
+        DATES_SET("날짜가 정해졌어요", ""),
+        STAY_SET("숙소가 정해졌어요", "/stays"),
+        ROLES_SET("역할이 나왔어요", "/roles"),
+        SHOPPING_SET("장보기 목록이 나왔어요", "/shopping"),
+        SETTLE_SET("정산이 나왔어요", "/receipt");
 
         private final String label;
         private final String path;
@@ -28,6 +34,7 @@ public class Nudge {
 
         public String getLabel() { return label; }
         public String getPath() { return path; }
+        public boolean isNews() { return name().endsWith("_SET"); }
     }
 
     @Id
@@ -53,6 +60,9 @@ public class Nudge {
     @Column(nullable = false)
     private Instant createdAt;
 
+    // 카톡으로도 보냈나. 같은 콕이 카톡으로 두 번 가지 않게 한다. null = 안 보냄(기존 행에 NOT NULL 칸을 더하지 않게)
+    private Boolean talked;
+
     protected Nudge() {
     }
 
@@ -64,9 +74,14 @@ public class Nudge {
         this.createdAt = createdAt;
     }
 
+    public void markTalked() {
+        this.talked = true;
+    }
+
     public Long getId() { return id; }
     public Member getTarget() { return target; }
     public Kind getKind() { return kind; }
     public String getFromName() { return fromName; }
     public Instant getCreatedAt() { return createdAt; }
+    public boolean isTalked() { return Boolean.TRUE.equals(talked); }
 }

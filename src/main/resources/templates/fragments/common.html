@@ -11,6 +11,8 @@
        뒤집어, 사진이 어둡게 눌리고 카카오 로그인 노란 단추가 갈색으로 바랜다 -->
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#0e7c72">
+  <!-- 보내기 단추가 카톡을 바로 보낼지, 공유 창을 띄울지 common.js 가 읽는다 -->
+  <meta name="kakao-talk" th:content="${kakaoTalk}">
   <title th:text="${title} + ' | TripMate'">TripMate</title>
   <!-- 정산 받는 링크처럼 이름·금액이 든 공개 화면은 검색에 안 잡히게 -->
   <meta name="robots" content="noindex, nofollow" th:if="${noindex}">
@@ -97,6 +99,8 @@
       </button>
       <div id="me-menu" class="me-menu" hidden>
         <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
+        <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 사라진다 -->
+        <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 주고받기 켜기</a>
         <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
         <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
         <button type="button" id="btn-logout">로그아웃</button>

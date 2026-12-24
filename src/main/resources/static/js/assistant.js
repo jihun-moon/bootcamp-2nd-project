@@ -268,7 +268,7 @@ function runAssistantAction(action, card) {
   api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body)
     .done(function (res) {
       // 콕은 한 시간 안에 이미 찌른 사람을 건너뛴다. 하나도 안 갔으면 갔다고 하지 않는다
-      var nobody = action.path === '/nudges' && res.sent === 0;
+      var nobody = action.path === '/nudges' && res.sent === 0 && !(res.talk && res.talk.sent);
       action.done = nobody ? '조금 전에 이미 알렸어요' : '됐어요';
       showAssistantActionDone(card, action.done);
       saveAssistantTurns();

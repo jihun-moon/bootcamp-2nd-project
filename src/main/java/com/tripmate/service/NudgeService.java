@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.KakaoTalkClient;
 import com.tripmate.dto.NudgeDto;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Nudge;
@@ -11,15 +12,19 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 // 콕 찌르기. 글을 복사해 단톡방에 붙여 넣지 않아도 된다. 누르면 찔린 사람의 방 화면 맨 위에 바로 뜨고
-// (화면을 열어 둔 사람은 실시간으로), 앱을 안 여는 친구에게만 단톡 글을 따로 보낸다
+// (화면을 열어 둔 사람은 실시간으로), 카톡 보내기를 켠 사람이 찌르면 진짜 카톡도 간다(KakaoTalkClient)
 @Service
 public class NudgeService {
 
@@ -27,39 +32,89 @@ public class NudgeService {
     private static final Duration AGAIN_AFTER = Duration.ofHours(1);
     // 사흘 지난 콕은 안 보인다. 그사이 한 일이면 지난 말이다
     private static final Duration SHOW_FOR = Duration.ofDays(3);
+    // 카카오 텍스트 메시지 글자 한도
+    private static final int TALK_MAX = 200;
 
     private final NudgeRepository nudgeRepository;
     private final MemberRepository memberRepository;
     private final TripRepository tripRepository;
     private final ApplicationEventPublisher events;
+    private final KakaoTalkClient kakaoTalk;
+    private final TransactionTemplate transaction;
+
+    // 저장한 콕. waiting 은 아직 카톡으로 안 간 것: 받을 사람 loginId → 콕 id
+    private record Saved(int sent, int skipped, String tripTitle, Map<String, Long> waiting) {
+    }
 
     public NudgeService(NudgeRepository nudgeRepository, MemberRepository memberRepository,
-                        TripRepository tripRepository, ApplicationEventPublisher events) {
+                        TripRepository tripRepository, ApplicationEventPublisher events,
+                        KakaoTalkClient kakaoTalk, TransactionTemplate transaction) {
         this.nudgeRepository = nudgeRepository;
         this.memberRepository = memberRepository;
         this.tripRepository = tripRepository;
         this.events = events;
+        this.kakaoTalk = kakaoTalk;
+        this.transaction = transaction;
     }
 
-    // 나, 이름만 넣은 사람(앱을 안 연다), 나간 사람, 다른 방 사람은 건너뛴다
-    @Transactional
+    // 카카오 답을 기다리는 동안 DB 연결을 붙잡지 않게 저장을 먼저 끝내고 보낸다
     public NudgeDto.SendResult send(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
-        var trip = tripRepository.getReferenceById(tripId);
-        var recent = nudgeRepository.findByTripIdAndKindAndCreatedAtAfter(tripId, req.kind(), now.minus(AGAIN_AFTER));
-        var recentIds = recent.stream().map(nudge -> nudge.getTarget().getId()).collect(Collectors.toSet());
+        var saved = transaction.execute(status -> save(tripId, me, req, now));
+        var talk = kakaoTalk.isAvailable() ? talk(tripId, me, req, saved) : null;
+        return new NudgeDto.SendResult(saved.sent(), saved.skipped(), talk);
+    }
+
+    // 나, 이름만 넣은 사람(앱을 안 연다), 나간 사람, 다른 방 사람은 건너뛴다.
+    // 소식은 한 시간 안에 또 보내도 새것으로 바꾼다(날짜를 다시 정하면 다시 알려야 한다)
+    private Saved save(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
+        var trip = tripRepository.findById(tripId).orElseThrow();
+        var recent = nudgeRepository.findByTripIdAndKindAndCreatedAtAfter(tripId, req.kind(), now.minus(AGAIN_AFTER))
+                .stream().collect(Collectors.toMap(nudge -> nudge.getTarget().getId(), nudge -> nudge, (a, b) -> a));
         var sent = 0;
         var skipped = 0;
+        var waiting = new HashMap<String, Long>();
         for (var target : memberRepository.findByTripIdAndIdIn(tripId, req.memberIds())) {
             if (!canReceive(target, me)) continue;
-            if (recentIds.contains(target.getId())) {
-                skipped++;
-                continue;
+            var nudge = recent.get(target.getId());
+            if (nudge != null && req.kind().isNews()) {
+                nudgeRepository.delete(nudge);
+                nudge = null;
             }
-            nudgeRepository.save(new Nudge(trip, target, req.kind(), me.getName(), now));
-            sent++;
+            if (nudge == null) {
+                nudge = nudgeRepository.save(new Nudge(trip, target, req.kind(), me.getName(), now));
+                sent++;
+            } else {
+                skipped++;
+            }
+            var appOnly = req.appOnlyIds() != null && req.appOnlyIds().contains(target.getId());
+            if (!appOnly && !nudge.isTalked()) waiting.put(target.getUser().getLoginId(), nudge.getId());
         }
         if (sent > 0) events.publishEvent(new TripChanged(tripId, TripChanged.NUDGES));
-        return new NudgeDto.SendResult(sent, skipped);
+        return new Saved(sent, skipped, trip.getTitle(), waiting);
+    }
+
+    // 앱 안의 콕은 이미 저장됐다. 카톡이 안 가도(친구가 아님, 한도) 콕은 그대로 남는다
+    private NudgeDto.TalkResult talk(Long tripId, Member me, NudgeDto.SendRequest req, Saved saved) {
+        var kind = req.kind();
+        var url = ServletUriComponentsBuilder.fromCurrentContextPath()
+                .path("/trips/{id}" + kind.getPath()).buildAndExpand(tripId).toUriString();
+        var delivered = kakaoTalk.send(saved.waiting().keySet(), talkText(me, req, saved), url).orElse(null);
+        if (delivered == null) return new NudgeDto.TalkResult(false, 0);
+
+        var talkedIds = delivered.stream().map(saved.waiting()::get).toList();
+        transaction.executeWithoutResult(status ->
+                nudgeRepository.findAllById(talkedIds).forEach(Nudge::markTalked));
+        return new NudgeDto.TalkResult(true, delivered.size());
+    }
+
+    private static String talkText(Member me, NudgeDto.SendRequest req, Saved saved) {
+        if (req.talkText() == null || req.talkText().isBlank()) {
+            var label = req.kind().getLabel();
+            var what = req.kind().isNews() ? label + "." : "콕! " + label + " 남았어요.";
+            return "[%s] %s 님이 %s".formatted(saved.tripTitle(), me.getName(), what);
+        }
+        var text = req.talkText().strip();
+        return text.length() <= TALK_MAX ? text : text.substring(0, TALK_MAX - 1) + "…";
     }
 
     private static boolean canReceive(Member target, Member me) {

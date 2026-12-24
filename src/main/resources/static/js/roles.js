@@ -439,7 +439,7 @@ function travelShareLine() {
 }
 
 function copyResult() {
-  shareText(resultText(), '복사했어요. 단톡방에 붙여 넣어 주세요.');
+  tellFriends(trip, 'ROLES_SET', resultText(), '복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // 역할 결과 카드(폭 1080 그림). 글은 단톡방에서 길게 늘어져 안 읽히는데 그림은 한눈에 보이고,
@@ -610,7 +610,7 @@ function shareRoleCard() {
 $(function () {
   $('#btn-recommend').click(askRecommend);
   $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
-  $('#btn-copy').text(shareLabel('글로 보내기', '글로 복사하기')).click(copyResult);
+  $('#btn-copy').text(tellLabel('카톡으로 글 보내기', '글로 복사하기')).click(copyResult);
   $('#btn-travel').click(loadTravel);
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);

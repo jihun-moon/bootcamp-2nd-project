@@ -235,7 +235,7 @@ function shareList() {
     lines.push('· ' + i.label + (i.quantity ? ' ' + i.quantity : '') + ' · ' + (i.buyerName || '누가?'));
   });
   lines.push('맡을 사람은 여기서 "내가 살게"·"내가 챙길게" ' + location.origin + '/join/' + trip.inviteCode);
-  shareText(lines.join('\n'), '장보기 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  tellFriends(trip, 'SHOPPING_SET', lines.join('\n'), '장보기 목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // GET: /api/trips/1/shopping
@@ -259,7 +259,7 @@ $(function () {
     $('#extra-kind button').attr('aria-pressed', false);
     $(this).attr('aria-pressed', true);
   });
-  $('#btn-shop-share').text(shareLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
+  $('#btn-shop-share').text(tellLabel('카톡으로 장보기 목록 보내기', '장보기 목록 복사하기')).click(shareList);
   loadTrip(tripId).done(function (res) {
     trip = res;
     loadBoard();

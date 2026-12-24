@@ -1,0 +1,236 @@
+package com.tripmate.controller;
+
+import com.sun.net.httpserver.HttpServer;
+import com.tripmate.TestLogin;
+import com.tripmate.entity.AppUser;
+import com.tripmate.repository.AppUserRepository;
+import com.tripmate.repository.TripRepository;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.client.MockRestServiceServer;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.RestTemplate;
+import org.springframework.web.util.UriComponentsBuilder;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.startsWith;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+// 카톡 보내기 처음부터 끝까지: 동의 로그인 → 토큰 → 친구 목록 → 메시지. 카카오 자리에는 가짜 서버가 답한다
+@SpringBootTest(properties = "tripmate.kakao.talk=true")
+@AutoConfigureMockMvc
+@Transactional
+class KakaoTalkTest {
+
+    private static final long HYUNSU = 4000000001L;
+    private static final long JAEHYUN = 4000000002L;
+    private static final HttpServer LOGIN_SERVER = startLoginServer();
+
+    @Autowired
+    MockMvc mvc;
+    @Autowired
+    AppUserRepository users;
+    @Autowired
+    TripRepository trips;
+    @Autowired
+    RestTemplate restTemplate;
+
+    private MockRestServiceServer kakao;
+    private Long receiverId;
+
+    // 토큰과 회원 정보만 답하는 가짜 카카오
+    private static HttpServer startLoginServer() {
+        try {
+            var server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            answer(server, "/token", """
+                    { "token_type": "bearer", "access_token": "talk-token", "expires_in": 21599,
+                      "scope": "profile_nickname friends talk_message" }""");
+            answer(server, "/me", """
+                    { "id": %d, "kakao_account": { "profile": { "nickname": "현수" } } }""".formatted(HYUNSU));
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static void answer(HttpServer server, String path, String json) {
+        server.createContext(path, exchange -> {
+            var body = json.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", MediaType.APPLICATION_JSON_VALUE);
+            exchange.sendResponseHeaders(HttpStatus.OK.value(), body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+    }
+
+    @DynamicPropertySource
+    static void kakaoAddress(DynamicPropertyRegistry registry) {
+        var address = "http://localhost:" + LOGIN_SERVER.getAddress().getPort();
+        registry.add("spring.security.oauth2.client.provider.kakao.token-uri", () -> address + "/token");
+        registry.add("spring.security.oauth2.client.provider.kakao.user-info-uri", () -> address + "/me");
+    }
+
+    @AfterAll
+    static void stopLoginServer() {
+        LOGIN_SERVER.stop(0);
+    }
+
+    // 예시 방에 카카오로 들어온 현수(보내는 사람)와 재현(받는 사람)을 더한다
+    @BeforeEach
+    void setUp() {
+        kakao = MockRestServiceServer.bindTo(restTemplate).build();
+        var trip = trips.findById(1L).orElseThrow();
+        trip.addMember(users.save(new AppUser("kakao:" + HYUNSU, "현수", null)), "현수", false);
+        trip.addMember(users.save(new AppUser("kakao:" + JAEHYUN, "재현이", null)), "재현이", false);
+        trips.saveAndFlush(trip);
+        receiverId = trip.getMembers().get(trip.getMembers().size() - 1).getId();
+    }
+
+    private MockHttpSession agreeToTalk() throws Exception {
+        var start = mvc.perform(get("/oauth2/authorization/kakao-talk")).andReturn();
+        var location = start.getResponse().getRedirectedUrl();
+        assertThat(URLDecoder.decode(location, StandardCharsets.UTF_8))
+                .contains("friends talk_message", "/login/oauth2/code/kakao");
+        var state = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("state");
+        var session = (MockHttpSession) start.getRequest().getSession();
+        mvc.perform(get("/login/oauth2/code/kakao").session(session).param("code", "code")
+                        .param("state", URLDecoder.decode(state, StandardCharsets.UTF_8)))
+                .andExpect(redirectedUrl("/login/done"));
+        return session;
+    }
+
+    private ResultActions nudge(MockHttpSession who, String more) throws Exception {
+        return mvc.perform(post("/api/trips/1/nudges").session(who).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"memberIds\": [%d], %s }".formatted(receiverId, more)));
+    }
+
+    private void friendsAnswer() {
+        kakao.expect(requestTo(startsWith("https://kapi.kakao.com/v1/api/talk/friends?")))
+                .andExpect(header("Authorization", "Bearer talk-token"))
+                .andRespond(withSuccess("""
+                        { "elements": [ { "id": %d, "uuid": "uuid-jaehyun", "profile_nickname": "재현이" },
+                                        { "id": 9, "uuid": "uuid-stranger" } ], "total_count": 2 }
+                        """.formatted(JAEHYUN), MediaType.APPLICATION_JSON));
+    }
+
+    // 폼으로 보낸 글이 want 를 다 담고 있어야 한다
+    private void sendAnswer(String... want) {
+        kakao.expect(requestTo("https://kapi.kakao.com/v1/api/talk/friends/message/default/send"))
+                .andExpect(request -> assertThat(URLDecoder.decode(request.getBody().toString(), StandardCharsets.UTF_8))
+                        .contains(want).doesNotContain("uuid-stranger"))
+                .andRespond(withSuccess("{ \"successful_receiver_uuids\": [\"uuid-jaehyun\"] }",
+                        MediaType.APPLICATION_JSON));
+    }
+
+    @Test
+    void 동의한_사람이_콕_찌르면_진짜_카톡이_가고_같은_콕은_두_번_안_간다() throws Exception {
+        var hyunsu = agreeToTalk();
+        friendsAnswer();
+        sendAnswer("uuid-jaehyun", "현수 님이 콕! 숙소 한 표 남았어요.", "/trips/1/stays");
+
+        nudge(hyunsu, "\"kind\": \"VOTE\"")
+                .andExpect(jsonPath("$.sent").value(1))
+                .andExpect(jsonPath("$.talk.connected").value(true))
+                .andExpect(jsonPath("$.talk.sent").value(1));
+        nudge(hyunsu, "\"kind\": \"VOTE\"")
+                .andExpect(jsonPath("$.skipped").value(1))
+                .andExpect(jsonPath("$.talk.sent").value(0));
+        kakao.verify();
+    }
+
+    @Test
+    void 정해진_소식은_글을_그대로_보내고_다시_정하면_또_간다() throws Exception {
+        var hyunsu = agreeToTalk();
+        friendsAnswer();
+        sendAnswer("날짜 정했어요: 1월 15일");
+        friendsAnswer();
+        sendAnswer("날짜 정했어요: 1월 22일");
+
+        nudge(hyunsu, "\"kind\": \"DATES_SET\", \"talkText\": \"날짜 정했어요: 1월 15일\"")
+                .andExpect(jsonPath("$.talk.sent").value(1));
+        nudge(hyunsu, "\"kind\": \"DATES_SET\", \"talkText\": \"날짜 정했어요: 1월 22일\"")
+                .andExpect(jsonPath("$.talk.sent").value(1));
+        kakao.verify();
+    }
+
+    @Test
+    void 카톡은_빼기로_한_사람에게는_앱에만_뜬다() throws Exception {
+        nudge(agreeToTalk(), "\"kind\": \"SURVEY\", \"appOnlyIds\": [" + receiverId + "]")
+                .andExpect(jsonPath("$.sent").value(1))
+                .andExpect(jsonPath("$.talk.sent").value(0));
+        kakao.verify();
+    }
+
+    @Test
+    void 동의를_덜_했으면_다시_물어보고_앱_안_콕은_남는다() throws Exception {
+        var hyunsu = agreeToTalk();
+        kakao.expect(requestTo(startsWith("https://kapi.kakao.com/v1/api/talk/friends?")))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
+                        .body("{ \"msg\": \"insufficient scopes.\", \"code\": -402 }"));
+
+        nudge(hyunsu, "\"kind\": \"VOTE\"")
+                .andExpect(jsonPath("$.sent").value(1))
+                .andExpect(jsonPath("$.talk.connected").value(false));
+    }
+
+    @Test
+    void 카카오가_막아도_콕은_간다() throws Exception {
+        var hyunsu = agreeToTalk();
+        kakao.expect(requestTo(startsWith("https://kapi.kakao.com/v1/api/talk/friends?")))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
+                        .body("{ \"msg\": \"permission denied\", \"code\": -5 }"));
+
+        nudge(hyunsu, "\"kind\": \"VOTE\"")
+                .andExpect(jsonPath("$.sent").value(1))
+                .andExpect(jsonPath("$.talk.connected").value(true))
+                .andExpect(jsonPath("$.talk.sent").value(0));
+    }
+
+    @Test
+    void 손님에게는_켜기_단추가_안_보인다() throws Exception {
+        var code = trips.findById(1L).orElseThrow().getInviteCode();
+        var joined = mvc.perform(post("/api/invites/" + code + "/guest").contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"name\": \"하늘\" }")).andReturn();
+        var guest = (MockHttpSession) joined.getRequest().getSession();
+        mvc.perform(get("/trips/1").session(guest))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("name=\"kakao-talk\" content=\"off\"")));
+    }
+
+    @Test
+    void 화면은_동의_전에만_켜기_단추를_보인다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        mvc.perform(get("/trips/1").session(minji))
+                .andExpect(content().string(containsString("name=\"kakao-talk\" content=\"ask\"")))
+                .andExpect(content().string(containsString("talk-connect")));
+        mvc.perform(get("/trips/1").session(agreeToTalk()))
+                .andExpect(content().string(containsString("name=\"kakao-talk\" content=\"on\"")));
+    }
+}

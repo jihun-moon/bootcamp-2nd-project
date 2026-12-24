@@ -68,8 +68,18 @@ function renderTransfers(board, me, duesPending) {
       ? '다 보냈어요. 이번 여행 정산 끝!' : '모두 딱 맞게 냈어요. 보낼 돈이 없어요.')));
   }
   settledStamp(board.lines.length > 0 && !board.transfers.length);
+  renderOwedNudge(duesPending ? [] : board.transfers);
   if (duesPending) return;
   board.transfers.forEach(function (t) { list.append(transferRow(t, me)); });
+}
+
+// 내가 받을 돈이 남았으면 아직 안 보낸 사람을 콕. 돈 얘기를 단톡에서 직접 꺼내지 않아도 된다
+function renderOwedNudge(transfers) {
+  var owing = appMembersOf(settleTrip).filter(function (m) {
+    return transfers.some(function (t) { return t.toId === settleTrip.meId && t.fromId === m.id; });
+  });
+  renderNudge($('#owed-nudge'), settleTrip, owing,
+    { kind: 'SETTLE', state: '돈을 안 보냈어요', ask: '정산 보내 줘요', path: '/receipt' });
 }
 
 // 한 번만 누르면 된다: 보내는 사람은 "보냈어요", 받는 사람은 "받았어요". 방장은 대신 눌러 줄 수 있다
@@ -230,7 +240,7 @@ function settleText() {
   var rows = settle.transfers.map(function (t) { return t.fromName + ' → ' + t.toName + ' ' + won(t.amount); });
   var link = settleCode ? location.origin + '/s/' + settleCode : location.origin + location.pathname;
   return '[' + settleTrip.title + ' 정산] 모두 ' + won(settle.total) + '\n' + rows.join('\n')
-    + '\n토스·카카오페이로 보내 주세요. 로그인 없이 보기 → ' + link;
+    + '\n토스·카카오페이로 보내 주세요.\n로그인 없이 보기 → ' + link;
 }
 
 // PUT: /api/trips/1/settlement/link -> { "code": "..." }   몇 번 불러도 같은 코드. 둘이 동시에 처음 만들면 409 라 한 번 더
@@ -415,8 +425,8 @@ function initSettle(trip) {
     if (opening) $('#settle-amount').focus();
   });
   if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
-  $('#btn-settle-share').text(shareLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
-    shareText(settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  $('#btn-settle-share').text(tellLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
+    tellFriends(settleTrip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
   });
   loadSettle();
   // 공유 단추를 누른 뒤 서버를 기다리면 휴대폰 공유 창이 "사용자가 누른 것"으로 안 쳐져 막힌다. 그래서 미리 받아 둔다

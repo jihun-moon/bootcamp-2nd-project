@@ -666,7 +666,7 @@ function savePeriod(candidate) {
   api('PUT', '/api/trips/' + tripId + '/period', body).done(function () {
     var text = '[' + trip.title + '] 날짜 정했어요: ' + formatPeriod(candidate.start, candidate.end)
       + '\n' + location.origin + '/trips/' + tripId;
-    offerShare('날짜를 정했어요.', text);
+    offerNews(trip, 'DATES_SET', '날짜를 정했어요.', text);
     reloadSmoothly();
   });
 }
@@ -1497,16 +1497,17 @@ function sendReminder() {
   Object.keys(REMIND_PAGES).filter(function (href) { return used[href]; }).forEach(function (href) {
     lines.push(REMIND_PAGES[href] + ' → ' + location.origin + '/trips/' + tripId + href);
   });
-  // 앱 안 콕(할 일마다 한 번) 먼저, 단톡 글은 띠 단추로
-  var idsByKind = {};
+  // 앱 안 콕은 할 일마다, 카톡은 사람마다 첫 할 일로 하나만. 단톡 글은 띠 단추로
+  var groupByKind = {};
   people.forEach(function (person) {
-    person.todo.forEach(function (t) {
+    person.todo.forEach(function (t, i) {
       var kind = REMIND_KINDS[t.href];
-      (idsByKind[kind] = idsByKind[kind] || []).push(person.id);
+      var group = groupByKind[kind] = groupByKind[kind] || { kind: kind, ids: [], appOnlyIds: [] };
+      group.ids.push(person.id);
+      if (i > 0) group.appOnlyIds.push(person.id);
     });
   });
-  var groups = Object.keys(idsByKind).map(function (kind) { return { ids: idsByKind[kind], kind: kind }; });
-  sendNudges(tripId, groups, lines.join('\n'));
+  sendNudges(tripId, Object.values(groupByKind), lines.join('\n'));
 }
 
 $(function () {

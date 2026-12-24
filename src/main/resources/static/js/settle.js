@@ -6,6 +6,8 @@ var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
 var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
+// 띠에는 장보기 화면에서 저절로 들어온 돈도 보인다. 빠지면 띠의 합이 "모두 얼마"와 어긋난다
+var KIND_BAR_KINDS = SETTLE_KINDS.concat([['SHOPPING', '장보기']]);
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
 var settleSharers = null;
 // 끝의 주소는 정산 받는 링크(/s/코드). 처음 응답 전이면 null
@@ -17,6 +19,7 @@ function renderSettle(board) {
   // 회비를 걷는 중(여행 전·중)이면 "총무가 돌려줄 줄"이 미리 뜨지 않게 안내만. 보낼 글도 숨긴다
   var duesPending = board.dues && board.dues.pending;
   $('#settle-total').text(board.total ? '모두 ' + won(board.total) : '');
+  renderKindBar(board);
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
   $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length);
@@ -24,6 +27,22 @@ function renderSettle(board) {
   renderPayerPicker(board);
   $('#settle-rule').text(settleRulesText(board));
   renderDrinkers(board);
+}
+
+// 어디에 많이 썼는지 띠 하나로. 띠의 길이가 금액이고 아래에 이름과 금액을 적는다
+function renderKindBar(board) {
+  var sums = KIND_BAR_KINDS.map(function (kind) {
+    var amount = 0;
+    board.lines.forEach(function (line) { if (line.kind === kind[0]) amount += line.amount; });
+    return { kind: kind[0], label: kind[1], amount: amount };
+  }).filter(function (each) { return each.amount > 0; });
+  var box = $('#settle-kinds').empty().prop('hidden', !sums.length);
+  var bar = $('<div class="kind-bar" aria-hidden="true">').appendTo(box);
+  var names = $('<p class="kind-names muted small">').appendTo(box);
+  sums.forEach(function (each) {
+    $('<i>').addClass(each.kind).css('flex-grow', each.amount).appendTo(bar);
+    $('<span>').addClass(each.kind).text(each.label + ' ' + won(each.amount)).appendTo(names);
+  });
 }
 
 function settleRulesText(board) {
@@ -131,7 +150,7 @@ function renderLines(board, me) {
     }
     list.append(row);
   });
-  foldList(list, LINES_SHOWN, '줄');
+  foldList(list, LINES_SHOWN, '건');
 }
 
 // 방장·총무는 남이 낸 돈도 대신 적는다. 나머지 사람에게는 칸 자체가 없다
@@ -317,10 +336,11 @@ function readReceiptPhoto() {
     .then(fillFromPhoto, function (xhr) {
       if (xhr && xhr.status === 401) return;
       var tooMany = xhr && xhr.status === 429;
+      openSettleFields(true);
       showNotice(tooMany ? '사진 읽기는 한 시간에 30번까지예요. 금액을 직접 적어 주세요.'
         : '이 사진은 읽지 못했어요. 금액을 직접 적어 주세요.');
     })
-    .always(function () { button.prop('disabled', false).text('영수증 사진으로 채우기'); });
+    .always(function () { button.prop('disabled', false).text('영수증 사진'); });
 }
 
 // 휴대폰 사진은 4000px 이 넘어 몇 MB 다. 긴 변 1600px 로 줄이면 글자는 읽히고 300KB 안팎이 된다
@@ -335,7 +355,14 @@ function shrinkPhoto(file) {
   });
 }
 
+// 적는 칸을 펴고 접는다. 처음에는 접혀 있다
+function openSettleFields(open) {
+  $('#settle-fields').prop('hidden', !open);
+  $('#settle-write').attr('aria-expanded', String(open));
+}
+
 function fillFromPhoto(read) {
+  openSettleFields(true);
   if (!read.amount) {
     showToast('금액을 못 읽었어요. 직접 적어 주세요.');
     $('#settle-amount').focus();
@@ -374,10 +401,12 @@ function initSettle(trip) {
   $('#settle-form').on('submit', addExpense);
   $('#settle-photo').click(function () { $('#settle-photo-file').click(); });
   $('#settle-photo-file').on('change', readReceiptPhoto);
-  // 사진 읽기는 AI 키가 있을 때만. 없으면 단추를 아예 안 보여 준다(눌러 보고 "꺼져 있어요"를 보는 것보다 낫다)
-  api('GET', '/api/trips/' + tripId + '/assistant').done(function (res) {
-    $('#settle-photo').prop('hidden', !res.enabled);
+  $('#settle-write').click(function () {
+    var opening = $('#settle-fields').prop('hidden');
+    openSettleFields(opening);
+    if (opening) $('#settle-amount').focus();
   });
+  if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
   $('#btn-settle-share').text(shareLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
     shareText(settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
   });

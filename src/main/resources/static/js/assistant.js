@@ -1,15 +1,18 @@
 // 방 비서: 방 화면 오른쪽 아래 "물어보기" 단추로 여는 창. 이 방 정보만 읽고 답한다(AssistantService).
+// "고기 9만 6천 원 내가 냈어"처럼 시키면 칸을 다 채운 단추가 답 아래 뜨고, 사람이 눌러야 저장된다(runAssistantAction)
 // 앞의 문답 3개를 같이 보내 "그럼 그 숙소는?" 같은 이어 묻기가 된다. 서버는 대화를 저장하지 않는다.
 // 탭(개요·역할·숙소…)을 옮겨도 이어지게 대화는 이 브라우저 탭의 sessionStorage 에만 둔다
 var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
-var ASSISTANT_SUGGESTIONS = [
-  '내가 할 일 정리해 줘',
-  '아직 설문 안 한 사람 누구야?',
-  '우리한테 맞는 숙소는?',
-  '나 얼마 보내면 돼?',
-  '단톡에 보낼 준비 현황 공지 써 줘'
-];
+// 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
+var ASSISTANT_SUGGESTIONS = [{ text: '내가 할 일 정리해 줘' }, { text: '단톡에 보낼 준비 현황 공지 써 줘' }];
+var ASSISTANT_TAB_SUGGESTIONS = {
+  overview: [{ text: '설문 안 한 사람 콕 찔러 줘' }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
+  roles: [{ text: '내 역할은 뭘 하면 돼?' }, { text: '이 역할 할래요', start: '내가 맡을 역할: ' }],
+  stays: [{ text: '우리한테 맞는 숙소는?' }, { text: '투표 안 한 사람 콕 찔러 줘' }],
+  shopping: [{ text: '아직 아무도 안 맡은 건 뭐야?' }, { text: '살 것 더하기', start: '살 것 더해 줘: ' }],
+  receipt: [{ text: '나 얼마 보내면 돼?' }, { text: '돈 보냈어요', start: '돈 보냈어: ' }]
+};
 
 var assistantTurns = [];
 var assistantBusy = false;
@@ -33,6 +36,31 @@ function saveAssistantTurns() {
   } catch (e) { /* 저장 못 해도 이 화면 안에서는 이어진다 */ }
 }
 
+// "/trips/3/shopping" -> 'shopping', "/trips/3" -> 'overview'
+function assistantTab() {
+  return location.pathname.split('/')[3] || 'overview';
+}
+
+// 입력칸에 첫마디를 넣고 이어 쓰게 한다
+function startAssistantSentence(start) {
+  if ($('#assistant').prop('hidden')) openAssistant();
+  $('#assistant-input').val(start).trigger('input').trigger('focus');
+}
+
+// 화면 곳곳의 AI 단추. data-say 는 첫마디를 넣어 이어 쓰게 하고, data-ask 는 그 말로 바로 묻는다.
+// AI 가 켜져 있을 때만 보인다(.ai-only). 눌러 보고 "꺼져 있어요"를 보는 것보다 낫다
+function bindAiButtons() {
+  if (!$('.ai-only').length) return;
+  $('[data-say]').click(function () { startAssistantSentence($(this).data('say')); });
+  $('[data-ask]').click(function () {
+    if ($('#assistant').prop('hidden')) openAssistant();
+    askAssistant($(this).data('ask'));
+  });
+  api('GET', '/api/trips/' + assistantTripId() + '/assistant').done(function (res) {
+    $('.ai-only').prop('hidden', !res.enabled);
+  });
+}
+
 // 손가락 기기에서는 열자마자 자판이 올라와 창을 가리지 않게 입력칸에 바로 들어가지 않는다
 function focusAssistantInput() {
   if (window.matchMedia('(pointer: fine)').matches) $('#assistant-input').trigger('focus');
@@ -50,6 +78,7 @@ function openAssistant() {
     $('#assistant-off').prop('hidden', res.enabled);
     $('#assistant-form, #assistant-chips').prop('hidden', !res.enabled);
     if (res.enabled) showAssistantLeft(res.left);
+    focusAssistantInput();   // 입력칸이 이제 보인다
   });
 }
 
@@ -121,7 +150,7 @@ function bindFabFold() {
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
 function showAssistantLeft(left) {
   assistantLeft = left;
-  var text = left > 5 ? '이 방 정보만 읽고 답해요'
+  var text = left > 5 ? '저장은 내가 눌러야 돼요'
       : left > 0 ? '이번 한 시간에 ' + left + '번 더 물을 수 있어요'
       : '이번 한 시간은 다 물었어요. 조금 뒤 다시 열려요';
   $('#assistant-left').text(text);
@@ -135,7 +164,7 @@ function scrollAssistantToEnd() {
 // 답은 .text() 로만 넣는다(AI 글에 태그가 섞여도 그려지지 않게)
 function addAssistantBubble(who, text) {
   var bubble = $('<div class="bubble">').addClass(who);
-  if (who === 'ai') $('<span class="bubble-who">').text('방 비서').appendTo(bubble);
+  if (who === 'ai') $('<span class="bubble-who">').text('AI 답').appendTo(bubble);
   $('<div class="bubble-text">').text(text).appendTo(bubble);
   if (who === 'ai') {
     var actions = $('<div class="bubble-actions">').appendTo(bubble);
@@ -150,9 +179,46 @@ function addAssistantBubble(who, text) {
   $('#assistant-new').prop('hidden', false);
   $('#assistant-log').append(bubble);
   // 긴 답은 끝이 아니라 첫머리부터 읽게 답 위쪽에 맞춘다
-  if (who === 'ai') $('#assistant-log')[0].scrollTop = bubble[0].offsetTop - $('#assistant-log')[0].offsetTop;
+  var log = $('#assistant-log')[0];
+  if (who === 'ai') log.scrollTo({ top: bubble[0].offsetTop - log.offsetTop, behavior: SCROLL_BEHAVIOR });
   else scrollAssistantToEnd();
   return bubble;
+}
+
+// 칸을 다 채운 저장 단추: { title: '쓴 돈 96,000원', detail: '식비 · 고기 · 재현 님이 냄', button: '적기', ... }
+function addAssistantAction(action) {
+  var button = $('<button type="button" class="btn primary">').text(action.button);
+  var result = $('<p class="muted small" role="status">');
+  var card = $('<div class="assistant-action">').append(
+    $('<div>').append($('<strong>').text(action.title), $('<p class="muted small">').text(action.detail), result),
+    button);
+  // 탭을 옮겼다 와도 두 번 저장하지 않게, 한 것은 단추 없이 보인다
+  if (action.done) showAssistantActionDone(card, action.done);
+  button.click(function () { runAssistantAction(action, card); });
+  $('#assistant-log').append(card);
+}
+
+function showAssistantActionDone(card, text) {
+  card.find('button').remove();
+  card.find('[role=status]').text('✓ ' + text);
+}
+
+// 평소 화면이 쓰는 저장 API 를 그대로 부른다. 방장만·본인만 같은 권한은 그 API 가 본다. 화면은 실시간 알림(SSE)으로 다시 그려진다
+// POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
+function runAssistantAction(action, card) {
+  var button = card.find('button').prop('disabled', true);
+  api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body)
+    .done(function (res) {
+      // 콕은 한 시간 안에 이미 찌른 사람을 건너뛴다. 하나도 안 갔으면 갔다고 하지 않는다
+      var nobody = action.path === '/nudges' && res.sent === 0;
+      action.done = nobody ? '조금 전에 이미 알렸어요' : '됐어요';
+      showAssistantActionDone(card, action.done);
+      saveAssistantTurns();
+    })
+    .fail(function () {
+      button.prop('disabled', false);
+      card.find('[role=status]').text('저장하지 못했어요. 그새 바뀐 게 없는지 화면을 보고 다시 눌러 주세요.');
+    });
 }
 
 function addAssistantWaiting() {
@@ -167,7 +233,7 @@ function addAssistantWaiting() {
 function startNewAssistantChat() {
   assistantTurns = [];
   saveAssistantTurns();
-  $('#assistant-log .bubble').remove();
+  $('#assistant-log').find('.bubble, .assistant-action').remove();
   $('#assistant-hello').prop('hidden', false);
   $('#assistant-new').prop('hidden', true);
   focusAssistantInput();
@@ -180,7 +246,20 @@ function assistantErrorText(xhr) {
     showAssistantLeft(0);
     return '이번 한 시간은 다 물었어요. 조금 뒤 다시 물어봐 주세요.';
   }
-  return '오늘은 방 비서가 쉬어요(하루에 쓸 수 있는 양을 다 썼어요). 내일 다시 물어봐 주세요.';
+  return '오늘 물어볼 수 있는 양을 다 썼어요. 내일 다시 물어봐 주세요.';
+}
+
+// 서버에는 말과, 단추를 눌렀는지만 보낸다
+function assistantHistory() {
+  return assistantTurns.slice(-ASSISTANT_HISTORY).map(function (turn) {
+    var marks = (turn.actions || []).map(assistantActionMark).join('');
+    return { question: turn.question, answer: turn.answer.slice(0, 2000 - marks.length) + marks };
+  });
+}
+
+// 단추를 이미 눌렀는지 같이 보낸다. 안 보내면 AI 가 저장한 돈을 다시 적으라고 단추를 또 띄워 두 번 적힌다
+function assistantActionMark(action) {
+  return '\n[단추 ' + action.title + ': ' + (action.done ? '눌러서 저장됨' : '아직 안 누름') + ']';
 }
 
 // POST: /api/trips/1/assistant  { "question": "...", "history": [{ "question": "...", "answer": "..." }] }
@@ -189,16 +268,20 @@ function askAssistant(question) {
   if (!question || assistantBusy) return;
   assistantBusy = true;
   $('#assistant-input').val('').trigger('input');
+  // 방금 누른 말 단추를 잠그면 초점이 사라져 Esc 가 안 듣는다. 창으로 옮겨 둔다
+  $('#assistant').trigger('focus');
   $('#assistant-chips .chip').prop('disabled', true);
   addAssistantBubble('me', question);
   var waiting = addAssistantWaiting();
   api('POST', '/api/trips/' + assistantTripId() + '/assistant',
-      { question: question, history: assistantTurns.slice(-ASSISTANT_HISTORY) })
+      { question: question, history: assistantHistory() })
     .done(function (res) {
       waiting.remove();
       if (!res.answer) { addAssistantBubble('wait', res.message); return; }
       addAssistantBubble('ai', res.answer);
-      assistantTurns.push({ question: question, answer: res.answer.slice(0, 2000) });
+      res.actions.forEach(addAssistantAction);
+      if (res.actions.length) scrollAssistantToEnd();
+      assistantTurns.push({ question: question, answer: res.answer.slice(0, 2000), actions: res.actions });
       saveAssistantTurns();
       if (assistantLeft !== null) showAssistantLeft(assistantLeft - 1);
     })
@@ -224,20 +307,30 @@ function onAssistantInput() {
 
 $(function () {
   if (!$('#assistant').length) return;
-  ASSISTANT_SUGGESTIONS.forEach(function (text) {
-    $('<button type="button" class="chip">').text(text).click(function () { askAssistant(text); })
-      .appendTo('#assistant-chips');
+  (ASSISTANT_TAB_SUGGESTIONS[assistantTab()] || []).concat(ASSISTANT_SUGGESTIONS).forEach(function (chip) {
+    $('<button type="button" class="chip">').text(chip.text).click(function () {
+      if (chip.start) startAssistantSentence(chip.start);
+      else askAssistant(chip.text);
+    }).appendTo('#assistant-chips');
   });
   assistantTurns = loadAssistantTurns();
   assistantTurns.forEach(function (turn) {
     addAssistantBubble('me', turn.question);
     addAssistantBubble('ai', turn.answer);
+    (turn.actions || []).forEach(addAssistantAction);
   });
   $('#btn-assistant').click(function () {
     if ($('#assistant').prop('hidden')) openAssistant();
     else closeAssistant();
   });
   $('#assistant-close, #assistant-scrim').click(closeAssistant);
+  // PC 는 어두운 바탕이 없어 창 바깥 아무 데나 누르면 닫는다. 누르는 사이 사라진 단추(말 단추)는 바깥으로 치지 않는다
+  $(document).on('click', function (e) {
+    var openers = '#assistant, #btn-assistant, [data-say], [data-ask]';
+    var inside = !document.contains(e.target) || $(e.target).closest(openers).length;
+    if (!inside && !$('#assistant').prop('hidden')) closeAssistant();
+  });
+  bindAiButtons();
   bindSheetDrag();
   bindFabFold();
   $('#assistant-new').click(startNewAssistantChat);
@@ -251,8 +344,5 @@ $(function () {
   $('#assistant-form').on('submit', function (e) {
     e.preventDefault();
     askAssistant($('#assistant-input').val());
-  });
-  $(document).on('keydown', function (e) {
-    if (e.key === 'Escape' && !$('#assistant').prop('hidden')) closeAssistant();
   });
 });

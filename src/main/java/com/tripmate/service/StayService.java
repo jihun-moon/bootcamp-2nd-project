@@ -45,6 +45,7 @@ import java.util.stream.Collectors;
 public class StayService {
 
     // 숙소마다 서버가 바깥 페이지를 한 번 읽고 보드는 숙소를 전부 읽는다. 끝없이 늘지 않게 막는다
+    private static final int MUST_SCORE = 4;   // 이 점수부터 "꼭 있어야 해요"로 센다(화면 stays.js MUST_MIN_SCORE 와 같다)
     private static final int MAX_STAYS = 30;
     // 링크 읽기는 우리 서버가 바깥 사이트에 대신 접속하는 일이다. 한 방에서 한 시간에 이만큼까지만(붙여 넣기 몇 번이면 넉넉하다)
     private static final int LINK_READS_PER_HOUR = 60;
@@ -303,17 +304,17 @@ public class StayService {
         return stay;
     }
 
-    // 조건마다 설문 점수의 평균과 가장 낮은 점수. 아무도 답하지 않은 조건은 뺀다
+    // 조건마다 설문 점수의 평균, 가장 낮은 점수, 꼭 원하는 사람 수. 아무도 답하지 않은 조건은 뺀다
     private static Map<Amenity, StayDto.Preference> preferences(List<SurveyAnswer> surveys) {
         var preferences = new EnumMap<Amenity, StayDto.Preference>(Amenity.class);
         for (var amenity : Amenity.values()) {
-            IntSummaryStatistics stats = surveys.stream()
-                    .map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull)
-                    .collect(Collectors.summarizingInt(Integer::intValue));
+            var scores = surveys.stream().map(s -> s.getPreferences().get(amenity)).filter(Objects::nonNull).toList();
+            IntSummaryStatistics stats = scores.stream().mapToInt(Integer::intValue).summaryStatistics();
             if (stats.getCount() == 0) continue;
             // 소수 첫째 자리까지
             var average = Math.round(stats.getAverage() * 10) / 10.0;
-            preferences.put(amenity, new StayDto.Preference(average, stats.getMin()));
+            var mustCount = scores.stream().filter(score -> score >= MUST_SCORE).count();
+            preferences.put(amenity, new StayDto.Preference(average, stats.getMin(), mustCount));
         }
         return preferences;
     }

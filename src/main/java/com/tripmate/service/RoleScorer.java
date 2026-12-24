@@ -12,7 +12,7 @@ import java.util.List;
 final class RoleScorer {
 
     // 차 없는 사람을 운전에 넣지 않으려고 아주 큰 감점을 준다. 0 칸(빈자리)보다 늘 나쁘다
-    static final int FORBIDDEN = -1000;
+    static final int FORBIDDEN = -100_000;
 
     record Score(int value, List<String> reasons) {
     }
@@ -41,19 +41,19 @@ final class RoleScorer {
             }
             case GROCERY -> {
                 if (survey.isHasCar()) total += add(reasons, "차 있음", 1);
-                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖 활동 선호", 1);
+                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖에서 노는 편", 1);
                 if (survey.isMobilityLimited()) total -= 3;
             }
             case BBQ -> {
-                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소 휴식 선호", 2);
+                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소에서 쉬는 편", 2);
                 if (survey.isMobilityLimited()) total += 2;
             }
             case DJ -> {
-                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소 휴식 선호", 1);
+                if (survey.getActivity() == ActivityStyle.INDOOR) total += add(reasons, "숙소에서 쉬는 편", 1);
                 if (survey.isMobilityLimited()) total += 2;
             }
             case RECORDER -> {
-                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖 활동 선호", 2);
+                if (survey.getActivity() == ActivityStyle.OUTDOOR) total += add(reasons, "밖에서 노는 편", 2);
             }
         }
         // 본인이 고른 것이 성향 점수보다 앞선다. 계획형이라고 늘 총무가 되지 않게 하고 싶은 일은 +4, 피하고 싶은 일은 -5

@@ -280,6 +280,12 @@ public class SettleService {
         expenseRepository.deleteAll(expenseRepository.findByTripIdOrderById(e.tripId()));
     }
 
+    // 옛 정산 링크는 404 가 되고, 다음에 정산을 보낼 때 새 링크가 생긴다
+    @EventListener
+    public void onMemberKicked(MemberKicked e) {
+        linkRepository.findByTripId(e.tripId()).ifPresent(linkRepository::delete);
+    }
+
     // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
     // 정산에서 나간 총무가 돌려줄 줄로 나온다
     @EventListener

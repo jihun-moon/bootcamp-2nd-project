@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.entity.Assignment;
+import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,15 +13,23 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -39,6 +48,8 @@ class RoleControllerTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    TripRepository tripRepository;
 
     MockHttpSession host;
     MockHttpSession minji;
@@ -105,7 +116,8 @@ class RoleControllerTest {
     @Test
     void 마지막_사람이_설문을_끝내면_역할이_저절로_정해진다() throws Exception {
         for (var id = 1; id <= 7; id++) survey(id, "OUTLINE", id <= 2);
-        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
+        // 한 명이 늦어도 답한 일곱은 이미 역할이 있다
+        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(7)));
 
         survey(8, "OUTLINE", false);
         mvc.perform(get("/api/trips/1/roles").session(minji))
@@ -116,17 +128,119 @@ class RoleControllerTest {
     @Test
     void 방장이_미배정으로_빼_둔_사람은_남이_설문을_고쳐도_그대로다() throws Exception {
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id <= 2);
-        for (var id = 1; id <= 8; id++) move(id, null, 0).andExpect(status().isOk());
+        for (var id = 1; id <= 8; id++) move(id, null, versionOf(id)).andExpect(status().isOk());
 
         survey(3, "PLANNER", false);
         mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
     }
 
     @Test
-    void 이미_배정이_있으면_설문이_끝나도_그대로_둔다() throws Exception {
-        move(2, 4, null).andExpect(status().isOk());
+    void 손으로_옮긴_카드는_두고_나머지만_저절로_나눈다() throws Exception {
+        move(2, 5, null).andExpect(status().isOk());
+        for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id == 2);
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments", hasSize(8)))
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 2)].roleId").value(hasItem(5)));
+    }
+
+    @Test
+    void 혼자_답했을_때는_아직_나누지_않는다() throws Exception {
+        survey(1, "PLANNER", false);
+        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
+        survey(2, "OUTLINE", false);
+        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(2)));
+    }
+
+    @Test
+    void 차를_못_가져가게_됐다고_고치면_운전에서_저절로_빠진다() throws Exception {
+        for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id <= 2);
+        survey(2, "OUTLINE", false);
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments", hasSize(8)))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", contains(1)));
+    }
+
+    @Test
+    void 답을_고쳐서_남의_총무_자리를_가져가지_못한다() throws Exception {
+        for (var id = 1; id <= 8; id++) survey(id, id == 1 ? "PLANNER" : "SPONTANEOUS", false);
+        survey(3, """
+                { "activity": "BOTH", "planning": "PLANNER", "hasCar": false, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": [], "want": ["MONEY"] }
+                """);
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId", contains(1)));
+    }
+
+    @Test
+    void 점수가_같으면_남이_답해도_내_역할은_그대로다() throws Exception {
+        for (var id = 1; id <= 4; id++) survey(id, "OUTLINE", false);
+        var before = roleIds();
+        survey(5, "OUTLINE", false);
+        assertThat(roleIds()).containsAllEntriesOf(before);
+    }
+
+    @Test
+    void 총무가_나가면_남은_사람이_저절로_총무가_된다() throws Exception {
+        for (var id = 1; id <= 8; id++) survey(id, id == 3 ? "PLANNER" : "OUTLINE", false);
+        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments", hasSize(7)))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)]", hasSize(1)));
+    }
+
+    @Test
+    void 차가_없는_여덟_명도_자리를_더해_모두_역할을_받는다() throws Exception {
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", false);
-        mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(1)));
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments", hasSize(8)))
+                .andExpect(jsonPath("$.roles[*].title", hasItems("설거지", "방 정리")));
+    }
+
+    @Test
+    void 돈을_적기_시작했으면_늦게_답한_사람이_총무를_가져가지_않는다() throws Exception {
+        for (var id = 1; id <= 7; id++) survey(id, id == 1 ? "PLANNER" : "SPONTANEOUS", false);
+        mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 30000 }"))
+                .andExpect(status().isCreated());
+        survey(8, """
+                { "activity": "BOTH", "planning": "PLANNER", "hasCar": false, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": [], "want": ["MONEY"] }
+                """);
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId", contains(1)));
+    }
+
+    @Test
+    void 다녀온_뒤에_늦게_답해도_역할은_그대로다() throws Exception {
+        for (var id = 1; id <= 7; id++) survey(id, "OUTLINE", id == 1);
+        var before = roleIds();
+        tripRepository.findById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        survey(8, "OUTLINE", true);
+        assertThat(roleIds()).isEqualTo(before);
+    }
+
+    private Integer versionOf(int memberId) throws Exception {
+        for (var card : assignments()) {
+            if (card.get("memberId").asInt() == memberId) return card.get("version").asInt();
+        }
+        return null;
+    }
+
+    private JsonNode assignments() throws Exception {
+        var board = mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andReturn().getResponse().getContentAsString();
+        return JsonMapper.builder().build().readTree(board).get("assignments");
+    }
+
+    // 참여자 id -> 역할 id
+    private Map<Integer, Integer> roleIds() throws Exception {
+        var roleIds = new HashMap<Integer, Integer>();
+        for (var card : assignments()) {
+            roleIds.put(card.get("memberId").asInt(), card.get("roleId").asInt());
+        }
+        return roleIds;
     }
 
     @Test
@@ -168,8 +282,8 @@ class RoleControllerTest {
 
     @Test
     void 예전에_저장된_이동_사정_근거는_내주지_않는다() {
-        var saved = new Assignment(null, null, List.of("숙소 휴식 선호 +2", "이동 적은 역할 우선 +2"));
-        assertThat(saved.getReasons()).containsExactly("숙소 휴식 선호 +2");
+        var saved = new Assignment(null, null, List.of("숙소에서 쉬는 편 +2", "이동 적은 역할 우선 +2"));
+        assertThat(saved.getReasons()).containsExactly("숙소에서 쉬는 편 +2");
     }
 
     @Test

@@ -138,6 +138,9 @@ public class TripService {
     public TripDto.Response updatePeriod(Long tripId, Member host, TripDto.PeriodRequest req) {
         checkPeriod(req.startDate(), req.endDate());
         var trip = findTrip(tripId);
+        // 안 끝난 방을 지난 날짜로 옮기면 진행 중인 방 수에서 빠져 방을 끝없이 만들 수 있다. 이미 다녀온 방은 고쳐도 된다
+        var over = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
+        if (!over) checkNotPast(req.endDate());
         trip.updatePeriod(req.startDate(), req.endDate());
         events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
         return TripDto.Response.of(trip, host);
@@ -227,7 +230,10 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "혼자 남은 방은 나갈 수 없어요");
         }
         departAndTell(trip, member);
-        if (byHost) member.markKicked();
+        if (byHost) {
+            member.markKicked();
+            events.publishEvent(new MemberKicked(tripId));
+        }
     }
 
     // 나가기와 탈퇴가 같이 쓴다. 방장이 나가면 Trip.departMember 가 남은 사람에게 방장을 넘긴다
@@ -494,6 +500,10 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "가는 날과 오는 날을 둘 다 골라 주세요");
         }
         checkPeriod(start, end);
+        checkNotPast(end);
+    }
+
+    private static void checkNotPast(LocalDate end) {
         if (end.isBefore(LocalDate.now())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "지난 날짜예요");
     }
 

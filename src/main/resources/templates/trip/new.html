@@ -28,7 +28,9 @@
       <p id="period" class="period" aria-live="polite">가는 날과 오는 날을 차례로 눌러 주세요. 당일치기는 같은 날을 두 번 눌러요.</p>
     </fieldset>
 
-    <label>여행 이름 <span class="muted">(비워 두면 알아서 지어요)</span>
+    <!-- 이름은 "강릉 2박 3일"처럼 저절로 붙고 나중에 고칠 수도 있어, 짓고 싶은 사람만 펼친다 -->
+    <button type="button" id="btn-title" class="link small">여행 이름 직접 짓기</button>
+    <label id="title-field" hidden>여행 이름 <span class="muted">(비워 두면 알아서 지어요)</span>
       <input type="text" id="title" maxlength="100" placeholder="우리 여행">
     </label>
     <p id="form-error" class="error" hidden></p>

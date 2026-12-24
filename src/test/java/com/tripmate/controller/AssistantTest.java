@@ -99,7 +99,7 @@ class AssistantTest {
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(1200);
-        assertThat(body.path("tools")).hasSize(7);
+        assertThat(body.path("tools")).hasSize(22);   // 읽기 7 + 대신 채우는 단추 8
         var messages = body.path("messages");
         assertThat(messages.get(0).path("content").asString()).contains("민지", "member id 2", "장보기 뭐 사?");
         // 받은 블록은 thinking 까지 고치지 않고 돌려보낸다
@@ -212,5 +212,127 @@ class AssistantTest {
     void 방_사람이_아니면_못_묻는다() throws Exception {
         mvc.perform(post("/api/trips/1/assistant").contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"question\": \"나 뭐 해?\" }")).andExpect(status().isUnauthorized());
+    }
+
+    // Claude 가 도구 하나를 부르고, 결과를 받은 뒤 answer 로 답하게 한다
+    private void claudeCalls(String tool, String input, String answer) {
+        when(claude.send(any(), any())).thenReturn(reply("""
+                { "stop_reason": "tool_use", "content": [
+                  { "type": "tool_use", "id": "t1", "name": "%s", "input": %s } ] }
+                """.formatted(tool, input)));
+        when(claude.sendMore(any())).thenReturn(reply("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "%s" } ] }
+                """.formatted(answer)));
+    }
+
+    private String toolResult() {
+        var bodies = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).sendMore(bodies.capture());
+        return bodies.getValue().path("messages").get(2).path("content").get(0).path("content").asString();
+    }
+
+    @Test
+    void 낸_돈을_말하면_적기_단추만_만들고_저장은_하지_않는다() throws Exception {
+        claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 96000 }", "맞으면 눌러 주세요.");
+
+        ask("{ \"question\": \"고기 9만 6천원 내가 냈어\" }").andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions.length()").value(1))
+                .andExpect(jsonPath("$.actions[0].title").value("쓴 돈 96,000원"))
+                .andExpect(jsonPath("$.actions[0].detail").value(containsString("민지 님이 냄")))
+                .andExpect(jsonPath("$.actions[0].method").value("POST"))
+                .andExpect(jsonPath("$.actions[0].path").value("/expenses"))
+                .andExpect(jsonPath("$.actions[0].body.amount").value(96000));
+
+        mvc.perform(get("/api/trips/1/settlement").session(minji)).andExpect(jsonPath("$.lines.length()").value(0));
+    }
+
+    @Test
+    void 단추에_담긴_값을_저장_API_에_보내면_그대로_적힌다() throws Exception {
+        claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 96000 }", "맞으면 눌러 주세요.");
+        var answer = ask("{ \"question\": \"고기 9만 6천원 내가 냈어\" }").andReturn().getResponse().getContentAsByteArray();
+        var body = JSON.readTree(answer).path("actions").get(0).path("body").toString();
+
+        mvc.perform(post("/api/trips/1/expenses").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 방장이_아니면_모이는_곳_단추를_만들지_않고_까닭을_AI_에_알린다() throws Exception {
+        claudeCalls("set_meet", "{ \"time\": \"09:00\", \"place\": \"합정역\" }", "모이는 곳은 방장만 정해요.");
+
+        ask("{ \"question\": \"9시 합정역에서 모이자\" }").andExpect(jsonPath("$.actions").isEmpty());
+        assertThat(toolResult()).contains("방장만");
+    }
+
+    @Test
+    void 이_방에_없는_사람이나_범위를_넘는_금액은_단추가_안_된다() throws Exception {
+        claudeCalls("nudge", "{ \"memberIds\": [999], \"kind\": \"SURVEY\" }", "누구인지 모르겠어요.");
+        ask("{ \"question\": \"철수 콕 찔러 줘\" }").andExpect(jsonPath("$.actions").isEmpty());
+
+        claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": -5 }", "금액을 다시 알려 주세요.");
+        ask("{ \"question\": \"고기 -5원\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void 역할을_맡겠다고_하면_내_카드를_옮기는_단추를_만든다() throws Exception {
+        var roles = mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andReturn().getResponse().getContentAsByteArray();
+        var driver = JSON.readTree(roles).path("roles").valueStream()
+                .filter(role -> role.path("title").asString().equals("운전"))
+                .findFirst().orElseThrow().path("id").asLong();
+        claudeCalls("claim_role", "{ \"roleId\": " + driver + " }", "맞으면 눌러 주세요.");
+
+        ask("{ \"question\": \"운전은 내가 할게\" }")
+                .andExpect(jsonPath("$.actions[0].title").value("운전"))
+                .andExpect(jsonPath("$.actions[0].path").value("/roles/assignments/2"))
+                .andExpect(jsonPath("$.actions[0].body.roleId").value(driver));
+    }
+
+    @Test
+    void 방장이_아니면_역할을_한꺼번에_나누거나_날짜를_정하는_단추를_만들지_않는다() throws Exception {
+        claudeCalls("recommend_roles", "{}", "방장만 할 수 있어요.");
+        ask("{ \"question\": \"역할 나눠 줘\" }").andExpect(jsonPath("$.actions").isEmpty());
+
+        claudeCalls("set_period", "{ \"startDate\": \"2099-01-15\", \"endDate\": \"2099-01-17\" }", "방장만 정해요.");
+        ask("{ \"question\": \"1월 15일부터 17일로 하자\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void 늦게_온다고_하면_여행_날짜_안에서만_단추를_만든다() throws Exception {
+        var trip = mvc.perform(get("/api/trips/1").session(minji)).andReturn().getResponse().getContentAsByteArray();
+        var lastDay = JSON.readTree(trip).path("endDate").asString();
+        claudeCalls("set_my_days", "{ \"arriveOn\": \"" + lastDay + "\" }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"나 마지막 날에만 가\" }")
+                .andExpect(jsonPath("$.actions[0].path").value("/members/2/days"))
+                .andExpect(jsonPath("$.actions[0].body.arriveOn").value(lastDay));
+
+        claudeCalls("set_my_days", "{ \"arriveOn\": \"2099-12-31\" }", "여행 날짜 밖이에요.");
+        ask("{ \"question\": \"12월 31일에 가\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void 돈을_보냈다고_하면_금액은_정산_표에서_가져온다() throws Exception {
+        claudeCalls("sent_money", "{ \"toId\": 1 }", "보낼 돈이 없어요.");
+        ask("{ \"question\": \"재현이한테 보냈어\" }").andExpect(jsonPath("$.actions").isEmpty());
+
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 96000 }"))
+                .andExpect(status().isCreated());
+        claudeCalls("sent_money", "{ \"toId\": 1, \"amount\": 5 }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"재현이한테 보냈어\" }")
+                .andExpect(jsonPath("$.actions[0].path").value("/payments"))
+                .andExpect(jsonPath("$.actions[0].body.amount").value(12000));
+    }
+
+    @Test
+    void 회비를_걷지_않으면_냈다는_단추가_없고_술은_내_것만_적는다() throws Exception {
+        claudeCalls("paid_dues", "{}", "걷는 회비가 없어요.");
+        ask("{ \"question\": \"회비 냈어\" }").andExpect(jsonPath("$.actions").isEmpty());
+
+        claudeCalls("set_drinks", "{ \"drinks\": false }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"나 술 안 마셔\" }")
+                .andExpect(jsonPath("$.actions[0].path").value("/members/2/drinks"))
+                .andExpect(jsonPath("$.actions[0].body.drinks").value(false));
     }
 }

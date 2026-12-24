@@ -63,8 +63,8 @@ public final class StayDto {
     public record AmenityView(Amenity key, String label) {
     }
 
-    // 평균만 보면 4:4 로 갈린 조건이 무난해 보여서 가장 낮게 준 점수를 같이 준다
-    public record Preference(double avg, int min) {
+    // 평균만 보면 4:4 로 갈린 조건이 무난해 보여서 가장 낮게 준 점수를 같이 준다. mustCount 는 "꼭"이라고 한 사람 수
+    public record Preference(double avg, int min, long mustCount) {
     }
 
     public record StayView(Long id, Long addedById, String title, String url, String imageUrl, Integer price,

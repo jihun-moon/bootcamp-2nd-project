@@ -86,9 +86,7 @@ class WithdrawTest {
         var minji = TestLogin.as(mvc, "민지");
         var oldTrip = newTrip(minji);
         var lastYear = LocalDate.now().minusYears(1).minusDays(3);
-        mvc.perform(put("/api/trips/" + oldTrip + "/period").session(minji).contentType(MediaType.APPLICATION_JSON)
-                .content("{ \"startDate\": \"" + lastYear.minusDays(1) + "\", \"endDate\": \"" + lastYear + "\" }"))
-                .andExpect(status().isOk());
+        tripRepository.findById(oldTrip).orElseThrow().updatePeriod(lastYear.minusDays(1), lastYear);
         var recentTrip = newTrip(minji);
 
         tripCleanup.deleteOldTrips();

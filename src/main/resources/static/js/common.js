@@ -206,7 +206,7 @@ function showImageToSave(blob) {
   var reader = new FileReader();
   reader.onload = function () {
     var sheet = $('<div class="save-sheet" role="dialog" aria-label="그림 저장">');
-    var close = $('<button type="button" class="btn">').text('닫기').click(function () { sheet.remove(); });
+    var close = $('<button type="button" class="btn" data-esc>').text('닫기').click(function () { sheet.remove(); });
     sheet.append($('<p class="strong">').text('그림을 길게 눌러 저장한 뒤 단톡방에 올려 주세요.'),
       $('<img alt="저장할 그림">').attr('src', reader.result), close).appendTo('body');
   };
@@ -244,7 +244,7 @@ function sendNudges(tripId, groups, shareTextForChat) {
       ? [arguments[0]]
       : Array.prototype.map.call(arguments, function (res) { return res[0]; });
     var sent = results.reduce(function (sum, r) { return sum + r.sent; }, 0);
-    var message = sent ? '콕 찔렀어요. 방 화면을 열면 바로 보여요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
+    var message = sent ? '콕 찔렀어요. 친구가 방에 들어오면 맨 위에 떠요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
     offerShare(message + ' 앱을 안 여는 친구는', shareTextForChat);
   });
 }
@@ -299,6 +299,7 @@ function rulesText(rules) {
 // 누른 느낌: 누른 것이 톡 튀고, 휴대폰은 12ms 짧게 떤다(안드로이드. 아이폰 사파리는 진동이 없어 튀기만).
 // 움직임 줄이기를 켠 사람은 둘 다 안 한다
 var REDUCE_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+var SCROLL_BEHAVIOR = REDUCE_MOTION ? 'auto' : 'smooth';
 function delight(el) {
   if (REDUCE_MOTION || !el) return;
   var node = el.jquery ? el[0] : el;
@@ -461,6 +462,12 @@ function avatar(name, imageUrl) {
   return $('<span class="avatar"></span>').text(name.slice(0, 1));
 }
 
+// 몇 개 가운데 몇 개 했는지 막대 하나. 숫자는 옆 글이 말하니 화면 읽기에서는 뺀다
+function progressBar(done, total) {
+  var percent = total ? Math.round(done / total * 100) : 0;
+  return $('<div class="bar thin" aria-hidden="true">').append($('<div class="fill">').css('width', percent + '%'));
+}
+
 // 앱을 여는 사람만. 방장이 이름만 넣은 사람(할머니·아이)은 돈만 같이 나누고 설문·투표·역할 숫자에서는 빠진다
 function appMembersOf(trip) {
   return trip.members.filter(function (m) { return !m.nameOnly; });
@@ -508,6 +515,46 @@ function showStaysTab(trip) {
 }
 
 // GET: /api/trips/1   방 머리(이름·지역·날짜·인원·나)를 채우고 방 정보를 돌려준다
+// 탭을 옮길 때마다 방 이름이 "불러오는 중…"으로 깜빡이지 않게, 이 탭에서 본 방 이름을 먼저 그려 둔다
+var TRIP_HEAD_KEY = 'trip-head-';
+
+function rememberTripHead(tripId) {
+  var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text() };
+  try { sessionStorage.setItem(TRIP_HEAD_KEY + tripId, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
+}
+
+function showTripHead() {
+  var tripId = $('body').data('trip-id');
+  if (!tripId) return;
+  try {
+    var head = JSON.parse(sessionStorage.getItem(TRIP_HEAD_KEY + tripId));
+    if (!head) return;
+    $('#trip-title').text(head.title);
+    $('#trip-meta').text(head.meta);
+  } catch (e) { /* 저장소가 막힌 창이면 그냥 불러온다 */ }
+}
+
+// 단추로 여닫는 작은 메뉴(내 이름, 첫 화면의 내 여행방, 제목 옆 ? 설명). 바깥을 눌러도 닫힌다. Esc 는 onShortcut 이 닫는다
+function bindMenu(button, panel) {
+  var setOpen = function (open) {
+    panel.prop('hidden', !open);
+    button.attr('aria-expanded', String(open));
+  };
+  button.on('click', function () { setOpen(panel.prop('hidden')); });
+  $(document).on('click', function (e) {
+    if (!$(e.target).closest(button.add(panel)).length) setOpen(false);
+  });
+}
+
+// 제목이 화면 위로 지나가면 붙어 있는 탭 줄 오른쪽에 방 이름을 띄운다
+function bindTabsTitle() {
+  var title = document.getElementById('trip-title');
+  if (!title) return;
+  new IntersectionObserver(function (entries) {
+    $('#tabs-title').text($(title).text()).toggleClass('shown', !entries[0].isIntersecting);
+  }).observe(title);
+}
+
 function loadTrip(tripId) {
   return api('GET', '/api/trips/' + tripId).done(function (trip) {
     var me = findMe(trip);
@@ -516,6 +563,8 @@ function loadTrip(tripId) {
     $('#trip-title').text(trip.title).attr('title', trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
+    $('#btn-me').prop('hidden', false);
+    rememberTripHead(tripId);
     showStaysTab(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
@@ -648,7 +697,57 @@ $(function () {
     if (toast) { sessionStorage.removeItem(TOAST_KEY); showToast(toast); }
   } catch (e) { /* 저장소가 막힌 창(사생활 보호)이면 알림 없이 */ }
   $('#btn-logout').click(logout);
+  showTripHead();
+  $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
+  bindTabsTitle();
+  bindMenu($('#btn-me'), $('#me-menu'));
+  $('#btn-shortcuts').click(function () {
+    $('#btn-me').trigger('click');   // 메뉴를 닫고 창을 띄운다
+    showShortcuts();
+  });
+  $(document).on('keydown', onShortcut);
 });
+
+// 단축키. Esc 는 열린 것 닫기, / 는 물어보기, 1~6 은 위쪽 탭(보이는 차례대로), ? 는 이 목록.
+// 글을 쓰는 중이거나 Ctrl·Alt 를 같이 누르면 브라우저 것이라 건드리지 않는다
+function onShortcut(e) {
+  if ($('dialog[open]').length) return;   // 확인 창(dialog)의 Esc 는 브라우저가 닫는다
+  // 한글을 치던 중이면 key 가 'Process' 로 와서 자판 자리(code)도 본다
+  if (e.key === 'Escape' || e.originalEvent.code === 'Escape') { closeByEsc(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey || $(e.target).is('input, textarea, select')) return;
+  if (e.key === '/' && $('#btn-assistant').is(':visible')) {
+    e.preventDefault();   // 창이 열리며 "/" 글자가 입력칸에 찍히지 않게
+    if ($('#assistant').prop('hidden')) openAssistant();
+    return;
+  }
+  if (e.key === '?' && $('#btn-shortcuts').length) { showShortcuts(); return; }
+  var tab = /^[1-9]$/.test(e.key) && $('.tabs a:visible')[Number(e.key) - 1];
+  if (tab) location.href = tab.href;
+}
+
+function showShortcuts() {
+  var tabs = $('.tabs a:visible');
+  var names = tabs.map(function () { return $(this).text(); }).get().join(' · ');
+  var rows = [['/', '물어보기 열기'], ['Esc', '열린 창이나 칸 닫기'], ['Enter', '적은 것 저장하기, 물어보기에서는 보내기'],
+    ['1 ~ ' + tabs.length, names], ['?', '이 창 열기']];
+  var list = $('<dl class="shortcut-list">');
+  rows.forEach(function (row) { list.append($('<dt>').append($('<kbd>').text(row[0])), $('<dd>').text(row[1])); });
+  var dialog = $('<dialog class="confirm-dialog" aria-label="단축키">');
+  var close = $('<button type="button" class="btn block">').text('닫기').click(function () { dialog[0].close(); });
+  dialog.append($('<h2>').text('단축키'), list, close);
+  dialog.on('close', function () { dialog.remove(); });
+  dialog.on('click', function (e) { if (e.target === this) this.close(); });
+  dialog.appendTo('body')[0].showModal();
+}
+
+// 닫기 단추에 data-esc 를 달면 Esc 로도 눌린다. 여럿 열려 있으면 지금 쓰던 칸, 물어보기, 맨 아래 것 차례로 하나만
+function closeByEsc() {
+  var opened = $('[data-esc]:visible').not('[aria-expanded=false]');
+  var near = $(document.activeElement).closest('#assistant, form, .box').find(opened);
+  var target = near.length ? near : opened.filter('#assistant-close');
+  var button = (target.length ? target : opened).last().trigger('click');
+  if (button.is('[aria-expanded]')) button.trigger('focus');   // 메뉴 안에 있던 초점이 사라지지 않게
+}
 
 // 카카오 없이 이름만 쓰고 들어온 손님은 로그아웃하면 이 휴대폰에서도 같은 사람으로 못 돌아온다.
 // 그래서 손님만 한 번 묻는다(카카오 사람은 다시 로그인하면 그대로라 묻지 않는다)
@@ -664,5 +763,9 @@ function logout() {
 
 // POST: /api/logout  -> 204
 function sendLogout() {
-  api('POST', '/api/logout').always(function () { location.href = '/'; });
+  api('POST', '/api/logout').always(function () {
+    // 같이 쓰는 PC 에서 다음 사람에게 방 이름·물어보기 대화가 남지 않게
+    try { sessionStorage.clear(); } catch (e) { /* 저장소가 막힌 창이면 남은 것도 없다 */ }
+    location.href = '/';
+  });
 }

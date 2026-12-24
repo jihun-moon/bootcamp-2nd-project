@@ -20,8 +20,8 @@ var QUESTIONS = [
     note: '동네까지만 적어 주세요. 길찾기에만 쓰고, 다른 사람에게는 거리·시간만 보여요.',
     when: function () { return answers.hasCar === true; } },
   // 하고 싶은 일·피하고 싶은 일·이동 제약을 한 장에. 성향만으로 정하면 계획형이 늘 총무가 되니 본인 뜻을 같이 받는다
-  { key: 'avoid', title: '하고 싶은 일, 피하고 싶은 일 있어요?', type: 'avoid',
-    note: '하고 싶은 건 두 개까지 골라요. 없으면 그냥 넘어가요.' }
+  { key: 'avoid', title: '하고 싶은 일 있어요?', type: 'avoid',
+    note: '두 개까지 골라요. 없으면 그냥 넘어가요.' }
 ];
 
 // Spring Chore enum 과 같은 목록. 역할마다 하나씩 이어져 있다(RoleKind)
@@ -39,15 +39,10 @@ var AMENITIES = [
   { key: 'BARRIER_FREE', label: '1층·엘리베이터' }
 ];
 
-// 1~5 점은 서버 그대로 두고, 사람에게는 말 세 개만 보인다. 숫자 다섯 개보다 고르기 쉽고 "의견 갈림"(1점)과 "꼭"(5점)은 그대로 남는다
-var LEVEL_LOW = 1;
+// 서버 점수는 1~5. 세 단계로 물으면 단추가 21개라 "꼭 있어야 하는 것"만 누르게 했다. 안 누르면 3점(상관없음)
 var LEVEL_DEFAULT = 3;
 var LEVEL_MUST = 5;
-var LEVELS = [
-  { label: '없어도 돼', value: LEVEL_LOW },
-  { label: '상관없어', value: LEVEL_DEFAULT },
-  { label: '꼭 있어야 해', value: LEVEL_MUST }
-];
+var MUST_FROM = 4; // 예전에 4점으로 답한 것도 눌린 것으로 보인다
 
 // 고른 것이 칠해지는 걸 잠깐 보여 주고 넘긴다(바로 넘기면 뭘 눌렀는지 못 본다)
 var PICK_SHOW_MS = 180;
@@ -140,15 +135,12 @@ function renderChoices(question, box) {
 function renderDeparture(box) {
   var field = $('<input type="text" maxlength="30" placeholder="예: 서울 마포구" enterkeyhint="next">')
     .val(answers.departure || '');
-  var departureGroup = $('<div class="segmented" role="group" aria-label="출발">');
-  [{ label: '다 같이 출발', value: false }, { label: '따로 출발', value: true }].forEach(function (option) {
-    var pressed = answers.separateDeparture === option.value;
-    $('<button type="button">').text(option.label).attr('aria-pressed', pressed).click(function () {
-      answers.separateDeparture = option.value;
-      departureGroup.children().attr('aria-pressed', false);
-      $(this).attr('aria-pressed', true);
-    }).appendTo(departureGroup);
-  });
+  // 다 같이 떠나는 것이 보통이라 따로 떠나는 사람만 누른다
+  var separate = $('<button type="button" class="toggle">').text('저는 따로 출발해요')
+    .attr('aria-pressed', answers.separateDeparture).click(function () {
+      answers.separateDeparture = !answers.separateDeparture;
+      $(this).attr('aria-pressed', answers.separateDeparture);
+    });
   var next = $('<button type="button" class="btn primary block">').click(function () {
     answers.departure = field.val().trim() || null;
     goToStep(step + 1);
@@ -158,7 +150,7 @@ function renderDeparture(box) {
   field.on('input', refresh);
   field.on('keydown', function (e) { if (e.key === 'Enter') next.click(); });
   refresh();
-  box.append(field, departureGroup, next);
+  box.append(field, $('<div class="toggles">').append(separate), next);
   if (!answers.departure) field.trigger('focus');
 }
 
@@ -185,8 +177,8 @@ function saveDates() {
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/dates', { dates: Array.from(myDates) });
 }
 
-// 두 줄로 고르는 장. 같은 일은 한 줄에만 켜지고, 하고 싶은 일은 두 개를 넘기면 먼저 고른 것이 꺼진다.
-// 고른 게 없으면 단추가 "상관없어요"라서 한 번에 넘어간다
+// 먼저 하고 싶은 일 여섯 개만 보인다. 피하고 싶은 일은 있는 사람만 펼친다(전에 고른 것이 있으면 펼친 채로).
+// 같은 일은 한 줄에만 켜지고, 하고 싶은 일은 두 개를 넘기면 먼저 고른 것이 꺼진다
 function renderAvoid(box) {
   var want = answers.want.slice();
   var avoid = answers.avoid.slice();
@@ -223,11 +215,18 @@ function renderAvoid(box) {
     answers.mobilityLimited = mobility;
     goToStep(step + 1);
   });
+  var avoidRow = $('<div class="chore-row">').append($('<p class="strong">').text('피하고 싶은 일'), avoidChips,
+    $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'));
+  var openAvoid = $('<button type="button" class="link">').text('피하고 싶은 일도 있어요').click(function () {
+    $(this).prop('hidden', true);
+    avoidRow.prop('hidden', false);
+  });
+  var hasAvoid = avoid.length > 0 || mobility;
+  openAvoid.prop('hidden', hasAvoid);
+  avoidRow.prop('hidden', !hasAvoid);
   paint();
   box.append(
-    $('<div class="chore-row">').append($('<p class="strong">').text('하고 싶은 일'), wantChips),
-    $('<div class="chore-row">').append($('<p class="strong">').text('피하고 싶은 일'), avoidChips),
-    $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'), next);
+    $('<div class="chore-row">').append(wantChips), openAvoid, avoidRow, next);
 }
 
 // 한 줄에서 켜고 끈다. 켜면 다른 줄의 같은 일은 끄고, 한도를 넘으면 먼저 고른 것부터 끈다
@@ -250,30 +249,19 @@ function slideIn(selector, forward) {
   restartAnimation(el[0], forward ? 'slide-next' : 'slide-back');
 }
 
-// 서버 점수는 1~5 라 2·4 점 답도 가까운 말에 칠한다
-function levelOf(score) {
-  if (score <= 2) return LEVEL_LOW;
-  if (score >= 4) return LEVEL_MUST;
-  return LEVEL_DEFAULT;
-}
-
 function renderPreferences() {
   var dayTrip = isDayTrip(trip);
-  $('#pref-title').text(dayTrip ? '마지막! 한 가지만 더' : '마지막! 숙소에서 신경 쓰이는 것만');
+  $('#pref-title').text(dayTrip ? '마지막! 한 가지만 더' : '마지막! 숙소에 꼭 있어야 하는 것만');
   $('#pref-hint').prop('hidden', dayTrip);
   var list = $('#preferences').empty().prop('hidden', dayTrip);
   if (dayTrip) return;
   AMENITIES.forEach(function (amenity) {
-    var group = $('<div class="segmented" role="group">').attr('aria-label', amenity.label);
-    LEVELS.forEach(function (level) {
-      var pressed = levelOf(preferences[amenity.key]) === level.value;
-      $('<button type="button">').text(level.label).attr('aria-pressed', pressed).click(function () {
-        preferences[amenity.key] = level.value;
-        group.children().attr('aria-pressed', false);
-        $(this).attr('aria-pressed', true);
-      }).appendTo(group);
-    });
-    $('<li class="pref">').append($('<span class="strong">').text(amenity.label), group).appendTo(list);
+    $('<button type="button" class="toggle">').text(amenity.label)
+      .attr('aria-pressed', preferences[amenity.key] >= MUST_FROM).click(function () {
+        var must = preferences[amenity.key] < MUST_FROM;
+        preferences[amenity.key] = must ? LEVEL_MUST : LEVEL_DEFAULT;
+        $(this).attr('aria-pressed', must);
+      }).appendTo(list);
   });
 }
 
@@ -347,7 +335,7 @@ function loadTravelType(again) {
     $('#type-line').text(type.line);
     $('#type-tags').text(type.tags.map(function (tag) { return '#' + tag; }).join(' '));
     $('#type-note').text(type.ai ? 'AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
-        : '설문 답(쉬기·놀기 × 계획 정도)으로 정한 9가지 유형 중 하나예요.');
+        : '쉬는 편인지 노는 편인지, 계획을 얼마나 짜는지 보고 9가지 중에서 골랐어요.');
     $('#btn-type-again').prop('hidden', !type.ai);
   }).fail(function () {
     $('#type-name').text('유형을 못 지었어요');

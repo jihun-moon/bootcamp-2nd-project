@@ -48,7 +48,10 @@ public class Trip {
     // 가는 길에 들를 마트. 어느 차가 들를지는 장보기 맡은 사람이 탄 차로 정해진다(CarService)
     @Column(length = 60)
     private String martName;
+    // 이름을 안 적으면 끝의 한 글자 대문자를 못 나눠 martx 로 찾는다
+    @Column(name = "mart_x")
     private Double martX;
+    @Column(name = "mart_y")
     private Double martY;
 
     // 방·침대 자리 뽑기 결과. "1,2,3|4,5,6" 처럼 방마다 참여자 id. 누가 몇 번째로 뽑았는지도 남겨

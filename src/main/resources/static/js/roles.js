@@ -114,6 +114,12 @@ function columnSection(col, isHost) {
     list.append($('<li class="muted small">').text(emptyText));
   }
 
+  // 모두 역할이 있으면 빈 칸이다. 끌어다 뺄 수 있는 PC 에서만 남긴다(style.css)
+  if (!col.cards.length && role.id === UNASSIGNED) {
+    section.addClass('drop-only');
+    list.append($('<li class="muted small">').text('카드를 여기로 끌어 놓으면 역할에서 빠져요'));
+  }
+
   section.on('dragover', function (e) { e.preventDefault(); });
   section.on('drop', function () {
     var memberId = dragging;

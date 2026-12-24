@@ -376,6 +376,15 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .sheet .choice { width: 100%; }
 .sheet .choice:disabled { opacity: 0.6; cursor: default; }
 
+/* 찾는 동안 결과가 올 자리를 먼저 잡는다 */
+.place-list .skeleton { height: 48px; border-radius: var(--radius-sm); background: var(--surface-2); animation: fade-in var(--dur) var(--ease) 0.3s backwards; }
+
+/* 지도 번호와 짝인 장소 목록(말로 찾은 숙소, 숙소 근처) */
+.place-list { display: grid; gap: 12px; }
+.place-list li { display: flex; align-items: flex-start; gap: 12px; }
+.place-list li > div { flex: 1; min-width: 0; }
+.place-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0e7c72; color: #fff; font-size: var(--fs-sm); font-weight: 600; line-height: 24px; text-align: center; }
+
 /* 숙소 카드 */
 .stay-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .stay { display: flex; flex-direction: column; gap: 12px; }
@@ -699,6 +708,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .period { font-weight: 600; color: var(--muted); }
 .period.set { color: var(--accent); font-size: var(--fs-lg); }
 .cover.thin { aspect-ratio: 4 / 1; }
+@media (max-width: 719px) { .ov-cover .cover.thin { aspect-ratio: 5 / 2; } } /* 휴대폰에서 D-day 와 "이름·지역 고치기"가 겹치지 않는 높이 */
 
 /* 날짜 맞추기 달력: 내가 고른 날은 청록 테, 많이 겹친 날일수록 진한 바탕(4단계), 아래 작은 숫자는 되는 사람 수 */
 .cal-day.avail { display: grid; place-content: center; height: 52px; border-radius: var(--radius-sm); line-height: 1.1; }
@@ -856,7 +866,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 방 머리 사진 위 D-day: 사진 왼쪽 아래 알약 하나. 어떤 사진 위에서도 읽히게 어두운 반투명 바탕 */
 .cover-wrap { position: relative; }
-.dday { position: absolute; left: 16px; bottom: 16px; padding: 8px 12px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; backdrop-filter: blur(6px); }
+.dday { position: absolute; left: 16px; bottom: 16px; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 8px 12px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.55); color: #fff; font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; backdrop-filter: blur(6px); }
 @media (min-width: 720px) { .dday { left: 20px; bottom: 20px; font-size: var(--fs-md); } }
 
 /* 내 여행방: 내가 아직 안 한 일이 있는 방은 청록 점과 한 줄로 먼저 눈에 */
@@ -888,6 +898,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 모이는 곳: 시간 칸은 좁게, 장소 칸이 나머지. 아래 방 규칙과 선 하나로 나눈다 */
 .meet { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.meet:has(+ #meet-map:not([hidden])) { padding-bottom: 0; border-bottom: 0; } /* 지도는 방 규칙이 아니라 모이는 곳 짝이다 */
 .meet[hidden] + h2 { margin-top: 0; } /* 모이는 곳이 숨으면 방 규칙이 상자 첫 줄이다 */
 .meet-stepper { justify-content: space-between; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .meet-stepper .meet-time { flex: 1; font-size: var(--fs-lg); }
@@ -926,7 +937,6 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 숙소 링크 칸: 공유 글이 여러 줄이라 textarea. 두 줄 높이로 두고 손잡이는 숨긴다 */
 textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height: 3.2em; }
-.stay-sources { margin-top: -4px; }
 
 /* 콕 찌르기 줄: 누가 남았는지 한 줄, 오른쪽에 작은 단추 */
 .nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -1015,6 +1025,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   background: #fff; color: #0b5f57; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .map-pin::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; border: solid #0e7c72; border-width: 0 1px 1px 0;
   background: inherit; transform: translateX(-50%) rotate(45deg); }
+.stay-list, #stay-map { margin-top: 12px; }
+#stay-map .map-pin { max-width: 140px; overflow: clip; overflow-clip-margin: 8px; text-overflow: ellipsis; }
 .map-pin.goal { background: #0e7c72; color: #fff; }
 .leg-line { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
 .leg-line b { display: flex; flex: 1; align-items: center; gap: 8px; white-space: nowrap; }
@@ -1407,6 +1419,7 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 .assistant-fab kbd { margin-left: 4px; }
 .shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; margin: 0 0 16px; }
 .shortcut-list dd { margin: 0; }
+@media not all and (hover: hover) and (pointer: fine) { .column.drop-only { display: none; } }
 @media not all and (hover: hover) and (pointer: fine) { .assistant-fab kbd, .me-menu #btn-shortcuts { display: none; } }
 .assistant:focus { outline: none; }
 /* 아래로 읽는 중: 44px 동그라미 하나만 */

@@ -182,6 +182,11 @@ function won(amount) {
   return amount.toLocaleString('ko-KR') + '원';
 }
 
+// 총무 빼고 모두 회비를 냈나
+function duesAllPaid(dues, members) {
+  return members.every(function (m) { return m.id === dues.collectorId || dues.paidIds.indexOf(m.id) >= 0; });
+}
+
 // 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
 function shareLabel(phone, pc) {
   return CAN_SHARE ? phone : pc;

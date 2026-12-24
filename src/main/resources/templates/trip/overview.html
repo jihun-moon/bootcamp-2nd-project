@@ -77,6 +77,8 @@
     <section class="ov-rules box stack">
       <!-- 모일 시간·장소: 방장이 한 번 적으면 모두의 D-day 줄에 "내일 08:00 · 합정역 2번 출구"로 뜬다 -->
       <div id="meet" class="stack meet"></div>
+      <!-- 차를 나눈 방은 아래 차 지도에 모이는 곳도 찍힌다. 차가 없을 때만 여기에 그린다 -->
+      <div id="meet-map" class="car-map" hidden></div>
       <h2>방 규칙</h2>
       <p id="rules-note" class="muted small"></p>
       <ul id="rules" class="stack"></ul>
@@ -141,6 +143,7 @@
   </main>
 </div>
 <script th:src="@{/js/dates.js}"></script>
+<script th:src="@{/js/places.js}"></script>
 <script th:src="@{/js/trip.js}"></script>
 </body>
 </html>

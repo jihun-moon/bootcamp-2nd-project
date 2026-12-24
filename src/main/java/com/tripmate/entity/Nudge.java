@@ -9,7 +9,7 @@ import java.time.Instant;
 @Entity
 public class Nudge {
 
-    // 앞 여섯은 안 한 사람만 찌르는 할 일, 뒤 다섯은 정해졌을 때 모두에게 가는 소식(_SET).
+    // 앞 여섯은 안 한 사람만 찌르는 할 일, DATES_SET 부터는 정해졌거나 지금 일어난 소식.
     // 주소는 /trips/1 뒤. 화면 JS 의 renderNudge·sendReminder·tellFriends 가 같은 이름을 보낸다
     public enum Kind {
         SURVEY("설문 1분", "/survey"),
@@ -22,7 +22,10 @@ public class Nudge {
         STAY_SET("숙소가 정해졌어요", "/stays"),
         ROLES_SET("역할이 나왔어요", "/roles"),
         SHOPPING_SET("장보기 목록이 나왔어요", "/shopping"),
-        SETTLE_SET("정산이 나왔어요", "/receipt");
+        SETTLE_SET("정산이 나왔어요", "/receipt"),
+        TRIP_SOON("내일 출발이에요", ""),
+        CAR_LEFT("태우러 출발했어요", ""),
+        CAR_NEAR("태우는 곳에 곧 도착해요", "");
 
         private final String label;
         private final String path;
@@ -34,7 +37,7 @@ public class Nudge {
 
         public String getLabel() { return label; }
         public String getPath() { return path; }
-        public boolean isNews() { return name().endsWith("_SET"); }
+        public boolean isNews() { return compareTo(DATES_SET) >= 0; }
     }
 
     @Id

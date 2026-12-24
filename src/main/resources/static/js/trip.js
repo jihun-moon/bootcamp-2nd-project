@@ -336,6 +336,13 @@ function renderNextAction(me, notYet) {
     var openNext = $('<button type="button" class="btn primary">').text('2탄 방 열기')
       .click(function () { startNextTrip(tripId, this); });
     actions.append(openNext, actionLink('이번 영수증', '/trips/' + tripId + '/receipt#receipt'));
+  } else if (daysUntilStart() === 0) {
+    var meetAt = meetText(trip.meet);
+    $('#next-title').text('오늘 출발이에요');
+    var meetLead = meetAt ? meetAt + (trip.meet.place ? '에서' : '에') + ' 만나요. ' : '';
+    $('#next-text').text(meetLead + '가는 길에 먼저 낸 돈은 그때그때 적어 두세요.');
+    actions.append(actionLink('쓴 돈 적기', '/trips/' + tripId + '/receipt#settle-form', true));
+    showDriverNews();
   } else if (phase === 'during') {
     $('#next-title').text('여행 중이에요');
     $('#next-text').text('먼저 낸 돈은 그때그때 적어 두세요. 다녀오면 누가 누구에게 얼마인지 바로 나와요.');
@@ -355,9 +362,36 @@ function renderNextAction(me, notYet) {
       : '차가 있는지, 하고 싶은 일·피하고 싶은 일, 숙소에서 중요한 것만';
     $('#next-text').text(asks + ' 물어요. 답에 따라 역할이 추천돼요.');
     actions.append(actionLink('설문하기', '/trips/' + tripId + '/survey', true));
+  } else if (phase === 'soon') {
+    renderDayBefore(me, actions);
   } else {
     renderAfterMySurvey(me, notYet, actions);
   }
+}
+
+// 떠나기 전날은 모이는 곳과 챙길 것만. 방장은 한 번 눌러 모두에게 보낸다
+function renderDayBefore(me, actions) {
+  var when = meetText(trip.meet);
+  $('#next-title').text('내일 출발이에요');
+  $('#next-text').text(when ? when + '에 모여요. 챙길 것을 한 번 더 봐 주세요.'
+    : '모일 시간·장소가 아직 없어요. 챙길 것을 한 번 더 봐 주세요.');
+  if (me.host) actions.append($('<button type="button" class="btn primary">').text('모두에게 알리기').click(sendDayBefore));
+  actions.append(actionLink('챙길 것 보기', '/trips/' + tripId + '/shopping', !me.host));
+}
+
+// "[겨울 펜션] 내일 출발해요 / 모이는 곳: 오전 9시 · 합정역 / 챙길 것: 스피커(지우), 상비약(민지)"
+function sendDayBefore() {
+  var lines = ['[' + trip.title + '] 내일 출발해요'];
+  var when = meetText(trip.meet);
+  if (when) lines.push('모이는 곳: ' + when);
+  if (bringList) lines.push('챙길 것: ' + bringList);
+  tellEveryone('TRIP_SOON', lines.join('\n'));
+}
+
+// 카톡을 안 켰어도 앱에는 뜨게 늘 콕으로 보낸다
+function tellEveryone(kind, text) {
+  var ids = appMembersOf(trip).filter(function (m) { return m.id !== trip.meId; }).map(function (m) { return m.id; });
+  sendNudges(tripId, [{ ids: ids, kind: kind, text: text }], text + '\n' + location.origin + '/trips/' + tripId);
 }
 
 // 내 설문은 끝났을 때. 남은 사람이 있으면 방장은 한 번 더 알리고, 나머지는 기다리며 숙소부터
@@ -421,6 +455,8 @@ function loadProgress(me, notYet) {
     var shopLines = shopRes[0].items.concat(shopRes[0].extras);
     renderMyTodo(rolesRes[0], staysRes[0].stays, shopLines, settleRes[0]);
     drawDues(me, settleRes[0].dues);
+    bringList = shopLines.filter(function (line) { return line.bring && line.buyerId; })
+      .map(function (line) { return line.label + '(' + line.buyerName + ')'; }).join(', ');
     remindPeople = remindList(staysRes[0].stays, shopLines, settleRes[0]);
     renderRemindButton();
     var steps = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
@@ -714,7 +750,8 @@ function renderMeet(me) {
 function meetLine(meet) {
   var line = $('<p>').text(meetText(meet));
   if (meet.place) {
-    line.append(' ', $('<a class="link small" target="_blank" rel="noopener">').text('지도').attr('href', mapUrl(meet.place)));
+    var link = $('<a class="link small" target="_blank" rel="noopener">').text('지도');
+    line.append(' ', link.attr('href', mapUrl(meet.place)));
   }
   return line;
 }
@@ -783,7 +820,7 @@ function renderDday() {
 var rulesEditing = false; // 방장이 규칙 단추를 펼쳤나. 단추 아홉 개를 늘 펴 두면 화면이 길다
 function renderRules(me) {
   var list = $('#rules').empty();
-  $('#rules-note').text(me.host
+  $('#rules-note').prop('hidden', !noRuleYet()).text(me.host
     ? '처음에 정해 두면 나중에 안 싸워요.'
     : '방장이 정하면 여기에 보여요.');
   ROOM_RULES.forEach(function (rule) {
@@ -885,12 +922,14 @@ function drawCars(me, data) {
   if (carEditing !== null && $('#cars .car-form').length) return;
   var box = $('#cars').empty();
   $('#cars-card').prop('hidden', !data.cars.length);
+  myCar = data.cars.find(function (car) { return car.driverId === me.id; }) || null;
+  showDriverNews();
+  watchCarMap(data);
   if (!data.cars.length) return;
   var lead = data.cars.length > 1 ? '차마다 가까운 곳에서 태워요. 기름값은 그 차에 탄 사람끼리 나눠요.' : '기름값은 이 차에 탄 사람끼리 나눠요.';
   box.append($('<p class="muted small">').text(lead));
   var driving = data.cars.some(function (car) { return car.driverId === me.id; });
   box.append(carRoute(me, data, driving));
-  watchCarMap(data);
   if (!driving) {
     // 따로 가는 중이면 첫 차로 돌아오고, 아니면 따로 가기로
     var separate = data.separateIds.indexOf(me.id) >= 0;
@@ -937,7 +976,8 @@ function drawRouteLines(route) {
   route.find('.route-lines').html('<svg width="' + width + '" height="' + height + '">' + lines.join('') + '</svg>');
 }
 
-// 카카오 지도. 차 상자가 화면에 보일 때만 받고, 적힌 곳이 그대로면 다시 부르지 않는다
+// 카카오 지도. 상자가 화면에 보일 때만 받고, 적힌 곳이 그대로면 다시 부르지 않는다.
+// 차가 있으면 차 상자에, 없으면 모이는 곳 아래에 하나만 그린다
 var mapPlaces = null;   // 지금 지도에 그린 곳들
 var mapWatcher = null;
 function watchCarMap(data) {
@@ -946,56 +986,38 @@ function watchCarMap(data) {
   var places = JSON.stringify([trip.destination, trip.meet, carPlaces]);
   if (places === mapPlaces) return;
   if (mapWatcher) mapWatcher.disconnect();
-  mapWatcher = new IntersectionObserver(function (entries) {
-    if (!entries[0].isIntersecting) return;
-    mapWatcher.disconnect();
+  var hasCars = data.cars.length > 0;
+  (hasCars ? $('#meet-map') : $('#car-map')).prop('hidden', true);
+  mapWatcher = whenSeen(hasCars ? $('#cars-card')[0] : $('.ov-rules')[0], function () {
     mapPlaces = places;
-    loadCarMap();
+    loadCarMap(hasCars ? $('#car-map') : $('#meet-map'));
   });
-  mapWatcher.observe($('#cars-card')[0]);
 }
 
 // GET: /api/trips/1/cars/map
 // -> { "goal": { "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }, "stops": [{ "label": "재현 차", "x": 126.91, "y": 37.54 }] }
-function loadCarMap() {
+function loadCarMap(box) {
   api('GET', '/api/trips/' + tripId + '/cars/map').done(function (view) {
     var drawable = view.goal && view.stops.length;
     if (!drawable) {
-      showCarMap(false);
+      showCarMap(box, false);
       return;
     }
-    // autoload=false 로 받고 kakao.maps.load 안에서 써야 한다(카카오 지도 문서, 나중에 받을 때)
-    var sdk = 'https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=' + encodeURIComponent($('body').data('map-key'));
-    var ready = window.kakao && window.kakao.maps ? $.Deferred().resolve() : addScript(sdk);
-    ready.done(function () { kakao.maps.load(function () { drawCarMap(view); }); })
-      .fail(function () { showCarMap(false); });
+    loadKakaoMap().done(function () { drawCarMap(box, view); }).fail(function () { showCarMap(box, false); });
   });
 }
 
-function addScript(src) {
-  var loaded = $.Deferred();
-  var script = document.createElement('script');
-  script.src = src;
-  script.onload = loaded.resolve;
-  script.onerror = loaded.reject;
-  document.head.appendChild(script);
-  return loaded;
-}
-
 // 지도가 나오면 선 그림은 접는다(같은 말을 두 번 그리지 않게)
-function showCarMap(shown) {
-  $('#car-map').prop('hidden', !shown);
+function showCarMap(box, shown) {
+  box.prop('hidden', !shown);
   $('#cars-card').toggleClass('has-map', shown);
 }
 
-function drawCarMap(view) {
-  showCarMap(true);
-  var box = $('#car-map').empty();
+function drawCarMap(box, view) {
+  showCarMap(box, true);
+  box.empty();
   var goal = new kakao.maps.LatLng(view.goal.y, view.goal.x);
-  var map = new kakao.maps.Map(box[0], { center: goal, level: 5 });
-  // 휴대폰에서 화면을 내리다 지도에 손가락이 걸리지 않게 붙박이로. 자세히 볼 때는 이름표를 눌러 카카오맵으로 간다
-  map.setDraggable(false);
-  map.setZoomable(false);
+  var map = fixedMap(box[0], goal);
 
   var bounds = new kakao.maps.LatLngBounds();
   bounds.extend(goal);
@@ -1008,13 +1030,6 @@ function drawCarMap(view) {
   });
   addMapPin(map, view.goal, goal, 'map-pin goal');
   map.setBounds(bounds, 56, 72, 24, 72);
-}
-
-// 이름표를 누르면 카카오맵에서 그 자리가 열린다
-function addMapPin(map, spot, position, className) {
-  var link = 'https://map.kakao.com/link/map/' + encodeURIComponent(spot.label) + ',' + spot.y + ',' + spot.x;
-  var pin = $('<a target="_blank" rel="noopener">').attr({ href: link, 'class': className }).text(spot.label);
-  new kakao.maps.CustomOverlay({ map: map, position: position, content: pin[0], yAnchor: 1 });
 }
 
 // 카카오맵에서 그 곳을 찾아 여는 주소. 키가 필요 없는 공개 링크다
@@ -1044,6 +1059,29 @@ function carBlock(me, car, data, driving) {
       .click(function () { chooseCar(me, car.driverId); }));
   }
   return block;
+}
+
+// 떠나는 날 운전자에게만, 맨 위 "오늘 출발이에요" 상자에. "어디야?" 전화를 받지 않게 내 차에 탈 사람에게만 알린다.
+// 방과 차를 따로 읽어 와서 어느 쪽이 늦게 와도 보이게 두 곳에서 부른다
+var myCar = null; // 내가 모는 차. 운전을 안 하면 null
+function showDriverNews() {
+  $('#driver-news').remove();
+  if (!myCar || !myCar.riderIds.length || daysUntilStart() !== 0) return;
+  $('#next-actions .primary').removeClass('primary');
+  $('#next-actions').prepend(driverNews(myCar));
+}
+
+function driverNews(car) {
+  var place = car.meetPlace ? '\n태우는 곳: ' + car.meetPlace : '';
+  var newsButton = function (label, kind, said) {
+    return $('<button type="button" class="btn">').text(label).click(function () {
+      var text = '[' + trip.title + '] ' + car.driverName + ' 차, ' + said + place;
+      sendNudges(tripId, [{ ids: car.riderIds, kind: kind, text: text }], text);
+    });
+  };
+  return $('<div id="driver-news" class="row wrap">').append(
+    newsButton('출발했어요', 'CAR_LEFT', '지금 출발했어요').addClass('primary'),
+    newsButton('곧 도착해요', 'CAR_NEAR', '곧 도착해요'));
 }
 
 // 태우는 곳·시간: 운전자·방장이 정한다
@@ -1109,6 +1147,7 @@ function chooseCar(me, driverId) {
 // "냈어요"는 낸 사람 → 총무로 보낸 돈이 되어, 다녀와서 남은 회비는 총무가 돌려주는 줄로 정산에 저절로 나온다
 var DUES_QUICK = [50000, 100000, 150000, 200000];
 var DUES_DEFAULT = 100000;
+var duesChecking = false; // 다 냈으면 이름 단추를 접어 둔다. 잘못 표시했을 때만 편다
 var duesEditing = false;
 
 // dues: 정산 응답의 { "amount": 100000, "collectorId": 3, "collectorName": "도윤", "paidIds": [1], "collected": 100000,
@@ -1155,7 +1194,13 @@ function drawDues(me, dues) {
   }
   if (me.id !== dues.collectorId) drawMyDues(me, dues, paid, box);
   // 총무·방장: 사람마다 눌러서 받음 표시(돈이 들어온 걸 보는 사람은 총무라서)
-  if (canEdit && others.length) {
+  var allPaid = duesAllPaid(dues, trip.members);
+  if (canEdit && allPaid && !duesChecking) {
+    box.append($('<button type="button" class="link small">').text('받은 사람 고치기').click(function () {
+      duesChecking = true;
+      drawDues(me, dues);
+    }));
+  } else if (canEdit && others.length) {
     var group = $('<div class="toggles" role="group" aria-label="회비 받음 표시">');
     others.forEach(function (member) {
       $('<button type="button" class="toggle">').text(member.name).attr('aria-pressed', paid.has(member.id))
@@ -1438,6 +1483,7 @@ function removeMember(member, isSelf) {
 
 // 방장이 단톡에 보내는 "N명 콕 찌르기". 사람마다 남은 것만 적고 끝에 그 화면 주소를 붙인다.
 // 받은 사람은 무엇을 할지 묻지 않고 링크 한 번에 그 화면으로 간다
+var bringList = '';       // 누가 무엇을 챙기는지 한 줄. 전날 알림에 쓴다
 var remindPeople = null;  // 준비 체크를 읽기 전이면 null(그때는 설문만 알린다)
 var REMIND_PAGES = { '/survey': '설문', '/stays': '숙소 표', '/shopping': '장보기', '': '회비', '/receipt': '정산' };
 // 화면 주소 -> 서버 콕 종류(Nudge.Kind)

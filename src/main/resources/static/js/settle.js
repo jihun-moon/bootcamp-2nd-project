@@ -57,7 +57,8 @@ function settleRulesText(board) {
 function renderTransfers(board, me, duesPending) {
   var list = $('#settle-transfers').empty();
   if (duesPending) {
-    var collecting = '회비 ' + won(duesPot(board.dues)) + ' 모이는 중. '
+    var allPaid = duesAllPaid(board.dues, settleTrip.members);
+    var collecting = '회비 ' + won(duesPot(board.dues)) + (allPaid ? '이 다 모였어요. ' : ' 모이는 중. ')
       + '다녀오면 남은 회비를 돌려받을지 더 내야 할지 여기에 나와요. '
       + '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 아래 "먼저 낸 돈 적기"에 적어요.';
     list.append($('<li class="muted">').text(collecting));
@@ -128,10 +129,10 @@ function renderPaid(board, me) {
     }
     paid.append(row);
   });
-  // 첫 줄은 "끝난 송금" 머리라 그 아래 다섯 줄까지
+  // 첫 줄은 "끝난 송금" 머리라 그 아래 두 줄까지. 끝난 일이 남은 일보다 길면 안 된다
   foldList(paid, PAID_SHOWN + 1, '송금');
 }
-var PAID_SHOWN = 5;
+var PAID_SHOWN = 2;
 
 function markedHow(payment) {
   if (payment.markedById === payment.toId) return ' 받았어요';

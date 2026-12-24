@@ -34,9 +34,13 @@ function goWithToast(url, message) {
 
 // $.ajax 를 JSON 으로 부른다. 로그인이 풀려 있으면(401) 로그인 화면으로 보낸다
 // 예) api('PUT', '/api/trips/1/votes/2', { stayId: 3 })
+// 카카오 길찾기를 부르는 느린 길. 화면을 처음 보일 때 이것까지 기다리지 않는다(showWhenReady)
+var SLOW_API = /\/(roles\/travel|cars\/map)$/;
+
 function api(method, url, body) {
   return $.ajax({
     url: url,
+    global: !SLOW_API.test(url),   // false 면 ajaxStop 이 이 요청을 세지 않는다
     type: method,
     contentType: 'application/json',
     // jQuery 도 같은 사이트 요청에 붙이지만 서버가 이 머리글로 다른 사이트 요청을 거르므로(SecurityConfig) 적어 둔다
@@ -636,11 +640,13 @@ function duesPot(dues) {
 // GET: /api/trips/1/stays   당일치기 방에서만 한 번 더 읽는다
 function showStaysTab(trip) {
   var staysTab = $('#tab-stays');
-  staysTab.prop('hidden', false);
-  if (!isDayTrip(trip) || staysTab.hasClass('active')) return;
-  staysTab.prop('hidden', true);
+  if (!isDayTrip(trip) || staysTab.hasClass('active')) {
+    staysTab.prop('hidden', false);
+    return;
+  }
   api('GET', '/api/trips/' + trip.id + '/stays').done(function (res) {
     staysTab.prop('hidden', !res.stays.length);
+    rememberTripHead(trip);
   });
 }
 
@@ -648,9 +654,11 @@ function showStaysTab(trip) {
 // 탭을 옮길 때마다 방 이름이 "불러오는 중…"으로 깜빡이지 않게, 이 탭에서 본 방 이름을 먼저 그려 둔다
 var TRIP_HEAD_KEY = 'trip-head-';
 
-function rememberTripHead(tripId) {
-  var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text() };
-  try { sessionStorage.setItem(TRIP_HEAD_KEY + tripId, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
+function rememberTripHead(trip) {
+  var me = findMe(trip);
+  var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text(), name: me.name, imageUrl: me.imageUrl,
+    staysHidden: $('#tab-stays').prop('hidden') };
+  try { sessionStorage.setItem(TRIP_HEAD_KEY + trip.id, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
 }
 
 function showTripHead() {
@@ -659,9 +667,30 @@ function showTripHead() {
   try {
     var head = JSON.parse(sessionStorage.getItem(TRIP_HEAD_KEY + tripId));
     if (!head) return;
+    document.title = head.title + ' | TripMate';
     $('#trip-title').text(head.title);
     $('#trip-meta').text(head.meta);
+    $('#tab-stays').prop('hidden', head.staysHidden);
+    showMyName(head);
   } catch (e) { /* 저장소가 막힌 창이면 그냥 불러온다 */ }
+}
+
+// 방 머리 오른쪽의 내 이름 단추
+// me: { name: '민지', imageUrl: null }
+function showMyName(me) {
+  $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
+  $('#btn-me').prop('hidden', false);
+}
+
+// 방 화면 본문은 처음 부른 API 가 다 온 뒤 한 번에 보인다. 오는 대로 그리면 아래 상자가 먼저 떴다가 밀려 내려간다.
+// 답을 이어서 부르는 요청까지 끝나야 ajaxStop 이 온다. 실패해도 오고, 너무 오래 걸리면 온 것까지만 보인다
+var READY_LIMIT_MS = 6000;
+function showWhenReady() {
+  var main = $('main[aria-busy="true"]');
+  if (!main.length) return;
+  var show = function () { main.attr('aria-busy', 'false'); };
+  $(document).one('ajaxStop', show);
+  setTimeout(show, READY_LIMIT_MS);
 }
 
 // 단추로 여닫는 작은 메뉴(내 이름, 첫 화면의 내 여행방, 제목 옆 ? 설명). 바깥을 눌러도 닫힌다. Esc 는 onShortcut 이 닫는다
@@ -697,10 +726,9 @@ function loadTrip(tripId) {
     document.title = trip.title + ' | TripMate';
     $('#trip-title').text(trip.title).attr('title', trip.title);
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
-    $('#me-name').empty().append(avatar(me.name, me.imageUrl), $('<span>').text(me.name));
-    $('#btn-me').prop('hidden', false);
-    rememberTripHead(tripId);
+    showMyName(me);
     showStaysTab(trip);
+    rememberTripHead(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) $('#trip-title').text('방을 찾을 수 없어요. 초대 링크로 들어와 주세요.');
   });
@@ -835,6 +863,7 @@ $(function () {
   showTripHead();
   resumeTalk();
   $('#talk-connect').click(function () { rememberReturnPath(location.pathname); });
+  showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();
   bindMenu($('#btn-me'), $('#me-menu'));

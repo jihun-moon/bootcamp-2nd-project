@@ -36,8 +36,8 @@
     <p id="form-error" class="error" hidden></p>
     <!-- 휴대폰에서는 고르는 동안 늘 아래에 붙어 있다(폼이 길어 첫 화면에 안 보여서). 폼 끝에 오면 제자리 -->
     <div class="form-cta stack">
-      <!-- 누르자마자 카카오 화면이 뜨면 처음 온 사람이 놀란다. 로그인 안 했을 때만 미리 한 줄(trip-new.js) -->
-      <p id="host-login-note" class="muted small center" hidden>방장만 카카오로 한 번 로그인해요. 고른 건 그대로 남고, 친구들은 이름만 쓰고 들어와요.</p>
+      <!-- 누르자마자 카카오 화면이 뜨면 처음 온 사람이 놀란다. 로그인 안 했을 때만 미리 한 줄 -->
+      <p th:unless="${loggedIn}" class="muted small center">방장만 카카오로 한 번 로그인해요. 고른 건 그대로 남고, 친구들은 이름만 쓰고 들어와요.</p>
       <button type="submit" id="btn-create" class="btn primary big block">방 만들고 초대 링크 받기</button>
     </div>
   </form>

@@ -10,7 +10,7 @@
     <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오로 로그인</a>
     <button type="button" id="guest-band-close" class="link small" aria-label="닫기">닫기</button>
   </div>
-  <main class="stack ov-grid">
+  <main class="stack ov-grid" aria-busy="true">
     <!-- 휴대폰은 위아래 한 줄(지금 할 일이 맨 위). 넓은 화면은 왼쪽 할 일 / 오른쪽 사람·규칙 두 기둥.
          칸 격자로 두면 왼쪽 날짜 달력 높이에 오른쪽이 끌려가 빈자리가 생겨서 기둥으로 묶는다 -->
     <!-- 방에 들어올 때마다 "여행 가는 방"이라는 느낌이 들게 얇은 풍경 띠 하나. 방의 지역(없으면 철) 사진, 위에 D-day 한 줄(trip.js).

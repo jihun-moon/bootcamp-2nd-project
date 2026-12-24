@@ -4,7 +4,7 @@
 <body th:data-trip-id="${tripId}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <div class="between wrap">
       <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 카드를 누르면 다른 역할로 옮기고, PC에서는 끌어서 옮겨도 돼요.</p></div>

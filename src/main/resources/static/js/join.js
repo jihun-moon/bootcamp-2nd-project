@@ -17,24 +17,11 @@ function tryLater() {
   $('#message').text('지금 연결이 안 돼요. 잠시 뒤 새로 고쳐 주세요.').prop('hidden', false);
 }
 
-function askName() {
-  $('#message').prop('hidden', true);
-  $('#guest-form').prop('hidden', false);
-  $('#guest-name').trigger('focus');
-}
-
-// GET: /api/me  -> 401 이면 로그인 전(api() 를 쓰면 로그인 화면으로 가 버려서 $.ajax 로 직접 묻고 이름 칸을 연다)
 // POST: /api/invites/3f9a1c2b7d4e  -> { "tripId": 1 }
-function joinIfLoggedIn() {
-  $.ajax({ url: '/api/me', type: 'GET' }).done(function () {
-    api('POST', '/api/invites/' + inviteCode).done(enterTrip)
-      .fail(function (xhr) {
-        if (xhr.status === 404) wrongLink();
-        else if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
-        else tryLater();
-      });
-  }).fail(function (xhr) {
-    if (xhr.status === 401) askName();
+function joinNow() {
+  api('POST', '/api/invites/' + inviteCode).done(enterTrip).fail(function (xhr) {
+    if (xhr.status === 404) wrongLink();
+    else if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
     else tryLater();
   });
 }
@@ -62,5 +49,6 @@ $(function () {
   $('#guest-form').on('submit', joinAsGuest);
   // 서버가 이미 없는 코드라고 알려 줬으면 이름 칸을 열지 않는다
   if ($('body').data('invite-found') === false) wrongLink();
-  else joinIfLoggedIn();
+  else if ($('body').data('logged-in')) joinNow();
+  else $('#guest-name').trigger('focus');   // 이름 칸은 서버가 이미 열어 뒀다
 });

@@ -5,7 +5,7 @@
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 장보기: 방 인원·박 수로 양을 세고, 줄마다 "내가 살게". 산 뒤 쓴 돈을 적으면 1인 몫이 나온다 -->
-  <main class="stack">
+  <main class="stack" aria-busy="true">
     <section class="box stack">
       <div class="between"><div class="with-help"><h2>얼마나 사요?</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>사람 수와 며칠 자는지로 양을 계산해요. 고기 300g은 단체 여행 글에서 가장 많이 쓰는 기준이에요. 방장이 바꿀 수 있어요.</p></div><span id="shop-basis" class="muted small"></span></div>

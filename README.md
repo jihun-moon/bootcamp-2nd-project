@@ -224,23 +224,23 @@ src/main/resources/
 
 ```mermaid
 flowchart LR
-    member([참여자])
-    host([방장])
+    member[참여자]
+    host[방장]
     outside[[카카오]]
     ai[[Claude]]
     subgraph TripMate
-        join((초대 링크로 들어오기))
-        survey((설문하기))
-        dates((되는 날 누르기))
-        move((역할 카드 옮기기))
-        vote((숙소 올리기·투표))
-        shop((장보기 맡기))
-        settle((쓴 돈 적기·정산))
-        ask((방 비서에게 묻기))
-        create((여행방 만들기))
-        recommend((역할 추천받기))
-        decide((날짜·숙소·총무 정하기))
-        manage((사람 빼기·방장 넘기기))
+        join([초대 링크로 들어오기])
+        survey([설문하기])
+        dates([되는 날 누르기])
+        move([역할 카드 옮기기])
+        vote([숙소 올리기·투표])
+        shop([장보기 맡기])
+        settle([쓴 돈 적기·정산])
+        ask([방 비서에게 묻기])
+        create([여행방 만들기])
+        recommend([역할 추천받기])
+        decide([날짜·숙소·총무 정하기])
+        manage([사람 빼기·방장 넘기기])
     end
     member --- join & survey & dates & move & vote & shop & settle & ask
     host --- create & recommend & decide & manage

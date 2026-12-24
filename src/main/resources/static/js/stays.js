@@ -292,14 +292,15 @@ function cardActions(stay) {
   $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
     .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
     .appendTo(buttons);
-  $('<button type="button" class="link small error">').text('지우기')
-    .click(function () { deleteStay(stay); })
-    .appendTo(buttons);
   if (host) {
     $('<button type="button" class="link small">').text(stay.chosen ? '결정 취소' : '이 숙소로 결정')
       .click(function () { chooseStay(stay.chosen ? null : stay.id); })
       .appendTo(buttons);
   }
+  // 되돌리기 어려운 것은 맨 끝에
+  $('<button type="button" class="link small error">').text('지우기')
+    .click(function () { deleteStay(stay); })
+    .appendTo(buttons);
   return $('<div class="between">').append(
     $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장은 고칠 수 있어요'),
     buttons);

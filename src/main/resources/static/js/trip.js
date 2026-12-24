@@ -113,14 +113,17 @@ function reloadSmoothly() {
 function renderNewcomer(me) {
   var first = me.host ? isAlone() : !me.surveyDone;
   var newcomer = first && tripPhase() === 'before';
-  // 전날과 여행 중에는 차·할 일·회비만 급하다. 휴대폰에서만 규칙·사람을 접는다(방장이 정할 것이 남았으면 안 접는다)
-  var tripDay = (tripPhase() === 'soon' || tripPhase() === 'during') && !(me.host && hostRows().length);
-  var grid = $('.ov-grid').toggleClass('newcomer', newcomer).toggleClass('trip-day', tripDay);
+  // 설문을 마쳤으면 차·할 일·회비만 급하다. 휴대폰에서만 규칙·사람을 접는다.
+  // 방장은 정할 것이나 설문 안 한 친구가 남았으면 펴 둔다
+  var surveyed = trip.members.every(function (member) { return member.surveyDone || member.nameOnly; });
+  var hostBusy = me.host && (hostRows().length || (tripPhase() === 'before' && !surveyed));
+  var brief = !newcomer && tripPhase() !== 'after' && !hostBusy;
+  var grid = $('.ov-grid').toggleClass('newcomer', newcomer).toggleClass('brief', brief);
   // 이튿날부터는 어느 차를 타는지도 지난 일이라 차·방 뽑기까지 접는다
-  var arrived = tripDay && isoDate(new Date()) > trip.startDate;
+  var arrived = brief && tripPhase() === 'during' && isoDate(new Date()) > trip.startDate;
   grid.toggleClass('arrived', arrived);
-  var folded = (newcomer || tripDay) && !grid.hasClass('show-all');
-  var label = tripDay ? '모이는 곳·규칙·사람 보기' : '모이는 곳·규칙·준비 상황도 보기';
+  var folded = (newcomer || brief) && !grid.hasClass('show-all');
+  var label = brief ? '모이는 곳·규칙·사람 보기' : '모이는 곳·규칙·준비 상황도 보기';
   if (arrived) label = '차·규칙·사람 보기';
   $('#show-all').text(label).prop('hidden', !folded).off('click').click(function () {
     var button = $(this);
@@ -355,7 +358,7 @@ function renderNextAction(me, notYet) {
     var how = shareLabel('누르면 카톡을 골라 바로 보낼 수 있어요.', '복사한 글을 단톡방에 붙여 넣으면 돼요.');
     $('#next-text').text(how + ' 친구는 링크 한 번 누르고 1분 설문만 하면 돼요.');
     var invite = $('<button type="button" class="btn primary">').text(shareLabel('카톡으로 초대 보내기', '초대 글 복사하기'))
-      .click(sendInvite);
+      .click(function () { sendInvite(trip); });
     actions.append(invite, me.surveyDone ? null : actionLink('내 설문 먼저 (1분)', '/trips/' + tripId + '/survey'));
   } else if (!me.surveyDone) {
     $('#next-title').text('내 설문부터 해요 (1분)');
@@ -1483,19 +1486,6 @@ function markDues(me, memberId, on) {
   });
 }
 
-// 링크만 던지면 무슨 링크인지 몰라 안 누른다. 할 일(1분 설문)과 까닭을 한 줄 붙인다
-function sendInvite() {
-  var rules = rulesText(trip.rules);
-  var ask = trip.startDate ? '1분 설문만 해 줘' : '되는 날 고르고 1분 설문만 해 줘';
-  var together = isDayTrip(trip) ? '운전·총무 같이 정하자' : '운전·총무랑 숙소 같이 정하자';
-  // 단톡에서는 어디·언제가 먼저 눈에 들어와야 누른다. 정하지 않은 것은 적지 않는다
-  var where = [trip.destination, trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : null]
-    .filter(Boolean).join(' · ');
-  shareText('[' + trip.title + ']' + (where ? ' ' + where : '') + '\n여행방 만들었어! 링크 누르고 ' + ask + '. '
-    + together + '\n' + (rules ? '규칙: ' + rules + '\n' : '') + $('#invite-link').val(),
-    '초대 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
-}
-
 // 방·침대 뽑기. 방 수는 처음에 넷에 한 방꼴, 2~6개(사람 수보다 많지 않게)
 var ROOMS_MIN = 2;
 var ROOMS_MAX = 6;
@@ -1782,7 +1772,7 @@ function sendReminder() {
 }
 
 $(function () {
-  $('#btn-invite').click(sendInvite);
+  $('#btn-invite').click(function () { sendInvite(trip); });
   $('#renew-invite').click(renewInvite);
   $('#btn-rename').click(openRename);
   $('#rename-cancel').click(function () { fold($('#rename-form')); });

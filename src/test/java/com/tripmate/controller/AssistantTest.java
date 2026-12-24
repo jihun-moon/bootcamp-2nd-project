@@ -99,7 +99,7 @@ class AssistantTest {
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(1200);
-        assertThat(body.path("tools")).hasSize(28);   // 읽기 8 + 대신 채우는 단추 19 + 화면 열기 1
+        assertThat(body.path("tools")).hasSize(29);   // 읽기 8 + 대신 채우는 단추 19 + 화면 열기 1 + 메뉴 누르기 1
         var messages = body.path("messages");
         assertThat(messages.get(0).path("content").asString()).contains("민지", "member id 2", "장보기 뭐 사?");
         // 받은 블록은 thinking 까지 고치지 않고 돌려보낸다
@@ -294,6 +294,13 @@ class AssistantTest {
         ask("{ \"question\": \"나 지금 뭐 하면 돼?\" }").andExpect(jsonPath("$.actions[0].method").value("GET"))
                 .andExpect(jsonPath("$.actions[0].path").value("/survey"))
                 .andExpect(jsonPath("$.actions[0].detail").value("설문 화면에서 해요"));
+    }
+
+    @Test
+    void 글씨를_키우거나_친구를_부르는_법을_물으면_그_메뉴를_누르는_단추를_만든다() throws Exception {
+        claudeCalls("press_menu", "{ \"menu\": \"BIG_TEXT\" }", "눌러서 키워 보세요.");
+        ask("{ \"question\": \"글씨가 작아서 안 보여\" }").andExpect(jsonPath("$.actions[0].method").value("CLICK"))
+                .andExpect(jsonPath("$.actions[0].path").value("#btn-big-text"));
     }
 
     @Test

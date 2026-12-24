@@ -88,8 +88,8 @@
       <div class="trips-pop-foot between">
         <span id="my-name" class="muted small"></span>
         <span class="row">
-          <a th:href="@{/privacy#withdraw}" class="link small muted">탈퇴</a>
           <button type="button" id="btn-logout" class="link small">로그아웃</button>
+          <a th:href="@{/privacy#withdraw}" class="link small muted">TripMate 탈퇴</a>
         </span>
       </div>
     </section>
@@ -108,14 +108,20 @@
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
       </button>
       <div id="me-menu" class="me-menu" hidden>
+        <!-- 자주 쓰는 것, 보기 설정, 나가는 것 차례. 나가는 셋은 되돌리기 쉬운 것부터 두고 줄로 갈라 잘못 누르지 않게 -->
+        <button type="button" id="btn-share-invite">친구 초대하기</button>
         <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
+        <hr>
+        <button type="button" id="btn-big-text">글씨 크게 보기</button>
         <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 사라진다 -->
         <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 주고받기 켜기</a>
         <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
         <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
-        <button type="button" id="btn-leave" hidden>이 방 나가기</button>
+        <hr>
         <button type="button" id="btn-logout">로그아웃</button>
-        <a th:href="@{/privacy#withdraw}">탈퇴</a>
+        <button type="button" id="btn-leave" hidden>이 방 나가기</button>
+        <!-- 그냥 "탈퇴"면 바로 위 "이 방 나가기"와 헷갈린다 -->
+        <a th:href="@{/privacy#withdraw}">TripMate 탈퇴</a>
       </div>
     </div>
   </div>
@@ -160,7 +166,7 @@
     <div id="assistant-log" class="assistant-log" aria-live="polite">
       <div id="assistant-hello" class="assistant-hello">
         <p>"나 지금 뭐 하면 돼?"라고 물으면 할 일을 단추로 띄워 줘요. 누르면 여기서 바로 끝나요.</p>
-        <p>"고기 9만 6천 원 내가 냈어"처럼 말하면 칸을 대신 채워 줘요. 맞으면 누르기만 하세요.</p>
+        <p>"고기 9만 6천 원 내가 냈어"처럼 말하면 칸을 대신 채워 줘요. 자판의 마이크를 누르고 말해도 돼요.</p>
       </div>
     </div>
     <div id="assistant-chips" class="chips assistant-chips" hidden></div>

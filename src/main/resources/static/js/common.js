@@ -17,6 +17,27 @@ function safeReturnPath(path) {
   }
 }
 
+// 글씨 크게 보기. 이 기기에만 남긴다. 화면이 그려지기 전에 붙여야 작았다가 커지지 않는다(common.js 는 head 에서 읽는다)
+var BIG_TEXT_KEY = 'tripmate.bigText';
+
+function isBigText() {
+  try { return localStorage.getItem(BIG_TEXT_KEY) === 'on'; } catch (e) { return false; }
+}
+
+function showBigText(on) {
+  $('html').toggleClass('big-text', on);
+  $('#btn-big-text').text(on ? '글씨 원래대로' : '글씨 크게 보기');
+}
+
+function toggleBigText() {
+  var on = !$('html').hasClass('big-text');
+  try { localStorage.setItem(BIG_TEXT_KEY, on ? 'on' : 'off'); } catch (e) { /* 저장이 막히면 이 화면에서만 커진다 */ }
+  showBigText(on);
+  showToast(on ? '글씨를 키웠어요. 이름 메뉴에서 되돌릴 수 있어요.' : '글씨를 원래대로 했어요.');
+}
+
+showBigText(isBigText());
+
 function goLogin() {
   location.href = '/login?next=' + encodeURIComponent(location.pathname);
 }
@@ -24,6 +45,37 @@ function goLogin() {
 // 카카오 로그인은 페이지를 떠났다 돌아오는 길이라 돌아올 곳을 잠깐 맡겨 둔다(login-done.js 가 꺼낸다)
 function rememberReturnPath(path) {
   try { sessionStorage.setItem(RETURN_KEY, path); } catch (e) { /* 저장이 막혀도 로그인은 된다. 첫 화면으로 돌아올 뿐 */ }
+}
+
+// 산속 펜션처럼 인터넷이 끊긴 곳에서 적은 돈. 이 기기에 두었다가 이어지면 올린다(settle.js 가 넣는다).
+// 한 휴대폰을 둘이 쓰면 남의 이름으로 올라가지 않게 사람마다 따로 둔다
+// 'tripmate.waiting.1.7' -> [{ "kind": "FOOD", "memo": "고기", "amount": 96000, ... }]
+function waitingKey(tripId, memberId) {
+  return 'tripmate.waiting.' + tripId + '.' + memberId;
+}
+
+function waitingExpenses(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; }
+}
+
+function keepExpense(key, body) {
+  localStorage.setItem(key, JSON.stringify(waitingExpenses(key).concat(body)));
+}
+
+// 보내기 전에 목록에서 먼저 뺀다. 탭 둘이 같이 이어져도 같은 돈이 두 번 올라가지 않는다. 못 보냈으면 도로 넣는다
+function sendWaitingExpenses(tripId, memberId) {
+  var key = waitingKey(tripId, memberId);
+  var waiting = waitingExpenses(key);
+  if (!waiting.length || !navigator.onLine) return;
+  localStorage.removeItem(key);
+  var sent = waiting.map(function (body) {
+    return api('POST', '/api/trips/' + tripId + '/expenses', body).fail(function (xhr) {
+      if (xhr.status === 0 || xhr.status >= 500) keepExpense(key, body);
+    });
+  });
+  $.when.apply($, sent).done(function () {
+    showToast('인터넷이 이어져서 적어 둔 돈 ' + waiting.length + '건을 올렸어요.');
+  });
 }
 
 // 화면을 옮기고, 옮겨 간 화면에서 알림 한 줄을 띄운다(아래 $(function) 이 꺼낸다)
@@ -754,11 +806,28 @@ function loadTrip(tripId) {
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     showMyName(me);
     bindLeave(trip, me);
+    $('#btn-share-invite').off('click').click(function () { sendInvite(trip); });
+    var sendWaiting = function () { sendWaitingExpenses(tripId, me.id); };
+    sendWaiting();
+    $(window).off('online.waiting').on('online.waiting', sendWaiting);
     showStaysTab(trip);
     rememberTripHead(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) showNoRoom();
   });
+}
+
+// 링크만 던지면 무슨 링크인지 몰라 안 누른다. 할 일(1분 설문)과 까닭을 한 줄 붙인다
+function sendInvite(trip) {
+  var rules = rulesText(trip.rules);
+  var ask = trip.startDate ? '1분 설문만 해 줘' : '되는 날 고르고 1분 설문만 해 줘';
+  var together = isDayTrip(trip) ? '운전·총무 같이 정하자' : '운전·총무랑 숙소 같이 정하자';
+  // 단톡에서는 어디·언제가 먼저 눈에 들어와야 누른다. 정하지 않은 것은 적지 않는다
+  var where = [trip.destination, trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : null]
+    .filter(Boolean).join(' · ');
+  shareText('[' + trip.title + ']' + (where ? ' ' + where : '') + '\n여행방 만들었어! 링크 누르고 ' + ask + '. '
+    + together + '\n' + (rules ? '규칙: ' + rules + '\n' : '') + location.origin + '/join/' + trip.inviteCode,
+    '초대 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
 // 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 지우기로 바뀐다
@@ -944,6 +1013,8 @@ $(function () {
     if (toast) { sessionStorage.removeItem(TOAST_KEY); showToast(toast); }
   } catch (e) { /* 저장소가 막힌 창(사생활 보호)이면 알림 없이 */ }
   $('#btn-logout').click(logout);
+  showBigText(isBigText());   // 메뉴 글을 지금 크기에 맞춘다
+  $('#btn-big-text').click(toggleBigText);
   showTripHead();
   resumeTalk();
   $('#talk-connect').click(function () { rememberReturnPath(location.pathname); });

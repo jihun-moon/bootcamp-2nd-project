@@ -5,6 +5,11 @@
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <main class="stack" aria-busy="true">
+    <!-- 내 역할 한 줄. 휴대폰에서는 칸이 일곱 개 넘게 세로로 쌓여 내 카드를 찾으려면 한참 내려가야 해서 -->
+    <div id="board-mine" class="box between wrap" hidden>
+      <span id="board-mine-text" class="strong"></span>
+      <button type="button" id="board-mine-go" class="link small">내 카드 보기</button>
+    </div>
     <div class="between wrap">
       <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 카드를 누르면 다른 역할로 옮기고, PC에서는 끌어서 옮겨도 돼요.</p></div>
@@ -18,11 +23,6 @@
     </div>
     <!-- 언제 정해지는지, 누가 아직 답을 안 했는지(roles.js renderWait). 빈 칸 경고만 보면 고장 난 줄 안다 -->
     <p id="board-wait" class="box" hidden></p>
-    <!-- 내 역할 한 줄. 휴대폰에서는 칸이 일곱 개 넘게 세로로 쌓여 내 카드를 찾으려면 한참 내려가야 해서 -->
-    <div id="board-mine" class="box between wrap" hidden>
-      <span id="board-mine-text" class="strong"></span>
-      <button type="button" id="board-mine-go" class="link small">내 카드 보기</button>
-    </div>
     <!-- 역할 칸들. roles.js 가 그린다 -->
     <div id="board" class="board"></div>
 

@@ -5,8 +5,9 @@
 var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
 // 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
-// 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다
+// 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다. 그다음은 처음 온 사람이 찾는 쓰는 법
 var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
+var ASSISTANT_HOWTO = '이거 어떻게 쓰는 거야?';
 var ASSISTANT_SUGGESTIONS = [{ text: '단톡에 보낼 준비 현황 공지 써 줘' }];
 var ASSISTANT_TAB_SUGGESTIONS = {
   overview: [{ text: '설문 안 한 사람 콕 찔러 줘' }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
@@ -260,8 +261,19 @@ function addAssistantAction(action) {
     button);
   // 탭을 옮겼다 와도 두 번 저장하지 않게, 한 것은 단추 없이 보인다
   if (action.done) showAssistantActionDone(card, action.done);
-  if (!opens) button.click(function () { runAssistantAction(action, card); });
+  if (!opens) {
+    button.click(function () {
+      if (action.method === 'CLICK') pressMenu(action);
+      else runAssistantAction(action, card);
+    });
+  }
   $('#assistant-log').append(card);
+}
+
+// "글씨 크게 해 줘", "친구 어떻게 불러?"처럼 메뉴에 있는 일은 그 단추를 대신 누른다. 창이 가리지 않게 먼저 닫는다
+function pressMenu(action) {
+  closeAssistant();
+  $(action.path).trigger('click');
 }
 
 function showAssistantActionDone(card, text) {
@@ -294,7 +306,7 @@ function offerSaveAll(actions) {
   var paths = actions.filter(function (action) { return action.method !== 'POST'; })
     .map(function (action) { return action.path; });
   var pickOne = new Set(paths).size < paths.length;
-  var opens = actions.some(function (action) { return action.method === 'GET'; });
+  var opens = actions.some(function (action) { return action.method === 'GET' || action.method === 'CLICK'; });
   if (actions.length < 2 || pickOne || opens) return;
   var cards = $('#assistant-log .assistant-action').slice(-actions.length);
   $('<button type="button" class="btn primary" id="assistant-all">').text(actions.length + '개 모두 저장')
@@ -409,7 +421,8 @@ function onAssistantInput() {
 $(function () {
   if (!$('#assistant').length) return;
   var tabChips = ASSISTANT_TAB_SUGGESTIONS[assistantTab()] || [];
-  [{ text: ASSISTANT_TODO }].concat(tabChips, ASSISTANT_SUGGESTIONS).forEach(function (chip) {
+  var always = [{ text: ASSISTANT_TODO }, { text: ASSISTANT_HOWTO }];
+  always.concat(tabChips, ASSISTANT_SUGGESTIONS).forEach(function (chip) {
     $('<button type="button" class="chip">').text(chip.text).click(function () {
       if (chip.start) startAssistantSentence(chip.start);
       else askAssistant(chip.text);

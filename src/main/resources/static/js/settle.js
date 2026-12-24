@@ -427,6 +427,11 @@ function toggleSharers() {
   $('#settle-who').attr('aria-expanded', opening);
 }
 
+function clearExpenseForm() {
+  $('#settle-amount, #settle-memo').val('');
+  resetSharers();   // 다음 돈은 다시 모두로
+}
+
 // POST: /api/trips/1/expenses  { "kind": "STAY", "memo": "숙소 잔금", "amount": 476000, "sharerIds": null }
 function addExpense(e) {
   e.preventDefault();
@@ -441,12 +446,19 @@ function addExpense(e) {
   var spentOn = $('#settle-day-box').prop('hidden') ? null : settleDay;
   var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
     payerId: payerId, spentOn: spentOn };
+  // 끊긴 게 확실할 때만 여기 둔다. 신호가 약해 답만 못 받은 것까지 두면 같은 돈이 두 번 적힌다
+  if (!navigator.onLine) {
+    keepExpense(waitingKey(tripId, settleTrip.meId), body);
+    button.prop('disabled', false);
+    clearExpenseForm();
+    showToast('인터넷이 끊겨서 이 휴대폰에 적어 뒀어요. 이어지면 저절로 올려요.');
+    return;
+  }
   api('POST', '/api/trips/' + tripId + '/expenses', body)
     .done(function (board) {
       var kind = SETTLE_KINDS.find(function (each) { return each[0] === body.kind; });
       renderSettle(board);
-      $('#settle-amount, #settle-memo').val('');
-      resetSharers();   // 다음 돈은 다시 모두로
+      clearExpenseForm();
       delight($('#settle-transfers')[0]);
       showToast(kind[1] + ' ' + won(amount) + ' 적었어요. 보낼 돈을 다시 계산했어요.');
     })

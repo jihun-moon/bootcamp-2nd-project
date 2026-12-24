@@ -77,7 +77,8 @@ function counterText() {
 
 // when 이 거짓인 장(차 없는 사람의 출발 동네)은 답을 비우고 가던 쪽으로 건너뛴다
 function goToStep(next) {
-  var forward = next >= step;
+  // 날짜를 정한 방은 0번 장(되는 날)이 빠진다. "답 고치기"로 처음에 갈 때도 뒤가 아니라 다음 장을 찾는다
+  var forward = next >= step || next === 0;
   var moved = next !== step;
   step = next;
   var question = QUESTIONS[step];
@@ -142,13 +143,18 @@ function renderDeparture(box) {
     .attr('aria-pressed', answers.separateDeparture).click(function () {
       answers.separateDeparture = !answers.separateDeparture;
       $(this).attr('aria-pressed', answers.separateDeparture);
+      refresh();
     });
   var next = $('<button type="button" class="btn primary block">').click(function () {
     answers.departure = field.val().trim() || null;
     goToStep(step + 1);
   });
-  // 날짜 장("3일 골랐어요 · 다음")처럼 단추가 지금 무엇이 넘어가는지 말한다
-  var refresh = function () { next.text(field.val().trim() ? '다음' : '출발 동네 건너뛰기'); };
+  // 날짜 장("3일 골랐어요 · 다음")처럼 단추가 지금 무엇이 넘어가는지 말한다.
+  // 따로 출발만 골라도 "다음"이다. "건너뛰기"라고 하면 방금 고른 것이 버려지는 줄 안다
+  var refresh = function () {
+    var answered = field.val().trim() || answers.separateDeparture;
+    next.text(answered ? '다음' : '출발 동네 건너뛰기');
+  };
   field.on('input', refresh);
   field.on('keydown', function (e) { if (e.key === 'Enter') next.click(); });
   refresh();

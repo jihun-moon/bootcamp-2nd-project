@@ -75,6 +75,7 @@
 * { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; overflow-x: clip; }
+html.big-text { font-size: 120%; } /* 이름 메뉴의 "글씨 크게 보기". 글자 크기가 모두 rem 이라 한꺼번에 커진다 */
 /* 화면 폭 띠(100vw)는 윈도우 스크롤바 폭만큼(8~15px) 넓다. html 의 clip 만으로는 옆으로 그만큼 밀려서 body 에서 한 번 더 자른다 */
 body { overflow-x: clip; }
 
@@ -319,7 +320,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
 .me-menu > * { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: var(--tap); padding: 0 12px; border: 0;
   border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--fs-sm); text-align: left; cursor: pointer; }
-@media (hover: hover) { .me-button:hover, .me-menu > :hover { background: var(--surface-2); } }
+.me-menu > hr { min-height: 0; margin: 8px 0; padding: 0; border-top: 1px solid var(--line); border-radius: 0; }
+@media (hover: hover) { .me-button:hover, .me-menu > :not(hr):hover { background: var(--surface-2); } }
 .tabs {
   position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; margin: 16px -20px 24px; padding: 0 20px;
   background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
@@ -356,10 +358,10 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 @media (max-width: 959px) {
   .ov-grid.arrived:not(.show-all) :is(#cars-card, #room-draw, .ov-dues.settled) { display: none; }
   /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
-  .ov-grid.trip-day:not(.show-all) .ov-people,
-  .ov-grid.trip-day:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
+  .ov-grid.brief:not(.show-all) .ov-people,
+  .ov-grid.brief:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
 }
-@media (min-width: 960px) { .ov-grid.trip-day #show-all { display: none; } } /* 넓은 화면은 접은 것이 없다 */
+@media (min-width: 960px) { .ov-grid.brief #show-all { display: none; } } /* 넓은 화면은 접은 것이 없다 */
 #show-all { display: block; margin: 4px auto 0; min-height: var(--tap); padding: 0 12px; }
 @media (min-width: 960px) { .ov-grid:is([data-phase="soon"], [data-phase="during"]) .ov-people { order: 1; } }
 #pref-view { margin-top: 12px; } /* 설명 글과 첫 막대가 붙지 않게 */
@@ -924,8 +926,8 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .stamp.keep.quiet { animation: none; }
 @keyframes stamp-in { 0% { opacity: 0; transform: rotate(-12deg) scale(2.4); } 60% { opacity: 1; transform: rotate(-12deg) scale(0.92); } 100% { opacity: 1; transform: rotate(-12deg) scale(1); } }
 
-/* 술 마신 사람: 정산 칸 안 고르기 줄. 보낼 줄과 적기 사이에 선 하나로 나눈다 */
-.settle-drinkers { padding-top: 16px; border-top: 1px solid var(--line); }
+/* 술 마신 사람: 정산 칸 안 고르기 줄. 돈 적기, 술 마신 사람, 끝난 송금을 선 하나씩으로 나눈다 */
+.settle-drinkers, .settle-paid { padding-top: 16px; border-top: 1px solid var(--line); }
 .settle-drinkers .muted { font-weight: 400; margin-left: 4px; }
 
 /* 나눌 사람 접힘 줄: 왼쪽 정렬 글자 단추 하나(평소엔 이 줄만 보인다) */
@@ -1075,7 +1077,8 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .car-map { height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 /* 단추는 지도를 가리지 않게 바로 아래 오른쪽. 크게 볼 때만 지도 위 왼쪽에 얹는다 */
 .car-map:not(.big) { cursor: zoom-in; }
-.car-map.big { position: fixed; inset: 0; z-index: 50; height: auto; margin: 0; border: 0; border-radius: 0; }
+/* 카카오 지도가 상자에 position: relative 를 직접 써 넣어서 !important 가 없으면 높이가 0 이 되어 지도가 사라진다 */
+.car-map.big { position: fixed !important; inset: 0; z-index: 50; height: auto; margin: 0; border: 0; border-radius: 0; }
 .car-map + .map-open.big { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 51; margin: 0; padding: 12px 20px;
   border-radius: var(--radius-pill); background: #fff; color: #1a1d21; box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
 html:has(.car-map.big:not([hidden])) { overflow: hidden; }

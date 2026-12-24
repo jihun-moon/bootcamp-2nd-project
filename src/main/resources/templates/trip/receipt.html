@@ -14,15 +14,7 @@
       <div id="settle-kinds" class="stack tight" hidden></div>
       <ol id="settle-transfers" class="settle-list" aria-live="polite"></ol>
       <p id="owed-nudge" class="nudge" hidden></p>
-      <ul id="settle-paid" class="stack small settle-paid" hidden></ul>
       <button type="button" id="btn-settle-share" class="btn primary block" hidden>정산 글 복사하기</button>
-      <!-- 방 규칙이 "술값은 마신 사람만"일 때만: 누가 마셨는지 눌러 고르면 술값이 그 사람들끼리 나뉜다 -->
-      <div id="settle-drinkers" class="stack settle-drinkers" hidden>
-        <p class="strong">술값은 마신 사람끼리</p>
-        <div id="settle-drinkers-list" class="toggles"></div>
-        <p class="muted small"></p>
-        <button type="button" id="btn-drinkers" class="link small" hidden>다른 사람도 고치기</button>
-      </div>
       <form id="settle-form" class="stack settle-form">
         <p class="strong">내가 먼저 낸 돈 적기</p>
         <!-- 적는 길 셋. 칸은 접어 두고 "직접 적기"를 누르거나 사진을 읽었을 때만 편다(처음부터 다섯 칸이면 길고 어려워 보인다).
@@ -62,7 +54,16 @@
         </div>
       </form>
       <ul id="settle-lines" class="stack small settle-lines"></ul>
+      <!-- 방 규칙이 "술값은 마신 사람만"일 때만: 누가 마셨는지 눌러 고르면 술값이 그 사람들끼리 나뉜다 -->
+      <div id="settle-drinkers" class="stack settle-drinkers" hidden>
+        <p class="strong">술값은 마신 사람끼리</p>
+        <div id="settle-drinkers-list" class="toggles"></div>
+        <p class="muted small"></p>
+        <button type="button" id="btn-drinkers" class="link small" hidden>다른 사람도 고치기</button>
+      </div>
       <p id="settle-rule" class="muted small"></p>
+      <!-- 끝난 일이라 맨 아래. 위에 두면 돈 적는 칸이 그만큼 밀려 내려간다 -->
+      <ul id="settle-paid" class="stack small settle-paid" hidden></ul>
     </section>
     <!-- 영수증 프린터: 투입구 막대 아래로 종이가 한 칸씩 끊겨 나온다(receipt.js 가 다 그린 뒤 .printing 을 붙인다) -->
     <!-- 탭 이름이 "정산"이라 휴대폰은 정산이 먼저, 영수증은 그 아래. PC(960~)는 왼쪽 영수증, 오른쪽 정산·2탄 -->

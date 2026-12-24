@@ -112,7 +112,11 @@ public class AssistantActions {
                 "input_schema": { "type": "object", "required": ["screen", "todo"], "properties": {
                   "screen": { "enum": ["OVERVIEW", "SURVEY", "ROLES", "STAYS", "SHOPPING", "RECEIPT"],
                     "description": "OVERVIEW 날짜·차·모이는 곳·방 규칙, SURVEY 설문, RECEIPT 정산" },
-                  "todo": { "type": "string", "description": "거기서 할 일 20자 안. 예: 되는 날 고르기" } } } }
+                  "todo": { "type": "string", "description": "거기서 할 일 20자 안. 예: 되는 날 고르기" } } } },
+              { "name": "press_menu", "description": "이름 메뉴에 있는 일을 바로 하는 단추",
+                "input_schema": { "type": "object", "required": ["menu"], "properties": {
+                  "menu": { "enum": ["INVITE", "BIG_TEXT", "LEAVE", "LOGOUT"],
+                    "description": "INVITE 친구 초대, BIG_TEXT 글씨 크게·원래대로, LEAVE 방 나가기, LOGOUT 로그아웃" } } } }
             ]
             """;
 
@@ -173,6 +177,7 @@ public class AssistantActions {
                 case "decide_stay" -> decideStay(read(input, StayDto.ChooseRequest.class), tripId, me);
                 case "draw_duty" -> drawDuty(read(input, TripDto.DutyRequest.class));
                 case "open_screen" -> openScreen(read(input, ScreenRequest.class));
+                case "press_menu" -> read(input, MenuRequest.class).menu().action;
                 default -> null;
             };
         } catch (JacksonException e) {
@@ -405,6 +410,23 @@ public class AssistantActions {
     private Action openScreen(ScreenRequest request) {
         var screen = request.screen();
         return new Action(request.todo(), screen.label + " 화면에서 해요", "열기", "GET", screen.path, null);
+    }
+
+    // method 가 CLICK 이면 화면이 path 의 단추(이름 메뉴, common.html)를 대신 누른다. 나가기·초대는 그 단추가 하던 대로 한 번 더 묻는다
+    private enum Menu {
+        INVITE("친구 초대하기", "초대 링크를 카톡으로 보내요", "초대", "#btn-share-invite"),
+        BIG_TEXT("글씨 크기 바꾸기", "이 기기에서만 바뀌어요", "바꾸기", "#btn-big-text"),
+        LEAVE("이 방 나가기", "누르면 한 번 더 물어봐요", "나가기", "#btn-leave"),
+        LOGOUT("로그아웃", "이 기기에서 나가요", "로그아웃", "#btn-logout");
+
+        private final Action action;
+
+        Menu(String title, String detail, String button, String path) {
+            this.action = new Action(title, detail, button, "CLICK", path, null);
+        }
+    }
+
+    private record MenuRequest(@NotNull Menu menu) {
     }
 
     // 이 방에 없는 번호가 하나라도 있으면 단추를 만들지 않는다

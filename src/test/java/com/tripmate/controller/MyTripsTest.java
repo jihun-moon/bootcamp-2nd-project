@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,6 +9,8 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +28,9 @@ class MyTripsTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    TripRepository tripRepository;
 
     @Test
     void 참여한_방이_인원과_방장_여부와_같이_나온다() throws Exception {
@@ -65,6 +71,14 @@ class MyTripsTest {
         mvc.perform(get("/api/me/trips").session(solo))
                 .andExpect(jsonPath("$[0].todo[0]").value("invite"))
                 .andExpect(jsonPath("$[0].todo[1]").value("dates"));
+    }
+
+    @Test
+    void 다녀온_방에는_할_일이_안_남는다() throws Exception {
+        tripRepository.findById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        mvc.perform(get("/api/me/trips").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$[0].todo.length()").value(0));
     }
 
     @Test

@@ -17,7 +17,7 @@ function pickStay(stays) {
   return ranked[0] || null;
 }
 
-// parts: 역할 보드, 숙소 목록, 교통비(못 찾았으면 null), 장보기. 영수증 화면이 한 번에 읽어 넘긴다
+// parts: 역할 보드, 숙소 목록, 교통비(못 찾았으면 null), 장보기, 정산. 영수증 화면이 한 번에 읽어 넘긴다
 function buildLines(trip, parts) {
   var people = trip.members.length;
   var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ');
@@ -29,12 +29,10 @@ function buildLines(trip, parts) {
   addRoleLines(out, trip, parts.roleBoard);
   out.push({ kind: 'cut' });
 
-  var stayPart = addStayLine(out, trip, parts.stays, parts.stayPaid);
-  var total = stayPart + addTravelLines(out, trip, parts.travel) + addShoppingLine(out, parts.shopping);
-  // 숙소값을 모른 채 "1인 예상 9,300원"만 찍으면 그 돈만 들고 온다
-  var noStay = !stayPart && !isDayTrip(trip);
-  if (total) out.push({ kind: 'total', left: noStay ? '숙소 빼고 1인' : '1인 예상', right: won(total) });
-  else out.push({ kind: 'note', left: (isDayTrip(trip) ? '운전' : '숙소 가격과 운전') + '이 정해지면 1인 예상 금액이 찍혀요' });
+  // 다녀온 뒤에도 예상값을 찍으면 옆의 정산과 숫자가 달라 어느 쪽이 맞는지 모른다
+  var over = trip.endDate && daysFromToday(trip.endDate) <= 0;
+  if (over && parts.settlement.lines.length) addSpentLines(out, trip, parts.settlement);
+  else addExpectedLines(out, trip, parts);
 
   var rules = rulesText(trip.rules);
   if (rules) {
@@ -46,6 +44,34 @@ function buildLines(trip, parts) {
   // 그림이 단톡방·스토리로 퍼질 때 이 줄이 광고가 된다(그림 바닥 주소)
   out.push({ kind: 'note', left: '발행 ' + new Date().toLocaleDateString('ko-KR') + ' · 우리 여행도 정하기 → ' + location.host });
   return out;
+}
+
+// 다녀온 뒤: 실제로 쓴 돈을 종류마다 적고, 정산이 센 내 몫을 찍는다
+function addSpentLines(out, trip, settlement) {
+  KIND_BAR_KINDS.forEach(function (kind) {
+    var spent = sumWhere(settlement.lines, 'kind', kind[0]);
+    if (spent) out.push({ kind: 'row', left: kind[1], right: won(spent) });
+  });
+  out.push({ kind: 'row', left: '모두 쓴 돈', right: won(settlement.total) });
+  var mine = settlement.balances.find(function (balance) { return balance.memberId === trip.meId; });
+  var received = sumWhere(settlement.payments, 'toId', trip.meId);
+  out.push({ kind: 'total', left: memberName(trip, trip.meId) + ' 님 몫', right: won(mine.share - received) });
+  out.push({ kind: 'note', left: '먼저 낸 돈과 회비를 뺀 금액은 정산에 있어요' });
+}
+
+// 다녀오기 전: 숙소·교통·장보기로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
+function addExpectedLines(out, trip, parts) {
+  var stayPart = addStayLine(out, trip, parts.stays, sumWhere(parts.settlement.lines, 'kind', 'STAY'));
+  var total = stayPart + addTravelLines(out, trip, parts.travel) + addShoppingLine(out, parts.shopping);
+  if (!total) {
+    var missing = isDayTrip(trip) ? '운전' : '숙소 가격과 운전';
+    out.push({ kind: 'note', left: missing + '이 정해지면 1인 예상 금액이 찍혀요' });
+    return;
+  }
+  out.push({ kind: 'total', left: memberName(trip, trip.meId) + ' 님 예상', right: won(total) });
+  // 숙소값을 모른 채 9,300원만 찍으면 그 돈만 들고 온다
+  if (!stayPart && !isDayTrip(trip)) out.push({ kind: 'note', left: '숙소값은 아직 안 더했어요' });
+  out.push({ kind: 'note', left: '미리 보는 금액이에요. 실제로 보낼 돈은 다녀와서 정산에 나와요' });
 }
 
 // 역할: 칸마다 사람 이름과 첫 근거 하나
@@ -60,49 +86,48 @@ function addRoleLines(out, trip, roleBoard) {
   if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 두 명이 설문하면 정해져요' });
 }
 
-// 숙소 줄을 더하고 1인 숙소비(1박 × 박 수 ÷ 인원)를 돌려준다. 날짜가 아직이면 1인 몫을 못 세니 아는 만큼(1박 가격)만 적고 0
-// 가격을 안 적은 숙소면 정산에 적힌 숙소값(paid)으로 센다
+// 숙소 줄을 더하고 1인 숙소비를 돌려준다. 1박 × 박 수와 정산에 적힌 숙소값(paid) 가운데 큰 쪽을 나눈다
+// (예약금만 적었으면 1박 가격이, 다 냈으면 실제로 낸 돈이 맞다). 날짜도 낸 돈도 없으면 1박 가격만 적고 0
 function addStayLine(out, trip, stays, paid) {
   var stay = pickStay(stays);
-  if (!stay) return 0;
+  if (!stay && !paid) return 0;
+  var price = stay ? stay.price || 0 : 0;
   var nights = nightsOf(trip);
-  var part = null;
-  var right = '가격 미정';
-  if (stay.price && nights !== null) {
-    part = Math.ceil(stay.price * Math.max(1, nights) / trip.members.length / WON_UNIT) * WON_UNIT;
-    right = won(part);
-  } else if (stay.price) {
-    right = '1박 ' + won(stay.price);
-  } else if (paid) {
-    part = Math.ceil(paid / trip.members.length / WON_UNIT) * WON_UNIT;
-    right = won(part);
-  }
-  out.push({ kind: 'row', left: '숙소  ' + stay.title, right: right });
-  return part || 0;
+  var booked = nights === null ? 0 : price * Math.max(1, nights);
+  var part = Math.ceil(Math.max(booked, paid) / trip.members.length / WON_UNIT) * WON_UNIT;
+  var right = price ? '1박 ' + won(price) : '가격 미정';
+  out.push({ kind: 'row', left: '숙소  ' + (stay ? stay.title : '낸 돈'), right: part ? won(part) : right });
+  return part;
 }
 
 // 교통 줄을 더하고 내 1인 교통비를 돌려준다. 차를 나눴으면 내가 탄 차 값, 따로 가면 0. 안 나눴으면 모두 나눈 값
 function addTravelLines(out, trip, travel) {
   var exemptRule = trip.rules.driverPaysFuel === false;
   var carLegs = travel ? travel.legs.filter(function (l) { return l.perRider !== null; }) : [];
-  if (carLegs.length) {
-    // 영수증은 단톡방에 그대로 올라가는 한 장이라 운전자 본인 몫(0원)이 아니라 차마다 "탄 사람 1인"을 줄로 적는다
-    carLegs.forEach(function (leg) {
-      var each = exemptRule && leg.perPassenger !== null ? leg.perPassenger : leg.perRider;
-      var label = '교통  ' + leg.name + ' 차 ' + (leg.riderIds.length + 1) + '명' + (exemptRule ? ' · 운전자 빼고 나눔' : '');
-      out.push({ kind: 'row', left: label, right: won(each) });
-    });
-    var myCar = carLegs.find(function (l) { return l.memberId === trip.meId || l.riderIds.indexOf(trip.meId) >= 0; });
-    if (!myCar) return 0;
-    if (!exemptRule || myCar.perPassenger === null) return myCar.perRider;
-    // 운전자 빼기 규칙: 운전자 본인은 0, 탄 사람은 운전자 뺀 몫
-    return myCar.memberId === trip.meId ? 0 : myCar.perPassenger;
-  }
+  if (carLegs.length) return addMyCarLine(out, trip, carLegs, exemptRule);
   if (!travel || travel.perPerson === null) return 0;
   var exempt = exemptRule && travel.perPassenger !== null;
   var move = exempt ? travel.perPassenger : travel.perPerson;
   out.push({ kind: 'row', left: '교통  기름값·통행료' + (exempt ? '(운전자 빼고)' : ''), right: won(move) });
   return move;
+}
+
+// 내가 타는 차 한 줄만 적는다. 다른 차 값까지 적으면 줄을 더한 값이 아래 "내 예상"과 달라 보인다
+function addMyCarLine(out, trip, carLegs, exemptRule) {
+  var myCar = carLegs.find(function (leg) {
+    return leg.memberId === trip.meId || leg.riderIds.indexOf(trip.meId) >= 0;
+  });
+  if (!myCar) return 0;
+  var exempt = exemptRule && myCar.perPassenger !== null;
+  var share = exempt ? myCar.perPassenger : myCar.perRider;
+  var rule = exempt ? ' · 운전자 빼고 나눔' : '';
+  if (exempt && myCar.memberId === trip.meId) {
+    share = 0;
+    rule = ' · 운전자는 안 내요';
+  }
+  out.push({ kind: 'row', left: '교통  ' + myCar.name + ' 차 ' + (myCar.riderIds.length + 1) + '명' + rule,
+    right: won(share) });
+  return share;
 }
 
 // 장보기 줄을 더하고 1인 몫을 돌려준다. 산 사람들이 적은 쓴 돈 합 ÷ 인원(서버가 100원 단위로 올림)
@@ -250,10 +275,8 @@ function loadReceipt(trip, settlement) {
     .done(function (roles, stays, travelData, shopping, settled) {
       // message 가 오면 길을 못 찾은 것이라 교통 줄을 뺀다
       var usableTravel = (travelData && travelData.message) ? null : travelData;
-      var stayPaid = settled[0].lines.filter(function (line) { return line.kind === 'STAY'; })
-        .reduce(function (sum, line) { return sum + line.amount; }, 0);
       var parts = { roleBoard: roles[0], stays: stays[0].stays, travel: usableTravel, shopping: shopping[0],
-        stayPaid: stayPaid };
+        settlement: settled[0] };
       receiptLines = buildLines(trip, parts);
       renderReceipt();
       $('#btn-receipt-share').prop('disabled', false);

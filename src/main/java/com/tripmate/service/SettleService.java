@@ -112,9 +112,13 @@ public class SettleService {
         trip.getEveryone().stream().filter(m -> m.isDeparted() && ledger.involves(m)).forEach(parties::add);
         var balances = parties.stream().map(ledger::balance).toList();
         var total = lines.stream().mapToInt(SettleDto.Line::amount).sum();
-        var transfers = transfers(parties, ledger, driverByRider(seating));
+        var dues = duesBoard(trip, payments);
+        List<SettleDto.Transfer> transfers = List.of();
+        if (dues == null) transfers = transfers(parties, ledger, driverByRider(seating));
+        // 회비로 낸 돈을 아직 하나도 안 적었으면 회비를 통째로 돌려주라는 줄이 나와서 비워 둔다
+        else if (!lines.isEmpty()) transfers = transfersWithCollector(parties, ledger, dues.collectorId());
         return new SettleDto.Board(total, lines, balances, transfers, payments,
-                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), duesBoard(trip, payments),
+                trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), dues,
                 recorderIds(trip));
     }
 
@@ -514,6 +518,26 @@ public class SettleService {
             send(restFrom.get(fromIndex), restTo.get(toIndex), out);
             if (restTo.get(toIndex).left < WON_UNIT) toIndex++;
             if (restFrom.get(fromIndex).left < WON_UNIT) fromIndex++;
+        }
+        return out;
+    }
+
+    // 회비를 걷은 방은 모두 총무하고만 주고받는다. 회비는 총무에게 냈는데 남은 돈을 다른 사람 셋에게서 나눠 받으라고
+    // 하면 헷갈린다. 돌려줄 때는 100원 아래를 버려, 총무가 사람마다 몇십 원씩 더 내지 않게 한다
+    private static List<SettleDto.Transfer> transfersWithCollector(List<Member> members, Ledger ledger,
+            Long collectorId) {
+        var collector = members.stream().filter(m -> m.getId().equals(collectorId)).findFirst().orElseThrow();
+        var out = new ArrayList<SettleDto.Transfer>();
+        for (var member : members) {
+            var diff = ledger.diff(member);
+            if (member == collector || Math.abs(diff) < WON_UNIT) continue;
+            if (diff < 0) {
+                out.add(new SettleDto.Transfer(member.getId(), nameOf(member),
+                        collectorId, nameOf(collector), Money.roundUpToHundred(-diff)));
+            } else {
+                out.add(new SettleDto.Transfer(collectorId, nameOf(collector),
+                        member.getId(), nameOf(member), Money.roundDownToHundred(diff)));
+            }
         }
         return out;
     }

@@ -163,13 +163,14 @@ function shortNames(names, shown) {
   return names.slice(0, limit).join(', ') + ' 외 ' + (names.length - limit) + '명';
 }
 
-// 목록이 길면 앞의 shown 줄만 두고 "N개 더 보기" 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
+// 목록이 길면 앞의 shown 줄만 두고 나머지는 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
+// foldList(list, 6, '숙소', '곳') -> 숙소 24곳 더 보기
 // 한 번 펼친 목록은 다시 그려도 펼친 채로 둔다
-function foldList(list, shown, unit) {
+function foldList(list, shown, name, counter) {
   var more = list.children().slice(shown);
   if (!more.length || list.data('unfolded')) return;
   more.prop('hidden', true);
-  var open = $('<button type="button" class="link small">').text(unit + ' ' + more.length + '개 더 보기')
+  var open = $('<button type="button" class="link small">').text(name + ' ' + more.length + counter + ' 더 보기')
     .click(function () {
       list.data('unfolded', true);
       more.prop('hidden', false).addClass('shown-now');

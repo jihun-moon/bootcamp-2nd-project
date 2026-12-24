@@ -165,7 +165,8 @@ public class Trip {
     public String getTitle() { return title; }
     public String getDestination() { return destination; }
     public LocalDate getStartDate() { return startDate; }
-    public LocalDate getEndDate() { return endDate; }
+    // 오는 날이 빈 옛 방은 화면이 "당일"로 적는다. 셈도 그날 돌아온 것으로 해야 정산이 끝난다
+    public LocalDate getEndDate() { return (endDate == null) ? startDate : endDate; }
     public Boolean getDriverPaysFuel() { return driverPaysFuel; }
     public Boolean getRefundNoShow() { return refundNoShow; }
     public Boolean getDrinksSeparate() { return drinksSeparate; }

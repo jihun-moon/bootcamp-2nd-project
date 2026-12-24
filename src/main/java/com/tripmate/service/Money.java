@@ -13,4 +13,8 @@ final class Money {
     static int roundUpToHundred(double won) {
         return (int) (Math.ceil(won / WON_UNIT - ROUNDING_SLACK) * WON_UNIT);
     }
+
+    static int roundDownToHundred(double won) {
+        return (int) (Math.floor(won / WON_UNIT + ROUNDING_SLACK) * WON_UNIT);
+    }
 }

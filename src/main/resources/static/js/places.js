@@ -19,9 +19,11 @@ function loadKakaoMap() {
   return ready;
 }
 
+var CLOSEST_LEVEL = 5; // 카카오 지도는 숫자가 작을수록 가깝다. 5 는 동네 하나
+
 // 휴대폰에서 화면을 내리다 지도에 손가락이 걸리지 않게 붙박이로 시작한다. 길찾기는 이름표를 눌러 카카오맵으로 간다
 function fixedMap(box, center) {
-  var map = new kakao.maps.Map(box, { center: center, level: 5 });
+  var map = new kakao.maps.Map(box, { center: center, level: CLOSEST_LEVEL });
   letMove(map, false);
   return map;
 }
@@ -35,7 +37,11 @@ function letMove(map, on) {
 // 누른 동안만 끌고 키울 수 있고, 다시 누르면 처음 자리로 돌아온다
 // padding 은 이름표가 잘리지 않게 두는 틈 { top, side, bottom }
 function fitMap(map, box, bounds, padding) {
-  var fit = function () { map.setBounds(bounds, padding.top, padding.side, padding.bottom, padding.side); };
+  var fit = function () {
+    map.setBounds(bounds, padding.top, padding.side, padding.bottom, padding.side);
+    // 찍은 곳이 하나면 골목까지 당겨져 어디쯤인지 모른다. 동네가 보일 만큼 물러선다
+    if (map.getLevel() < CLOSEST_LEVEL) map.setLevel(CLOSEST_LEVEL);
+  };
   var moving = false;
   var button = $('<button type="button" class="link map-move">').text('지도 움직이기').click(function () {
     moving = !moving;

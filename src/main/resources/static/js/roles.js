@@ -90,6 +90,11 @@ function renderWait(isHost) {
   $('#board-wait').text(text).prop('hidden', !text).toggleClass('strong', !board.assignments.length);
 }
 
+// 모두 역할이 하나씩 있는데 필수 칸이 비었다. 둘이 가는 방이면 채울 사람이 없으니 빨간 경고 대신 같이 하자고 한다
+function everyoneBusy() {
+  return cardsIn(UNASSIGNED).length === 0;
+}
+
 // 역할 칸 하나: 이름·필수·정원, 할 일, 사람 카드. 카드를 끌어다 놓으면 이 칸으로 옮긴다(PC)
 function columnSection(col, isHost) {
   var role = col.role;
@@ -101,8 +106,9 @@ function columnSection(col, isHost) {
       .on('click', function () { openEditor(role); }));
   }
 
+  var needsSomeone = role.required && !col.cards.length && board.assignments.length > 0 && !everyoneBusy();
   var section = $('<section class="column">')
-    .toggleClass('empty-required', role.required && col.cards.length === 0 && board.assignments.length > 0)
+    .toggleClass('empty-required', needsSomeone)
     .toggleClass('empty', !role.required && col.cards.length === 0 && board.assignments.length > 0)
     .append(title);
   if (role.tasks.length) section.append($('<p class="muted small">').text(role.tasks.join(' · ')));
@@ -111,6 +117,7 @@ function columnSection(col, isHost) {
   col.cards.forEach(function (c) { list.append(memberCard(c)); });
   if (!col.cards.length && role.id !== UNASSIGNED) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
+    if (role.required && everyoneBusy()) emptyText = '사람이 모자라요. 다 같이 해요';
     if (!board.assignments.length) emptyText = '설문이 모이면 들어가요';
     list.append($('<li class="muted small">').text(emptyText));
   }
@@ -352,7 +359,11 @@ function renderTravel() {
     return;
   }
   var list = $('<ul class="stack">').appendTo(box);
-  travel.legs.forEach(function (l) { list.append(legItem(l)); });
+  // 여덟 명이 다 차가 있으면 안 가져갈 차까지 여덟 장이 뜬다. 운전하는 차만 먼저 보이고 나머지는 접는다
+  var driving = travel.legs.filter(function (leg) { return leg.driver; });
+  var parked = travel.legs.filter(function (leg) { return !leg.driver; });
+  driving.concat(parked).forEach(function (leg) { list.append(legItem(leg)); });
+  if (driving.length) foldList(list, driving.length, '안 가져가는 차', '대');
 
   var sharedCars = travel.legs.filter(function (l) { return l.perRider !== null; }).length;
   if (sharedCars > 1) {

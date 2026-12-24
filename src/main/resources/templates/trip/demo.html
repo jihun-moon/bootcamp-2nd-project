@@ -54,8 +54,8 @@
           <h2>회비</h2>
           <div class="between"><span class="strong">1인 100,000원 · 도윤에게</span></div>
           <p class="muted small">6/7명 냈어요 · 모인 돈 700,000원(총무 몫 포함)</p>
+          <div class="between"><span class="small">✓ 나는 냈어요</span><button type="button" class="link small" data-demo-action>되돌리기</button></div>
           <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-demo-action>콕 찌르기</button></p>
-          <button type="button" class="btn block" data-demo-action>100,000원 냈어요</button>
         </div>
         <div class="box stack">
           <div class="between"><h2>방·침대 뽑기</h2><span class="muted small">민지가 뽑음</span></div>
@@ -138,11 +138,10 @@
       <div class="box stack">
         <h2>교통비 계산</h2>
         <ul class="rows">
-          <li><div class="strong">재현<span class="tag">운전</span></div><div class="muted small">편도 77km · 2시간 8분 · 기름 11,000원 · 통행료 0원</div></li>
-          <li><div class="strong">민지<span class="tag">운전</span></div><div class="muted small">편도 76km · 1시간 53분 · 기름 10,900원 · 통행료 4,200원</div></li>
+          <li><div class="strong">재현<span class="tag">운전</span></div><div class="muted small">편도 77km · 2시간 8분 · 기름 11,000원 · 통행료 0원</div><div class="small">이 차 4명 · 1인 7,400원 (운전자 빼고)</div></li>
+          <li><div class="strong">민지<span class="tag">운전</span></div><div class="muted small">편도 76km · 1시간 53분 · 기름 10,900원 · 통행료 4,200원</div><div class="small">이 차 4명 · 1인 10,100원 (운전자 빼고)</div></li>
         </ul>
-        <div class="split"><p><span class="muted small">모두 나누면</span><b>6,600원</b></p><p class="chosen"><span class="muted small">우리 규칙 · 운전한 사람은 빼고</span><b>8,800원</b></p></div>
-        <p class="muted small">왕복 기름값과 통행료를 8명이 나눈 돈이에요. 운전 수고비는 따로 정해 주세요.</p>
+        <p class="muted small">차마다 거리가 달라서 1인 교통비도 달라요. 같은 차에 탄 사람끼리 왕복으로 나눠요.</p>
         <p class="notice">재현 차는 편도 2시간 8분이에요. 교대할 사람을 정해 두세요.</p>
         <p class="muted small">실제 방에서는 카카오모빌리티 길찾기와 오피넷 그날 기름값으로 계산해요.</p>
       </div>
@@ -241,25 +240,36 @@
         <p class="r-row"><span>기록 담당  시우</span><b>야외파라서</b></p>
         <hr class="receipt-cut">
         <p class="r-row"><span>숙소  숲속 독채 펜션</span><b>80,000원</b></p>
-        <p class="r-row"><span>교통  재현 차 4명(운전자 빼고)</span><b>8,800원</b></p>
-        <p class="r-row"><span>교통  민지 차 4명(운전자 빼고)</span><b>9,600원</b></p>
-        <p class="r-row"><span>장보기  9가지</span><b>27,500원</b></p>
-        <p class="r-total"><span>1인 예상</span><b>116,300원</b></p>
+        <p class="r-row"><span>교통  민지 차 4명 · 운전자 빼고 나눔</span><b>10,100원</b></p>
+        <p class="r-row"><span>장보기  9가지</span><b>16,900원</b></p>
+        <p class="r-total"><span>하준 님 예상</span><b>107,000원</b></p>
+        <p class="r-note"><span>미리 보는 금액이에요. 실제로 보낼 돈은 다녀와서 정산에 나와요</span></p>
         <hr class="receipt-cut">
         <p class="r-note"><span>규칙 · 운전한 사람 기름값 빼 줘요 · 전날 빠지면 예약금 안 돌려줘요 · 술값 마신 사람만</span></p>
         <hr class="receipt-cut">
         <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
       </article></div></div>
       <p class="muted small center">실제 방에서는 "카톡으로 영수증 보내기"를 누르면 이 영수증이 그림으로 바로 가요.</p>
-      <!-- 다녀와서 정산(settle.js 와 같은 꼴). 재현이 숙소, 민지가 기름값, 서연이 장보기를 먼저 냈다고 친 예시 -->
+      <!-- 다녀와서 정산(settle.js 와 같은 꼴). 도윤이 회비로 숙소 640,000원과 소주 21,000원, 재현·민지가 기름값, 서연이 96,000원,
+           하준이 18,000원을 냈을 때 실제 방이 낸 값. 나는 하준 -->
       <div class="settle box stack">
-        <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small">다녀와서</span></div>
+        <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small">다녀와서 · 모두 827,200원</span></div>
+        <div class="hint stack tight" id="settle-mine">
+          <p class="strong">나는 10,600원 받아요</p>
+          <p class="between small"><span class="muted">내 몫</span><span>107,317원</span></p>
+          <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 18,000원</span></p>
+          <p class="between small"><span class="muted">보낸 돈(회비 포함)</span><span>- 100,000원</span></p>
+        </div>
         <ol class="settle-list">
-          <li class="settle-row"><span><b>하준</b><span class="arrow" aria-hidden="true"> → </span><b>재현</b></span><b class="settle-amount">116,300원</b></li>
-          <li class="settle-row"><span><b>지우</b><span class="arrow" aria-hidden="true"> → </span><b>재현</b></span><b class="settle-amount">116,300원</b></li>
-          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>서연</b></span><b class="settle-amount">116,300원</b></li>
+          <li class="settle-row mine"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>하준</b></span><span class="settle-right"><b class="settle-amount">10,600원</b><button type="button" class="btn small" data-demo-action>받았어요</button></span></li>
+          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>재현</b></span><b class="settle-amount">24,700원</b></li>
+          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>민지</b></span><b class="settle-amount">32,900원</b></li>
+          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>서연</b></span><b class="settle-amount">88,600원</b></li>
+          <li class="settle-row"><span><b>지우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">7,400원</b></li>
+          <li class="settle-row"><span><b>예린</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">4,600원</b></li>
+          <li class="settle-row"><span><b>시우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">1,600원</b></li>
         </ol>
-        <p class="muted small">먼저 낸 돈을 적으면 보낼 줄이 이렇게 나와요. 기름값은 우리 규칙대로 운전자를 빼고 나눠요.</p>
+        <p class="muted small">회비를 걷은 방은 총무하고만 주고받아요. 기름값은 우리 규칙대로 운전자를 빼고 나눠요.</p>
       </div>
     </section>
 

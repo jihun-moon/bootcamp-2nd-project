@@ -59,12 +59,19 @@ function renderLines(lines) {
   });
 }
 
+// 다녀온 뒤에는 "남은 것 다 내가 살게"를 권하지 않는다. 쓴 돈은 줄마다 그대로 적을 수 있다
+function isTripOver() {
+  return !!trip.endDate && trip.endDate < isoDate(new Date());
+}
+
 function renderSpent(lines) {
   var claimed = lines.filter(function (i) { return i.buyerId; }).length;
   $('#shop-bar').empty().append(progressBar(claimed, lines.length));
   $('#shop-spent').text(board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
-  $('#shop-who').text(claimed + '/' + lines.length + '개 맡음'
-    + (claimed < lines.length ? ' · 남은 건 "내가 살게"를 눌러 주세요' : ' · 다 맡았어요'));
+  var who = claimed + '/' + lines.length + '개 맡음';
+  if (claimed === lines.length) who += ' · 다 맡았어요';
+  else if (!isTripOver()) who += ' · 남은 건 "내가 살게"를 눌러 주세요';
+  $('#shop-who').text(who);
 
   // 내가 살 것이 있을 때만. 마트 영수증은 한 장이라 합계 한 번이 먼저, 줄마다 적는 칸은 펼치는 사람에게만
   var mine = lines.filter(function (line) { return line.buyerId === trip.meId && !line.bring; });
@@ -78,7 +85,7 @@ function renderSpent(lines) {
 // 안 맡은 살 것이 둘 이상이면 한 번에 맡는다(장 보는 사람이 열한 번 누르지 않게). 챙겨 갈 것은 집마다 달라 뺀다
 function renderClaimAll(lines) {
   var open = lines.filter(function (line) { return !line.buyerId && !line.bring; });
-  $('#btn-claim-all').prop('hidden', open.length < 2).text('남은 것 다 내가 살게 (' + open.length + ')')
+  $('#btn-claim-all').prop('hidden', open.length < 2 || isTripOver()).text('남은 것 다 내가 살게 (' + open.length + ')')
     .off('click').click(function () { claimAll(open, $(this)); });
 }
 

@@ -101,6 +101,48 @@ class DuesTest {
         assertThat(receivers).containsExactlyInAnyOrder(OTHERS);
     }
 
+    // 숙소 560,000 은 도윤이 회비로, 고기 160,000 은 민지가 자기 돈으로 → 1인 90,000.
+    // 회비 100,000 을 냈으니 민지는 170,000, 나머지 여섯은 10,000 씩. 모두 도윤에게서만 받는다
+    @Test
+    void 회비를_걷은_방은_모두_총무하고만_주고받는다() throws Exception {
+        tripRepository.findWithMembersById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        setDues("재현", 100_000, 3).andExpect(status().isOk());
+        long[] ids = {1, 2, 4, 5, 6, 7, 8};
+        for (var id : ids) paid("도윤", id).andExpect(status().isOk());
+        assertThat(board().get("transfers").size()).isZero();          // 쓴 돈을 아직 안 적었다
+
+        spend("도윤", "STAY", 560_000);
+        spend("민지", "FOOD", 160_000);
+
+        var transfers = board().get("transfers");
+        assertThat(transfers.size()).isEqualTo(7);
+        for (var transfer : transfers) {
+            assertThat(transfer.get("fromName").asString()).isEqualTo("도윤");
+            var expected = transfer.get("toName").asString().equals("민지") ? 170_000 : 10_000;
+            assertThat(transfer.get("amount").asInt()).isEqualTo(expected);
+        }
+    }
+
+    private void spend(String name, String kind, int amount) throws Exception {
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, name))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"" + kind + "\", \"amount\": " + amount + " }"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void 오는_날이_빈_옛_방도_다녀오면_회비를_정산한다() throws Exception {
+        var trip = tripRepository.findWithMembersById(1L).orElseThrow();
+        trip.updatePeriod(LocalDate.now().minusDays(1), null);
+        setDues("재현", 100_000, 3).andExpect(status().isOk());
+
+        assertThat(board().get("dues").get("pending").asBoolean()).isFalse();
+        assertThat(trip.getEndDate()).isEqualTo(trip.getStartDate());
+        // 끝난 방으로도 세어진다(1년 뒤 지우기, 진행 중인 방 수)
+        assertThat(tripRepository.findIdsByEndDateBefore(LocalDate.now())).contains(1L);
+    }
+
     @Test
     void 총무가_나가면_회비_설정만_지우고_낸_돈은_정산에_남는다() throws Exception {
         setDues("재현", 100_000, 3).andExpect(status().isOk());

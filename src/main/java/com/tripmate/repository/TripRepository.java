@@ -42,11 +42,12 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     List<Trip> findByIdIn(List<Long> ids);
 
     // 끝난 지 오래된 방 지우기(TripCleanup). 지울 때는 번호만 있으면 돼서 방 전체를 읽지 않는다
-    @Query("select t.id from Trip t where t.endDate < :date")
+    @Query("select t.id from Trip t where coalesce(t.endDate, t.startDate) < :date")
     List<Long> findIdsByEndDateBefore(@Param("date") LocalDate date);
 
-    // select count(*) from trip where end_date < ?   끝난 방 수(TripStats)
-    long countByEndDateBefore(LocalDate date);
+    // select count(*) from trip where coalesce(end_date, start_date) < ?   끝난 방 수(TripStats)
+    @Query("select count(t) from Trip t where coalesce(t.endDate, t.startDate) < :date")
+    long countByEndDateBefore(@Param("date") LocalDate date);
 
     // select count(*) from trip where previous_trip_id is not null   2탄 방 수(TripStats)
     long countByPreviousTripIdNotNull();

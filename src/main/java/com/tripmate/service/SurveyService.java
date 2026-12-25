@@ -4,6 +4,7 @@ import com.tripmate.dto.SurveyDto;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Chore;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Nudge;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.SurveyAnswerRepository;
@@ -61,6 +62,7 @@ public class SurveyService {
                 departure, req.mobilityLimited(), avoid, want, preferences, wish);
         // 방 개요의 "설문 완료"가 바뀌니 같은 방 화면들에 알린다
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
+        events.publishEvent(new TodoDone(tripId, memberId, Nudge.Kind.SURVEY));
         if (firstTime) roleService.arrange(tripId);
         else roleService.arrangeAfterEdit(tripId, memberId);
         return SurveyDto.Response.of(survey, true);

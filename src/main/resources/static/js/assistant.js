@@ -160,11 +160,22 @@ function dropAssistant() {
     { duration: PANEL_CLOSE_MS, easing: MOVE_EASE, fill: 'forwards' }).onfinish = hideAssistant;
 }
 
+// 휴대폰 시트를 연 동안 뒤 화면이 따라 움직이지 않게. 밀 것이 있는 곳(긴 대화·긴 글·옆으로 미는 추천)만 움직인다.
+// CSS 의 overflow: hidden 만으로는 아이폰 사파리에서 뒤 화면이 새어 움직일 때가 있다
+var PHONE_SHEET = window.matchMedia('(max-width: 599px)');
+function holdPageBehind(e) {
+  if (!PHONE_SHEET.matches) return;
+  var area = $(e.target).closest('.assistant-log, .assistant-chips, #assistant-input')[0];
+  var canScroll = area && (area.scrollHeight > area.clientHeight || area.scrollWidth > area.clientWidth);
+  if (!canScroll && e.cancelable) e.preventDefault();
+}
+
 // 휴대폰 시트: 손잡이·머리를 잡고 아래로 90px 넘게 끌면 닫고, 덜 끌면 제자리로 돌아간다
 var SHEET_CLOSE_PX = 90;
 function bindSheetDrag() {
   var sheet = $('#assistant');
   var startY = null;
+  sheet.add('#assistant-scrim').on('touchmove', holdPageBehind);
   sheet.on('touchstart', '.assistant-grab, .assistant-head', function (e) {
     if ($(e.target).closest('button').length) return;
     startY = e.originalEvent.touches[0].clientY;

@@ -2,6 +2,7 @@ package com.tripmate.service;
 
 import com.tripmate.dto.ShoppingDto;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Nudge;
 import com.tripmate.entity.ShoppingClaim;
 import com.tripmate.entity.ShoppingExtra;
 import com.tripmate.entity.ShoppingItem;
@@ -92,6 +93,7 @@ public class ShoppingService {
         } else {
             claimRepository.save(new ShoppingClaim(tripRepository.getReferenceById(tripId), item, me, req.amount()));
         }
+        if (req.amount() != null) events.publishEvent(new TodoDone(tripId, me.getId(), Nudge.Kind.SHOPPING));
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -130,6 +132,7 @@ public class ShoppingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
         extra.claim(me, req.amount());
+        if (req.amount() != null) events.publishEvent(new TodoDone(tripId, me.getId(), Nudge.Kind.SHOPPING));
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }

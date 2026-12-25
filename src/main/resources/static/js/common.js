@@ -355,8 +355,8 @@ function sendNudges(tripId, groups, shareTextForChat) {
       offerShare('앱에는 알렸는데 카톡은 못 보냈어요. 친구도 카톡을 켜 둬야 가요.', shareTextForChat);
       return;
     }
-    var message = sent ? '콕 찔렀어요. 친구가 방에 들어오면 맨 위에 떠요.' : '방금 찔렀어요. 한 시간 뒤에 다시 찌를 수 있어요.';
-    offerShare(message + ' 앱을 안 여는 친구는', shareTextForChat);
+    var message = sent ? '콕 찔렀어요. 친구 화면 맨 위에 떠요.' : '방금 찔러서 한 시간 뒤에 다시 찌를 수 있어요.';
+    offerShare(message + ' 단톡에도 남길까요?', shareTextForChat);
     if (talks.length && !talks[0].connected) offerTalk({ tripId: tripId, groups: groups, text: shareTextForChat });
   });
 }
@@ -379,35 +379,51 @@ function resumeTalk() {
   } catch (e) { /* 저장이 막힌 브라우저면 이어서 보낼 것도 없다 */ }
 }
 
-// 내가 받은 콕을 화면 맨 위에. "바로 하기"는 그 화면으로 가고, 같은 일로 받은 콕은 다 지운다
+// 내가 받은 콕을 화면 맨 위 띠 하나에. 셋을 받아도 줄이 쌓이지 않고 단추만 는다.
+// 단추는 그 화면으로 가며 같은 일로 받은 콕을 지우고, 닫기는 다 지운다
 // GET: /api/trips/1/nudges  -> [{ "id": 7, "fromName": "민지", "kind": "VOTE", "label": "숙소 한 표", "path": "/stays" }]
 function loadNudges(tripId) {
-  api('GET', '/api/trips/' + tripId + '/nudges').done(function (nudges) {
+  var dismiss = function (nudge) { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
+  api('GET', '/api/trips/' + tripId + '/nudges').done(function (received) {
+    // 같은 일로 둘이 찔렀으면 한 번만
+    var nudges = received.filter(function (nudge, i) {
+      return received.findIndex(function (other) { return other.kind === nudge.kind; }) === i;
+    });
     var bar = $('#nudge-bar');
     if (!bar.length) bar = $('<div id="nudge-bar" class="nudge-bar" role="status">').prependTo($('main').first());
-    var seen = {};
-    bar.empty();
-    nudges.forEach(function (nudge) {
-      if (seen[nudge.kind]) return;  // 같은 일로 둘이 찔렀으면 한 줄
-      seen[nudge.kind] = true;
-      var dismiss = function () { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
-      var go = $('<a class="btn small primary">').text(nudge.news ? '보기' : '바로 하기')
+    bar.empty().prop('hidden', !nudges.length);
+    if (!nudges.length) return;
+
+    var actions = $('<span class="nudge-actions">');
+    nudges.forEach(function (nudge, i) {
+      var only = nudge.news ? '보기' : '바로 하기';
+      $('<a class="btn small">').toggleClass('primary', i === 0).text(nudges.length === 1 ? only : nudge.label)
         .attr('href', '/trips/' + tripId + nudge.path)
         .click(function (e) {
           e.preventDefault();
           var href = this.href;
-          dismiss().always(function () { location.href = href; });
-        });
-      var close = $('<button type="button" class="link small" aria-label="닫기">').text('닫기')
-        // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
-        .click(function () { dismiss().always(function () { loadNudges(tripId); }); });
-      var said = nudge.news ? ' 님: ' + nudge.label : ' 님이 콕: ' + nudge.label + ' 남았어요';
-      bar.append($('<p class="nudge-row">').append(
-        $('<span>').append($('<b>').text(nudge.fromName), document.createTextNode(said)),
-        $('<span class="nudge-actions">').append(go, close)));
+          dismiss(nudge).always(function () { location.href = href; });
+        }).appendTo(actions);
     });
-    bar.prop('hidden', !nudges.length);
+    $('<button type="button" class="link small">').text('닫기').click(function () {
+      // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
+      $.when.apply($, nudges.map(dismiss)).always(function () { loadNudges(tripId); });
+    }).appendTo(actions);
+    bar.append($('<p class="nudge-row">').append(nudgeSentence(nudges), actions));
   });
+}
+
+// 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 할 일 3개 남았어요"(무엇인지는 단추에)
+function nudgeSentence(nudges) {
+  var names = nudges.map(function (nudge) { return nudge.fromName; })
+    .filter(function (name, i, all) { return all.indexOf(name) === i; });
+  var todoCount = nudges.filter(function (nudge) { return !nudge.news; }).length;
+  var said = ' 님이 콕: 할 일 ' + todoCount + '개 남았어요';
+  if (todoCount < nudges.length) said = ' 님이 ' + nudges.length + '가지를 알렸어요';
+  if (nudges.length === 1) {
+    said = nudges[0].news ? ' 님: ' + nudges[0].label : ' 님이 콕: ' + nudges[0].label + ' 남았어요';
+  }
+  return $('<span>').append($('<b>').text(names.join(', ')), document.createTextNode(said));
 }
 
 // 방 규칙 세 칸. key 는 Spring TripDto.Rules 칸 이름. 커뮤니티 글에서 가장 많이 싸운 것들이라 출발 전에 정해 둔다

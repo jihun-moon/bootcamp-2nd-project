@@ -17,6 +17,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -89,6 +90,20 @@ class NudgeControllerTest {
 
         mine(doyun).andExpect(jsonPath("$", hasSize(3)))
                 .andExpect(jsonPath("$[?(@.news == false)]", hasSize(0)));
+    }
+
+    // 전에는 표를 던진 뒤에도 "숙소 한 표 남았어요"가 사흘 동안 남아 있었다
+    @Test
+    void 할_일을_끝내면_그_일로_받은_콕만_사라진다() throws Exception {
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"DATES\" }");
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"SHOPPING\" }");
+        nudge(minji, "{ \"memberIds\": [3], \"kind\": \"VOTE\" }");
+
+        mvc.perform(put("/api/trips/1/shopping/items/PORK_BELLY").session(doyun)
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": 30000 }")).andExpect(status().isOk());
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[?(@.kind == 'SHOPPING')]", hasSize(0)));
     }
 
     @Test

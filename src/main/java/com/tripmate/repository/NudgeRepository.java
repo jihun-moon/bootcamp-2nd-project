@@ -29,6 +29,9 @@ public interface NudgeRepository extends JpaRepository<Nudge, Long> {
     // select ... from nudge where target_id = ? and kind = ?
     List<Nudge> findByTargetIdAndKind(Long targetId, Nudge.Kind kind);
 
+    // select ... from nudge where trip_id = ? and kind = ?
+    List<Nudge> findByTripIdAndKind(Long tripId, Nudge.Kind kind);
+
     // select ... from nudge where trip_id = ?
     List<Nudge> findByTripId(Long tripId);
 

@@ -63,12 +63,14 @@ class PageTest {
     }
 
     @Test
-    void 첫_화면_이렇게_굴러가요는_실제_화면_여섯_장() throws Exception {
+    void 첫_화면_휴대폰에는_체험_방_화면이_그대로_들어_있다() throws Exception {
         var html = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
-        var shots = new String[]{"roles", "stays", "shopping", "dues", "settle", "next"};
-        for (var shot : shots) {
-            assertThat(html).contains("/img/tour/" + shot + "-"); // 파일 이름 뒤에 내용 해시가 붙는다(캐시 깨기)
-            mvc.perform(get("/img/tour/" + shot + ".webp")).andExpect(status().isOk());
+        for (var scene : new String[]{"roles", "stays", "shopping", "dues", "eve", "duty", "settle"}) {
+            assertThat(html).contains("data-scene=\"" + scene + "\"");
+        }
+        // 이야기 장면이 누르는 단추(home.js SCENES)
+        for (var button : new String[]{"data-vote", "data-claim", "data-poke", "data-received", "data-ride"}) {
+            assertThat(html).contains(button);
         }
     }
 

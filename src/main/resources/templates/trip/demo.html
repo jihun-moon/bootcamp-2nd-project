@@ -2,18 +2,18 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('체험 방')}"></head>
 <body>
-<!-- 로그인 없이 둘러보는 읽기 전용 체험 방. DB·API 를 쓰지 않고 실제 화면과 같은 부품(클래스)으로 예시 여행 하나를 보여 준다.
-     실제 방을 읽게 하면 운영에서도 늘 켜진 예시 방과 로그인 없이 부르는 API 가 필요해져서, 보여 주기만 하는 화면으로 따로 뒀다 -->
+<!-- 로그인 없이 눌러 보는 체험 방. DB·API 를 쓰지 않고 실제 화면과 같은 부품(클래스)으로 예시 여행 하나를 보여 준다. 나는 하준이다.
+     누르면 이 화면에서만 바뀐다(demo-room.js). 소개 페이지의 휴대폰도 아래 tabs·room 조각을 그대로 끼워 쓴다 -->
 <div class="page">
   <header class="trip-header">
     <div class="top">
       <a th:replace="~{fragments/common :: logo}"></a>
       <a th:href="@{/trips/new}" class="btn">우리 방 만들기 (30초)</a>
     </div>
-    <p class="hint demo-banner">체험 방이에요. 마음껏 눌러 보세요. 예시라 저장은 안 돼요.</p>
+    <p class="hint demo-banner">체험 방이에요. 여기서는 내가 <b>하준</b>이에요. 마음껏 눌러 보세요. 저장은 안 돼요.</p>
     <h1>겨울 펜션 2박 3일</h1>
     <p class="muted">가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</p>
-    <nav class="tabs" role="tablist">
+    <nav class="tabs" role="tablist" th:fragment="tabs">
       <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">개요</button>
       <button type="button" class="tab" data-tab="roles" role="tab" aria-selected="false">역할</button>
       <button type="button" class="tab" data-tab="stays" role="tab" aria-selected="false">숙소</button>
@@ -23,6 +23,7 @@
   </header>
 
   <main>
+    <div class="demo-room" th:fragment="room">
     <!-- 개요: 실제 방 개요와 같은 칸·배치(휴대폰은 위아래 한 줄, PC 는 왼쪽 할 일 / 오른쪽 사람·규칙·차·회비).
          값은 실제 방에서 8명이 끝까지 정했을 때 나오는 것(재현 마포·민지 수원 두 차, 회비 10만 원) -->
     <section class="stack ov-grid" data-panel="overview">
@@ -46,16 +47,16 @@
             <li hidden><a href="#" class="progress-row done" data-goto="overview"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">날짜</span><span class="muted small">1월 15일(금) ~ 17일(일) · 2박 3일</span></a></li>
             <li hidden><a href="#" class="progress-row done" data-goto="overview"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">설문</span><span class="muted small">8/8명</span></a></li>
             <li hidden><a href="#" class="progress-row done" data-goto="roles"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">역할</span><span class="muted small">8명 정해짐</span></a></li>
-            <li hidden><a href="#" class="progress-row done" data-goto="stays"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">숙소</span><span class="muted small">3곳 · 표 7/8</span></a></li>
-            <li><a href="#" class="progress-row" data-goto="shopping"><span class="progress-mark" aria-hidden="true"></span><span class="strong">장보기</span><span class="muted small">9/15개 맡음</span></a></li>
+            <li hidden><a href="#" class="progress-row done" data-goto="stays"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">숙소</span><span class="muted small"><span class="vote-count">3곳 · 표 7/8</span></span></a></li>
+            <li><a href="#" class="progress-row" data-goto="shopping"><span class="progress-mark" aria-hidden="true"></span><span class="strong">장보기</span><span class="muted small claim-count">5/9개 맡음</span></a></li>
           </ol>
         </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
           <div class="between"><span class="strong">1인 100,000원 · 도윤에게</span></div>
-          <p class="muted small">6/7명 냈어요 · 모인 돈 700,000원(총무 몫 포함)</p>
-          <div class="between"><span class="small">✓ 나는 냈어요</span><button type="button" class="link small" data-demo-action>되돌리기</button></div>
-          <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-demo-action>콕 찌르기</button></p>
+          <p class="muted small dues-count">6/7명 냈어요 · 모인 돈 700,000원(총무 몫 포함)</p>
+          <p class="small">✓ 나는 냈어요</p>
+          <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
         </div>
         <div class="box stack">
           <div class="between"><h2>방·침대 뽑기</h2><span class="muted small">민지가 뽑음</span></div>
@@ -104,43 +105,47 @@
           <h2>차</h2>
           <p class="muted small">차마다 가까운 곳에서 태워요. 기름값은 그 차에 탄 사람끼리 나눠요.</p>
           <div class="route"><div class="route-stops">
-          <div class="car stack">
-            <div class="between"><span class="strong">재현 차</span><span class="small muted">4명</span></div>
+          <div class="car stack" data-car="jaehyun">
+            <div class="between"><span class="strong">재현 차</span><span class="small muted seat-count">4명</span></div>
             <span class="small">오전 9시 · 합정역 2번 출구</span>
-            <div class="row wrap"><span class="chip">도윤</span><span class="chip">예린</span><span class="chip">시우</span></div>
+            <div class="row wrap riders"><span class="chip">도윤</span><span class="chip">예린</span><span class="chip">시우</span></div>
+            <button type="button" class="btn small" data-ride="jaehyun">이 차 탈래요</button>
           </div>
-          <div class="car stack mine">
-            <div class="between"><span class="strong">민지 차</span><span class="small muted">4명</span></div>
+          <div class="car stack mine" data-car="minji">
+            <div class="between"><span class="strong">민지 차</span><span class="small muted seat-count">4명</span></div>
             <span class="small">오전 8시 · 수원역 4번 출구</span>
-            <div class="row wrap"><span class="chip">서연</span><span class="chip">하준</span><span class="chip">지우</span></div>
+            <div class="row wrap riders"><span class="chip">서연</span><span class="chip">지우</span><span class="chip on my-seat">하준</span></div>
+            <button type="button" class="btn small" data-ride="minji" hidden>이 차 탈래요</button>
           </div>
           </div>
           <div class="route-lines" aria-hidden="true"><svg class="demo-lines" viewBox="0 0 44 100" preserveAspectRatio="none">
-            <path d="M0 25 C22 25 22 50 44 50"/><path class="mine" d="M0 75 C22 75 22 50 44 50"/></svg></div>
+            <path data-car="jaehyun" d="M0 25 C22 25 22 50 44 50"/><path data-car="minji" class="mine" d="M0 75 C22 75 22 50 44 50"/></svg></div>
           <div class="route-end"><span class="route-pin" aria-hidden="true"></span><b>가평</b></div>
           </div>
-          <button type="button" class="link small" data-demo-action>차 안 타고 따로 가요(기차·버스)</button>
+          <!-- 실제 방의 가는 길 지도 아래 줄(trip.js wayRow)과 같은 말 -->
+          <p class="mart-stop small"><b>가평 OO마트</b> 들르면 6분 더 걸려요. <span class="muted">장은 여기서 봐요.</span></p>
+          <button type="button" class="link small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
         </div>
       </div>
     </section>
 
     <!-- 역할: 실제 역할 보드와 같은 칸. 근거는 RoleScorer 점수 규칙대로 적었다 -->
     <section class="stack" data-panel="roles" hidden>
-      <p class="muted small">실제 방에서는 카드를 누르면 다른 역할로 옮길 수 있어요.</p>
+      <p class="muted small">이름 옆에 왜 나인지 적혀 있어요. 바꾸고 싶으면 이름을 눌러 옮기세요.</p>
       <div class="board">
-        <section class="column"><h3>총무·일정<span class="tag">필수</span><span class="tag">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
+        <section class="column" data-role="총무·일정" data-capacity="1"><h3>총무·일정<span class="tag">필수</span><span class="tag role-count">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">도윤</div><div class="muted small">하고 싶다고 해서</div></button></li></ul></section>
-        <section class="column"><h3>운전<span class="tag">필수</span><span class="tag">2/2</span></h3><p class="muted small">차량 픽업 · 주유</p>
+        <section class="column" data-role="운전" data-capacity="2"><h3>운전<span class="tag">필수</span><span class="tag role-count">2/2</span></h3><p class="muted small">차량 픽업 · 주유</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">재현</div><div class="muted small">차가 있어서</div></button></li>
             <li class="card"><button type="button" class="member-card"><div class="strong">민지</div><div class="muted small">차가 있어서</div></button></li></ul></section>
-        <section class="column"><h3>장보기<span class="tag">필수</span><span class="tag">1/1</span></h3><p class="muted small">고기 사기 · 술·음료</p>
+        <section class="column" data-role="장보기" data-capacity="1"><h3>장보기<span class="tag">필수</span><span class="tag role-count">1/1</span></h3><p class="muted small">고기 사기 · 술·음료</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">서연</div><div class="muted small">야외파라서</div></button></li></ul></section>
-        <section class="column"><h3>바베큐 세팅<span class="tag">2/2</span></h3><p class="muted small">그릴 준비 · 뒷정리</p>
+        <section class="column" data-role="바베큐 세팅" data-capacity="2"><h3>바베큐 세팅<span class="tag role-count">2/2</span></h3><p class="muted small">그릴 준비 · 뒷정리</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">하준</div><div class="muted small">숙소파라서</div></button></li>
             <li class="card"><button type="button" class="member-card"><div class="strong">예린</div><div class="muted small">숙소파라서</div></button></li></ul></section>
-        <section class="column"><h3>여행 DJ<span class="tag">1/1</span></h3><p class="muted small">플레이리스트</p>
+        <section class="column" data-role="여행 DJ" data-capacity="1"><h3>여행 DJ<span class="tag role-count">1/1</span></h3><p class="muted small">플레이리스트</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">지우</div><div class="muted small">숙소파라서</div></button></li></ul></section>
-        <section class="column"><h3>기록 담당<span class="tag">1/1</span></h3><p class="muted small">사진·영상 · 후기 정리</p>
+        <section class="column" data-role="기록 담당" data-capacity="1"><h3>기록 담당<span class="tag role-count">1/1</span></h3><p class="muted small">사진·영상 · 후기 정리</p>
           <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">시우</div><div class="muted small">야외파라서</div></button></li></ul></section>
       </div>
       <div class="box stack">
@@ -169,28 +174,28 @@
           <li class="pref-row"><span>방 3개 이상</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명이 꼭</span></li>
         </ul>
       </div>
-      <div class="between"><h2>숙소 후보</h2><span class="muted small">3곳</span></div>
+      <div class="between"><h2>숙소 후보</h2><span class="muted small vote-count">3곳 · 표 7/8</span></div>
       <ul class="stay-list">
         <li class="box stay best">
           <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
           <div class="between"><span class="strong">숲속 독채 펜션</span><span class="rank">우리 취향 1위</span></div>
           <p class="price">1박 32만원 <small>2박 8명이면 1인 약 8만원</small></p>
           <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span></div>
-          <div class="between"><span class="muted small">재현, 도윤, 서연, 하준, 예린</span><button type="button" class="btn primary" data-demo-action>투표 5</button></div>
+          <div class="between"><span class="muted small voters">재현, 도윤, 서연, 예린</span><button type="button" class="btn" data-vote aria-pressed="false">투표 4</button></div>
         </li>
         <li class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-sea.jpg}" alt="바다 앞 수영장이 있는 빌라" width="960" height="540" loading="lazy">
           <div class="between"><span class="strong">바다뷰 풀빌라</span><span class="rank">우리 취향 2위</span></div>
           <p class="price">1박 41만원 <small>2박 8명이면 1인 약 10.3만원</small></p>
           <div class="row wrap"><span class="chip on">온수풀</span><span class="chip on">방 3개 이상</span><span class="chip warn">독채 없음</span></div>
-          <div class="between"><span class="muted small">민지, 지우</span><button type="button" class="btn" data-demo-action>투표 2</button></div>
+          <div class="between"><span class="muted small voters">민지, 지우</span><button type="button" class="btn" data-vote aria-pressed="false">투표 2</button></div>
         </li>
         <li class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-valley.jpg}" alt="계곡 개울가의 작은 집" width="960" height="540" loading="lazy">
           <div class="between"><span class="strong">계곡 앞 민박</span><span class="rank">우리 취향 3위</span></div>
           <p class="price">1박 18만원 <small>2박 8명이면 1인 약 4.5만원</small></p>
           <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">독채 없음</span></div>
-          <div class="between"><span class="muted small">시우</span><button type="button" class="btn" data-demo-action>투표 1</button></div>
+          <div class="between"><span class="muted small voters">시우</span><button type="button" class="btn" data-vote aria-pressed="false">투표 1</button></div>
         </li>
       </ul>
     </section>
@@ -204,31 +209,31 @@
       </div>
       <h2>살 것</h2>
       <p class="muted small">"내가 살게"를 누르면 친구들 화면에도 내 이름이 떠서 같은 걸 두 번 안 사요.</p>
-      <button type="button" class="btn" data-demo-action>남은 것 다 내가 살게 (6)</button>
+      <button type="button" class="btn" data-claim-all>남은 것 다 내가 살게 (4)</button>
       <ul class="shop-list">
         <li class="box shop-box"><h3 class="shop-group">고기</h3><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">곁들임</h3><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">쌈채소</span><b class="shop-qty">4봉</b></div><span class="muted small">서연이 사요</span></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">술</h3><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">소주</span><b class="shop-qty">10병</b></div><span class="muted small">도윤이 사요 · 21,000원</span></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn" data-demo-action>내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">바베큐</h3><ul>
-        <li class="shop-row taken"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><span class="muted small">하준이 사요 · 18,000원</span></li>
+        <li class="shop-row taken mine"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><span class="small">내가 사요 ✓ · 18,000원</span></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">챙겨 갈 것</h3><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">블루투스 스피커</span><b class="shop-qty">1개</b></div><span class="muted small">지우가 챙겨요</span></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-demo-action>내가 챙길게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
         </ul></li>
       </ul>
       <div class="box stack">
         <div class="between"><span class="strong">쓴 돈</span><span class="strong">135,000원 · 1인 16,900원</span></div>
-        <p class="muted small">9/15개 맡음 · 남은 건 "내가 살게"를 눌러 주세요</p>
+        <p class="muted small claim-count">5/9개 맡음</p>
       </div>
     </section>
 
@@ -263,7 +268,7 @@
       <div class="settle box stack">
         <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small">모두 827,200원</span></div>
         <div class="hint stack tight" id="settle-mine">
-          <p class="strong">나는 10,600원 받아요</p>
+          <p class="strong settle-head">나는 10,600원 받아요</p>
           <p class="between small"><span class="muted">내 몫</span><span>107,317원</span></p>
           <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 18,000원</span></p>
           <p class="between small"><span class="muted">보낸 돈(회비 포함)</span><span>- 100,000원</span></p>
@@ -276,7 +281,7 @@
           </table></details>
         </div>
         <ol class="settle-list">
-          <li class="settle-row mine"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>하준</b></span><span class="settle-right"><b class="settle-amount">10,600원</b><button type="button" class="btn small" data-demo-action>받았어요</button></span></li>
+          <li class="settle-row mine"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>하준</b></span><span class="settle-right"><b class="settle-amount">10,600원</b><button type="button" class="btn small" data-received aria-pressed="false">받았어요</button></span></li>
           <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>재현</b></span><b class="settle-amount">24,700원</b></li>
           <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>민지</b></span><b class="settle-amount">32,900원</b></li>
           <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>서연</b></span><b class="settle-amount">88,600원</b></li>
@@ -288,6 +293,8 @@
       </div>
     </section>
 
+    </div>
+
     <section class="cta stack">
       <h2>우리 여행도 이렇게 정해 볼까요?</h2>
       <p class="muted">방은 30초면 만들고, 친구들은 1분만 답하면 돼요.</p>
@@ -295,6 +302,18 @@
     </section>
   </main>
 </div>
+<!-- 처음 온 사람은 어디부터 누를지 모른다. 할 일을 하나씩만 권하고, 하면 다음으로 넘어간다(demo.js) -->
+<aside id="demo-guide" class="demo-guide" aria-label="체험 안내">
+  <div class="guide-text">
+    <span id="guide-dots" class="guide-dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+    <p id="guide-ask" class="strong" aria-live="polite">마음에 드는 숙소에 한 표 던져 보세요</p>
+  </div>
+  <button type="button" id="guide-go" class="btn primary">숙소 보기</button>
+  <a id="guide-start" class="btn primary" th:href="@{/trips/new}" hidden>우리 방 만들기</a>
+  <button type="button" id="guide-close" class="guide-close" aria-label="안내 닫기">✕</button>
+</aside>
+<dialog id="talk-phone" class="talk-phone" aria-label="카톡이 온 휴대폰"></dialog>
+<script th:src="@{/js/demo-room.js}"></script>
 <script th:src="@{/js/demo.js}"></script>
 </body>
 </html>

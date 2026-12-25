@@ -186,7 +186,7 @@ a.progress-row:active, .tabs a:active, .tabs .tab:active { background: var(--sur
 .btn.danger { color: var(--error); }
 .btn.big { min-height: 52px; padding: 12px 24px; font-size: var(--fs-md); }
 .btn.block { display: flex; width: 100%; }
-.btn:disabled { opacity: 0.5; cursor: default; }
+:is(.btn, .link):disabled { opacity: 0.5; cursor: default; }
 .link { background: none; border: 0; padding: 0; color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
   transition: color var(--dur-fast) var(--ease); }
 /* 글자 단추와 링크에는 밑줄을 긋지 않는다(지저분해 보인다). 굵기로 보이고, 글 문장 속 링크는 초록으로 눌리는 곳을 알린다 */
@@ -1773,7 +1773,7 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant {
   position: fixed; z-index: 41; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-  width: min(420px, calc(100vw - 32px)); height: min(680px, calc(100dvh - 88px));
+  width: min(420px, calc(100vw - 32px)); height: min(760px, calc(100dvh - 88px));
   display: flex; flex-direction: column; gap: 12px; padding: 16px;
   background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
 }
@@ -1798,8 +1798,10 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .icon-btn:active { transform: scale(0.92); }
 .assistant-head > div { flex: 1; min-width: 0; }
 .assistant-head p { margin: 4px 0 0; }
-.assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+.assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
+/* 스크롤 막대가 카드 끝을 덮지 않게 대화 칸을 창 가장자리 쪽으로 12px 넓혀 막대만 그 자리에 둔다 */
+#assistant-log { margin-right: -12px; padding-right: 12px; }
 .assistant-hello { margin: auto 0 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-hello p { margin: 0; }
 .assistant-hello p + p { margin-top: 8px; }
@@ -1819,18 +1821,17 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-action p:empty { display: none; }
 .assistant-action .btn { flex: none; }
 #assistant-next, #assistant-all { flex: none; align-self: flex-start; }
-/* 저장할 것이 여럿일 때는 말 단추 줄을 접어 카드가 더 보이게 한다. × 는 오른쪽 끝에 붙인다 */
-.assistant:has(#assistant-all) .assistant-chips { display: none; }
+/* 빼기(×)는 카드 오른쪽 끝에 붙인다 */
 .assistant-action > div { flex: 1; }
 .assistant-action .icon-btn { margin: 0 -8px 0 -8px; color: var(--muted); }
 /* 움직임은 첫 화면 단톡방의 .typing 과 같고, 말풍선 안이라 바탕과 여백만 뺀다 */
 .bubble .typing { padding: 0; margin: 0; background: none; }
 .bubble .typing i { background: currentColor; }
 @media (prefers-reduced-motion: reduce) { .typing i { animation: none; opacity: 0.6; } }
-/* 처음에는 질문 고르기를 다 보이고, 대화가 시작되면 한 줄로 접어 옆으로 밀어 본다(대화 칸이 좁아지지 않게) */
-.assistant:has(.bubble) .assistant-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+/* 질문 고르기와 머리의 안내 한 줄은 새 대화에서만 보인다. 대화가 시작되면 그 자리까지 대화 칸이 쓴다.
+   물을 수 있는 수가 얼마 안 남았을 때(.few)는 대화 중에도 알린다 */
+.assistant:has(.bubble, .assistant-action) :is(.assistant-chips, #assistant-left:not(.few)) { display: none; }
 .assistant-chips .chip { flex: none; min-height: var(--tap); }
-.assistant-chips .chip:disabled { opacity: 0.5; cursor: default; }
 /* 적는 칸과 보내기가 한 상자. 글을 적으면 화살표에 색이 차서 이제 보낼 수 있다는 것이 보인다 */
 .assistant-form { display: flex; align-items: flex-end; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: 24px;
   transition: border-color var(--dur-fast) var(--ease); }
@@ -1847,7 +1848,11 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-form textarea::placeholder { color: var(--muted); }
 .assistant-off { margin: auto 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-privacy { color: var(--muted); font-size: var(--fs-xs); }
-.assistant-privacy summary { cursor: pointer; }
+/* 휴대폰에서는 summary 가 44px 줄(flex)이라 브라우저 기본 ▶ 가 안 보인다. 정산의 "내 몫 풀어 보기"와 같은 표시로 맞춘다 */
+.assistant-privacy summary { cursor: pointer; list-style: none; }
+.assistant-privacy summary::-webkit-details-marker { display: none; }
+.assistant-privacy summary::after { content: "▾"; margin-left: 4px; }
+.assistant-privacy[open] summary::after { content: "▴"; }
 .assistant-privacy p { margin: 8px 0 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 비서 질문 단추만. 그냥 .chip 으로 두면 숙소 조건 칩(누르지 않는 것)까지 알약·손가락 모양이 된다 */
@@ -1863,7 +1868,6 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
     background: var(--line-strong); touch-action: none; }
   .assistant-head { touch-action: none; }
   .assistant-scrim { display: block; position: fixed; inset: 0; z-index: 40; background: rgb(16 24 40 / 0.4); touch-action: none; }
-  .assistant-chips { touch-action: pan-x; }
   .assistant-form textarea { overscroll-behavior: contain; }
   /* 시트나 확인창이 떠 있는 동안 밀면 뒤 화면이 아니라 앞에 뜬 것만 움직인다 */
   html:has(.assistant:not([hidden]), dialog[open]) { overflow: hidden; }

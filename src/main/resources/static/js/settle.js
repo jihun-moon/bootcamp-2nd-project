@@ -239,8 +239,10 @@ function renderPaid(board, me) {
   var paid = $('#settle-paid').empty().prop('hidden', !board.payments.length);
   if (board.payments.length) paid.append($('<li class="muted">').text('끝난 송금'));
   board.payments.forEach(function (payment) {
+    // 보낸 사람이 스스로 눌렀으면 누가 눌렀는지 또 적지 않는다
+    var markedByOther = payment.markedById !== payment.fromId;
     var text = '✓ ' + (payment.dues ? '회비 ' : '') + payment.fromName + ' → ' + payment.toName + ' '
-      + won(payment.amount) + ' · ' + withSubject(payment.markedByName) + markedHow(payment);
+      + won(payment.amount) + (markedByOther ? ' · ' + withSubject(payment.markedByName) + markedHow(payment) : '');
     var row = $('<li class="between">').append($('<span>').text(text));
     var canUndo = [payment.fromId, payment.toId, payment.markedById].indexOf(settleTrip.meId) >= 0 || (me && me.host);
     if (canUndo) {
@@ -255,9 +257,7 @@ function renderPaid(board, me) {
 var PAID_SHOWN = 2;
 
 function markedHow(payment) {
-  if (payment.markedById === payment.toId) return ' 받았어요';
-  if (payment.markedById === payment.fromId) return ' 보냈어요';
-  return ' 표시했어요';
+  return payment.markedById === payment.toId ? ' 받았어요' : ' 표시했어요';
 }
 
 // DELETE: /api/trips/1/payments/4
@@ -319,7 +319,8 @@ function renderDrinkers(board) {
   var box = $('#settle-drinkers').prop('hidden', board.drinksSeparate !== true);
   if (board.drinksSeparate !== true) return;
   var me = findMe(settleTrip);
-  var list = $('#settle-drinkers-list').empty();
+  // 나 하나만 보일 때는 한 줄을 다 쓴다
+  var list = $('#settle-drinkers-list').empty().attr('class', 'toggle-grid ' + (drinkersOpen ? 'names' : 'one-row'));
   (drinkersOpen ? settleTrip.members : [me]).forEach(function (member) {
     $('<button type="button" class="toggle">').text(member.id === me.id ? '나는 마셔요' : member.name)
       .attr('aria-pressed', member.drinks).click(function () { toggleDrinks(member, $(this)); })

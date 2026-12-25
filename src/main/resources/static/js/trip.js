@@ -1400,7 +1400,7 @@ function carMeetForm(car) {
     api('PUT', '/api/trips/' + tripId + '/cars/' + car.driverId + '/meet', body).done(close);
   });
   var cancel = $('<button type="button" class="btn small" data-esc>').text('닫기').click(close);
-  return $('<div class="car-form stack">').append(picker, place, $('<div class="row">').append(save, cancel));
+  return $('<div class="car-form stack">').append(picker, place, $('<div class="form-actions">').append(cancel, save));
 }
 
 // PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }   null 이면 따로 가요
@@ -1489,7 +1489,7 @@ function drawDuesCheck(me, dues, others, box) {
     shown = others.filter(function (m) { return me.id === dues.collectorId && dues.paidIds.indexOf(m.id) < 0; });
   }
   if (shown.length) {
-    var group = $('<div class="toggles" role="group" aria-label="회비 받음 표시">');
+    var group = $('<div class="toggle-grid names" role="group" aria-label="회비 받음 표시">');
     shown.forEach(function (member) {
       var paid = dues.paidIds.indexOf(member.id) >= 0;
       $('<button type="button" class="toggle">').text(member.name).attr('aria-pressed', paid)
@@ -1519,7 +1519,7 @@ function drawMyDues(me, dues, paid, box) {
 // 회비 정하기: 금액은 자주 쓰는 넷 중 하나를 누르거나 직접, 받는 사람은 총무 역할(없으면 방장)이 미리 골라져 있다
 function drawDuesForm(dues, box) {
   var amount = dues ? dues.amount : DUES_DEFAULT;
-  var quick = $('<div class="toggles meet-quick" role="group" aria-label="1인 회비">');
+  var quick = $('<div class="toggle-grid four" role="group" aria-label="1인 회비">');
   var input = $('<input type="number" inputmode="numeric" min="1000" max="10000000" step="1000" aria-label="1인 회비(원)">')
     .val(amount);
   var paint = function () {
@@ -1549,7 +1549,7 @@ function drawDuesForm(dues, box) {
       duesEditing = false;
       reloadSmoothly();
     });
-  var row = $('<div class="dues-form row">').append(save, close);
+  var row = $('<div class="dues-form form-actions">').append(close, save);
   var amountLabel = $('<label class="small">').text('1인 (원)').append(input);
   var whoLabel = $('<label class="small">').text('받는 사람').append(who);
   box.append(quick, amountLabel, whoLabel, row);

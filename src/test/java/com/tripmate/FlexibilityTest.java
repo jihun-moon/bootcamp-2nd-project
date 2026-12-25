@@ -87,8 +87,9 @@ class FlexibilityTest {
         mvc.perform(get("/api/trips/" + tripId + "/shopping").session(two.get(1).session()))
                 .andExpect(jsonPath("$.nights").value(0))
                 .andExpect(jsonPath("$.items[*].key", not(hasItem("RICE"))))
-                // 2 × 300 × 0.7 = 420 → 500g
-                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("500g")));
+                // 둘이 600g: 삼겹살 420g → 400g, 목살은 나머지 200g
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("400g")))
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_NECK')].quantity").value(hasItem("200g")));
         mvc.perform(post("/api/trips/" + tripId + "/room-draw").session(two.get(1).session())
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"rooms\": 2 }")).andExpect(status().isOk());
     }

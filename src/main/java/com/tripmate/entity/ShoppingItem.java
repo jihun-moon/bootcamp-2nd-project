@@ -29,8 +29,7 @@ public enum ShoppingItem {
         static final String BRING = "챙겨 갈 것";
     }
 
-    private static final double PORK_BELLY_SHARE = 0.7;   // 1인 고기 가운데 삼겹살 몫
-    private static final double PORK_NECK_SHARE = 0.3;    // 나머지는 목살
+    private static final double PORK_BELLY_SHARE = 0.7;   // 1인 고기 가운데 삼겹살 몫, 나머지는 목살
     private static final double SOJU_PER_DRINKER = 0.7;   // 술 마시는 사람 1명이 하룻밤에 병
     private static final int BEER_PER_DRINKER = 2;        // 술 마시는 사람 1명이 하룻밤에 캔
     private static final double PEOPLE_PER_BAG = 4.0;     // 쌈채소 한 봉, 숯 3kg 한 봉이 4명 한 끼
@@ -61,13 +60,13 @@ public enum ShoppingItem {
 
     public boolean isBreakfast() { return Group.BREAKFAST.equals(group); }
 
-    // 사는 양을 사람이 읽는 글로. 고기는 100g 단위로 올려 kg, 나머지는 개수
+    // 사는 양을 사람이 읽는 글로. 고기는 모두 합쳐 100g 단위로 올려 kg, 나머지는 개수
     public String quantity(int people, int drinkers, int nights, int meatGrams) {
         // 바베큐 저녁·술은 박 수만큼, 당일치기(0박)면 한 번. 아침(햇반·라면)은 당일이면 needed() 가 뺀다
         var bbq = Math.max(1, nights);
         return switch (this) {
-            case PORK_BELLY -> kg(people * meatGrams * PORK_BELLY_SHARE * bbq);
-            case PORK_NECK -> kg(people * meatGrams * PORK_NECK_SHARE * bbq);
+            case PORK_BELLY -> kg(bellyGrams(people * meatGrams * bbq));
+            case PORK_NECK -> kg(roundUpGrams(people * meatGrams * bbq) - bellyGrams(people * meatGrams * bbq));
             case LETTUCE, CHARCOAL -> ceil(people / PEOPLE_PER_BAG) * bbq + "봉";
             case SSAMJANG -> ceil(people / PEOPLE_PER_SSAMJANG) + "통";
             case SOJU -> ceil(drinkers * SOJU_PER_DRINKER * bbq) + "병";
@@ -89,10 +88,18 @@ public enum ShoppingItem {
         return (int) Math.ceil(value - ROUNDING_SLACK);
     }
 
-    private static String kg(double grams) {
-        var rounded = Math.ceil(grams / GRAM_UNIT) * GRAM_UNIT;
-        if (rounded < GRAMS_PER_KG) return (int) rounded + "g";
+    private static int roundUpGrams(int grams) {
+        return ceil((double) grams / GRAM_UNIT) * GRAM_UNIT;
+    }
+
+    // 삼겹살과 목살을 따로 올리면 혼자 300g 이 합 400g 이 된다. 삼겹살만 반올림하고 나머지를 목살로 둬 합을 맞춘다
+    private static int bellyGrams(int meatGrams) {
+        return (int) Math.round(meatGrams * PORK_BELLY_SHARE / GRAM_UNIT) * GRAM_UNIT;
+    }
+
+    private static String kg(int grams) {
+        if (grams < GRAMS_PER_KG) return grams + "g";
         // 3.0kg → 3kg
-        return String.format("%.1fkg", rounded / GRAMS_PER_KG).replace(".0kg", "kg");
+        return String.format("%.1fkg", (double) grams / GRAMS_PER_KG).replace(".0kg", "kg");
     }
 }

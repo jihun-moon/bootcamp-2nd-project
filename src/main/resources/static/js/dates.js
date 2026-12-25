@@ -3,6 +3,7 @@
 //   { "memberCount": 8, "responded": 5, "available": { "2027-01-15": [1, 2, 5] } }
 
 var HEAT_LEVELS = 4; // 많이 겹친 날일수록 진하게, 4단계
+var MONTHS_SHOWN = 12; // 이번 달부터 열두 달. 되는 날은 서버도 1년 안만 받는다
 
 function addDays(key, days) {
   var date = new Date(key + 'T00:00:00');
@@ -10,7 +11,7 @@ function addDays(key, days) {
   return isoDate(date);
 }
 
-// 달력 한 달: 머리(이전·다음 달 단추)와 요일 줄을 그리고, 날짜 칸은 dayCell(date, todayKey) 가 만든다.
+// 달력 한 달: 머리(이전·다음 달 단추)와 달 고르기 줄(먼 달도 한 번에), 요일 줄을 그리고, 날짜 칸은 dayCell(date, todayKey) 가 만든다.
 // 지난 달로는 못 가고, 이번 달은 이번 주부터 그린다(월말에 못 누르는 회색 날만 넉 줄이 보였다). 되는 날 달력(아래)과 방 만들기 달력(trip-new.js)이 같이 쓴다
 // renderMonth($('#cal'), shown, function (month) { shown = month; draw(); }, dayCell)
 function renderMonth(el, shown, onMove, dayCell) {
@@ -18,7 +19,8 @@ function renderMonth(el, shown, onMove, dayCell) {
   var year = shown.getFullYear();
   var month = shown.getMonth();
   var isThisMonth = year === now.getFullYear() && month === now.getMonth();
-  var focused = el.find('.cal-nav').index(document.activeElement);   // 0 이전 달, 1 다음 달, -1 아님
+  var lastMonth = new Date(now.getFullYear(), now.getMonth() + MONTHS_SHOWN - 1, 1);
+  var focused = el.find('button').index(document.activeElement);   // 0 이전 달, 1 다음 달, -1 달력 밖
   el.empty().addClass('cal');
   $('<div class="cal-head">').appendTo(el).append(
     $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
@@ -26,7 +28,9 @@ function renderMonth(el, shown, onMove, dayCell) {
       .click(function () { onMove(new Date(year, month - 1, 1)); }),
     $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'),
     $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
+      .prop('disabled', shown >= lastMonth)
       .click(function () { onMove(new Date(year, month + 1, 1)); }));
+  monthStrip(el, shown, onMove);
 
   var grid = $('<div class="cal-grid">').appendTo(el);
   WEEKDAYS.forEach(function (weekday) { $('<span class="cal-week">').text(weekday).appendTo(grid); });
@@ -36,23 +40,70 @@ function renderMonth(el, shown, onMove, dayCell) {
   var lastDay = new Date(year, month + 1, 0).getDate();
   var todayKey = isoDate(now);
   for (var day = firstDay; day <= lastDay; day++) grid.append(dayCell(new Date(year, month, day), todayKey));
-  // 새로 그리면 누르던 단추가 사라진다. 키보드로 달을 연달아 넘기게 그 단추로(못 누르게 됐으면 다음 달로) 초점을 돌려준다
-  if (focused >= 0) el.find('.cal-nav').eq(isThisMonth ? 1 : focused).focus();
+  // 새로 그리면 누르던 단추가 사라진다. 키보드로 이어 누르게 그 자리 단추로 초점을 돌려준다.
+  // 끝 달에 닿아 못 누르게 된 화살표면 반대쪽 화살표로
+  if (focused < 0) return;
+  var again = el.find('button').eq(focused);
+  if (again.prop('disabled')) again = el.find('.cal-nav:not(:disabled)').first();
+  again.trigger('focus');
+}
+
+// 이번 달부터 열두 달을 옆으로 늘어놓는다. 봄에 갈 방을 겨울에 만들 때 화살표를 달마다 누르지 않게
+function monthStrip(el, shown, onMove) {
+  var now = today();
+  var strip = $('<div class="cal-months" role="group" aria-label="달 고르기">').appendTo(el);
+  for (var i = 0; i < MONTHS_SHOWN; i++) {
+    var month = new Date(now.getFullYear(), now.getMonth() + i, 1);
+    $('<button type="button" class="cal-month">').text((month.getMonth() + 1) + '월').data('month', month)
+      .attr('aria-label', month.getFullYear() + '년 ' + (month.getMonth() + 1) + '월')
+      .attr('aria-pressed', month.getTime() === shown.getTime())
+      .click(function () { onMove($(this).data('month')); }).appendTo(strip);
+  }
+  var chosen = strip.children('[aria-pressed="true"]')[0];
+  if (chosen) strip[0].scrollLeft = chosen.offsetLeft - (strip[0].clientWidth - chosen.offsetWidth) / 2;
 }
 
 // 되는 날 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수
 // availabilityCalendar(el, { mine: new Set(), available: {}, total: 8, editable: true, onChange: function (mine) {} })
 // 남이 날짜를 고를 때마다 다시 그려지므로 보고 있던 달을 칸에 적어 둔다(안 그러면 이번 달로 튕긴다)
 function availabilityCalendar(el, opts) {
-  var now = today();
-  var shown = el.data('shown-month') || new Date(now.getFullYear(), now.getMonth(), 1);
+  var shown = el.data('shown-month') || firstPickedMonth(opts);
 
   function draw() {
     renderMonth(el, shown, function (month) { shown = month; el.data('shown-month', month); draw(); },
       function (date, todayKey) { return availabilityDay(date, opts, todayKey); });
+    if (!opts.editable) return;
+    el.append(weekendButton(el, opts, draw));
+    // 하루씩 눌러 금·토·일이 다 차거나 비면 단추도 따라 바뀐다
+    el.find('.cal-day').click(function () { el.find('.cal-weekend').replaceWith(weekendButton(el, opts, draw)); });
   }
 
   draw();
+}
+
+// 처음 열 달: 내가 고른 날이 있으면 그 달, 없으면 친구들이 고른 첫 달. 친구들은 3월을 보는데 나만 이번 달부터 넘기지 않게
+function firstPickedMonth(opts) {
+  var todayKey = isoDate(today());
+  var picked = opts.mine.size ? Array.from(opts.mine) : Object.keys(opts.available);
+  var first = picked.filter(function (key) { return key >= todayKey; }).sort()[0];
+  var date = first ? new Date(first + 'T00:00:00') : today();
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+// 보이는 달의 금·토·일을 한 번에. 이미 다 골랐으면 한 번에 뺀다
+function weekendButton(el, opts, draw) {
+  var weekends = el.find('.cal-day:not(:disabled)').map(function () { return $(this).data('date'); }).get()
+    .filter(function (key) { return [5, 6, 0].indexOf(new Date(key + 'T00:00:00').getDay()) >= 0; });
+  var all = weekends.every(function (key) { return opts.mine.has(key); });
+  return $('<button type="button" class="toggle block cal-weekend">').text('이 달 금·토·일 다 돼요')
+    .prop('hidden', !weekends.length).attr('aria-pressed', all).click(function () {
+      weekends.forEach(function (key) {
+        if (all) opts.mine.delete(key);
+        else opts.mine.add(key);
+      });
+      draw();
+      opts.onChange(opts.mine);
+    });
 }
 
 // 달력 날짜 칸 하나. 지난 날과(보기만 할 때) 아무도 안 되는 날은 못 누른다

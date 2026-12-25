@@ -193,7 +193,7 @@ function changePlan(key, value) {
 // 내가 맡았으면 눌린 단추 하나(한 번 더 누르면 내려놓는다). 쓴 돈 칸은 줄마다 적기를 폈거나 이미 적은 줄에만
 function claimPart(item) {
   if (!item.buyerId) {
-    var take = $('<button type="button" class="btn">').text(item.bring ? '내가 챙길게' : '내가 살게')
+    var take = $('<button type="button" class="btn take">').text(item.bring ? '내가 챙길게' : '내가 살게')
       .click(function () { claim(item); });
     // 직접 더한 줄은 더한 사람과 방장이 뺄 수 있다(아무도 안 맡았을 때만)
     var canRemove = item.id && (item.addedById === trip.meId || findMe(trip).host);

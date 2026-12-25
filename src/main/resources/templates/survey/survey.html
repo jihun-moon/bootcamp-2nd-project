@@ -29,7 +29,7 @@
       <h2 id="pref-title">마지막! 숙소에 꼭 있어야 하는 것만</h2>
       <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
       <p id="pref-hint" class="muted small">없으면 안 눌러도 돼요. 우리한테 맞는 숙소를 고를 때 써요.</p>
-      <div id="preferences" class="toggles"></div>
+      <div id="preferences" class="toggle-grid two"></div>
       <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">
         <span class="small">이번 여행에서 꼭 하고 싶은 것 <span class="muted">(안 적어도 돼요)</span></span>
@@ -58,7 +58,7 @@
         </div>
         <p id="type-note" class="muted small"></p>
       </div>
-      <div class="row wrap">
+      <div class="row wrap action-row">
         <a id="saved-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" class="btn primary" hidden>숙소 투표하기</a>
         <a id="saved-roles" th:href="@{/trips/{id}/roles(id=${tripId})}" class="btn primary">역할 보기</a>
         <button type="button" id="btn-restart" class="btn plain">답 고치기</button>

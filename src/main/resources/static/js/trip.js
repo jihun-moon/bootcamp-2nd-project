@@ -7,7 +7,8 @@ var membersEditing = false;  // 방장이 "고치기"로 넘기기·빼기를 �
 var MEMBERS_SHOWN = 5;     // 참여자에게 처음 보이는 사람 수(나는 늘 보인다)
 
 var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 저장한다
-var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00'];  // 자주 모이는 시간. 모이는 곳과 차 태우는 곳이 같이 쓴다
+// 자주 모이는 시간. 뒤 넷은 오후에 떠나거나 금요일 퇴근하고 모이는 방. 모이는 곳과 차 태우는 곳이 같이 쓴다
+var MEET_TIMES = ['07:00', '08:00', '09:00', '10:00', '13:00', '18:00', '19:00', '20:00'];
 var GUEST_BAND_KEY = 'tripmate.guest-band';  // 손님 띠를 닫았는지(localStorage)
 
 // 방장이 정할 것은 정할 때가 됐을 때만 내 할 일에 뜬다. 처음부터 다 보이면 정할 게 많아 보여서.
@@ -884,7 +885,7 @@ function connectTalk() {
   location.href = '/oauth2/authorization/kakao-talk';
 }
 
-// 모일 시간·장소. 방장은 빠른 고르기(오전 7~10시) + 30분씩 −/+, 장소 칸. 바꾸면 0.6초 뒤 저장. 참여자는 한 줄.
+// 모일 시간·장소. 방장은 빠른 고르기(MEET_TIMES) + 30분씩 −/+, 장소 칸. 바꾸면 0.6초 뒤 저장. 참여자는 한 줄.
 // 브라우저 시간 칸은 어두운 화면에서 흰 상자로 떠서 우리 디자인과 안 맞아 우리 단추로 고른다
 var MEET_STEP_MIN = 30;             // −/+ 한 번에 30분
 var MEET_FIRST_MIN = 8 * 60;        // 시간이 비어 있을 때 −/+ 를 누르면 오전 8시부터
@@ -941,29 +942,28 @@ function meetLine(meet) {
   return line;
 }
 
-function drawMeetForm(box, meet) {
-  var value = meet.time ? meet.time.slice(0, 5) : null;
-  var place = $('<input type="text" maxlength="40" placeholder="예: 합정역 2번 출구" aria-label="모일 곳">')
-    .val(meet.place || '');
-  var save = function () {
-    clearTimeout(meetTimer);
-    meetTimer = setTimeout(function () { saveMeet(value, place.val().trim() || null); }, SAVE_DELAY_MS);
-  };
+// 시간 고르기: 자주 모이는 시간 여덟 + 30분씩 −/+. 고른 시간을 다시 누르면 비운다
+// timePicker('08:30:00', '모이는 시간', function (time) {})   time 은 '08:30' 이나 null
+function timePicker(savedTime, label, onChange) {
+  var value = savedTime ? savedTime.slice(0, 5) : null;
   var shown = $('<b class="meet-time" aria-live="polite">');
-  var quick = $('<div class="toggles meet-quick" role="group" aria-label="자주 모이는 시간">');
+  var quick = $('<div class="toggles meet-quick" role="group">').attr('aria-label', label);
   var paint = function () {
     shown.text(koreanTime(value));
-    quick.children().each(function () { $(this).attr('aria-pressed', $(this).data('time') === value); });
+    quick.children('button').each(function () { $(this).attr('aria-pressed', $(this).data('time') === value); });
   };
   var set = function (time) {
     value = time;
     paint();
     delight(shown[0]);
-    save();
+    onChange(value);
   };
-  MEET_TIMES.forEach(function (time) {
-    $('<button type="button" class="toggle">').text(koreanTime(time)).data('time', time)
-      .click(function () { set(time); }).appendTo(quick);
+  // 오전·오후는 줄 앞에 한 번만 쓴다. 단추마다 쓰면 좁은 칸에서 "오전 10시"만 두 줄이 되어 키가 달라진다
+  MEET_TIMES.forEach(function (time, i) {
+    var words = koreanTime(time).split(' ');   // '오전 7시' -> ['오전', '7시']
+    if (i % 4 === 0) $('<span class="muted small" aria-hidden="true">').text(words[0]).appendTo(quick);
+    $('<button type="button" class="toggle">').text(words[1]).attr('aria-label', koreanTime(time)).data('time', time)
+      .click(function () { set(time === value ? null : time); }).appendTo(quick);
   });
   // 30분씩. 처음 누르면 오전 8시부터, 0시 아래·23:30 위로는 안 간다
   var shift = function (minutes) {
@@ -975,15 +975,29 @@ function drawMeetForm(box, meet) {
     .click(function () { shift(-MEET_STEP_MIN); });
   var later = $('<button type="button" class="btn" aria-label="30분 늦게">').text('+')
     .click(function () { shift(MEET_STEP_MIN); });
-  var stepper = $('<div class="stepper meet-stepper">').append(earlier, shown, later);
-  place.on('input', save);
   paint();
+  return [quick, $('<div class="stepper meet-stepper">').append(earlier, shown, later)];
+}
+
+function drawMeetForm(box, meet) {
+  var value = meet.time ? meet.time.slice(0, 5) : null;
+  var place = $('<input type="text" maxlength="40" placeholder="예: 합정역 2번 출구" aria-label="모일 곳">')
+    .val(meet.place || '');
+  var save = function () {
+    clearTimeout(meetTimer);
+    meetTimer = setTimeout(function () { saveMeet(value, place.val().trim() || null); }, SAVE_DELAY_MS);
+  };
+  var picker = timePicker(meet.time, '모이는 시간', function (time) {
+    value = time;
+    save();
+  });
+  place.on('input', save);
   // "다 했어요"는 방금 누른 "고치기"와 같은 자리(제목 오른쪽)에 둔다
   var done = $('<button type="button" class="link small" data-esc>').text('다 했어요').click(function () {
     meetEditing = false;
     renderMeet(findMe(trip));
   });
-  box.empty().append($('<div class="between">').append($('<h2>').text('모이는 곳'), done), quick, stepper, place,
+  box.empty().append($('<div class="between">').append($('<h2>').text('모이는 곳'), done), picker, place,
     $('<p class="muted small">').text('고르면 바로 저장돼요. 하루 전부터 모두의 방 위쪽에 떠요.'));
 }
 
@@ -1340,7 +1354,7 @@ function driverNews(car) {
       sendNudges(tripId, [{ ids: car.riderIds, kind: kind, text: text }], text);
     });
   };
-  return $('<div id="driver-news" class="row wrap">').append(
+  return $('<div id="driver-news" class="row wrap action-row">').append(
     newsButton('출발했어요', 'CAR_LEFT', '지금 출발했어요').addClass('primary'),
     newsButton('곧 도착해요', 'CAR_NEAR', '곧 도착해요'));
 }
@@ -1371,17 +1385,10 @@ function carPickup(me, car, data) {
 }
 
 // PUT: /api/trips/1/cars/1/meet  { "time": "09:00", "place": "수원역 4번 출구" }
-// 태우는 시간은 자주 쓰는 넷 중 하나를 누르고, 곳은 한 줄로
+// 태우는 시간은 모이는 곳과 같은 시간 고르기로, 곳은 한 줄로
 function carMeetForm(car) {
   var time = car.meetTime ? car.meetTime.slice(0, 5) : null;
-  var quick = $('<div class="toggles meet-quick" role="group" aria-label="태우는 시간">');
-  MEET_TIMES.forEach(function (hhmm) {
-    var pressed = hhmm === time;
-    $('<button type="button" class="toggle">').text(koreanTime(hhmm)).attr('aria-pressed', pressed).click(function () {
-      time = time === hhmm ? null : hhmm;
-      quick.children().each(function () { $(this).attr('aria-pressed', $(this).data('time') === time); });
-    }).data('time', hhmm).appendTo(quick);
-  });
+  var picker = timePicker(car.meetTime, '태우는 시간', function (picked) { time = picked; });
   var place = $('<input type="text" maxlength="40" placeholder="예: 수원역 4번 출구" aria-label="태우는 곳">')
     .val(car.meetPlace || '');
   var close = function () {
@@ -1393,7 +1400,7 @@ function carMeetForm(car) {
     api('PUT', '/api/trips/' + tripId + '/cars/' + car.driverId + '/meet', body).done(close);
   });
   var cancel = $('<button type="button" class="btn small" data-esc>').text('닫기').click(close);
-  return $('<div class="car-form stack">').append(quick, place, $('<div class="row">').append(save, cancel));
+  return $('<div class="car-form stack">').append(picker, place, $('<div class="row">').append(save, cancel));
 }
 
 // PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }   null 이면 따로 가요
@@ -1834,7 +1841,7 @@ function renderRemindButton() {
   if (tripPhase() === 'during') return;  // 놀러 가 있는 동안에는 재촉하지 않는다
   if (!findMe(trip).host || !remindPeople || !remindPeople.length || actions.find('.remind').length) return;
   actions.append($('<button type="button" class="btn remind-all">')
-    .text('할 일 남은 ' + remindPeople.length + '명 콕 찌르기').click(sendReminder));
+    .text(remindPeople.length + '명 콕 찌르기').click(sendReminder));
 }
 
 function sendReminder() {

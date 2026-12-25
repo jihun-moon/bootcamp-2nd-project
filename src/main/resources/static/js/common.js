@@ -534,6 +534,33 @@ function rollText(node, text) {
     { duration: 320, easing: MOVE_EASE });
 }
 
+// 누른 단추 위쪽에 줄이 생기거나 없어져도 누른 자리가 밀리지 않게 그만큼 스크롤을 옮긴다.
+// 크롬은 스스로 하는데(overflow-anchor) 아이폰 사파리는 안 해서, 투표만 눌러도 보던 카드가 아래로 내려갔다.
+// 단추는 다시 그려질 수 있어 이름(id)이 붙은 바깥 칸의 자리를 잰다. 손으로 스크롤하면 그만둔다
+function keepPressedPlace() {
+  var pressed = null;
+  var lastTop = 0;
+  var topInPage = function () { return pressed.getBoundingClientRect().top + window.scrollY; };
+  document.addEventListener('click', function (e) {
+    pressed = window.scrollY > 0 ? e.target.closest('main [id]:not(button, input)') : null;
+    if (pressed) lastTop = topInPage();
+  }, true);
+  $(window).on('touchmove wheel', function () { pressed = null; });
+  new ResizeObserver(function () {
+    if (!pressed || !pressed.getClientRects().length) return;
+    var moved = topInPage() - lastTop;
+    lastTop += moved;
+    if (moved) window.scrollBy({ top: moved, behavior: 'instant' });
+  }).observe(document.body);
+}
+if (!CSS.supports('overflow-anchor', 'auto')) $(keepPressedPlace);
+
+// 접은 상자를 편 뒤 맨 앞 상자가 화면 위로 숨어 있으면 보이는 데까지만 옮긴다
+// 예) showFirst($('.ov-progress'))
+function showFirst(box) {
+  if (box.is(':visible')) box[0].scrollIntoView({ block: 'nearest', behavior: 'instant' });
+}
+
 // 화면에 떠 있는 것을 읽는 동안만 치운다. 아래로 내리면 fold(true), 위로 올리거나 맨 위·맨 아래면 fold(false)
 // 예) onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); })
 var READING_AFTER = 160;

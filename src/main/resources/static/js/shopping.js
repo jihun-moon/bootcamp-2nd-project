@@ -111,7 +111,7 @@ function isTripOver() {
 function renderSpent(lines) {
   var claimed = lines.filter(function (i) { return i.buyerId; }).length;
   $('#shop-bar').empty().append(progressBar(claimed, lines.length));
-  rollText($('#shop-spent'), board.spent ? won(board.spent) + ' · 1인 ' + won(board.perPerson) : '아직 없음');
+  rollText($('#shop-spent'), board.spent ? won(board.spent) + ' · 1인 평균 ' + won(board.perPerson) : '아직 없음');
   var who = claimed + '/' + lines.length + '개 맡음';
   if (claimed === lines.length) who += ' · 다 맡았어요';
   else if (!isTripOver()) who += ' · 남은 건 "내가 살게"를 눌러 주세요';

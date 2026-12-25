@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.entity.ShoppingItem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -35,17 +37,23 @@ class ShoppingTest {
 
     @Test
     void 여덟_명_2박이면_고기_술_숯_아침까지_양이_나온다() throws Exception {
-        // 삼겹 8 × 300g × 0.7 × 2끼 = 3,360g → 3.4kg, 목살 1,440g → 1.5kg, 소주 8 × 0.7 × 2 = 11.2 → 12병
+        // 삼겹 8 × 300g × 0.7 × 2끼 = 3,360g → 3.4kg, 목살은 모두 4.8kg 에서 뺀 1.4kg, 소주 8 × 0.7 × 2 = 11.2 → 12병
         mvc.perform(get("/api/trips/1/shopping").session(TestLogin.as(mvc, "민지")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.people").value(8))
                 .andExpect(jsonPath("$.nights").value(2))
                 .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("3.4kg")))
-                .andExpect(jsonPath("$.items[?(@.key == 'PORK_NECK')].quantity").value(hasItem("1.5kg")))
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_NECK')].quantity").value(hasItem("1.4kg")))
                 .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("12병")))
                 .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("32캔")))
                 .andExpect(jsonPath("$.items[?(@.key == 'CHARCOAL')].quantity").value(hasItem("4봉")))
                 .andExpect(jsonPath("$.items[?(@.key == 'RICE')].quantity").value(hasItem("16개")));
+    }
+
+    @Test
+    void 혼자여도_삼겹살과_목살을_더하면_1인_고기와_같다() {
+        assertThat(ShoppingItem.PORK_BELLY.quantity(1, 0, 1, 300)).isEqualTo("200g");
+        assertThat(ShoppingItem.PORK_NECK.quantity(1, 0, 1, 300)).isEqualTo("100g");
     }
 
     @Test

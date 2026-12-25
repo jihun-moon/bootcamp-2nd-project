@@ -7,15 +7,17 @@ import com.tripmate.dto.TravelDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.stream.Collectors;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 // 운전·회비 근거. 차마다 출발 동네 → 방 지역 길을 찾아 거리·시간·통행료·기름값을 내고,
 // 운전 칸에 들어간 차만 모아 왕복으로 1인 교통비를 낸다. 총무가 회비를 걷을 때 근거로 쓴다
@@ -36,12 +38,15 @@ public class TravelService {
     private final KakaoMapClient kakaoMapClient;
     private final FuelPriceClient fuelPriceClient;
     private final int kmPerLiter;
+    private final AsyncTaskExecutor applicationTaskExecutor;
 
     public TravelService(KakaoMapClient kakaoMapClient, FuelPriceClient fuelPriceClient,
-                         @Value("${tripmate.fuel.km-per-liter}") int kmPerLiter) {
+                         @Value("${tripmate.fuel.km-per-liter}") int kmPerLiter,
+                         AsyncTaskExecutor applicationTaskExecutor) {
         this.kakaoMapClient = kakaoMapClient;
         this.fuelPriceClient = fuelPriceClient;
         this.kmPerLiter = kmPerLiter;
+        this.applicationTaskExecutor = applicationTaskExecutor;
     }
 
     public TravelDto.Summary estimate(TravelDto.Plan plan) {
@@ -63,9 +68,13 @@ public class TravelService {
         var to = new KakaoMapClient.Point(goal.x(), goal.y());
 
         var price = fuelPriceClient.gasoline();
-        var legs = plan.cars().stream()
-                .map(car -> leg(car, to, price.wonPerLiter(), plan.riders().get(car.memberId())))
+        // 한 대씩 차례로 물으면 차가 여러 대인 방은 처음에 5초가 걸린다. 한꺼번에 묻고 차례는 그대로 둔다
+        var asked = plan.cars().stream()
+                .map(car -> CompletableFuture.supplyAsync(
+                        () -> leg(car, to, price.wonPerLiter(), plan.riders().get(car.memberId())),
+                        applicationTaskExecutor))
                 .toList();
+        var legs = asked.stream().map(CompletableFuture::join).toList();
         var driving = legs.stream().filter(l -> l.driver() && l.km() != null).toList();
 
         var tips = new ArrayList<String>();

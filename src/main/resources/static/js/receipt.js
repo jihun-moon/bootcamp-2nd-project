@@ -62,7 +62,7 @@ function addSpentLines(out, trip, settlement) {
 // 다녀오기 전: 숙소·교통·장보기로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
 function addExpectedLines(out, trip, parts) {
   var stayPart = addStayLine(out, trip, parts.stays, sumWhere(parts.settlement.lines, 'kind', 'STAY'));
-  var total = stayPart + addTravelLines(out, trip, parts.travel) + addShoppingLine(out, parts.shopping);
+  var total = stayPart + addTravelLines(out, trip, parts.travel) + addShoppingLine(out, trip, parts);
   if (!total) {
     var missing = isDayTrip(trip) ? '운전' : '숙소 가격과 운전';
     out.push({ kind: 'note', left: missing + '이 정해지면 1인 예상 금액이 찍혀요' });
@@ -130,12 +130,18 @@ function addMyCarLine(out, trip, carLegs, exemptRule) {
   return share;
 }
 
-// 장보기 줄을 더하고 1인 몫을 돌려준다. 산 사람들이 적은 쓴 돈 합 ÷ 인원(서버가 100원 단위로 올림)
-function addShoppingLine(out, shopping) {
+// 장보기 줄을 더하고 내 몫을 돌려준다. 술값은 마신 사람끼리 나누는 방이 있어 인원으로 똑같이 나누지 않고
+// 정산이 줄마다 정한 나눌 사람(sharerIds)으로 센다. 그래야 위의 "지금까지 내 몫"과 숫자가 같다
+function addShoppingLine(out, trip, parts) {
+  var shopping = parts.shopping;
   if (!shopping || !shopping.spent) return 0;
+  var mine = parts.settlement.lines.filter(function (line) {
+    return line.shopping && line.sharerIds.indexOf(trip.meId) >= 0;
+  }).reduce(function (sum, line) { return sum + line.amount / line.sharerIds.length; }, 0);
+  var part = Math.ceil(Math.round(mine) / WON_UNIT) * WON_UNIT;
   var bought = shopping.items.concat(shopping.extras).filter(function (i) { return i.buyerId; }).length;
-  out.push({ kind: 'row', left: '장보기  ' + bought + '가지', right: won(shopping.perPerson) });
-  return shopping.perPerson;
+  out.push({ kind: 'row', left: '장보기  ' + bought + '가지', right: won(part) });
+  return part;
 }
 
 function renderReceipt() {

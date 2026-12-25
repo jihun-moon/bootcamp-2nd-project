@@ -82,7 +82,9 @@ public class TripEvents {
             try {
                 emitter.send(SseEmitter.event().name(name).data(data));
             } catch (IOException | IllegalStateException e) {
-                emitter.completeWithError(e);
+                // 끊긴 연결은 톰캣이 닫는다. 여기서 또 닫으면 예외가 나서 뒤에 남은 사람들이 알림을 못 받는다
+                tripEmitters.remove(emitter);
+                owners.remove(emitter);
             }
         }
     }

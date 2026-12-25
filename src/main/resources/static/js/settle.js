@@ -463,7 +463,7 @@ function addExpense(e) {
     showToast('인터넷이 끊겨서 이 휴대폰에 적어 뒀어요. 이어지면 저절로 올려요.');
     return;
   }
-  api('POST', '/api/trips/' + tripId + '/expenses', body)
+  saveExpense(tripId, body)
     .done(function (board) {
       var kind = SETTLE_KINDS.find(function (each) { return each[0] === body.kind; });
       renderSettle(board);

@@ -20,10 +20,11 @@ public final class SettleDto {
     }
 
     // POST /api/trips/1/expenses  { "kind": "STAY", "memo": "숲속 독채 잔금", "amount": 476000, "sharerIds": null }
-    // 낸 사람은 요청한 본인. sharerIds 가 null·빈 값이면 기본(모두·규칙대로), 고르면 그 사람들끼리만
+    // 낸 사람은 요청한 본인. sharerIds 가 null·빈 값이면 기본(모두·규칙대로), 고르면 그 사람들끼리만.
+    // sameOk 는 같은 사람이 낸 같은 금액이 이미 있어도 적겠다고 답한 것
     public record ExpenseRequest(@NotNull ExpenseKind kind, @Size(max = 40) String memo,
             @Positive @Max(100_000_000) int amount, @Size(max = 100) Set<Long> sharerIds, Long payerId,
-            LocalDate spentOn) {
+            LocalDate spentOn, Boolean sameOk) {
     }
 
     // POST /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }   화면이 줄인 JPEG 를 base64 로(앞의 data: 는 뗀다)

@@ -48,7 +48,7 @@ class SettlePayerTest {
     @Test
     void 쓴_돈을_다_더해_10억원을_넘기면_안_받는다() throws Exception {
         var host = TestLogin.as(mvc, "재현");
-        var biggest = "{ \"kind\": \"FOOD\", \"amount\": 100000000 }";
+        var biggest = "{ \"kind\": \"FOOD\", \"amount\": 100000000, \"sameOk\": true }";
         for (var i = 0; i < 10; i++) {
             mvc.perform(post("/api/trips/1/expenses").session(host).contentType(MediaType.APPLICATION_JSON)
                     .content(biggest)).andExpect(status().isCreated());

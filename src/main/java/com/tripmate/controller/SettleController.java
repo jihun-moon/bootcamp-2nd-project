@@ -62,10 +62,13 @@ public class SettleController {
     }
 
     // POST: /api/trips/1/expenses  { "kind": "FUEL", "memo": "주유 + 톨비", "amount": 64000 }   낸 사람은 본인
+    // 같은 돈이 이미 있으면 적지 않고 409 와 그 줄을 준다. 화면이 물어보고 "sameOk": true 로 다시 보낸다
     @PostMapping("/expenses")
-    public ResponseEntity<SettleDto.Board> addExpense(@PathVariable Long tripId,
+    public ResponseEntity<?> addExpense(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.ExpenseRequest req) {
         var me = tripAccess.requireMember(tripId);
+        var same = settleService.findSameExpense(tripId, me, req);
+        if (same.isPresent()) return ResponseEntity.status(HttpStatus.CONFLICT).body(same.get());
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.addExpense(tripId, me, req));
     }
 

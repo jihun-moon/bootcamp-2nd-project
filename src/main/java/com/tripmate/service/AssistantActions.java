@@ -176,7 +176,7 @@ public class AssistantActions {
         if (spentOn != null) detail += " · " + KOREAN_DAY.format(spentOn);
         return new Action("쓴 돈 " + won(request.amount()), detail, "적기", "POST", "/expenses",
                 new SettleDto.ExpenseRequest(request.kind(), request.memo(), request.amount(), request.sharerIds(),
-                        request.payerId(), spentOn));
+                        request.payerId(), spentOn, null));
     }
 
     // 여행 중에 적는 돈은 오늘 쓴 돈이다. 날짜를 비우면 아직 안 온 사람에게도 나뉜다. 숙소비는 늘 모두 나눈다

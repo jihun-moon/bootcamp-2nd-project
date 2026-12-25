@@ -47,11 +47,20 @@ public class RoleService {
     // 안 그러면 남이 답할 때마다 똑같이 맞는 역할끼리 자리를 바꾼다
     private static final int SCORE_SCALE = 100;
     private static final int KEEP_BONUS = 1;
+    // 태워 갈 차와 모이는 곳이 운전자에 달려 있어, 차 있는 친구가 늦게 답해도 운전하던 사람은 지킨다.
+    // 설문 점수 차이보다 크고 필수 역할 보너스보다 작아서, 총무가 비면 운전자도 총무로 옮길 수 있다
+    private static final int KEEP_DRIVER_BONUS = 50 * SCORE_SCALE;
+    // 차가 있고 걸리는 사정이 없는 사람의 운전 점수. 이보다 낮으면(피하고 싶음, 따로 출발) 더 맞는 사람이 올 때 놓아 준다
+    private static final int GLAD_TO_DRIVE = 4;
     private static final List<String> EVEN_SHARE = List.of("한 사람에 하나씩");
     private static final List<String> SPARE_ROLES = List.of("설거지", "방 정리");
 
-    // 배정표의 칸 하나. 운전 2명이면 운전 칸이 둘이다
-    private record Seat(Role role, int bonus) {
+    // 배정표의 칸 하나. 운전 2명이면 운전 칸이 둘이다. keepDriver 는 지금 운전하는 사람을 지킬 칸인지
+    private record Seat(Role role, int bonus, boolean keepDriver) {
+    }
+
+    // 다시 나눌 때 지킬 것. 움직이지 않을 카드와, 운전하던 사람을 지킬지
+    private record Keep(List<Assignment> fixed, boolean drivers) {
     }
 
     private final TripRepository tripRepository;
@@ -201,7 +210,7 @@ public class RoleService {
 
         var moneyStarted = isMoneyStarted(tripId);
         var fixed = cards.stream().filter(card -> card.isByHand() || (moneyStarted && isTreasurer(card)));
-        place(tripId, members, cards, fixed.toList());
+        place(tripId, members, cards, new Keep(fixed.toList(), true));
     }
 
     // 답을 고친 뒤. "차 못 가져가요"로 바꾼 사람이 운전에 남지 않게 다시 맞추되, 방장이 빼 둔(카드 없는) 사람은 그대로 둔다.
@@ -220,7 +229,7 @@ public class RoleService {
         var moneyStarted = isMoneyStarted(tripId);
         var fixed = cards.stream().filter(card -> card.isByHand()
                 || (isTreasurer(card) && (moneyStarted || !card.getMember().getId().equals(memberId))));
-        place(tripId, members, cards, fixed.toList());
+        place(tripId, members, cards, new Keep(fixed.toList(), true));
     }
 
     // 다녀온 뒤에 운전이 바뀌면 끝난 기름값 정산이 달라진다
@@ -242,25 +251,25 @@ public class RoleService {
     public RoleDto.Board recommend(Long tripId) {
         lockTrip(tripId);
         var cards = assignmentRepository.findByRoleTripIdOrderById(tripId);
-        place(tripId, findTrip(tripId).getAppMembers(), cards, List.of());
+        place(tripId, findTrip(tripId).getAppMembers(), cards, new Keep(List.of(), false));
         return board(tripId);
     }
 
-    // fixed 는 그대로 두고 나머지 사람을 남은 칸에 앉힌다. 점수 규칙은 RoleScorer, 배정은 HungarianAssigner
-    private void place(Long tripId, List<Member> members, List<Assignment> cards, List<Assignment> fixed) {
-        var fixedIds = memberIds(fixed);
+    // keep.fixed 는 그대로 두고 나머지 사람을 남은 칸에 앉힌다. 점수 규칙은 RoleScorer, 배정은 HungarianAssigner
+    private void place(Long tripId, List<Member> members, List<Assignment> cards, Keep keep) {
+        var fixedIds = memberIds(keep.fixed());
         var free = members.stream().filter(member -> !fixedIds.contains(member.getId())).toList();
         var roles = new ArrayList<>(roleRepository.findByTripIdOrderById(tripId));
         var surveys = surveysByMember(tripId);
         var cardByMember = cards.stream()
                 .collect(Collectors.toMap(card -> card.getMember().getId(), Function.identity()));
 
-        var picked = pickRoles(free, openSeats(roles, fixed), surveys, cardByMember);
+        var picked = pickRoles(free, openSeats(roles, keep), surveys, cardByMember);
         var leftOut = free.size() - picked.size();
         // 설문 전인 사람은 차가 있는지 몰라 빠졌을 수 있으니, 다 답한 사람끼리 나눌 때만 자리를 더한다
         if (leftOut > 0 && free.stream().allMatch(Member::isSurveyDone)) {
             addSpareSeats(free.get(0).getTrip(), roles, leftOut);
-            picked = pickRoles(free, openSeats(roles, fixed), surveys, cardByMember);
+            picked = pickRoles(free, openSeats(roles, keep), surveys, cardByMember);
         }
 
         for (var member : free) {
@@ -289,9 +298,10 @@ public class RoleService {
             var card = cardByMember.get(memberId);
             for (var j = 0; j < seats.size(); j++) {
                 var seat = seats.get(j);
-                var score = RoleScorer.score(surveys.get(memberId), seat.role().getKind()).value() + seat.bonus();
-                var sameAsNow = card != null && card.getRole() == seat.role();
-                table[i][j] = score * SCORE_SCALE + (sameAsNow ? KEEP_BONUS : 0);
+                var score = RoleScorer.score(surveys.get(memberId), seat.role().getKind()).value();
+                table[i][j] = (score + seat.bonus()) * SCORE_SCALE;
+                if (card == null || card.getRole() != seat.role()) continue;
+                table[i][j] += (seat.keepDriver() && score >= GLAD_TO_DRIVE) ? KEEP_DRIVER_BONUS : KEEP_BONUS;
             }
         }
         var picks = HungarianAssigner.assign(table);
@@ -303,12 +313,13 @@ public class RoleService {
     }
 
     // 역할마다 남은 정원만큼 칸을 펼친다. 필수 역할은 첫 칸에만 보너스를 얹어 한 명은 먼저 차게 한다
-    private static List<Seat> openSeats(List<Role> roles, List<Assignment> fixed) {
+    private static List<Seat> openSeats(List<Role> roles, Keep keep) {
         var seats = new ArrayList<Seat>();
         for (var role : roles) {
-            var taken = (int) fixed.stream().filter(card -> card.getRole() == role).count();
+            var taken = (int) keep.fixed().stream().filter(card -> card.getRole() == role).count();
+            var keepDriver = keep.drivers() && role.getKind() == RoleKind.DRIVER;
             for (var number = taken; number < role.getCapacity(); number++) {
-                seats.add(new Seat(role, (role.isRequired() && number == 0) ? REQUIRED_BONUS : 0));
+                seats.add(new Seat(role, (role.isRequired() && number == 0) ? REQUIRED_BONUS : 0, keepDriver));
             }
         }
         return seats;

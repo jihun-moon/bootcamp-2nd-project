@@ -27,6 +27,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -333,7 +334,29 @@ class StayControllerTest {
         mvc.perform(get("/api/trips/1/stays/map").session(minji))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].label").value("숲속 독채"));
+                .andExpect(jsonPath("$[0].label").value("숲속 독채"))
+                .andExpect(jsonPath("$[0].id").isNumber());
+    }
+
+    @Test
+    void 후보_지도는_우리_차로_걸리는_시간을_알려_주고_출발_동네는_안_내보낸다() throws Exception {
+        addStay("{ \"url\": \"https://stay.example.com/1\", \"title\": \"숲속 독채\" }");
+        var stayPoint = new KakaoMapClient.Point(127.5, 37.7);
+        var home = new KakaoMapClient.Point(126.9, 37.5);
+        when(kakaoMapClient.findStay("숲속 독채", "가평"))
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면")));
+        when(kakaoMapClient.find("경기 가평군 청평면")).thenReturn(Optional.of(stayPoint));
+        when(kakaoMapClient.find("서울 마포구")).thenReturn(Optional.of(home));
+        when(kakaoMapClient.drive(home, stayPoint)).thenReturn(Optional.of(new KakaoMapClient.Drive(62000, 4200, 0)));
+        mvc.perform(put("/api/trips/1/members/3/survey").session(doyun).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        { "activity": "OUTDOOR", "planning": "OUTLINE", "hasCar": true, "separateDeparture": false,
+                          "departure": "서울 마포구", "mobilityLimited": false, "avoid": [] }"""))
+                .andExpect(status().is2xxSuccessful());
+
+        mvc.perform(get("/api/trips/1/stays/map").session(minji))
+                .andExpect(jsonPath("$[0].minutes").value(70))
+                .andExpect(content().string(not(containsString("마포"))));
     }
 
     private ResultActions searchStays(String wish) throws Exception {

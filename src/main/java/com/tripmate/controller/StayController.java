@@ -1,7 +1,6 @@
 package com.tripmate.controller;
 
 import com.tripmate.component.TripAccess;
-import com.tripmate.dto.CarDto;
 import com.tripmate.dto.StayDto;
 import com.tripmate.service.StaySearchService;
 import com.tripmate.service.StayService;
@@ -58,9 +57,9 @@ public class StayController {
         return ResponseEntity.ok(staySearchService.search(tripId, me, req.wish()));
     }
 
-    // GET: /api/trips/1/stays/map   후보들의 지도 자리
+    // GET: /api/trips/1/stays/map   후보들의 지도 자리와 우리 차로 걸리는 시간
     @GetMapping("/stays/map")
-    public ResponseEntity<List<CarDto.Spot>> map(@PathVariable Long tripId) {
+    public ResponseEntity<List<StayDto.MapSpot>> map(@PathVariable Long tripId) {
         tripAccess.requireMember(tripId);
         return ResponseEntity.ok(staySearchService.map(tripId));
     }

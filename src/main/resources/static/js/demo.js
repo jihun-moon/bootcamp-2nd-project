@@ -9,6 +9,52 @@ var MISSIONS = [
 ];
 var missionsDone = [];
 
+// 예시 숙소 자리(가평 안 아무 데나 고른 곳). 이름표는 실제 방처럼 1인 값이다
+var DEMO_STAYS = [
+  { card: 'stay-forest', title: '숲속 독채 펜션', label: '1인 8만원', x: 127.4302, y: 37.8016 },
+  { card: 'stay-river', title: '강변 온수풀 풀빌라', label: '1인 10.3만원', x: 127.5231, y: 37.7624 },
+  { card: 'stay-valley', title: '계곡 앞 민박', label: '1인 4.5만원', x: 127.4875, y: 37.9147 }
+];
+// 차 지도도 실제 방처럼 모이는 곳과 도착지를 찍는다. 길 선은 서버가 재 줘야 나와서 여기서는 그리지 않는다
+var DEMO_STOPS = [
+  { label: '모이는 곳 · 재현 차', x: 126.9139, y: 37.5496 },
+  { label: '민지 차', x: 126.9999, y: 37.2660 }
+];
+var DEMO_GOAL = { label: '가평', x: 127.5096, y: 37.8315 };
+var mapDrawn = false;
+
+function drawDemoCars() {
+  loadKakaoMap().done(function () {
+    var box = $('#car-map').prop('hidden', false);
+    $('#cars-card').addClass('has-map'); // 지도가 나오면 선 그림은 접는다
+    drawPlaces(box[0], DEMO_STOPS, DEMO_GOAL);
+  });
+}
+
+
+// 숨은 탭에서 그리면 지도 크기가 0 이라 숙소 탭을 처음 열 때 그린다. 지도를 못 받으면 카드만 남는다
+function drawDemoMap() {
+  if (mapDrawn) return;
+  mapDrawn = true;
+  loadKakaoMap().done(function () {
+    var box = $('#stay-map').prop('hidden', false);
+    drawPlaces(box[0], DEMO_STAYS.map(function (stay) {
+      return $.extend({ pick: function () { showDemoStay(stay.card); } }, stay);
+    }), null);
+  });
+}
+
+function showDemoStay(cardId) {
+  var show = function () {
+    var card = $('#' + cardId);
+    card[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
+    delight(card);
+  };
+  if (!$('#stay-map').hasClass('big')) return show();
+  $(window).one('popstate', function () { requestAnimationFrame(show); }); // 큰 지도를 닫은 다음에
+  history.back();
+}
+
 function showTab(name) {
   $('.tab').each(function () {
     var on = this.dataset.tab === name;
@@ -16,6 +62,7 @@ function showTab(name) {
   });
   $('[data-panel]').each(function () { this.hidden = this.dataset.panel !== name; });
   window.scrollTo(0, 0);
+  if (name === 'stays') drawDemoMap();
 }
 
 function nextMission() {
@@ -59,6 +106,7 @@ function finishMission(did) {
 $(function () {
   var room = $('.demo-room');
   bindDemoRoom(room);
+  whenSeen(document.getElementById('cars-card'), drawDemoCars);
   room.on('demo:did', function (e, what, message) {
     showToast(message);
     finishMission(what);

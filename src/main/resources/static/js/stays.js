@@ -149,8 +149,19 @@ function renderChosenBanner(chosenStay) {
   if (!chosenStay) return;
   $('#chosen-title').text(chosenStay.title);
   $('#btn-reopen').prop('hidden', !findMe(trip).host);
+  renderStayWay(chosenStay);
   $('#stay-memo').prop('hidden', !chosenStay.memo).text(chosenStay.memo || '');
   $('#btn-memo').text(chosenStay.memo ? '메모 고치기' : '체크인 시간·비밀번호 적어 두기');
+}
+
+// 정한 숙소까지 카카오맵 길찾기. 지도에서 못 찾은 숙소면 숨긴다
+function renderStayWay(chosenStay) {
+  var spot = staySpots.find(function (found) { return found.id === chosenStay.id; });
+  $('#stay-way').prop('hidden', !spot);
+  if (!spot) return;
+  $('#stay-minutes').text(spot.minutes ? carTime(spot.minutes) : '');
+  $('#stay-way a').attr('href',
+    'https://map.kakao.com/link/to/' + encodeURIComponent(spot.label) + ',' + spot.y + ',' + spot.x);
 }
 
 // PUT: /api/trips/1/stays/3/memo  { "memo": "체크인 3시, 문 비밀번호 1234*" }
@@ -199,22 +210,70 @@ function pickNearby(kind) {
   loadNearby(trip, kind);
 }
 
-// GET: /api/trips/1/stays/map  -> [{ "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83 }]
-// 후보가 어디쯤인지. 하나만 올려도 그리고, 정한 뒤에는 근처 지도가 대신한다
-var mappedStays = null; // 지금 지도에 그린 후보들
-function renderStayMap(closed) {
-  var titles = JSON.stringify(board.stays.map(function (stay) { return stay.title; }));
-  var needless = closed || !board.stays.length;
-  if (needless) $('#stay-map').prop('hidden', true);
-  if (needless || titles === mappedStays) return;
-  mappedStays = titles;
+// GET: /api/trips/1/stays/map  -> [{ "id": 3, "label": "숲속 독채 펜션", "x": 127.51, "y": 37.83, "minutes": 70 }]
+// 후보가 어디쯤이고 우리 차로 얼마나 걸리는지. 길찾기를 기다리느라 늦게 오므로 카드를 먼저 그리고 채운다
+var staySpots = [];
+var spotsKey = null; // 어떤 후보들로 물었는지. 표만 바뀌었을 때는 다시 묻지 않는다
+function loadStaySpots() {
+  var key = JSON.stringify([board.surveyed, board.stays.map(function (stay) { return [stay.id, stay.title]; })]);
+  if (!board.stays.length || key === spotsKey) return;
+  spotsKey = key;
   api('GET', '/api/trips/' + tripId + '/stays/map').done(function (spots) {
-    if (titles !== mappedStays || !spots.length) return;
-    loadKakaoMap().done(function () {
-      var box = $('#stay-map').prop('hidden', false).empty();
-      drawPlaces(box[0], spots, null);
-    });
+    if (key !== spotsKey) return;
+    staySpots = spots;
+    renderStays();
   });
+}
+
+// 정한 뒤에는 근처 지도가 대신한다. 이름표를 누르면 그 숙소 카드로 간다
+var drawnPins = null; // 지금 그려 둔 이름표들. 값이나 인원이 바뀌면 1인 값도 바뀌니 다시 그린다
+function renderStayMap(closed) {
+  var needless = closed || !board.stays.length || !staySpots.length;
+  if (needless) $('#stay-map').prop('hidden', true);
+  var pins = staySpots.map(stayPin);
+  var pinsKey = JSON.stringify(pins);
+  if (needless || pinsKey === drawnPins) return;
+  drawnPins = pinsKey;
+  loadKakaoMap().done(function () {
+    var box = $('#stay-map').prop('hidden', false).empty();
+    drawPlaces(box[0], pins, null);
+  });
+}
+
+// 이름은 길어서 가까운 숙소끼리 겹친다. 고를 때 제일 먼저 보는 1인 값을 이름표로 쓰고, 값을 모르면 이름
+function stayPin(spot) {
+  var stay = board.stays.find(function (candidate) { return candidate.id === spot.id; });
+  var label = stay && stay.price ? '1인 ' + manWon(pricePerPerson(stay)) : spot.label;
+  return { label: label, title: spot.label, x: spot.x, y: spot.y, pick: function () { showStayCard(spot.id); } };
+}
+
+function showStayCard(stayId) {
+  var go = function () {
+    var card = $('#stay-' + stayId);
+    if (card.prop('hidden')) $('#stay-list .fold-more button').click();
+    card[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'center' });
+    delight(card);
+  };
+  if (!$('#stay-map').hasClass('big')) return go();
+  // 크게 보던 지도를 먼저 닫는다. 닫힐 때 브라우저가 스크롤을 되돌린 다음에 옮긴다
+  $(window).one('popstate', function () { setTimeout(go, 50); });
+  history.back();
+}
+
+function minutesOf(stay) {
+  var spot = staySpots.find(function (found) { return found.id === stay.id; });
+  return spot ? spot.minutes : null;
+}
+
+// 후보를 하나씩 열어 견주지 않게 제일 가까운 곳과 제일 싼 곳을 짚어 준다.
+// 몇 분, 몇천 원 차이로 "제일"이라고 하면 고르는 데 도움이 안 돼 그만큼 벌어졌을 때만
+var NEAR_GAP = 5;
+var CHEAP_GAP = 10000;
+function isBest(stay, valueOf, gap) {
+  var mine = valueOf(stay);
+  if (!mine) return false;
+  var others = board.stays.filter(function (other) { return other.id !== stay.id; }).map(valueOf).filter(Boolean);
+  return others.length > 0 && others.every(function (value) { return value - mine >= gap; });
 }
 
 // 그룹 취향 점수가 높은 순(같으면 표 많은 순)으로 카드를 그린다. 결정된 숙소가 있으면 맨 위, 아니면 1등에 테를 칠한다
@@ -223,6 +282,7 @@ function renderStays() {
   var closed = !!chosenStay;
   renderChosenBanner(chosenStay);
   renderNearby(chosenStay);
+  loadStaySpots();
   renderStayMap(closed);
 
   var myVote = board.stays.find(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
@@ -237,6 +297,7 @@ function renderStays() {
   var myVotes = myVote ? 1 : 0;
   var countText = ranked.length ? ranked.length + '곳' + (closed ? '' : ' · 내 표 ' + myVotes + '/1') : '';
   $('#stay-count').text(countText);
+  $('#btn-find').prop('hidden', closed || !ranked.length);
   renderNudge($('#vote-nudge'), trip, notVotedMembers(myVote, closed),
     { kind: 'VOTE', state: '숙소 표를 안 냈어요', ask: '숙소 하나만 골라 줘요', path: '/stays' });
 
@@ -260,7 +321,8 @@ function notVotedMembers(myVote, closed) {
 function stayCard(stay, rank, myVote, closed) {
   var mine = myVote && myVote.id === stay.id;
   var highlight = stay.chosen || (!closed && rank === 0 && hasScore(stay));
-  var card = $('<li class="box stay">').toggleClass('best', highlight).css('view-transition-name', 'stay-' + stay.id);
+  var card = $('<li class="box stay">').attr('id', 'stay-' + stay.id).toggleClass('best', highlight)
+    .css('view-transition-name', 'stay-' + stay.id);
   if (isHttps(stay.imageUrl)) {
     card.append($('<img class="photo" alt="" loading="lazy" referrerpolicy="no-referrer">').attr('src', stay.imageUrl));
   }
@@ -273,7 +335,12 @@ function stayCard(stay, rank, myVote, closed) {
   }
   card.append($('<div class="between">').append(title, stayBadge(stay, rank)));
 
-  if (stay.price) card.append(priceLine(stay.price));
+  if (stay.price) card.append(priceLine(stay));
+  var minutes = minutesOf(stay);
+  if (minutes && !closed) {   // 정한 뒤에는 맨 위 상자에 길찾기와 같이 있다
+    var near = isBest(stay, minutesOf, NEAR_GAP) ? $('<span class="tag">').text('제일 가까워요') : null;
+    card.append($('<p class="small">').text(carTime(minutes)).append(near));
+  }
   card.append(editingStayId === stay.id ? amenityEditor(stay) : amenityChips(stay));
   var actions = cardActions(stay);
   if (actions) card.append(actions);
@@ -358,15 +425,23 @@ function missingMust(stay) {
 }
 
 // "1박 23.9만원" 크게, 아래 "2박 8명이면 1인 약 6만원". 예약 사이트에 다시 들어가 나눗셈하지 않게 우리 방 날짜·인원으로 바로 센다
-function priceLine(price) {
-  var nights = stayNights();
+function priceLine(stay) {
   var people = trip.members.length;
-  var line = $('<p class="price">').text('1박 ' + manWon(price) + ' ');
+  var line = $('<p class="price">').text('1박 ' + manWon(stay.price) + ' ');
+  if (!stay.chosen && isBest(stay, priceOf, CHEAP_GAP)) line.append($('<span class="tag">').text('제일 싸요'), ' ');
   if (people > 1) {
-    var each = nights + '박 ' + people + '명이면 1인 약 ' + manWon(price * nights / people);
+    var each = stayNights() + '박 ' + people + '명이면 1인 약 ' + manWon(pricePerPerson(stay));
     line.append($('<small>').text(each));
   }
   return line;
+}
+
+function priceOf(stay) {
+  return stay.price;
+}
+
+function pricePerPerson(stay) {
+  return stay.price * stayNights() / trip.members.length;
 }
 
 // 239000 -> "23.9만원"
@@ -646,6 +721,10 @@ function addStay() {
 $(function () {
   $('#stay-form').submit(submitForm);
   $('#btn-stay-details').click(function () { showDetails(true); });
+  $('#btn-find').click(function () {
+    $('#stay-form')[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
+    $('#stay-url')[0].focus({ preventScroll: true });
+  });
   $('#btn-reopen').click(function () { chooseStay(null); });
   $('#btn-memo').click(openMemo);
   $('#memo-form').submit(saveMemo);

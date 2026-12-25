@@ -2,8 +2,8 @@ package com.tripmate.service;
 
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
-import com.tripmate.dto.CarDto;
 import com.tripmate.dto.StayDto;
+import com.tripmate.dto.TravelDto;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Stay;
 import com.tripmate.entity.Trip;
@@ -100,15 +100,20 @@ public class StaySearchService {
         return new StayDto.SearchResult(words, asked.stream().map(CompletableFuture::join).toList());
     }
 
-    // 후보마다 지도 자리. 지도에서 못 찾은 숙소는 뺀다(엉뚱한 자리에 찍지 않게)
-    public List<CarDto.Spot> map(Long tripId) {
-        var region = region(tripId);
+    // 후보마다 지도 자리와 차로 걸리는 시간. 지도에서 못 찾은 숙소는 뺀다(엉뚱한 자리에 찍지 않게)
+    public List<StayDto.MapSpot> map(Long tripId) {
+        var plan = roleService.travelPlan(tripId);
         var asked = stayRepository.findByTripIdOrderById(tripId).stream().limit(MAX_MAP_STAYS)
-                .map(Stay::getTitle)
-                .map(title -> CompletableFuture.supplyAsync(() -> travelService.staySpot(region, title),
-                        applicationTaskExecutor))
+                .map(stay -> CompletableFuture.supplyAsync(() -> mapSpot(stay, plan), applicationTaskExecutor))
                 .toList();
         return asked.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
+    }
+
+    private Optional<StayDto.MapSpot> mapSpot(Stay stay, TravelDto.Plan plan) {
+        return travelService.staySpot(plan.destination(), stay.getTitle()).map(spot -> {
+            var minutes = travelService.averageMinutes(plan, new KakaoMapClient.Point(spot.x(), spot.y()));
+            return new StayDto.MapSpot(stay.getId(), spot.label(), spot.x(), spot.y(), minutes);
+        });
     }
 
     // 정한 숙소 둘레. 숙소를 지도에서 못 찾으면 방 지역 가운데서 찾고, 화면이 center.label 로 어디 기준인지 밝힌다

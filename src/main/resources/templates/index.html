@@ -135,10 +135,10 @@
           <li><button type="button" data-start="0.1"><b>1</b><span>링크 열고 이름만 쓰기</span></button></li>
           <li><button type="button" data-start="4.2"><b>2</b><span>되는 날 고르기</span></button></li>
           <li><button type="button" data-start="12.5"><b>3</b><span>설문은 몇 번만 누르기</span></button></li>
-          <li><button type="button" data-start="25.7"><b>4</b><span>내 여행 유형 보기</span></button></li>
+          <li><button type="button" data-start="25.6"><b>4</b><span>내 여행 유형 보기</span></button></li>
           <li><button type="button" data-start="29.1"><b>5</b><span>내 역할 확인하기</span></button></li>
           <li><button type="button" data-start="34.8"><b>6</b><span>탈 차 고르기</span></button></li>
-          <li><button type="button" data-start="42.2"><b>7</b><span>숙소에 한 표 던지기</span></button></li>
+          <li><button type="button" data-start="42.1"><b>7</b><span>숙소에 한 표 던지기</span></button></li>
           <li><button type="button" data-start="49.5"><b>8</b><span>영수증 한 장 받기</span></button></li>
         </ol>
       </div>
@@ -179,7 +179,7 @@
           <li><span><b>숙소</b> 숲속 독채</span><em>1인 8만원</em></li>
           <li class="tm-total"><span>하준이 낼 돈(예상)</span><strong>107,000원</strong></li>
         </ul>
-        <p class="duel-verdict"><b>왜 나인지 적혀 있으니</b> 재현이도 할 말이 없어요. 이 한 장을 그림으로 저장해서 단톡방에 올리면 공지도 끝이에요.</p>
+        <p class="duel-verdict"><b>왜 나인지 적혀 있으니</b> 재현이도 할 말이 없어요. 그대로 단톡방에 올리면 공지도 끝.</p>
       </article>
     </div>
   </section>
@@ -202,7 +202,7 @@
           <span class="tour-no">2</span>
           <p class="tour-when">4주 전</p>
           <h3>그래서 1인당 얼만데?</h3>
-          <p class="muted">숙소 링크만 붙이면 1인 금액이 나와요. 지도에서 찾아도 되고, 고르는 건 투표로 해요.</p>
+          <p class="muted">숙소 링크만 붙이면 1인 금액이랑 우리 차로 얼마나 걸리는지 나와요. 고르는 건 투표로 해요.</p>
         </li>
         <li class="tour-step" data-scene="shopping">
           <span class="tour-no">3</span>
@@ -263,8 +263,7 @@
     <h2>방장한테 묻기 미안하면 여기 물어보세요</h2>
     <div class="ai-talk">
       <div class="ai-talk-copy">
-        <h3>우리 방에 적힌 걸 보고 답해요</h3>
-        <p class="muted">길게 말해도 하나씩 챙겨서 단추로 띄워 줘요. 누르기 전에는 저장되지 않아요.</p>
+        <p class="muted">우리 방에 적힌 걸 보고 답해요. 길게 말해도 하나씩 챙겨 단추로 띄우고, 누르기 전에는 저장하지 않아요.</p>
         <div class="chips" id="ai-asks">
           <button type="button" class="chip" data-talk="many" aria-pressed="true">여러 가지 한꺼번에 말하기</button>
           <button type="button" class="chip" data-talk="todo" aria-pressed="false">나 지금 뭐 하면 돼?</button>
@@ -280,38 +279,41 @@
         </div>
       </div>
     </div>
+    <!-- 휴대폰 틀에 담으면 글씨가 작아 못 읽는다. 앱에 나오는 카드만 제 크기로 보인다(유형은 체험 방의 하준과 같은 답) -->
     <div class="ai-grid" data-reveal>
       <article class="ai-card">
-        <figure class="device-phone ai-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view"><img th:src="@{/img/tour/type.webp}" alt="설문 끝 나의 여행 유형 카드. AI가 답과 하고 싶은 것을 읽고 지은 이름과 단톡에 자랑하기 버튼" width="780" height="1688" loading="lazy" decoding="async"></div></div></figure>
+        <div class="ai-shot">
+          <div class="type-card stack tight">
+            <p class="muted small">나의 여행 유형</p>
+            <p class="ai-type">온수풀 독채 지킴이</p>
+            <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
+            <p class="type-tags">#온수풀 러버 #독채 집순이</p>
+          </div>
+        </div>
         <h3>설문하면 여행 유형이 나와요</h3>
-        <p class="muted">내가 고른 답이랑 꼭 하고 싶은 걸 보고 이름을 지어 줘요. 단톡방에 자랑하면 설문 링크도 같이 가요.</p>
+        <p class="muted">내 답과 꼭 하고 싶은 걸 읽고 지어 줘요. 단톡방에 자랑하면 설문 링크도 같이 가요.</p>
       </article>
       <article class="ai-card">
-        <!-- 옆 칸과 같은 휴대폰 틀. 영수증은 실제 가게 것을 찍지 않고 HTML 로 그린 예시(가게 이름은 OO 으로 가림) -->
-        <figure class="device-phone ai-phone" aria-label="영수증 사진을 고르면 금액·종류·메모 칸이 채워지는 먼저 낸 돈 적기 화면"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view receipt-scan" aria-hidden="true">
-          <p class="scan-title">내가 먼저 낸 돈 적기</p>
+        <!-- 영수증은 실제 가게 것을 찍지 않고 HTML 로 그린 예시(가게 이름은 OO 으로 가림) -->
+        <div class="ai-shot receipt-scan" role="img" aria-label="영수증 사진을 고르면 금액·종류·메모 칸이 채워지는 화면">
           <div class="scan-photo">
             <div class="scan-paper">
               <b>OO주유소 가평점</b>
               <span>01-17 14:32</span>
               <hr>
-              <p><span>휘발유 38.21L</span><span>@1,675</span></p>
+              <p><span>휘발유 38.21L</span></p>
               <hr>
               <p class="scan-total"><span>합계</span><span>64,000</span></p>
-              <span>카드 승인 · 일시불</span>
             </div>
           </div>
-          <p class="scan-note">사진에서 읽었어요 ↓</p>
           <dl class="scan-fields">
             <div><dt>금액</dt><dd>64,000원</dd></div>
             <div><dt>종류</dt><dd>기름값</dd></div>
             <div><dt>메모</dt><dd>주유소 가평점</dd></div>
           </dl>
-          <span class="scan-who">나눌 사람: 모두</span>
-          <span class="scan-button">적기</span>
-        </div></div></figure>
+        </div>
         <h3>영수증은 찍기만 하세요</h3>
-        <p class="muted">물어보기에 여러 장 올려도 한 번에 읽어요. 금액이 맞는지 보고 누르면 돼요. 사진은 저장하지 않아요.</p>
+        <p class="muted">여러 장 올려도 한 번에 읽어요. 금액이 맞는지 보고 누르면 끝. 사진은 저장하지 않아요.</p>
       </article>
     </div>
   </section>
@@ -387,15 +389,15 @@
 
   <section class="section faq">
     <h2>자주 묻는 것</h2>
-    <p class="muted faq-lead">더 궁금하면 <a th:href="@{/demo}" class="link">체험 방</a>에서 직접 눌러 보세요.</p>
+    <p class="muted faq-lead">이제 막 열어서 후기는 아직 없어요. 대신 가입 없이 <a th:href="@{/demo}" class="link">체험 방</a>에서 다 눌러 볼 수 있어요.</p>
     <!-- 펼쳐 두는 건 방을 만들기 전에 망설이는 다섯까지. 새 질문이 생기면 그 일이 생기는 화면의 ? 에 먼저 적고, 여기는 접힌 칸에 넣는다 -->
     <details><summary>돈이 드나요?</summary><p>아니요, 다 무료예요.</p></details>
     <details><summary>친구들도 가입하거나 앱을 깔아야 하나요?</summary><p>아니요. 카톡으로 받은 링크를 누르고 이름만 쓰면 들어와요. 휴대폰·PC 브라우저 어디서나 같은 방이 열려요.</p></details>
     <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. AI에도 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
-    <details><summary>링크를 안 누르는 친구도 있어요</summary><p>방장이 이름만 넣어 둘 수 있어요. 1인 금액이랑 정산에도 같이 들어가고, 그 친구가 낸 돈은 총무가 대신 적으면 돼요.</p></details>
+    <details><summary>친구들이 설문을 안 하면요?</summary><p>답한 사람끼리 먼저 정해지고, 늦게 답하면 그때 끼워 넣어요. 안 한 친구는 "콕 찌르기"로 부르면 돼요. 끝까지 링크를 안 누르는 친구는 방장이 이름만 넣어 두면 1인 금액이랑 정산에 같이 들어가요.</p></details>
     <details><summary>정산도 되나요?</summary><p>다녀와서 먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
     <details class="faq-more"><summary>여행 준비·여행 중 궁금한 것 7개 더</summary>
-      <details><summary>안 하는 친구가 있으면요?</summary><p>"콕 찌르기"를 누르면 그 친구가 방에 들어왔을 때 맨 위에 할 일이 떠요. 단톡방에서 한 명씩 재촉하지 않아도 돼요.</p></details>
+      <details><summary>알림이 안 오면 까먹지 않을까요?</summary><p>카톡 알림은 아직 준비 중이에요. 그때까지는 방장이 남은 일을 글로 만들어 단톡방에 한 번에 올리면 돼요. 글에 있는 링크를 누르면 그 화면이 바로 열려요.</p></details>
       <details><summary>하루만 오는 친구는요?</summary><p>오는 날·가는 날을 적어 두면 그 친구가 없던 날 쓴 밥값·장보기는 그 친구 몫에서 빠져요. 숙소비는 방을 같이 잡은 거라 같이 나눠요.</p></details>
       <details><summary>당일치기도 돼요?</summary><p>돼요. 날짜를 하루로 정하면 숙소 탭이 빠지고 역할·교통비·장보기·정산만 남아요.</p></details>
       <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. "바베큐 되는 독채"처럼 적으면 지도에서 후보를 찾아 주고, 투표하고 1인 얼마인지까지 보여 줘요. 예약은 원래 보던 사이트에서 하면 돼요.</p></details>

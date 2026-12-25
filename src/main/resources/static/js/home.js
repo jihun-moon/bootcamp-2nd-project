@@ -167,10 +167,15 @@ function tripCard(trip) {
 // 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
 // 앱 화면은 바로 아래 영상 띠와 이야기 절이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
-var FIRST_LINES = 3;
-var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
-var READ_MS = 1300;       // 한 줄을 읽을 시간
-var ROUND_REST_MS = 5000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
+// 줄마다 똑같이 2초씩 쉬면 초대 카드가 나오기 전에 다들 내려가 버린다. 짧은 말은 짧게 쉰다
+var FIRST_LINES = 4;
+var TYPING_MS = 450;      // "…"(입력 중)이 떠 있는 시간
+var INVITE_READ_MS = 2000; // 초대 카드를 읽을 시간
+var ROUND_REST_MS = 4000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
+function readMs(line) {
+  return Math.min(1100, 450 + $(line).find('.bubble').text().length * 30);
+}
+
 function playPhone(phone) {
   var visible = true;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(phone);
@@ -188,7 +193,7 @@ function playPhone(phone) {
     for (;;) {
       $(chatSteps).removeClass('shown');
       if (unread) unread.textContent = '7';
-      // 첫 바퀴는 싸움거리 세 줄(운전·숙소·날짜)을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
+      // 첫 바퀴는 앞 네 줄을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
       // 말풍선 하나로는 "우리 단톡방 얘기네"가 안 된다
       if (!firstRound) await wait(600);
       for (var i = 0; i < chatSteps.length; i++) {
@@ -202,10 +207,10 @@ function playPhone(phone) {
   })();
 }
 
-// 첫 바퀴 앞 세 줄은 바로 띄운다. 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
+// 첫 바퀴 앞 네 줄은 바로 띄운다. 넷째 줄 뒤에는 읽을 틈을 두고 다음 말로
 async function showFirstLine(line, index) {
   line.classList.add('shown');
-  await wait(index < FIRST_LINES - 1 ? 250 : READ_MS);
+  await wait(index < FIRST_LINES - 1 ? 250 : readMs(line));
 }
 
 async function showChatLine(line, typing, unread) {
@@ -219,7 +224,7 @@ async function showChatLine(line, typing, unread) {
   line.classList.add('shown');
   // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
   if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
-  await wait(mine ? 2400 : READ_MS); // 초대 카드는 읽을 시간을 조금 더
+  await wait(mine ? INVITE_READ_MS : readMs(line));
 }
 
 // 히어로에 마우스를 올리면 휴대폰이 마우스 쪽으로 아주 조금(최대 4도) 기운다. 손에 반응한다는 느낌만 주고 읽기를 방해하지 않게 작게.
@@ -292,16 +297,16 @@ async function playAiTalk(key) {
   $('#ai-asks .chip').each(function () { $(this).attr('aria-pressed', String(this.dataset.talk === key)); });
 
   show($('<div class="bubble me">').text(talk.question));
-  await wait(600);
+  await wait(400);
   if (round !== aiTalkRound) return;
   var typing = $('<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>');
   var waiting = show($('<div class="bubble wait">').append(typing, $('<span>').text('방 정보를 읽는 중')));
-  await wait(1400);
+  await wait(900);
   if (round !== aiTalkRound) return;
   waiting.remove();
   show($('<div class="bubble ai">').append($('<span class="bubble-who">').text('AI 답'),
     $('<div class="bubble-text">').text(talk.answer)));
-  await wait(900);
+  await wait(600);
   if (round !== aiTalkRound) return;
   show(aiTalkAction(talk));
 }
@@ -374,6 +379,8 @@ function shadeHeaderOnScroll() {
   var update = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
   window.addEventListener('scroll', update, { passive: true });
   update();
+  // 휴대폰은 읽는 동안 머리를 위로 치워 한 줄이라도 더 보인다. 조금만 올리면 다시 나온다(CSS 가 좁은 폭에서만 치운다)
+  onReading(function (reading) { header.classList.toggle('tucked', reading); });
 }
 
 // 이야기 절의 휴대폰: 체험 방 화면을 그대로 끼워 두고, 단계가 바뀌면 손가락이 한 번 눌러 보여 준다.
@@ -382,26 +389,24 @@ function shadeHeaderOnScroll() {
 var SCENES = {
   roles: { panel: 'roles', from: '.column[data-role="운전"]', next: '.column[data-role="장보기"] .member-card', play: [
     { point: '.column[data-role="운전"] .member-card' },
-    { tap: '.column[data-role="바베큐 세팅"] .card:last-child .member-card' },
-    { tap: '[data-move-to="장보기"]' }] },
+    { tap: '.column[data-role="운전"] .card:last-child .member-card' }] },
   stays: { panel: 'stays', from: '.stay.best', next: '.stay.best [data-vote]', play: [
     { point: '.stay.best .price' },
     { tap: '.stay.best [data-vote]' }] },
   shopping: { panel: 'shopping', from: '[data-claim-all]', next: '[data-claim-all]', play: [{ tap: '[data-claim]' }] },
   dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
     { tap: '[data-poke]' },
-    { tap: '.push' }] },
+    { tap: '.push-open' }] },
   eve: { panel: 'overview', from: '.ov-cars', next: '[data-ride="jaehyun"]', talk: true, play: [
-    { tap: '.push' },
-    { point: '.car.mine .strong' }] },
+    { tap: '.push-open' },
+    { point: '.car.mine' }] },
   duty: { panel: 'overview', from: '#duty-draw', next: '#duty-kinds .toggle:nth-child(2)', play: [
-    { point: '.mart-stop' },
     { tap: '#duty-kinds .toggle' }] },
   settle: { panel: 'receipt', from: '.settle-head', next: '#settle-mine summary', play: [{ tap: '[data-received]' }] }
 };
-var LIVE_WIDTH = 390;     // 휴대폰 안 화면을 이 폭으로 그린 뒤 틀 크기에 맞춰 줄인다
-var FINGER_MS = 650;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
-var SCENE_READ_MS = 900;  // 화면을 읽을 틈
+var LIVE_WIDTH = 360;     // 휴대폰 안 화면을 이 폭으로 그린 뒤 틀 크기에 맞춰 줄인다
+var FINGER_MS = 500;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
+var SCENE_READ_MS = 700;  // 화면을 읽을 틈
 
 // 방에서 일어난 일을 휴대폰 아래 소식으로, 카톡은 잠금 화면으로 보여 준다
 function bindLivePhone(view, room, stop) {
@@ -415,12 +420,14 @@ function bindLivePhone(view, room, stop) {
   fit();
   window.addEventListener('resize', fit);
 
-  // 사람이 누르기 시작하면 손가락은 비키고, 그때부터 안쪽도 밀 수 있다(먼저 풀어 두면 페이지를 내리다 여기서 걸린다)
-  view.parentNode.addEventListener('pointerdown', function () {
+  // 사람이 한 번 누르면 손가락은 비키고, 그때부터 안쪽도 밀 수 있다.
+  // 손이 닿기만 해도 풀면 페이지를 내리다 여기서 걸린다. 보여 주는 손가락이 누른 것(isTrusted 아님)은 세지 않는다
+  view.parentNode.addEventListener('click', function (e) {
+    if (!e.isTrusted) return;
     stop();
     view.classList.add('in-use');
     room.find('.guide-target').removeClass('guide-target');
-  });
+  }, true);
   $(view).on('click', '.tab, [data-goto]', function (e) {
     e.preventDefault();
     openLivePanel(view, this.dataset.tab || this.dataset.goto);
@@ -443,7 +450,7 @@ function openLivePanel(view, name, from) {
   view.classList.remove('in-use');
   view.querySelector('.live-scroll').scrollTop = 0;
   var target = from && room.find(from).filter(':visible')[0];
-  if (target) scrollInPhone(view, target, 'instant');
+  if (target) showAtTop(view, $(target).closest('.box')[0] || target);
 }
 
 function tour() {
@@ -501,15 +508,18 @@ async function playStep(view, step, stillMine) {
   var target = $(view.parentNode).find('.demo-room, .lock-screen').find(step.tap || step.point)
     .filter(':visible')[0];
   if (!target) return;
-  if (step.tap !== '.push') scrollInPhone(view, target, 'smooth');
-  await wait(500);
+  if (!target.closest('.lock-screen')) scrollUntilSeen(view, target);
+  await wait(350);
   if (!stillMine()) return;
 
   var box = target.getBoundingClientRect();
   var frame = view.getBoundingClientRect();
   var finger = view.querySelector('.tour-finger');
-  finger.style.left = box.left - frame.left + Math.min(box.width * 0.6, 90) + 'px';
-  finger.style.top = box.top - frame.top + box.height / 2 + 'px';
+  // 단추는 오른쪽 아래 끝을, 가리키기만 할 때는 글 오른쪽을 짚어 읽을 글을 가리지 않는다
+  var fingerX = step.tap ? box.right - 14 : Math.min(box.right + 24, frame.right - 24);
+  var fingerY = box.top + box.height * (step.tap ? 0.8 : 0.4);
+  finger.style.left = fingerX - frame.left + 'px';
+  finger.style.top = fingerY - frame.top + 'px';
   view.classList.add('is-playing');
   await wait(FINGER_MS + 100);
   if (!stillMine()) return;
@@ -518,15 +528,26 @@ async function playStep(view, step, stillMine) {
     await wait(180);
     target.click();
   }
-  await wait(SCENE_READ_MS + 300);
+  await wait(SCENE_READ_MS + 200);
+}
+
+// 처음 보일 자리를 휴대폰 화면 맨 위에 맞춘다
+function showAtTop(view, target) {
+  var area = view.querySelector('.live-scroll').getBoundingClientRect();
+  scrollInPhone(view, target.getBoundingClientRect().top - area.top - 12, 'instant');
+}
+
+// 안 보이는 만큼만 올린다. 더 올리면 방금 읽던 제목과 금액이 화면 밖으로 나간다
+function scrollUntilSeen(view, target) {
+  var area = view.querySelector('.live-scroll').getBoundingClientRect();
+  var newsTop = area.bottom - area.height * 0.15; // 맨 아래는 소식 한 줄 자리
+  var hidden = target.getBoundingClientRect().bottom - newsTop;
+  if (hidden > 0) scrollInPhone(view, hidden, 'smooth');
 }
 
 // 줄여 그린 화면이라 눈에 보이는 거리를 줄인 비율로 나눠야 안쪽 스크롤 거리가 된다
-function scrollInPhone(view, target, behavior) {
-  var scroll = view.querySelector('.live-scroll');
-  var box = scroll.getBoundingClientRect();
-  var gap = target.getBoundingClientRect().top - box.top - box.height * 0.4;
-  scroll.scrollBy({ top: gap * LIVE_WIDTH / view.clientWidth, behavior: behavior });
+function scrollInPhone(view, distance, behavior) {
+  view.querySelector('.live-scroll').scrollBy({ top: distance * LIVE_WIDTH / view.clientWidth, behavior: behavior });
 }
 
 // 휴대폰 안 아래에 잠깐 뜨는 소식("시우가 방금 회비를 냈어요.")
@@ -581,19 +602,40 @@ function tourSwipe(show) {
       update();
     });
   }, { passive: true });
-  $(nav).on('click', '[data-tour-go]', function () {
-    list.scrollBy({ left: Number(this.dataset.tourGo) * step(), behavior: SCROLL_BEHAVIOR });
-  });
+  var move = function (by) { list.scrollBy({ left: by * step(), behavior: SCROLL_BEHAVIOR }); };
+  $(nav).on('click', '[data-tour-go]', function () { move(Number(this.dataset.tourGo)); });
+  swipeStage(move);
   window.addEventListener('resize', update);
   update();
 }
 
+// 휴대폰 그림을 밀어도 넘어가게. 글만 넘어가면 그림을 밀어 보고 고장 난 줄 안다
+var SWIPE_PX = 40;
+function swipeStage(move) {
+  var stage = document.querySelector('.tour-stage');
+  var start = null;
+  stage.addEventListener('touchstart', function (e) { start = e.touches[0]; }, { passive: true });
+  stage.addEventListener('touchend', function (e) {
+    var end = e.changedTouches[0];
+    var moveX = end.clientX - start.clientX;
+    var moveY = end.clientY - start.clientY;
+    if (Math.abs(moveX) < SWIPE_PX || Math.abs(moveX) < Math.abs(moveY) * 1.5) return; // 위아래로 내리는 중
+    move(moveX < 0 ? 1 : -1);
+  }, { passive: true });
+}
+
 // 실제 앱 영상: 화면에 들어오면 그때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리).
-// 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 재생 단추(사용자가 누를 때만)
+// 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 가운데 재생 표시(사용자가 누를 때만)
 function loadVideo(video) {
   if (video.src) return;
   video.src = video.dataset.src;
   video.load();
+}
+
+// 저절로 틀기를 막는 브라우저가 있다. 막혀도 사진과 가운데 재생 표시가 남아 있어 오류만 삼킨다
+function playQuietly(video) {
+  var playing = video.play();
+  if (playing) playing.catch(function () {});
 }
 
 function lazyVideos() {
@@ -608,16 +650,8 @@ function lazyVideos() {
     return !(isBackground && skipBackground);
   });
   if (!videos.length) return;
-  if (REDUCE_MOTION || !('IntersectionObserver' in window)) {
-    // preload none 이라 주소를 넣어 둬도 재생을 누르기 전에는 받지 않는다
-    videos.forEach(function (video) {
-      if (video.classList.contains('bg-video')) return;
-      video.controls = true;
-      video.preload = 'none';
-      video.src = video.dataset.src;
-    });
-    return;
-  }
+  // 저절로 틀지 않는다. 앱 영상은 가운데 재생 표시를 눌렀을 때 받아서 튼다(filmSteps)
+  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
   var observer = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       var video = entry.target;
@@ -627,12 +661,7 @@ function lazyVideos() {
       }
       if (video.dataset.stopped) return; // 사람이 멈춘 영상은 다시 내려와도 틀지 않는다
       loadVideo(video);
-      // 저절로 틀기가 막힌 브라우저면 재생 단추를 보여 사람이 누르게
-      var playing = video.play();
-      // 뒤 영상은 막혀도 사진이 그대로 보이니 단추를 띄우지 않는다
-      if (playing && playing.catch) {
-        playing.catch(function () { video.controls = !video.classList.contains('bg-video'); });
-      }
+      playQuietly(video);
     });
   }, { rootMargin: '200px 0px' });
   videos.forEach(function (video) { observer.observe(video); });
@@ -657,7 +686,7 @@ function filmSteps() {
   var play = function () {
     delete video.dataset.stopped;
     loadVideo(video);
-    video.play().catch(function () { video.controls = true; });
+    playQuietly(video);
   };
   buttons.click(function () {
     var start = Number(this.dataset.start);
@@ -672,12 +701,12 @@ function filmSteps() {
     video.pause();
   });
   $(video).on('timeupdate seeked', update)
-    .on('play', function () { toggle.text('잠깐 멈추기'); })
-    .on('pause', function () { toggle.text(video.dataset.stopped ? '이어 보기' : '재생'); });
-  if (REDUCE_MOTION) toggle.text('재생');
+    .on('play', function () { toggle.removeClass('paused').attr('aria-label', '영상 멈추기'); })
+    .on('pause', function () { toggle.addClass('paused').attr('aria-label', '영상 재생'); });
   update();
 }
 
+// 무엇을 해 주는지가 문구만 읽어도 보이는 말만 둔다(운전·날짜·기름값·계획·공지).
 // 첫 문구는 새로고침할 때마다 다른 말(바로 앞과 같은 말은 피한다). 서버가 그린 첫 문구가 기본이라 스크립트가 없어도 읽힌다
 var HERO_KEY = 'tripmate.hero';  // 바로 앞에 보인 문구 번호(sessionStorage)
 var HERO_LINES = [
@@ -685,8 +714,6 @@ var HERO_LINES = [
   '"다들 언제 돼?"<br>그 말만 사흘째라면.',
   '운전도 해 주는데<br>기름값까지 받게요?',
   '"또 나만 계획 짜?"<br>이번엔 다 같이 해요.',
-  '작년에 총무 한 친구,<br>올해는 좀 쉬게 해 줘요.',
-  '여행 가기도 전에<br>지치면 아깝잖아요.',
   '공지 다섯 번 올릴 거<br>링크 한 번만 보내요.'
 ];
 function rotateHero() {

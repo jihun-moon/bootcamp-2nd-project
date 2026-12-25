@@ -38,7 +38,7 @@
      기기를 그린 것(휴대폰·노트북 틀, 단톡방 장면, 카톡 투표)의 속 값과 1~2px 짜리 붙임 틈은 예외 */
 
   /* 글자 크기는 여섯 단계만(12·14·16·20·24·32). 본문 16 이 휴대폰에서 확대 없이 읽히는 기준이다.
-     예외는 둘: 첫 화면 큰 제목(--fs-hero, 휴대폰 36 → PC 72)과 첫 화면 절 제목·사진 띠 문구(--fs-title, 28 → 40).
+     예외는 둘: 첫 화면 큰 제목(--fs-hero, 휴대폰 28~36 → 낮은 노트북 창 56 → PC 72)과 첫 화면 절 제목·사진 띠 문구(--fs-title, 28 → 40).
      제목이 작으면 처음 온 사람 눈에 무엇이 중요한지 안 잡힌다 */
   --fs-xs: 0.75rem;
   --fs-sm: 0.875rem;
@@ -380,6 +380,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 @media (max-width: 959px) {
   .ov-grid.arrived:not(.show-all) :is(#cars-card, #room-draw, .ov-dues.settled) { display: none; }
   /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
+  /* 남은 준비는 맨 위 상자가 이미 말한다 */
+  .ov-grid.brief[data-phase="before"]:not(.show-all) .ov-progress,
   .ov-grid.brief:not(.show-all) .ov-people,
   .ov-grid.brief:not(.show-all):has(#cars-card:not([hidden])) .ov-rules { display: none; }
 }
@@ -580,6 +582,11 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 @keyframes hero-drift { from { scale: 1.06; translate: 0 0; } to { scale: 1.18; translate: -3% -2%; } }
 /* 내리면 머리 밑에 옅은 그림자. 맨 위에서는 선 하나로 가볍게 */
 .site-header { transition: box-shadow var(--dur) var(--ease); }
+/* 휴대폰에서 아래로 읽는 동안은 머리를 치운다(home.js onReading). 여행방 목록을 펼쳤거나 키보드가 머리에 있으면 그대로 */
+@media (max-width: 719px) {
+  .site-header { transition: transform var(--dur) var(--ease); }
+  .site-header.tucked:not(:focus-within):not(:has(#my-trips:not([hidden]))) { transform: translateY(-110%); }
+}
 .site-header.scrolled { box-shadow: 0 4px 16px rgb(0 0 0 / 0.08); }
 
 /* 움직임 줄이기(윈도우 "애니메이션 효과" 끔도 여기로 온다): 밀기·키우기·기울이기만 끈다.
@@ -664,9 +671,12 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .sticky-cta {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--bg); border-top: 1px solid var(--line); transition: transform var(--dur-slow) var(--ease);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 40%, transparent);
+  pointer-events: none; transition: transform var(--dur-slow) var(--ease);
 }
+/* 불투명한 띠 대신 단추만 띄운다. 단추 밑으로 글이 비치지 않을 만큼만 바탕을 깐다 */
+.sticky-cta .btn { pointer-events: auto; box-shadow: var(--shadow); }
 body:has(.sticky-cta) .site-footer { padding-bottom: 96px; }
 /* 첫 화면 단추가 보이는 동안은 숨겨 둔다(같은 단추 두 번은 광고처럼 보인다). JS 가 없으면 그냥 보인다 */
 .sticky-cta.waiting { transform: translateY(110%); }
@@ -702,6 +712,13 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
   body:has(.sticky-cta) .site-footer { padding-bottom: 24px; }
   body:has(.sticky-cta) .site-header nav > .btn { display: inline-flex; transition: opacity var(--dur) var(--ease); }
   body.cta-in-view .site-header nav > .btn { opacity: 0; visibility: hidden; } /* 본문의 같은 단추가 보이는 동안(home.js) */
+}
+/* 좁은 휴대폰(360·375px)에서 첫 문구가 세 줄로 꺾이지 않게 폭에 맞춘다 */
+@media (max-width: 719px) { :root { --fs-hero: clamp(1.75rem, 8.4vw, 2.25rem); } }
+/* 낮은 노트북 창에서도 첫 화면에 단톡방 말풍선이 보이게 문구를 줄여 휴대폰을 올린다 */
+@media (min-width: 960px) and (max-height: 760px) {
+  :root { --fs-hero: 3.5rem; }
+  .hero { padding-top: 48px; }
 }
 
 /* 휴대폰: 창은 엄지가 닿게 화면 아래에 붙인다 */
@@ -819,13 +836,22 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .cal-day.avail[aria-pressed="true"], .cal-day.avail[data-heat="3"], .cal-day.avail[data-heat="4"] { color: var(--ink); }
 .cal-day.avail[aria-pressed="true"] small, .cal-day.avail[data-heat="4"] small { color: var(--ink); opacity: 0.75; }
 
-/* 장보기: 무리(고기·술…)마다 상자 하나, 그 안은 줄. 이름·양 + 오른쪽 "내가 살게". 남이 맡은 줄은 옅게 */
+/* 장보기: 무리(고기·술…)를 띄우지 않고 휴대폰에서는 한 상자처럼 이어 붙인다. 하나짜리 무리가 많아 따로 띄우면 두 화면이 넘는다. 이름·양 + 오른쪽 "내가 살게". 남이 맡은 줄은 옅게 */
 .shop-plan { display: grid; gap: 8px; }
 .stepper { display: flex; align-items: center; gap: 12px; }
 .stepper .btn { min-width: var(--tap); padding: 0; font-size: var(--fs-lg); }
 .stepper b { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 .shop-list { display: grid; gap: 8px; }
 .shop-box { padding: 12px 16px 4px; }
+@media (max-width: 719px) {
+  .shop-list { gap: 0; }
+  .shop-list > .shop-box { border-radius: 0; }
+  .shop-list > .shop-box + .shop-box { border-top: 0; }
+  .shop-list > .shop-box:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+  .shop-list > .shop-box:not(:has(+ .shop-box)) { border-radius: 0 0 var(--radius) var(--radius); }
+  .shop-list > .shop-box:first-child:not(:has(+ .shop-box)) { border-radius: var(--radius); }
+  .shop-list > .shop-box + :not(.shop-box) { margin-top: 8px; }
+}
 .shop-group { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
 .shop-others { padding-bottom: 12px; }
 .shop-others summary { font-size: var(--fs-sm); }
@@ -867,6 +893,12 @@ body:has(.cta) .site-footer { margin-top: 0; }
 /* 손맛 연출. 짧고 한 번만(0.3초 안팎), transform 만 움직여 버벅이지 않게 */
 .pop { animation: pop 0.32s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.12); } 70% { transform: scale(0.97); } }
+/* 역할 화면 단추 셋: 휴대폰에서 폭이 제각각으로 두 줄이 되지 않게 첫 단추는 한 줄, 나머지는 반씩 */
+@media (max-width: 719px) {
+  .row:has(> #btn-card) { width: 100%; }
+  #btn-card { flex: 1 1 100%; }
+  #btn-copy, #btn-recommend { flex: 1; }
+}
 .stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: var(--radius);
   color: var(--error); font-size: var(--fs-xl); font-weight: 900; letter-spacing: 0.1em; transform: rotate(-12deg);
   animation: stamp 2.2s var(--ease) both; pointer-events: none; }
@@ -876,6 +908,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 @keyframes tear { 30% { transform: translateY(6px) rotate(-1.5deg); } 60% { transform: translateY(2px) rotate(1deg); } }
 
 /* 글자처럼 생긴 단추(로그아웃·이전·고치기·내려놓기)는 18~21px 라 손가락에 작다. 누르는 영역을 위아래 12px 씩 넓혀 44px 안팎으로 */
+.link.error { color: var(--error); } /* 지우기처럼 되돌리기 어려운 것 */
 button.link { position: relative; }
 button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* 투명한 누르는 영역만. 배지(.tag) 모양도 자리도 안 바뀐다 */
 
@@ -1051,6 +1084,15 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .ov-dues select, .ov-dues input[type=number], .settle-form select { width: 100%; min-height: var(--tap); padding: 8px 12px; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; margin-top: 4px; }
 
+/* 눌러 보는 휴대폰이 서 있는 자리. 휴대폰을 통째로 넣으면 속 글씨가 깨알이라, 크게 두고 아래는 카드 끝에서 자른다 */
+.tour-stage { box-sizing: border-box; overflow: hidden; padding-top: 32px; border-radius: 24px;
+  background: var(--accent-soft); }
+.tour-stage .tour-phone { display: flex; width: min(320px, 100% - 40px); height: 100%;
+  margin: 0 auto; padding-bottom: 0; border-radius: 44px 44px 0 0; }
+.tour-stage .device-screen { display: flex; flex-direction: column; width: 100%; border-radius: 40px 40px 0 0; }
+.tour-phone .device-status { flex: none; }
+.tour-stage .device-view { flex: 1; min-height: 0; aspect-ratio: auto; }
+
 /* 이렇게 굴러가요(실제 화면). 휴대폰: 카드를 옆으로 넘긴다. PC(960~): 오른쪽 휴대폰이 붙어 있고 내리는 만큼 바뀐다 */
 .tour-steps { display: grid; gap: 48px; }
 .tour-step { display: grid; gap: 8px; }
@@ -1058,13 +1100,12 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .tour-no { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); font-weight: 600; }
 .tour-when { color: var(--accent); font-size: var(--fs-sm); font-weight: 600; }
 .tour-cta { max-width: none; margin-top: 48px; text-align: center; } /* 본문 줄 길이 제한(68ch)에 묶이면 단추가 왼쪽으로 치우친다 */
-/* 휴대폰 안의 체험 방. 390px 폭으로 그려 틀 크기에 맞춰 줄인다(--live-zoom, home.js tour).
+/* 휴대폰 안의 체험 방. 360px 폭으로 그려 틀 크기에 맞춰 줄인다(--live-zoom, home.js tour).
    화면 폭 조건(@media)은 창 크기를 보므로 PC 에서 두 칸이 되는 곳만 여기서 한 줄로 되돌린다.
    안쪽은 손으로 밀리지 않는다. 밀리면 페이지를 내리다가 여기서 걸린다 */
-.live-room { display: flex; flex-direction: column; width: 390px; height: calc(100% / var(--live-zoom, 1));
+.live-room { display: flex; flex-direction: column; width: 360px; height: calc(100% / var(--live-zoom, 1));
   transform: scale(var(--live-zoom, 1)); transform-origin: 0 0;
   padding: 0 20px; background: var(--bg); color: var(--ink); }
-.live-title { padding-top: 12px; }
 .live-room .tabs { flex: none; margin: 4px -20px 16px; padding: 0 8px; }
 .live-scroll { flex: 1; min-height: 0; margin: 0 -20px; padding: 0 20px 24px; overflow: hidden; }
 .live-room .ov-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -1077,7 +1118,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 손가락: 단추로 미끄러져 가서 눌리면 작아지고, 둘레로 물결이 한 번 퍼진다 */
 .tour-finger { position: absolute; z-index: 4; left: 70%; top: 92%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
   border: 2px solid #fff; background: rgb(14 124 114 / 0.55); box-shadow: 0 4px 14px rgb(16 24 40 / 0.35); opacity: 0; pointer-events: none;
-  transition: left 0.65s var(--ease), top 0.65s var(--ease), opacity 0.3s var(--ease); }
+  transition: left 0.5s var(--ease), top 0.5s var(--ease), opacity 0.3s var(--ease); }
 .is-playing .tour-finger { opacity: 1; }
 .tour-finger::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgb(14 124 114 / 0.8); opacity: 0; }
 .tour-finger.press { animation: finger-press 0.36s var(--ease); }
@@ -1136,6 +1177,10 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   width: min(560px, calc(100% - 24px)); padding: 12px 8px 12px 16px; transform: translateX(-50%); border: 1px solid var(--line);
   border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); animation: guide-in 0.5s var(--ease-out) 0.6s backwards; }
 .demo-guide[hidden] { display: none; }
+/* 아래로 읽는 동안은 내려가 있고, 올리거나 하나 해내면 다시 올라온다(demo.js) */
+.demo-guide { transition: transform var(--dur) var(--ease), visibility 0s; }
+.demo-guide.tucked:not(:focus-within) { visibility: hidden; transform: translate(-50%, calc(100% + 32px));
+  transition: transform var(--dur) var(--ease), visibility 0s var(--dur); }
 .demo-guide .btn { flex: none; }
 .guide-text { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .guide-text p { font-size: var(--fs-sm); line-height: 1.4; }
@@ -1151,9 +1196,10 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 body:has(.demo-guide:not([hidden])) .toast { bottom: calc(104px + env(safe-area-inset-bottom)); }
 body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
 @media (min-width: 960px) {
-  .tour-grid { display: grid; grid-template-columns: 1fr 340px; column-gap: 96px; }
+  .tour-grid { --stage-h: min(100vh - 112px, 640px);
+    display: grid; grid-template-columns: 1fr 420px; column-gap: 64px; margin-top: 32px; }
   /* 한 단계가 화면 절반쯤. 옆 단계는 흐리게 두어 지금 읽을 것 하나만 또렷하다 */
-  .tour-steps { gap: 0; padding: 12vh 0 32vh; } /* 마지막 단계를 읽는 동안 휴대폰이 머리 밑으로 밀려 올라가지 않을 만큼 */
+  .tour-steps { gap: 0; padding: 8vh 0 26vh; } /* 마지막 단계를 읽는 동안 휴대폰이 머리 밑으로 밀려 올라가지 않을 만큼 */
   .tour-step { grid-template-columns: 32px 1fr; column-gap: 24px; min-height: clamp(260px, 36vh, 360px); align-content: center;
     opacity: 0.4; transition: opacity var(--dur-slow) var(--ease); }
   .tour-step > * { grid-column: 2; }
@@ -1161,27 +1207,27 @@ body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
   .tour-step.on { opacity: 1; }
   .tour-step h3 { font-size: var(--fs-2xl); line-height: 1.3; letter-spacing: -0.02em; }
   .tour-step.on .tour-no { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-  .tour-stage { display: grid; position: sticky; top: 0; height: 100vh; padding-top: 64px; align-items: center; } /* 위 64px 은 붙어 있는 머리 */
+  /* 32px 은 머리 높이의 반 */
+  .tour-stage { position: sticky; top: calc(50vh + 32px - var(--stage-h) / 2);
+    height: var(--stage-h); align-self: start; }
   .tour-nav { display: none; }
 }
-/* 휴대폰·태블릿: 단계마다 카드 한 장, 옆으로 넘긴다. 다음 카드가 오른쪽에 살짝 보여 넘길 수 있다는 걸 알린다.
-   양옆은 화면 끝까지(.page 여백 20px 만큼 밖으로) 넓혀 카드가 테두리에서 잘려 보이지 않게 */
+/* 휴대폰·태블릿: 글과 휴대폰을 한 카드로 묶고 옆으로 넘긴다. 카드를 어디를 밀어도 넘어간다(home.js swipeStage) */
 @media (max-width: 959.98px) {
-  .tour-steps { display: flex; gap: 12px; margin: 24px -20px 0; padding: 4px 20px 8px; overflow-x: auto; overscroll-behavior-x: contain;
-    scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .tour-steps { display: flex; gap: 0; margin-top: 16px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scrollbar-width: none;
+    background: var(--accent-soft); border-radius: 24px 24px 0 0; }
   .tour-steps::-webkit-scrollbar { display: none; }
-  .tour-step { flex: 0 0 min(320px, 86%); scroll-snap-align: start; align-content: start; gap: 8px; padding: 16px;
-    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
-  .tour-step h3 { font-size: var(--fs-md); }
+  .tour-step { flex: 0 0 100%; scroll-snap-align: start; align-content: start; gap: 4px; padding: 20px 20px 16px; }
   .tour-step > p.muted { font-size: var(--fs-sm); }
-  .tour-no { display: none; } /* 몇 번째인지는 아래 ‹ 1 / 5 › 가 말한다 */
-  /* 글 카드 아래 휴대폰 한 대. 다 보이면 한 화면을 넘어서 아래쪽을 잘라 낮춘다 */
-  .tour-stage { display: grid; justify-items: center; margin-top: 16px; }
-  .tour-phone { width: min(300px, 88%); border-radius: 42px; }
-  .tour-phone .device-screen { border-radius: 38px; }
-  .tour-stage .device-view { aspect-ratio: 390 / 560; }
-  .tour-nav { display: flex; justify-content: center; align-items: center; gap: 16px; margin-top: 16px; }
-  .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; font-size: var(--fs-lg); }
+  .tour-no { display: none; } /* 몇 번째인지는 아래 ‹ 1 / 7 › 가 말한다 */
+  /* 머리·글·넘기기 단추를 뺀 나머지 높이. 아래가 카드 끝에서 잘려 휴대폰을 줄이지 않고도 한 화면에 들어온다 */
+  .tour-stage { height: clamp(320px, 100svh - 300px, 520px); padding-top: 4px;
+    border-radius: 0 0 24px 24px; touch-action: pan-y; }
+  /* 밀면 넘어가니 화살표는 테 없이 조용히. ‹ 1 / 7 › 이 한 덩이로 읽히게 가운데 모은다 */
+  .tour-nav { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+  .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: none;
+    font-size: var(--fs-lg); }
   .tour-nav .btn:disabled { opacity: 0.35; }
   .tour-count b { color: var(--ink); }
   .tour-cta { margin-top: 24px; }
@@ -1247,7 +1293,8 @@ html:has(.car-map.big:not([hidden])) { overflow: hidden; }
 
 /* 마지막 권유: 휴대폰은 가운데 한 줄, PC 는 왼쪽 말 · 오른쪽 노트북+휴대폰으로 양쪽을 맞춘다 */
 /* 가운데 정렬은 그대로 두고(체험 방 끝 절 등), 첫 화면의 두 칸짜리 끝 절만 왼쪽 정렬. .cta 에 left 를 걸면 체험 방 끝 절까지 어긋난다 */
-.cta-inner { position: relative; text-align: left; max-width: 1040px; margin: 0 auto; display: grid; gap: 32px; }
+.cta-inner { position: relative; text-align: left; max-width: 1040px; margin: 0 auto; display: grid;
+  gap: 64px; } /* 휴대폰 그림이 노트북 위로 솟아 단추를 덮지 않을 만큼 */
 .cta-copy { justify-items: start; }
 .cta-copy p { margin-inline: 0; }
 .cta-actions { margin-top: 8px; }
@@ -1301,10 +1348,6 @@ html:has(.car-map.big:not([hidden])) { overflow: hidden; }
 .devices .device-laptop { width: 86%; }
 /* 휴대폰이 작으면 안 글씨가 깨알이라 노트북 대비 크게(1.35배로 찍은 그림과 같이) */
 .devices .mini-device { position: absolute; right: -3%; bottom: -4%; width: 35%; }
-@media (min-width: 960px) {
-  /* 낮은 창(노트북 768px 높이)에서도 휴대폰이 다 보이게 높이에 맞춰 폭을 줄인다. 그림 390:844 + 상태줄·틀 */
-  .tour-phone { width: min(340px, calc((100vh - 120px) * 0.42)); justify-self: end; }
-}
 
 @media (min-width: 960px) {
   .float-card { display: flex; position: absolute; z-index: 2; gap: 8px; align-items: baseline; max-width: none; padding: 12px 16px;
@@ -1429,9 +1472,17 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .band-line { font-size: var(--fs-title); font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; } /* 절 제목과 같은 크기·굵기 */
 .band-sub { font-size: var(--fs-sm); opacity: 0.88; }
 .band-phone { width: min(260px, 70vw); }
-.film-player { display: grid; justify-items: center; gap: 16px; }
-.film-toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid rgb(255 255 255 / 0.4); border-radius: var(--radius-sm);
-  background: rgb(0 0 0 / 0.4); color: #fff; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.film-player { display: grid; justify-items: center; }
+/* 영상 전체가 멈추기 단추다. 표시는 멈춰 있을 때(▶)와 마우스·키보드가 올라왔을 때(⏸)만 보여 영상을 가리지 않는다 */
+.film-toggle { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; border: 0;
+  background: none; cursor: pointer; }
+.film-toggle::before { content: ""; grid-area: 1 / 1; width: 64px; height: 64px;
+  border-radius: 50%; background: rgb(0 0 0 / 0.6); }
+.film-toggle::after { content: ""; grid-area: 1 / 1; width: 20px; height: 24px; background: #fff;
+  clip-path: polygon(0 0, 35% 0, 35% 100%, 65% 100%, 65% 0, 100% 0, 100% 100%, 0 100%); }
+.film-toggle.paused::after { margin-left: 4px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.film-toggle::before, .film-toggle::after { opacity: 0; transition: opacity var(--dur) var(--ease); }
+.film-toggle:is(.paused, :focus-visible)::before, .film-toggle:is(.paused, :focus-visible)::after { opacity: 1; }
 .film-steps { display: grid; }
 .film-steps button { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 8px 0;
   border: 0; background: none; color: rgb(255 255 255 / 0.65); font: inherit; text-align: left; cursor: pointer;
@@ -1439,21 +1490,30 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .film-steps b { width: 1.2em; font-variant-numeric: tabular-nums; }
 .film-steps [aria-current] { color: #fff; font-weight: 700; }
 /* 이 단계가 얼마나 지났나. 영상이 0.25초마다 알려 주는 값 사이를 이어 흐르게 */
-.film-toggle:active, .film-steps button:active { opacity: 0.55; }
+.film-steps button:active { opacity: 0.55; }
 .film-steps button::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #6ee7d8; transform: scaleX(var(--done, 0));
   transform-origin: 0 50%; }
 .film-steps [aria-current]::after { transition: transform 0.25s linear; }
-@media (hover: hover) { .film-steps button:hover { color: #fff; } .film-toggle:hover { background: rgb(0 0 0 / 0.6); } }
+@media (hover: hover) { .film-steps button:hover { color: #fff; }
+  .film-toggle:hover::before, .film-toggle:hover::after { opacity: 1; } }
 /* 휴대폰: 여덟 줄을 다 늘어놓으면 영상이 밀려난다. 지금 단계 한 줄만 자막처럼 영상 바로 위에 */
 @media (max-width: 959.98px) {
   .band-copy { justify-self: stretch; }
+  .band-sub span { display: none; } /* 단계 목록이 안 보이니 누르라는 말도 뺀다 */
+  .band-inner { gap: 16px; padding-top: 48px; padding-bottom: 0; overflow: hidden; }
+  /* 위 이야기 휴대폰처럼 크게 두고 아래는 구역 끝에서 자른다. */
+  .band-phone { width: min(280px, 76vw); padding-bottom: 0; border-radius: 40px 40px 0 0; }
+  .band-phone .device-screen { border-radius: 36px 36px 0 0; }
+  .band-phone .device-view { height: clamp(360px, 100svh - 330px, 600px); aspect-ratio: auto; }
   .film-steps li { grid-area: 1 / 1; visibility: hidden; }
   .film-steps li:has([aria-current]) { visibility: visible; }
 }
 .photo-band.film .walk-video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; background: #fff; }
 @media (min-width: 960px) {
-  .band-inner { grid-template-columns: 1fr 300px; align-items: center; justify-items: start; padding: 96px 24px; column-gap: 64px; }
-  .band-phone { width: 300px; justify-self: end; }
+  .band-inner { grid-template-columns: 1fr 320px; align-items: center; justify-items: start;
+    padding: 48px 24px; column-gap: 64px; }
+  .band-phone { width: clamp(200px, (100vh - 160px) * 0.46, 320px); }
+  .film-player { justify-self: end; }
 }
 
 /* 같은 질문, 다른 결과: 카톡 투표(회색·표만) VS TripMate(청록·근거·1인 얼마) */
@@ -1498,17 +1558,17 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .scan-button { margin-top: auto; padding: 3.2cqw; border-radius: 2cqw; background: #0e7c72; color: #fff; font-weight: 700; text-align: center; }
 /* 사진에서 읽은 값이 한 칸씩 차오른다 */
 .await-fill .scan-note, .await-fill dd { opacity: 0; }
-.filling .scan-note, .filling dd { animation: msg-in var(--dur-slow) var(--ease) 0.6s both; }
-.filling div:nth-child(1) > dd { animation-delay: 1.1s; }
-.filling div:nth-child(2) > dd { animation-delay: 1.6s; }
-.filling div:nth-child(3) > dd { animation-delay: 2.1s; }
+.filling .scan-note, .filling dd { animation: msg-in var(--dur-slow) var(--ease) 0.4s both; }
+.filling div:nth-child(1) > dd { animation-delay: 0.7s; }
+.filling div:nth-child(2) > dd { animation-delay: 1s; }
+.filling div:nth-child(3) > dd { animation-delay: 1.3s; }
 @media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(2, 1fr); } .ai-phone { width: min(260px, 100%); } }
 /* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */
 .rule-grid { display: grid; gap: 16px; }
 .rule-q { font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
 .rule-ex { font-size: var(--fs-sm); color: var(--muted); }
 .rule-card .rule-old em { color: var(--muted); text-decoration: line-through; }
-.rule-foot { margin-top: 24px; font-size: var(--fs-sm); }
+.rule-foot { max-width: none; margin-top: 24px; font-size: var(--fs-sm); }
 @media (min-width: 720px) { .rule-grid { grid-template-columns: repeat(3, 1fr); } }
 /* 휴대폰: 같은 꼴 카드를 세로로 쌓으면 두 화면 넘게 내려야 한다. 이야기 카드처럼 옆으로 넘긴다 */
 @media (max-width: 719.98px) {
@@ -1516,6 +1576,17 @@ html:has(.tabs) { scroll-padding-top: 64px; }
     scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
   .ai-grid::-webkit-scrollbar, .rule-grid::-webkit-scrollbar { display: none; }
   .ai-card, .rule-card { flex: 0 0 min(320px, 84%); scroll-snap-align: start; }
+  /* 물어볼 말이 세 줄로 꺾이면 답이 화면 아래로 밀린다. 한 줄로 두고 옆으로 넘긴다 */
+  .ai-talk { gap: 16px; }
+  .ai-talk .chips { flex-wrap: nowrap; margin: 0 -20px; padding: 4px 20px;
+    overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .ai-talk .chips::-webkit-scrollbar { display: none; }
+  .ai-talk .chips .chip { flex: none; }
+  .ai-talk-window { height: 360px; padding: 16px; }
+  .duel { gap: 0; }
+  .duel-card { gap: 12px; padding: 16px; }
+  .duel-vs { margin: -12px 0; z-index: 1; } /* 두 상자 사이에 걸쳐 한 덩어리로 보이게 */
+  .tm-result li { padding: 8px 0; }
 }
 .duel { display: grid; gap: 16px; align-items: stretch; }
 .duel-card { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); display: grid; gap: 16px; align-content: start; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }

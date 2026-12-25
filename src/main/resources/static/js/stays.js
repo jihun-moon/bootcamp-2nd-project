@@ -313,7 +313,7 @@ function cardActions(stay) {
   var buttons = $('<div class="row wrap">');
   // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다(둘 다 아니면 위에서 돌아갔다)
   var editing = editingStayId === stay.id;
-  $('<button type="button" class="link small">').text(editing ? '조건 닫기' : '조건 고치기')
+  $('<button type="button" class="link small">').text(editing ? '닫기' : '고치기')
     .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
     .appendTo(buttons);
   if (host) {
@@ -321,10 +321,6 @@ function cardActions(stay) {
       .click(function () { chooseStay(stay.chosen ? null : stay.id); })
       .appendTo(buttons);
   }
-  // 되돌리기 어려운 것은 맨 끝에
-  $('<button type="button" class="link small error">').text('지우기')
-    .click(function () { deleteStay(stay); })
-    .appendTo(buttons);
   return $('<div class="between">').append(
     $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장은 고칠 수 있어요'),
     buttons);
@@ -338,7 +334,10 @@ function amenityEditor(stay) {
       .click(function () { toggleAmenity(stay, amenity.key, !has); })
       .appendTo(box);
   });
-  return box;
+  // 지우기는 카드마다 늘 보일 까닭이 없어 고치기를 열었을 때만 둔다
+  var remove = $('<button type="button" class="link small error">').text('이 숙소 지우기')
+    .click(function () { deleteStay(stay); });
+  return $('<div class="stack">').append(box, $('<div>').append(remove));
 }
 
 // 숙소에 있는 조건. 모두 꼭 원하는 조건이 이 숙소에 없으면 "없음"으로 따로 짚어 준다

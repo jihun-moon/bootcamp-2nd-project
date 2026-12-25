@@ -114,9 +114,9 @@ function renderNewcomer(me) {
   var first = me.host ? isAlone() : !me.surveyDone;
   var newcomer = first && tripPhase() === 'before';
   // 설문을 마쳤으면 차·할 일·회비만 급하다. 휴대폰에서만 규칙·사람을 접는다.
-  // 방장은 정할 것이나 설문 안 한 친구가 남았으면 펴 둔다
+  // 방장은 떠나기 이틀 전까지 정할 것이나 설문 안 한 친구가 남았으면 펴 둔다. 전날부터는 할 일 줄을 누르면 펴진다
   var surveyed = trip.members.every(function (member) { return member.surveyDone || member.nameOnly; });
-  var hostBusy = me.host && (hostRows().length || (tripPhase() === 'before' && !surveyed));
+  var hostBusy = me.host && tripPhase() === 'before' && (hostRows().length || !surveyed);
   var brief = !newcomer && !hostBusy;
   var grid = $('.ov-grid').toggleClass('newcomer', newcomer).toggleClass('brief', brief);
   // 이튿날부터는 어느 차를 타는지도 지난 일이라 차·방 뽑기까지 접는다
@@ -124,14 +124,16 @@ function renderNewcomer(me) {
   grid.toggleClass('arrived', arrived);
   var folded = (newcomer || brief) && !grid.hasClass('show-all');
   var label = brief ? '모이는 곳·규칙·사람 보기' : '모이는 곳·규칙·준비 상황도 보기';
+  if (brief && tripPhase() === 'before') label = '준비 상황·규칙·사람 보기';
   if (arrived) label = '차·규칙·사람 보기';
   $('#show-all').text(label).prop('hidden', !folded).off('click').click(function () {
-    var button = $(this);
-    smoothly(function () {
-      grid.addClass('show-all');
-      button.prop('hidden', true);
-    });
+    smoothly(showAllBoxes);
   });
+}
+
+function showAllBoxes() {
+  $('.ov-grid').addClass('show-all');
+  $('#show-all').prop('hidden', true);
 }
 
 // 함께하는 사람. 방장은 못 오게 된 사람을 뺄 수 있다(빠진 사람이 남아 있으면 1인 금액이 다 틀린다)
@@ -351,7 +353,7 @@ function renderNextAction(me, notYet) {
     var openNext = $('<button type="button" class="btn primary">').text(nextRound(trip.title) + ' 방 열기')
       .click(function () { startNextTrip(trip, this); });
     actions.append(openNext, actionLink('이번 영수증', '/trips/' + tripId + '/receipt#receipt'));
-  } else if (phase === 'during') {
+  } else if (phase === 'during' && trip.members.length > 1) {
     renderTripDay(me, actions);
   } else if (isAlone()) {
     $('#next-title').text('먼저 친구들을 불러요');
@@ -359,7 +361,10 @@ function renderNextAction(me, notYet) {
     $('#next-text').text(how + ' 친구는 링크 한 번 누르고 1분 설문만 하면 돼요.');
     var invite = $('<button type="button" class="btn primary">').text(shareLabel('카톡으로 초대 보내기', '초대 글 복사하기'))
       .click(function () { sendInvite(trip); });
-    actions.append(invite, me.surveyDone ? null : actionLink('내 설문 먼저 (1분)', '/trips/' + tripId + '/survey'));
+    var second = me.surveyDone ? null : actionLink('내 설문 먼저 (1분)', '/trips/' + tripId + '/survey');
+    // 오늘 만든 방에서 바로 떠나는 사람. 설문보다 쓴 돈이 먼저다
+    if (phase === 'during') second = actionLink('쓴 돈 적기', '/trips/' + tripId + '/receipt#settle-form');
+    actions.append(invite, second);
   } else if (!me.surveyDone) {
     $('#next-title').text('내 설문부터 해요 (1분)');
     var asks = isDayTrip(trip)
@@ -369,9 +374,32 @@ function renderNextAction(me, notYet) {
     actions.append(actionLink('설문하기', '/trips/' + tripId + '/survey', true));
   } else if (phase === 'soon') {
     renderDayBefore(me, actions);
+  } else if (isVoteFirst(me)) {
+    renderMyVote(actions);
   } else {
     renderAfterMySurvey(me, notYet, actions);
   }
+}
+
+// 방 전체에 남은 일보다 내가 안 한 투표가 먼저다. 설문 안 한 친구가 남은 방장은 콕 찌르기가 먼저
+var voteWaiting = false; // 올라온 숙소에 내 표가 아직 없는지(loadProgress 가 채운다)
+
+function isVoteFirst(me) {
+  var friendsLeft = appMembersOf(trip).some(function (member) { return !member.surveyDone; });
+  return voteWaiting && tripPhase() === 'before' && !(me.host && friendsLeft);
+}
+
+function renderMyVote(actions) {
+  $('#next-title').text('숙소만 한 표 눌러 주세요');
+  $('#next-text').text('올라온 숙소 중에 마음에 드는 곳을 누르면 끝이에요.');
+  actions.append(actionLink('숙소 투표하기', '/trips/' + tripId + '/stays', true),
+    actionLink('역할 보기', '/trips/' + tripId + '/roles'));
+}
+
+function isMyVoteWaiting(stays) {
+  var chosen = stays.some(function (stay) { return stay.chosen; });
+  var voted = stays.some(function (stay) { return stay.voterIds.indexOf(trip.meId) >= 0; });
+  return stays.length > 0 && !chosen && !voted;
 }
 
 var DAY_BEFORE_TALK_HOUR = 19;  // TripReminder.evening 과 같은 시각
@@ -386,11 +414,14 @@ function renderDayBefore(me, actions) {
   // 카톡 자동 보내기을 켠 방은 저녁에 저절로 간다. 지금 손으로 보내면 저녁 것은 안 가서 두 번 받는 사람은 없다
   var auto = me.host && trip.autoTalk && talkState() === 'on' && new Date().getHours() < DAY_BEFORE_TALK_HOUR;
   if (auto) $('#next-text').append(document.createTextNode(' 저녁 7시에 모두에게 카톡이 가요.'));
+  // 어디서 만날지도 없이 알리면 친구들이 되묻는다. 정하는 것부터
+  var noPlace = me.host && !when && !carBoard.cars.some(hasPickup);
+  if (noPlace) actions.append($('<button type="button" class="btn primary">').text('모일 시간·장소 정하기').click(openMeetForm));
   if (me.host) {
-    actions.append($('<button type="button" class="btn">').toggleClass('primary', !auto)
+    actions.append($('<button type="button" class="btn">').toggleClass('primary', !auto && !noPlace)
       .text(auto ? '지금 바로 알리기' : '모두에게 알리기').click(sendDayBefore));
   }
-  actions.append(actionLink('챙길 것 보기', '/trips/' + tripId + '/shopping', !me.host || auto));
+  actions.append(actionLink('챙길 것 보기', '/trips/' + tripId + '/shopping', !me.host || (auto && !noPlace)));
 }
 
 // 출발하는 날부터 끝나는 날까지의 맨 위 상자. 첫날은 만나는 곳, 마지막 날은 정산이 먼저다
@@ -512,6 +543,7 @@ function renderWhatsLeft(actions) {
     var href = left[0].title === '날짜' ? '#dates-card' : '/trips/' + tripId + left[0].href;
     actions.append(actionLink(LEFT_BUTTONS[left[0].title], href, true));
   }
+  if (ready) actions.append(actionLink('우리 여행 영수증 뽑기', '/trips/' + tripId + '/receipt#receipt', true));
   if (!left.length || left[0].title !== '역할') actions.append(actionLink('역할 보기', '/trips/' + tripId + '/roles'));
 }
 
@@ -548,6 +580,7 @@ function loadProgress(me, notYet) {
   $.when(roles, stays, shop, settle).done(function (rolesRes, staysRes, shopRes, settleRes) {
     // 정해진 줄과 방 사람이 직접 더한 줄을 같이 센다
     var shopLines = shopRes[0].items.concat(shopRes[0].extras);
+    voteWaiting = isMyVoteWaiting(staysRes[0].stays);
     progress = progressSteps(notYet, rolesRes[0], staysRes[0].stays, shopLines);
     renderNextAction(me, notYet);
     // 보낼 돈이 남았으면 이 안에서 맨 위 상자를 송금으로 바꾼다. 그래서 위 상자를 그린 다음에 부른다
@@ -572,12 +605,6 @@ function loadProgress(me, notYet) {
     lastDone = steps.filter(function (st) { return st.done; }).map(function (st) { return st.title; });
     $('#progress-count').text(lastDone.length + '/' + steps.length);
     if (!progressOpen && lastDone.length >= 2) foldProgress(list, lastDone);
-    // 다 끝나면 영수증으로
-    if (lastDone.length === steps.length) {
-      var receipt = $('<a class="btn primary block">').attr('href', '/trips/' + tripId + '/receipt#receipt')
-        .text('우리 여행 영수증 뽑기');
-      list.append($('<li>').append(receipt));
-    }
   });
 }
 
@@ -596,6 +623,7 @@ function renderMyTodo(roles, stays, items, settle) {
     var link = $('<a class="progress-row todo-row">').attr('href', '/trips/' + tripId + row.href).append(
       $('<span class="strong">').text(row.title), $('<span class="muted small">').text(row.text),
       $('<span class="muted" aria-hidden="true">').text('›'));
+    if (row.href.charAt(0) === '#') link.click(showAllBoxes); // 접혀 있으면 내려갈 자리가 없다
     list.append($('<li>').append(link));
   });
   $('#my-todo').prop('hidden', !rows.length);
@@ -651,10 +679,8 @@ function myTodoRows(role, stays, items, settle) {
     rows.push({ title: '받을 돈', text: moneyText(myReceives, 'fromName', '에게서 '), href: '/receipt' });
   }
 
-  var chosen = stays.some(function (stay) { return stay.chosen; });
-  var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
   var beforeTrip = phase === 'before' || phase === 'soon';
-  if (stays.length && !chosen && !voted && beforeTrip) {
+  if (voteWaiting && beforeTrip && !(me.surveyDone && isVoteFirst(me))) {
     rows.push({ title: '숙소', text: '마음에 드는 곳에 한 표', href: '/stays' });
   }
   return rows;
@@ -880,11 +906,7 @@ function renderMeet(me) {
   // 떠나기 일주일 전까지는 급하지 않다. 그때까지는 "필요할 때만"의 단추로만 둔다
   var later = !meetText(meet) && !meetEditing && daysUntilStart() > MEET_ASK_DAYS;
   box.prop('hidden', later);
-  $('#later-meet').prop('hidden', !later).off('click').click(function () {
-    meetEditing = true;
-    smoothly(function () { renderMeet(me); });
-    box[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
-  });
+  $('#later-meet').prop('hidden', !later).off('click').click(openMeetForm);
   if (later) return;
   if (meetEditing && box.find('input').length) return;   // 방장이 적는 중에 SSE 로 다시 그려 입력이 끊기지 않게
   if (meetEditing) {
@@ -898,6 +920,15 @@ function renderMeet(me) {
   box.empty();
   if (decided) box.append($('<div class="between">').append(title, open), meetLine(meet));
   else box.append(title, $('<div>').append(open));
+}
+
+function openMeetForm() {
+  meetEditing = true;
+  smoothly(function () {
+    showAllBoxes();
+    renderMeet(findMe(trip));
+    document.getElementById('meet').scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
+  });
 }
 
 // "오전 8시 · 합정역 2번 출구  지도"

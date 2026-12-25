@@ -186,7 +186,7 @@ function demoEve(room) {
     lock.remove();
     room.trigger('demo:talk-closed');
     restartAnimation(room.find('.car.mine')[0], 'just-changed');
-    room.trigger('demo:did', ['eve', '내일은 민지 차예요. 단톡방을 뒤질 필요 없어요.']);
+    room.trigger('demo:did', ['eve', '내일은 민지 차예요. 오전 8시, 수원역!']);
   }]);
 }
 

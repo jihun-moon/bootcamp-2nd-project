@@ -130,7 +130,7 @@
     <div class="band-inner">
       <div class="band-copy">
         <h2 class="band-line">초대 링크 받고<br>영수증 나올 때까지</h2>
-        <p class="band-sub">실제 앱을 천천히 눌러 가며 찍었어요. 궁금한 단계를 누르면 거기부터 보여 드려요.</p>
+        <p class="band-sub">실제 앱을 찍었어요. 영상을 누르면 멈춰요. <span>단계를 누르면 거기부터 보여요.</span></p>
         <ol class="film-steps">
           <li><button type="button" data-start="0.1"><b>1</b><span>링크 열고 이름만 쓰기</span></button></li>
           <li><button type="button" data-start="4.2"><b>2</b><span>되는 날 고르기</span></button></li>
@@ -146,8 +146,8 @@
         <div class="device-phone band-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view">
           <video class="walk-video" muted loop playsinline preload="none" th:poster="@{/video/walk-poster.jpg}" th:attr="data-src=@{/video/walk.mp4}"
                  aria-label="TripMate를 실제로 쓰는 영상: 초대 링크로 들어와 날짜·설문·나의 여행 유형·역할·차·숙소 표·영수증까지"></video>
+          <button type="button" class="film-toggle paused" aria-label="영상 재생"></button>
         </div></div></div>
-        <button type="button" class="film-toggle">잠깐 멈추기</button>
       </div>
     </div>
   </section>
@@ -156,16 +156,16 @@
   <section class="section" data-reveal>
     <h2>그냥 카톡 투표하면 안 돼요?</h2>
     <!-- 우리 사용자 수가 아직 없어 출처 있는 조사 숫자 하나로 "나만 그런 게 아니구나"를 보인다(hankyung.com/article/202606095916g, 표본 수는 기사에 없다) -->
-    <p class="muted">단체 여행 해 본 사람 76%가 갈등을 겪었대요(스카이스캐너 조사, 한국경제 2026년 6월 보도). "운전 누가 할래?"를 두 가지로 물어봤어요.</p>
+    <p class="muted">단체 여행 해 본 사람 76%가 갈등을 겪었대요(스카이스캐너 조사, 한국경제 2026년 6월 보도).</p>
     <!-- 왼쪽은 카톡 투표가 실제로 끝나는 모습(표만 있고 이유는 없음), 오른쪽은 같은 방의 TripMate 결과. 들어오면 왼쪽 막대가 차고 오른쪽 줄이 하나씩 -->
     <div class="duel">
       <article class="duel-card kakao-side">
         <p class="duel-label">카톡 투표</p>
         <div class="kvote">
           <p class="kvote-title">운전 누가 할래? 🚗</p>
-          <div class="kvote-row"><span>재현</span><i style="--w:38%"></i><b>3</b></div>
-          <div class="kvote-row"><span>민지</span><i style="--w:25%"></i><b>2</b></div>
-          <div class="kvote-row"><span>아무나 ㅋㅋ</span><i style="--w:38%"></i><b>3</b></div>
+          <div class="kvote-row"><span>재현</span><i style="--w:40%"></i><b>2</b></div>
+          <div class="kvote-row"><span>민지</span><i style="--w:20%"></i><b>1</b></div>
+          <div class="kvote-row"><span>아무나 ㅋㅋ</span><i style="--w:40%"></i><b>2</b></div>
           <p class="kvote-foot">8명 중 3명 안 읽음 · 마감 없음</p>
         </div>
         <p class="duel-verdict">표가 갈렸는데 <b>안 읽은 사람도 있어요.</b> 결국 "그냥 재현이 해"로 끝나요.</p>
@@ -186,7 +186,7 @@
 
   <!-- 이렇게 굴러가요: 휴대폰 안은 그림이 아니라 체험 방 화면(trip/demo.html 의 room 조각)이다. 단계마다 손가락이 한 번 눌러 보여 주고,
        그다음은 보는 사람이 직접 누른다(home.js tour). 들어오기·날짜·설문·차는 바로 위 영상이 보여 주니 겹치는 장면은 뺐다.
-       PC 는 오른쪽 휴대폰이 화면에 붙어 있고 내리는 만큼 바뀐다. 휴대폰은 글 카드를 옆으로 넘긴다 -->
+       PC 는 오른쪽 휴대폰이 화면에 붙어 있고 내리는 만큼 바뀐다. 휴대폰은 글과 화면이 한 카드라 어디를 밀어도 넘어간다 -->
   <section id="how" class="section tour">
     <h2>8명이 가평 2박&nbsp;3일 다녀온&nbsp;이야기</h2>
     <p class="muted">휴대폰 화면은 그림이 아니에요. 한 번 보여 드릴 테니 직접 눌러 보세요.</p>
@@ -196,49 +196,48 @@
           <span class="tour-no">1</span>
           <p class="tour-when">4주 전</p>
           <h3>운전은 재현이랑 민지</h3>
-          <p class="muted">둘 다 차가 있다고 답했거든요. 왜 나인지 이름 옆에 적혀 있어서 떠넘겼다는 말이 안 나와요. 바꾸고 싶으면 이름을 눌러 옮기세요.</p>
+          <p class="muted">차가 있다고 답한 두 사람이에요. 왜 나인지 이름 옆에 적혀 있어요. 눌러서 바꿔도 돼요.</p>
         </li>
         <li class="tour-step" data-scene="stays">
           <span class="tour-no">2</span>
           <p class="tour-when">4주 전</p>
           <h3>그래서 1인당 얼만데?</h3>
-          <p class="muted">숙소 링크를 붙이면 1인당 얼마인지 계산해 줘요. 아직 못 찾았으면 지도에서 골라도 돼요. 마음에 드는 곳에 한 표씩 던지세요.</p>
+          <p class="muted">숙소 링크만 붙이면 1인 금액이 나와요. 지도에서 찾아도 되고, 고르는 건 투표로 해요.</p>
         </li>
         <li class="tour-step" data-scene="shopping">
           <span class="tour-no">3</span>
           <p class="tour-when">3주 전</p>
           <h3>장보기는 &quot;내가 살게&quot;</h3>
-          <p class="muted">8명이 2박이면 삼겹살은 3.4kg쯤 필요해요. 누가 맡으면 이름이 바로 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
+          <p class="muted">8명이 2박이면 삼겹살 3.4kg. 누가 맡으면 바로 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
         </li>
         <li class="tour-step" data-scene="dues">
           <span class="tour-no">4</span>
           <p class="tour-when">3주 전</p>
           <h3>회비 안 낸 시우는 콕</h3>
-          <p class="muted">단톡방에서 이름 부르기 미안하잖아요. 콕 누르면 시우한테 카톡이 가요. 시우가 내면 여기 숫자도 바로 올라가요.</p>
+          <p class="muted">단톡방에서 이름 부르기 미안하잖아요. 콕 누르면 시우한테만 카톡이 가요.</p>
         </li>
         <li class="tour-step" data-scene="eve">
           <span class="tour-no">5</span>
           <p class="tour-when">출발 전날</p>
-          <h3>&quot;내일 몇 시였지?&quot; 안 물어봐도 돼요</h3>
-          <p class="muted">전날 저녁이면 카톡이 와요. 내가 탈 차, 만날 곳, 사 갈 것까지 사람마다 다르게요. 단톡방 거슬러 올라갈 일이 없어요.</p>
+          <h3>&quot;내일 몇 시?&quot; 안 물어봐도 돼요</h3>
+          <p class="muted">전날 저녁에 카톡이 와요. 내가 탈 차, 만날 곳, 사 갈 것까지 사람마다 다르게요.</p>
         </li>
         <li class="tour-step" data-scene="duty">
           <span class="tour-no">6</span>
           <p class="tour-when">여행 가서</p>
           <h3>설거지는 이름 돌려서 정해요</h3>
-          <p class="muted">가는 길 마트에 들르면 몇 분 더 걸리는지, 밤에 설거지는 누가 할지 방에서 바로 정해요. 숙소 비밀번호도 적어 두면 다 같이 봐요.</p>
+          <p class="muted">설거지, 고기 굽기, 커피 사기까지 눌러서 뽑아요. 서로 눈치 볼 일이 없어요.</p>
         </li>
         <li class="tour-step" data-scene="settle">
           <span class="tour-no">7</span>
           <p class="tour-when">다녀온 날</p>
           <h3>다녀와서 누가 누구한테 얼마</h3>
-          <p class="muted">회비, 기름값, 장본 돈을 우리 방 규칙대로 계산해 줘요. 받았으면 &quot;받았어요&quot;만 누르면 끝이에요. 재밌었으면 이 멤버 그대로 2탄도 열려요.</p>
+          <p class="muted">회비, 기름값, 장본 돈을 규칙대로 계산해요. 받았으면 &quot;받았어요&quot;만 누르면 끝이에요.</p>
         </li>
       </ol>
       <div class="tour-stage" role="group" aria-label="눌러 볼 수 있는 예시 방 화면">
         <div class="device-phone tour-phone"><div class="device-screen"><span class="device-status" aria-hidden="true"><b>9:41</b><i></i></span><div class="device-view">
           <div class="live-room">
-            <p class="live-title strong">겨울 펜션 2박 3일</p>
             <nav th:replace="~{trip/demo :: tabs}"></nav>
             <div class="live-scroll"><div th:replace="~{trip/demo :: room}"></div></div>
           </div>
@@ -265,7 +264,7 @@
     <div class="ai-talk">
       <div class="ai-talk-copy">
         <h3>우리 방에 적힌 걸 보고 답해요</h3>
-        <p class="muted">생각나는 대로 길게 말해도 하나씩 챙겨서 단추로 띄워 줘요. 맞으면 누르기만 하세요. 못 고르겠으면 골라 달라고 해도 돼요. 누르기 전에는 저장되지 않아요.</p>
+        <p class="muted">길게 말해도 하나씩 챙겨서 단추로 띄워 줘요. 누르기 전에는 저장되지 않아요.</p>
         <div class="chips" id="ai-asks">
           <button type="button" class="chip" data-talk="many" aria-pressed="true">여러 가지 한꺼번에 말하기</button>
           <button type="button" class="chip" data-talk="todo" aria-pressed="false">나 지금 뭐 하면 돼?</button>

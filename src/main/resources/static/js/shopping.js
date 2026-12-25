@@ -43,7 +43,7 @@ function render() {
   renderSpent(lines);
 }
 
-// 묶음마다 상자 하나, 그 안은 줄로만. 줄마다 상자를 두르면 열다섯 장이라 휴대폰에서 세 화면이 된다
+// 묶음마다 이름을 달고 그 안은 줄로만. 묶음끼리는 한 상자처럼 붙는다(style.css .shop-list)
 function renderLines(lines) {
   var list = $('#shop-list').empty();
   var others = lines.filter(function (item) { return item.buyerId && item.buyerId !== trip.meId; });

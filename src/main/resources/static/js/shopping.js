@@ -5,6 +5,8 @@ var board = null;
 var eachAmount = false; // 줄마다 쓴 돈 칸을 폈나
 var BASKET_KEY = 'tripmate.basket.' + tripId; // 마트에서 담은 줄(localStorage). 장 보는 그 휴대폰에만 남긴다
 var basket = readBasket();
+var othersOpen = false; // 친구들이 맡은 것을 펼쳤나. 다시 그려도 그대로 둔다
+var FOLD_OTHERS_FROM = 3; // 친구들이 맡은 줄이 이만큼 모이면 접는다
 var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
@@ -44,22 +46,38 @@ function render() {
 // 묶음마다 상자 하나, 그 안은 줄로만. 줄마다 상자를 두르면 열다섯 장이라 휴대폰에서 세 화면이 된다
 function renderLines(lines) {
   var list = $('#shop-list').empty();
+  var others = lines.filter(function (item) { return item.buyerId && item.buyerId !== trip.meId; });
+  // 다녀온 뒤나 내가 할 것이 하나도 없을 때는 접지 않는다(접으면 빈 화면이 된다)
+  var foldOthers = others.length >= FOLD_OTHERS_FROM && others.length < lines.length && !isTripOver();
   var lastGroup = null;
   var rows = null;
   lines.forEach(function (item) {
+    if (foldOthers && others.indexOf(item) >= 0) return;
     if (item.group !== lastGroup) {
       rows = $('<ul>');
       $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(item.group), rows).appendTo(list);
       lastGroup = item.group;
     }
-    var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
-      .toggleClass('mine', item.buyerId === trip.meId);
-    var name = $('<span class="strong">').text(item.label);
-    if (item.buyerId === trip.meId && !isTripOver()) row.append(basketMark(item, row));
-    row.append($('<div class="shop-name">').append(name, $('<b class="shop-qty">').text(item.quantity)));
-    row.append(claimPart(item));
-    rows.append(row);
+    rows.append(shopRow(item));
   });
+  if (foldOthers) list.append(othersBox(others));
+}
+
+function shopRow(item) {
+  var row = $('<li class="shop-row">').toggleClass('taken', !!item.buyerId)
+    .toggleClass('mine', item.buyerId === trip.meId);
+  var name = $('<span class="strong">').text(item.label);
+  if (item.buyerId === trip.meId && !isTripOver()) row.append(basketMark(item, row));
+  row.append($('<div class="shop-name">').append(name, $('<b class="shop-qty">').text(item.quantity)));
+  return row.append(claimPart(item));
+}
+
+// 친구들이 맡은 줄은 내가 누를 것이 없다. 맨 아래에 접어 두고 아직 남은 것만 위에 보인다
+function othersBox(others) {
+  var box = $('<details class="box shop-box shop-others">').prop('open', othersOpen)
+    .append($('<summary>').text('친구들이 맡은 것 ' + others.length + '개'), $('<ul>').append(others.map(shopRow)));
+  box.on('toggle', function () { othersOpen = this.open; });
+  return $('<li>').append(box);
 }
 
 // 마트에서 하나씩 담으며 누르는 동그라미. 담은 줄은 흐려져서 남은 것만 눈에 들어온다

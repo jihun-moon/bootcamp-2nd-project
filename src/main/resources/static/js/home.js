@@ -262,17 +262,6 @@ function onceSeen(el, part, run) {
   observer.observe(el);
 }
 
-// 첫 화면 영수증: 화면에 반쯤 들어오면 그때 프린터에서 뽑힌다. 한 번만
-function printOnScroll() {
-  var receipt = document.getElementById('home-receipt');
-  if (!receipt) return;
-  receipt.classList.add('await-print'); // 움직임이 켜진 때만 프린터 안에 숨겨 둔다(꺼져 있으면 이 함수가 안 불려 그대로 보인다)
-  onceSeen(receipt.closest('.receipt-box'), 0.4, function () {
-    receipt.classList.remove('await-print');
-    receipt.classList.add('printing');
-  });
-}
-
 // 영수증 사진 칸: 사진이 먼저 보이고 금액·종류·메모가 한 칸씩 채워진다
 function fillScanOnScroll() {
   var scan = document.querySelector('.receipt-scan');
@@ -368,7 +357,8 @@ function splitWords(heading) {
   var count = 0;
   Array.from(heading.childNodes).forEach(function (node) {
     if (node.nodeType !== Node.TEXT_NODE) return;
-    var parts = node.textContent.split(/(\s+)/).map(function (part) {
+    // 보통 칸에서만 나눈다. &nbsp; 로 붙여 둔 "2박 3일"까지 자르면 줄이 그 사이에서 바뀐다
+    var parts = node.textContent.split(/([ \n]+)/).map(function (part) {
       if (!part.trim()) return part;
       return $('<span>').text(part).css('--i', count++)[0];
     });
@@ -728,6 +718,9 @@ function stickyAfterHero() {
   observer.observe(heroCta);
   var endCta = document.querySelector('.cta .btn.primary');
   if (endCta) observer.observe(endCta);
+  // 눌러 보는 휴대폰이 보이는 동안도 숨는다. 글 카드·휴대폰·넘기기 단추가 한 화면에 다 들어오게(PC 는 자리가 넉넉하다)
+  var tourPhone = document.querySelector('.tour-stage');
+  if (tourPhone && !TOUR_WIDE.matches) observer.observe(tourPhone);
   // 내 여행방 목록을 펼친 동안도 숨는다("+ 새 방"이 목록에 있고, 아래 붙은 단추가 카드 단추를 가린다)
   observer.observe(document.getElementById('my-trips'));
 }
@@ -858,7 +851,7 @@ $(function () {
   tourSwipe(showScene);
   if (!('IntersectionObserver' in window)) return;
   // 움직임 줄이기여도 말풍선이 하나씩 뜨고 절이 서서히 나타나는 것은 둔다(밀려 오는 움직임은 CSS 가 뺀다).
-  // 휴대폰 기울이기와 영수증 뽑히기는 움직임 자체라 그때는 뺀다
+  // 휴대폰 기울이기와 영수증 칸 채우기는 움직임 자체라 그때는 뺀다
   var phone = document.querySelector('.phone');
   if (phone) playPhone(phone);
   revealOnScroll();
@@ -866,6 +859,5 @@ $(function () {
   aiTalks();
   if (REDUCE_MOTION) return;
   if (phone) tiltPhone(phone);
-  printOnScroll();
   fillScanOnScroll();
 });

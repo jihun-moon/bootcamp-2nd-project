@@ -475,8 +475,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .step-cards b { font-size: var(--fs-lg); }
 .step-cards li > span:last-child { color: var(--muted); font-size: var(--fs-sm); }
 
-/* 한 화면에 한 가지만 보이게 절 사이를 넉넉히 */
-.section { padding: 96px 0 0; }
+/* 한 화면에 한 가지만 보이게 절 사이를 넉넉히. 휴대폰은 화면이 작아 빈칸만 지나가지 않게 조금 줄인다 */
+.section { padding: 64px 0 0; }
 /* 첫 화면의 절 제목은 모두 같은 크기·굵기·정렬. 절마다 다르면 어수선하다 */
 .section > h2, .steps > h2, .cta h2 { font-size: var(--fs-title); line-height: 1.25; margin-bottom: 12px; font-weight: 700; letter-spacing: -0.02em; }
 .section > .muted { margin-bottom: 32px; }
@@ -502,6 +502,8 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .chat-demo { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; padding: 4px 12px 12px; overflow: hidden; }
 /* 메신저처럼 새 말이 늘 맨 아래. 위에서부터 쌓으면 화면 높이를 넘는 마지막 말이 아래로 잘린다.
    아직 안 뜬 말은 자리도 비우고, 넘치면 옛 말이 위로 밀려난다 */
+/* 말이 몇 줄 없을 때는 위에 붙인다. 휴대폰은 윗부분만 보여서 아래에 붙이면 빈 대화방으로 보인다 */
+.chat-demo::after { content: ""; flex: 1 1 0; }
 .day { text-align: center; }
 .day span { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.12); color: #fff; font-size: 11px; }
 .msg { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: start; }
@@ -825,6 +827,8 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .shop-list { display: grid; gap: 8px; }
 .shop-box { padding: 12px 16px 4px; }
 .shop-group { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
+.shop-others { padding-bottom: 12px; }
+.shop-others summary { font-size: var(--fs-sm); }
 .shop-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 0; }
 .shop-row + .shop-row { border-top: 1px solid var(--line); }
 .shop-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
@@ -859,8 +863,6 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .progress-row.done .strong { color: var(--muted); }
 .progress-list .btn { margin-top: 12px; }
 @media (hover: hover) { .progress-row:hover .strong { color: var(--accent); } }
-.receipt-show .receipt-box { max-width: 420px; margin-inline: auto; }
-.receipt.await-print { transform: translateY(-100%); }
 
 /* 손맛 연출. 짧고 한 번만(0.3초 안팎), transform 만 움직여 버벅이지 않게 */
 .pop { animation: pop 0.32s var(--ease); }
@@ -1151,8 +1153,8 @@ body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
 @media (min-width: 960px) {
   .tour-grid { display: grid; grid-template-columns: 1fr 340px; column-gap: 96px; }
   /* 한 단계가 화면 절반쯤. 옆 단계는 흐리게 두어 지금 읽을 것 하나만 또렷하다 */
-  .tour-steps { gap: 0; padding: 12vh 0 28vh; } /* 마지막 단계를 읽는 동안 휴대폰이 머리 밑으로 밀려 올라가지 않을 만큼 */
-  .tour-step { grid-template-columns: 32px 1fr; column-gap: 24px; min-height: clamp(280px, 44vh, 420px); align-content: center;
+  .tour-steps { gap: 0; padding: 12vh 0 32vh; } /* 마지막 단계를 읽는 동안 휴대폰이 머리 밑으로 밀려 올라가지 않을 만큼 */
+  .tour-step { grid-template-columns: 32px 1fr; column-gap: 24px; min-height: clamp(260px, 36vh, 360px); align-content: center;
     opacity: 0.4; transition: opacity var(--dur-slow) var(--ease); }
   .tour-step > * { grid-column: 2; }
   .tour-step > .tour-no { grid-column: 1; grid-row: 1 / span 3; align-self: start; }
@@ -1508,6 +1510,13 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .rule-card .rule-old em { color: var(--muted); text-decoration: line-through; }
 .rule-foot { margin-top: 24px; font-size: var(--fs-sm); }
 @media (min-width: 720px) { .rule-grid { grid-template-columns: repeat(3, 1fr); } }
+/* 휴대폰: 같은 꼴 카드를 세로로 쌓으면 두 화면 넘게 내려야 한다. 이야기 카드처럼 옆으로 넘긴다 */
+@media (max-width: 719.98px) {
+  .ai-grid, .rule-grid { display: flex; gap: 12px; margin-inline: -20px; padding: 4px 20px 8px; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
+  .ai-grid::-webkit-scrollbar, .rule-grid::-webkit-scrollbar { display: none; }
+  .ai-card, .rule-card { flex: 0 0 min(320px, 84%); scroll-snap-align: start; }
+}
 .duel { display: grid; gap: 16px; align-items: stretch; }
 .duel-card { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); display: grid; gap: 16px; align-content: start; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .duel-label { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }

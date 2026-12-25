@@ -11,16 +11,18 @@ function addDays(key, days) {
 }
 
 // 달력 한 달: 머리(이전·다음 달 단추)와 요일 줄을 그리고, 날짜 칸은 dayCell(date, todayKey) 가 만든다.
-// 지난 달로는 못 간다. 되는 날 달력(아래)과 방 만들기 달력(trip-new.js)이 같이 쓴다
+// 지난 달로는 못 가고, 이번 달은 이번 주부터 그린다(월말에 못 누르는 회색 날만 넉 줄이 보였다). 되는 날 달력(아래)과 방 만들기 달력(trip-new.js)이 같이 쓴다
 // renderMonth($('#cal'), shown, function (month) { shown = month; draw(); }, dayCell)
 function renderMonth(el, shown, onMove, dayCell) {
   var now = today();
   var year = shown.getFullYear();
   var month = shown.getMonth();
+  var isThisMonth = year === now.getFullYear() && month === now.getMonth();
+  var focused = el.find('.cal-nav').index(document.activeElement);   // 0 이전 달, 1 다음 달, -1 아님
   el.empty().addClass('cal');
   $('<div class="cal-head">').appendTo(el).append(
     $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
-      .prop('disabled', year === now.getFullYear() && month === now.getMonth())
+      .prop('disabled', isThisMonth)
       .click(function () { onMove(new Date(year, month - 1, 1)); }),
     $('<span class="strong">').text(year + '년 ' + (month + 1) + '월'),
     $('<button type="button" class="cal-nav" aria-label="다음 달">›</button>')
@@ -28,11 +30,14 @@ function renderMonth(el, shown, onMove, dayCell) {
 
   var grid = $('<div class="cal-grid">').appendTo(el);
   WEEKDAYS.forEach(function (weekday) { $('<span class="cal-week">').text(weekday).appendTo(grid); });
-  var blanks = new Date(year, month, 1).getDay();
+  var firstDay = isThisMonth ? Math.max(1, now.getDate() - now.getDay()) : 1;
+  var blanks = new Date(year, month, firstDay).getDay();
   for (var i = 0; i < blanks; i++) $('<span>').appendTo(grid);
   var lastDay = new Date(year, month + 1, 0).getDate();
   var todayKey = isoDate(now);
-  for (var day = 1; day <= lastDay; day++) grid.append(dayCell(new Date(year, month, day), todayKey));
+  for (var day = firstDay; day <= lastDay; day++) grid.append(dayCell(new Date(year, month, day), todayKey));
+  // 새로 그리면 누르던 단추가 사라진다. 키보드로 달을 연달아 넘기게 그 단추로(못 누르게 됐으면 다음 달로) 초점을 돌려준다
+  if (focused >= 0) el.find('.cal-nav').eq(isThisMonth ? 1 : focused).focus();
 }
 
 // 되는 날 달력. mine 은 내가 고른 날(Set), available 은 날짜별 되는 사람. 칸의 숫자는 되는 사람 수

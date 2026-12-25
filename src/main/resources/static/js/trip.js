@@ -533,7 +533,7 @@ function foldProgress(list, doneTitles) {
       rows.prop('hidden', false).addClass('shown-now');
       $(this).closest('li').remove();
     });
-  list.prepend($('<li>').append(open));
+  list.prepend($('<li class="progress-fold">').append(open));
 }
 
 // GET: /api/trips/1/roles · /api/trips/1/stays · /api/trips/1/shopping · /api/trips/1/settlement
@@ -892,11 +892,12 @@ function renderMeet(me) {
     return;
   }
   var decided = meetText(meet);
+  var title = $('<h2>').text('모이는 곳');
   var open = $('<button type="button">').attr('class', decided ? 'link small' : 'btn')
     .text(decided ? '고치기' : '모일 시간·장소 정하기').click(function () { meetEditing = true; renderMeet(me); });
-  box.empty().append($('<h2>').text('모이는 곳'));
-  if (decided) box.append(meetLine(meet));
-  box.append($('<div>').append(open));
+  box.empty();
+  if (decided) box.append($('<div class="between">').append(title, open), meetLine(meet));
+  else box.append(title, $('<div>').append(open));
 }
 
 // "오전 8시 · 합정역 2번 출구  지도"
@@ -946,12 +947,13 @@ function drawMeetForm(box, meet) {
   var stepper = $('<div class="stepper meet-stepper">').append(earlier, shown, later);
   place.on('input', save);
   paint();
-  box.empty().append($('<h2>').text('모이는 곳'), quick, stepper, place,
-    $('<p class="muted small">').text('고르면 바로 저장돼요. 하루 전부터 모두의 방 위쪽에 떠요.'),
-    $('<div>').append($('<button type="button" class="link small">').text('다 했어요').click(function () {
-      meetEditing = false;
-      renderMeet(findMe(trip));
-    })));
+  // "다 했어요"는 방금 누른 "고치기"와 같은 자리(제목 오른쪽)에 둔다
+  var done = $('<button type="button" class="link small" data-esc>').text('다 했어요').click(function () {
+    meetEditing = false;
+    renderMeet(findMe(trip));
+  });
+  box.empty().append($('<div class="between">').append($('<h2>').text('모이는 곳'), done), quick, stepper, place,
+    $('<p class="muted small">').text('고르면 바로 저장돼요. 하루 전부터 모두의 방 위쪽에 떠요.'));
 }
 
 // PUT: /api/trips/1/meet  { "time": "08:00", "place": "합정역 2번 출구" }
@@ -994,11 +996,13 @@ function renderRules(me) {
   });
   if (!me.host) return;
   if (noRuleYet()) list.prepend($('<li>').append(commonRulesButton()));
+  // 아직 정한 것이 없으면 고칠 것도 없어 "하나씩 정하기"로 연다
   var openText = noRuleYet() ? '하나씩 정하기' : '고치기';
-  $('<button type="button" class="link small">').text(rulesEditing ? '다 했어요' : openText).click(function () {
-    rulesEditing = !rulesEditing;
-    renderRules(me);
-  }).appendTo($('<li>').appendTo(list));
+  $('#edit-rules').prop('hidden', false).text(rulesEditing ? '다 했어요' : openText)
+    .attr('aria-expanded', rulesEditing).off('click').click(function () {
+      rulesEditing = !rulesEditing;
+      renderRules(me);
+    });
 }
 
 // 흔한 규칙: 운전한 사람은 기름값을 빼 주고, 전날 빠지면 예약금은 안 돌려주고, 술값은 다 같이.

@@ -212,8 +212,12 @@ function amountInput(item) {
   return input;
 }
 
+// 내 것은 "안 살래요", 방장이 남의 것을 풀 때는 "취소"(남의 줄에 "안 살래요"가 붙으면 그 친구가 한 말로 읽힌다)
 function releaseButton(item) {
-  return $('<button type="button" class="link small">').text('안 살래요').click(function () { release(item); });
+  var mine = item.buyerId === trip.meId;
+  return $('<button type="button" class="link small">').text(mine ? '안 살래요' : '취소')
+    .attr('aria-label', mine ? null : item.buyerName + ' 님이 맡은 ' + item.label + ' 취소')
+    .click(function () { release(item); });
 }
 
 function itemUrl(item) {

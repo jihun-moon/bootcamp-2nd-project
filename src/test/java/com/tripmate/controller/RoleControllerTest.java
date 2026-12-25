@@ -179,6 +179,85 @@ class RoleControllerTest {
         assertThat(roleIds()).containsAllEntriesOf(before);
     }
 
+    // 야외파는 기록 담당에도 맞아서, 새로 온 차가 그 자리로 밀어내기 쉽다
+    private static final String OUTDOOR_DRIVER = """
+            { "activity": "OUTDOOR", "planning": "SPONTANEOUS", "hasCar": true, "separateDeparture": false,
+              "mobilityLimited": false, "avoid": [] }
+            """;
+    private static final String WANTS_TO_DRIVE = """
+            { "activity": "BOTH", "planning": "SPONTANEOUS", "hasCar": true, "separateDeparture": false,
+              "mobilityLimited": false, "avoid": [], "want": ["DRIVING"] }
+            """;
+
+    // 재현 총무, 민지 장보기, 도윤·하준 운전
+    private void surveyTwoDrivers() throws Exception {
+        survey(1, "PLANNER", false);
+        survey(2, "SPONTANEOUS", false);
+        survey(3, OUTDOOR_DRIVER);
+        survey(5, OUTDOOR_DRIVER);
+        expectDrivers(3, 5);
+    }
+
+    private ResultActions expectDrivers(Integer... memberIds) throws Exception {
+        return mvc.perform(get("/api/trips/1/roles").session(host))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", containsInAnyOrder(memberIds)));
+    }
+
+    @Test
+    void 차_있는_친구가_늦게_답해도_운전하던_사람은_그대로다() throws Exception {
+        surveyTwoDrivers();
+
+        survey(7, "SPONTANEOUS", true);
+        expectDrivers(3, 5);
+
+        survey(8, WANTS_TO_DRIVE);
+        expectDrivers(3, 5);
+    }
+
+    @Test
+    void 남이_답을_고쳐_운전하고_싶다고_해도_운전하던_사람은_그대로다() throws Exception {
+        surveyTwoDrivers();
+        survey(7, "SPONTANEOUS", false);
+
+        survey(7, WANTS_TO_DRIVE);
+        expectDrivers(3, 5);
+    }
+
+    @Test
+    void 운전을_피하고_싶던_사람은_차_있는_친구가_오면_놓아_준다() throws Exception {
+        survey(1, "PLANNER", false);
+        survey(2, "SPONTANEOUS", false);
+        survey(3, """
+                { "activity": "BOTH", "planning": "SPONTANEOUS", "hasCar": true, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": ["DRIVING"] }
+                """);
+        expectDrivers(3);
+
+        survey(5, "SPONTANEOUS", true);
+        expectDrivers(5);
+    }
+
+    @Test
+    void 방장이_다시_추천받으면_운전도_처음부터_다시_고른다() throws Exception {
+        surveyTwoDrivers();
+        survey(7, WANTS_TO_DRIVE);
+        survey(8, WANTS_TO_DRIVE);
+
+        recommend(host).andExpect(status().isOk());
+        expectDrivers(7, 8);
+    }
+
+    @Test
+    void 총무가_나가고_운전하던_둘만_남으면_한_명은_총무가_된다() throws Exception {
+        surveyTwoDrivers();
+
+        mvc.perform(delete("/api/trips/1/members/1").session(host)).andExpect(status().is2xxSuccessful());
+
+        mvc.perform(get("/api/trips/1/roles").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)]", hasSize(1)))
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 2)]", hasSize(1)));
+    }
+
     @Test
     void 총무가_나가면_남은_사람이_저절로_총무가_된다() throws Exception {
         for (var id = 1; id <= 8; id++) survey(id, id == 3 ? "PLANNER" : "OUTLINE", false);

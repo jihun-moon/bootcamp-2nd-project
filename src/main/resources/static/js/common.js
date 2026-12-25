@@ -86,8 +86,8 @@ function goWithToast(url, message) {
 
 // $.ajax 를 JSON 으로 부른다. 로그인이 풀려 있으면(401) 로그인 화면으로 보낸다
 // 예) api('PUT', '/api/trips/1/votes/2', { stayId: 3 })
-// 카카오 길찾기를 부르는 느린 길. 화면을 처음 보일 때 이것까지 기다리지 않는다(showWhenReady)
-var SLOW_API = /\/(roles\/travel|cars\/map)$/;
+// 카카오 길찾기나 AI 를 부르는 느린 길. 화면을 처음 보일 때 이것까지 기다리지 않는다(showWhenReady)
+var SLOW_API = /\/(roles\/travel|cars\/map|survey\/type)(\?|$)/;
 
 function api(method, url, body) {
   return $.ajax({
@@ -1096,7 +1096,7 @@ function showShortcuts() {
 // 닫기 단추에 data-esc 를 달면 Esc 로도 눌린다. 여럿 열려 있으면 지금 쓰던 칸, 물어보기, 맨 아래 것 차례로 하나만
 function closeByEsc() {
   var opened = $('[data-esc]:visible').not('[aria-expanded=false]');
-  var near = $(document.activeElement).closest('#assistant, form, .box').find(opened);
+  var near = $(document.activeElement).closest('#assistant, form, .meet, .box').find(opened);
   var target = near.length ? near : opened.filter('#assistant-close');
   var button = (target.length ? target : opened).last().trigger('click');
   if (button.is('[aria-expanded]')) button.trigger('focus');   // 메뉴 안에 있던 초점이 사라지지 않게

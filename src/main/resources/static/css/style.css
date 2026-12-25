@@ -115,7 +115,7 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .stack > * + * { margin-top: 16px; }
 /* 앞이 다 숨은 칸이면 맨 위다. 안 그러면 제목 위에 빈 줄이 하나 더 생긴다 */
-.stack > [hidden]:first-child + h2, .stack > [hidden]:first-child + [hidden] + h2 { margin-top: 0; }
+.stack > [hidden]:first-child + h2, .stack > [hidden]:first-child + [hidden] + :is(h2, .between) { margin-top: 0; }
 .stack.loose > * + * { margin-top: 32px; }
 .stack.tight > * + * { margin-top: 8px; }
 .stack > .kakao-why { margin-top: 32px; }
@@ -171,7 +171,7 @@ button { font: inherit; cursor: pointer; }
 .btn:active:not(:disabled), .choice:active, .member-card:active { transform: scale(0.97); }
 /* 꽉 찬 단추는 0.97 이면 폭이 10px 넘게 줄어 출렁인다. 줄 링크·탭은 눌림 표시가 없어 바탕을 바꾼다 */
 .btn.block:active:not(:disabled) { transform: scale(0.99); }
-a.progress-row:active, .tabs a:active { background: var(--surface-2); }
+a.progress-row:active, .tabs a:active, .tabs .tab:active { background: var(--surface-2); }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* 카카오 로그인: 가이드의 직접 만드는 단추. 바탕 #FEE500, 말풍선 검정, 글자 검정 85%. 그림을 얹지 않아 다크 모드가 칠해도 한 덩이다 */
 .kakao-login { display: flex; justify-content: center; align-items: center; gap: 8px; height: 48px; border-radius: 12px;
@@ -193,13 +193,17 @@ p > a.link { color: var(--accent); }
   .btn:hover { border-color: var(--line-strong); background: var(--surface-2); }
   .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
   .kakao-login:hover { filter: brightness(0.96); }
-  .link:hover { color: var(--accent-hover); }
+  .link:hover, a.strong:hover, summary:hover, #settle-mine summary:hover { color: var(--accent-hover); }
+  .logo:hover { opacity: 0.8; }
+  .help:hover { border-color: var(--line-strong); color: var(--ink); }
+  .toggle[aria-pressed="true"]:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
   .choice:hover, label.chip:hover { border-color: var(--line-strong); }
   /* 숙소 카드(.stay)는 카드 전체가 눌리지 않아 떠오르지 않는다. 떠오르면 눌리는 줄 안다 */
   .trip-card { transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
-  .trip-card:hover { border-color: var(--line-strong); transform: translateY(-2px); }
+  .trip-card:hover { border-color: var(--line-strong); }
+  .trip-card:hover:not(:active) { transform: translateY(-2px); }
   /* 채운 큰 단추는 살짝 떠오르며 빛이 번진다. 누르면(:active) 다시 들어간다 */
-  .btn.primary.big:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgb(20 184 166 / 0.35); }
+  .btn.primary.big:hover:not(:disabled, :active) { transform: translateY(-2px); box-shadow: 0 8px 24px rgb(20 184 166 / 0.35); }
   .hero-link:hover { opacity: 0.8; }
   .hero-link:hover .arrow { transform: translateX(4px); } /* 가는 쪽을 가리킨다 */
   /* 랜딩 카드·숙소 카드: 테두리가 짙어지며 2px 떠오른다(눌리는 카드인 trip-card 와 같은 몸짓) */
@@ -220,6 +224,9 @@ p > a.link { color: var(--accent); }
   .shared-settle details summary:hover { color: var(--accent); }
   input:hover:not(:focus), select:hover:not(:focus), textarea.paste-box:hover:not(:focus) { border-color: var(--line-strong); }
 }
+/* 상자 없는 단추는 누르는 동안 흐려진다. 글자만 줄어들면 흔들려 보여서 크기는 그대로 둔다. hover 의 흐림을 덮게 그 아래에 */
+:is(.link, .hero-link, .logo, .me-button, .help, .rename, summary, a.strong):active,
+:is(.cal-nav, .cal-day):active:not(:disabled) { opacity: 0.55; }
 .choice {
   min-height: 52px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface); color: var(--ink); text-align: left; font-weight: 600;
@@ -236,7 +243,7 @@ p > a.link { color: var(--accent); }
 .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 .toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
 .toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.toggle:active, .segmented button:active { transform: scale(0.97); }
+.toggle:active, .segmented button:active, .chips .chip:active, .quiz label.chip:active { transform: scale(0.97); }
 .chore-row { display: grid; gap: 8px; margin-bottom: 16px; }
 /* 세 칸 단추는 바깥 상자가 overflow: hidden 이라 초점 테두리를 안쪽으로 그린다 */
 .segmented button:focus-visible { outline-offset: -3px; }
@@ -392,6 +399,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .column.unassigned { grid-column: 1 / -1; min-height: 0; } /* 아직 역할 없는 사람은 옆으로 펼친다. 세로로 쌓으면 여덟 줄이라 화면이 길어진다 */
 .column.unassigned .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .column.unassigned .stack > * { margin: 0; }
+.column.unassigned .stack > .muted { grid-column: 1 / -1; } /* 안내 한 줄이 카드 폭에서 꺾이지 않게 */
 .column.add-role { min-height: 64px; display: flex; align-items: center; justify-content: center; border-style: dashed; background: none; }
 .column .card { cursor: grab; padding: 0; border-color: transparent; background: var(--surface-2); } /* 역할 칸 안에서는 테두리를 뺀다(상자 안 상자가 되지 않게) */
 .member-card {
@@ -429,6 +437,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .stay-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
 .stay { display: flex; flex-direction: column; gap: 12px; }
 .stay .photo { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: var(--surface-2); }
+.stay > .between:last-child { margin-top: auto; } /* 사진 있는 카드와 없는 카드의 투표 단추 높이를 맞춘다 */
 .stay .rank { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); white-space: nowrap; }
 .stay.best { border-color: var(--ink); }
 
@@ -759,6 +768,8 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .period { font-weight: 600; color: var(--muted); }
 .period.set { color: var(--accent); font-size: var(--fs-lg); }
 .cover.thin { aspect-ratio: 4 / 1; }
+/* 볼거리가 아래쪽에 있는 사진. 가운데를 자르면 하늘만 남는다(강릉 정자·부산 해변열차·거제 외도) */
+.cover.thin:is([src*="busan"], [src*="gangneung"], [src*="geoje"]) { object-position: 50% 65%; }
 @media (max-width: 719px) { .ov-cover .cover.thin { aspect-ratio: 5 / 2; } } /* 휴대폰에서 D-day 와 "이름·지역 고치기"가 겹치지 않는 높이 */
 
 /* 날짜 맞추기 달력: 내가 고른 날은 청록 테, 많이 겹친 날일수록 진한 바탕(4단계), 아래 작은 숫자는 되는 사람 수 */
@@ -838,6 +849,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 .progress-row { display: grid; grid-template-columns: 28px 64px 1fr; align-items: center; gap: 8px; min-height: var(--tap); padding: 8px 0; border-top: 1px solid var(--line); color: inherit; }
 .progress-row.todo-row { grid-template-columns: 64px 1fr auto; }
 .progress-list li:first-child .progress-row { border-top: 0; }
+.progress-fold { display: flex; align-items: center; min-height: var(--tap); }
 .progress-mark { display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid var(--line-strong); border-radius: 50%; font-size: var(--fs-xs); font-weight: 800; }
 .progress-row.done .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .progress-row.done .strong { color: var(--muted); }
@@ -915,11 +927,11 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .share-table tr:first-child th { border-top: 0; color: var(--muted); font-weight: 400; }
 .share-table th[scope] { text-align: left; font-weight: 600; }
 #settle-mine .strong { color: var(--ink); font-size: var(--fs-lg); }
-.settle-row .arrow { color: var(--muted); }
+.settle-row .arrow { margin: 0; color: var(--muted); white-space: pre; } /* 화살표 양옆 빈칸을 같게 */
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
-/* 이름 칸이 자리를 먼저 차지하고, 모자라면 금액·단추가 아래 줄로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
+/* 이름과 금액이 한 줄에 들어가면 한 줄, 모자라면 금액·단추가 아래 줄 오른쪽으로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
    그때만 낱말 사이에서 꺾는다(nowrap 이면 페이지가 옆으로 밀린다) */
-.settle-row > span:first-child { flex: 1 1 6em; min-width: 0; }
+.settle-row > span:first-child { flex: 1 1 auto; min-width: 0; }
 .settle-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settle-ways { display: flex; gap: 8px; }
 .settle-ways .btn { flex: 1; padding-inline: 8px; }
@@ -948,14 +960,13 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 술 마신 사람: 정산 칸 안 고르기 줄. 돈 적기, 술 마신 사람, 끝난 송금을 선 하나씩으로 나눈다 */
 .settle-drinkers, .settle-paid { padding-top: 16px; border-top: 1px solid var(--line); }
-.settle-drinkers .muted { font-weight: 400; margin-left: 4px; }
 
 /* 나눌 사람 접힘 줄: 왼쪽 정렬 글자 단추 하나(평소엔 이 줄만 보인다) */
 .settle-who { justify-self: start; color: var(--muted); }
 .settle-who[aria-expanded="true"] { color: var(--accent); }
 
 /* 보낼 줄 오른쪽: 금액과 한 번 누르는 단추. 끝난 송금은 작게, 줄 긋지 않고 흐리게 */
-.settle-right { display: inline-flex; align-items: center; gap: 8px; }
+.settle-right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .btn.small.settle-done { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 .settle-paid li { gap: 8px; color: var(--muted); }
 .settle-paid li > span:first-child { flex: 1; min-width: 0; }
@@ -966,7 +977,6 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 /* 모이는 곳: 시간 칸은 좁게, 장소 칸이 나머지. 아래 방 규칙과 선 하나로 나눈다 */
 .meet { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .meet:has(+ #meet-map:not([hidden])) { padding-bottom: 0; border-bottom: 0; } /* 지도는 방 규칙이 아니라 모이는 곳 짝이다 */
-.meet[hidden] + h2 { margin-top: 0; } /* 모이는 곳이 숨으면 방 규칙이 상자 첫 줄이다 */
 .meet-stepper { justify-content: space-between; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); }
 .meet-stepper .meet-time { flex: 1; font-size: var(--fs-lg); }
 
@@ -1013,7 +1023,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height: 3.2em; }
 
 /* 콕 찌르기 줄: 누가 남았는지 한 줄, 오른쪽에 작은 단추 */
-.nudge { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+.nudge { max-width: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
   padding: 8px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); }
 /* 내가 받은 콕. 방 화면 맨 위 */
 .nudge-bar { display: grid; gap: 8px; margin-bottom: 16px; grid-column: 1 / -1; }
@@ -1335,10 +1345,11 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .film-steps b { width: 1.2em; font-variant-numeric: tabular-nums; }
 .film-steps [aria-current] { color: #fff; font-weight: 700; }
 /* 이 단계가 얼마나 지났나. 영상이 0.25초마다 알려 주는 값 사이를 이어 흐르게 */
+.film-toggle:active, .film-steps button:active { opacity: 0.55; }
 .film-steps button::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #6ee7d8; transform: scaleX(var(--done, 0));
   transform-origin: 0 50%; }
 .film-steps [aria-current]::after { transition: transform 0.25s linear; }
-@media (hover: hover) { .film-steps button:hover { color: #fff; } }
+@media (hover: hover) { .film-steps button:hover { color: #fff; } .film-toggle:hover { background: rgb(0 0 0 / 0.6); } }
 /* 휴대폰: 여덟 줄을 다 늘어놓으면 영상이 밀려난다. 지금 단계 한 줄만 자막처럼 영상 바로 위에 */
 @media (max-width: 959.98px) {
   .band-copy { justify-self: stretch; }

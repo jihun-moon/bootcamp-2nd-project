@@ -21,6 +21,9 @@ function renderMonth(el, shown, onMove, dayCell) {
   var isThisMonth = year === now.getFullYear() && month === now.getMonth();
   var lastMonth = new Date(now.getFullYear(), now.getMonth() + MONTHS_SHOWN - 1, 1);
   var focused = el.find('button').index(document.activeElement);   // 0 이전 달, 1 다음 달, -1 달력 밖
+  // 비운 사이 페이지가 짧아지면 브라우저가 화면을 위로 끌어올린다. 다 그릴 때까지 높이를 붙잡아 보던 자리를 지킨다
+  el.css('min-height', el.outerHeight());
+  requestAnimationFrame(function () { el.css('min-height', ''); });
   el.empty().addClass('cal');
   $('<div class="cal-head">').appendTo(el).append(
     $('<button type="button" class="cal-nav" aria-label="이전 달">‹</button>')
@@ -45,7 +48,7 @@ function renderMonth(el, shown, onMove, dayCell) {
   if (focused < 0) return;
   var again = el.find('button').eq(focused);
   if (again.prop('disabled')) again = el.find('.cal-nav:not(:disabled)').first();
-  again.trigger('focus');
+  if (again.length) again[0].focus({ preventScroll: true });
 }
 
 // 이번 달부터 열두 달을 옆으로 늘어놓는다. 봄에 갈 방을 겨울에 만들 때 화살표를 달마다 누르지 않게

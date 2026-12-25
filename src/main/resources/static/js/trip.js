@@ -84,6 +84,7 @@ function render(res) {
   $('#survey-count').text('설문 ' + done + '/' + appMembers.length + '명');
   $('#survey-bar').css('width', (done / appMembers.length * 100) + '%');
   renderNextAction(me, notYet);
+  renderRemindButton();  // 아는 만큼 바로 그린다. 새 값이 올 때까지 비우면 단추가 깜빡인다
   followNextAction();
   loadProgress(me, notYet);
   renderMeet(me);
@@ -135,6 +136,7 @@ function renderNewcomer(me) {
 function showAllBoxes() {
   $('.ov-grid').addClass('show-all');
   $('#show-all').prop('hidden', true);
+  showFirst($('.ov-progress'));
 }
 
 // 함께하는 사람. 방장은 못 오게 된 사람을 뺄 수 있다(빠진 사람이 남아 있으면 1인 금액이 다 틀린다)

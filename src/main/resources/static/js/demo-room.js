@@ -31,8 +31,9 @@ function bindDemoRoom(room) {
     $(this).attr('aria-expanded', open).next('.help-text').prop('hidden', !open);
   });
   room.on('click', '[data-show-all]', function () {
-    $(this).closest('.ov-grid').addClass('show-all');
+    var grid = $(this).closest('.ov-grid').addClass('show-all');
     this.hidden = true;
+    showFirst(grid.find('.ov-progress'));
   });
   room.on('click', '[data-my-card]', function () {
     var card = room.find('.member-card').filter(function () { return !!$(this).find('.tag.me').length; });

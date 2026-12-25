@@ -173,6 +173,8 @@ class ExternalClientTest {
         var client = new FuelPriceClient(restTemplate, mapper, "test-key", 1700);
 
         assertThat(client.gasoline()).isEqualTo(new FuelPriceClient.Price(1854, "오피넷 전국 평균"));
+        // 한 시간 안에 다시 물으면 기억한 값. 가짜 서버는 한 번만 답하므로 또 부르면 여기서 깨진다
+        assertThat(client.gasoline()).isEqualTo(new FuelPriceClient.Price(1854, "오피넷 전국 평균"));
         assertThat(new FuelPriceClient(restTemplate, mapper, "unset", 1700).gasoline())
                 .isEqualTo(new FuelPriceClient.Price(1700, "어림값"));
     }

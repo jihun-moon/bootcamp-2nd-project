@@ -32,9 +32,10 @@ function renderRegions() {
   });
 
   var rest = box.children().slice(REGIONS_SHOWN, REGIONS.length).prop('hidden', true);
-  var more = $('<button type="button" class="link small">').text('다른 곳 더 보기').click(function () {
+  var more = $('<button type="button" class="toggle">').text('더 보기').attr('aria-label', '다른 지역 더 보기');
+  more.click(function () {
     rest.prop('hidden', false).addClass('shown-now');
-    $(this).remove();
+    more.remove();
   });
   box.append(more);
 }
@@ -78,9 +79,10 @@ function pickDate(key) {
 function applyDates() {
   $('#form-error').prop('hidden', true);
   renderCalendar();
+  renderQuickDates();
   var text;
-  if (!picked.start) text = '가는 날과 오는 날을 차례로 눌러 주세요. 당일치기는 같은 날을 두 번 눌러요.';
-  else if (!picked.end) text = formatPeriod(picked.start, null).replace(' 당일', '') + ' 가는 날 · 이제 오는 날을 눌러 주세요';
+  if (!picked.start) text = '가는 날을 눌러 주세요. 몇 박인지는 그다음에 골라요.';
+  else if (!picked.end) text = formatPeriod(picked.start, null).replace(' 당일', '') + ' 가는 날 · 몇 박인지 고르거나 오는 날을 눌러 주세요';
   else text = formatPeriod(picked.start, picked.end);
   $('#period').text(text).toggleClass('set', !!picked.end);
   refreshTitleAndCover();
@@ -90,6 +92,7 @@ function applyDates() {
 var FRIDAY = 5;
 function renderQuickDates() {
   var box = $('#quick-dates').empty();
+  if (picked.start && !picked.end) return renderNights(box);
   var now = today();
   var friday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((FRIDAY - now.getDay() + 7) % 7));
   if (now.getDay() === 6 || now.getDay() === 0) friday = now;
@@ -99,6 +102,16 @@ function renderQuickDates() {
     $('<button type="button" class="toggle">').text(choice[0]).click(function () {
       picked = { start: isoDate(start), end: isoDate(sunday) };
       shown = new Date(start.getFullYear(), start.getMonth(), 1);
+      applyDates();
+    }).appendTo(box);
+  });
+}
+
+// 가는 날만 고른 동안은 주말 단추 자리에 몇 박인지. 월말에 떠나도 달을 넘겨 오는 날을 찾지 않게
+function renderNights(box) {
+  ['당일', '1박', '2박', '3박'].forEach(function (label, nights) {
+    $('<button type="button" class="toggle">').text(label).click(function () {
+      picked.end = addDays(picked.start, nights);
       applyDates();
     }).appendTo(box);
   });
@@ -202,7 +215,6 @@ $(function () {
   defaultCover = { src: $('.cover').attr('src'), alt: $('.cover').attr('alt') };
   shown = new Date(today().getFullYear(), today().getMonth(), 1);
   renderRegions();
-  renderQuickDates();
   $('#destination').on('input', refreshTitleAndCover);
   $('#btn-title').click(function () {
     unfold($('#title-field'), $(this));
@@ -211,7 +223,7 @@ $(function () {
   $('#trip-form').submit(function (e) {
     e.preventDefault();
     if (picked.start && !picked.end) {
-      $('#form-error').text('오는 날도 눌러 주세요. 당일치기면 같은 날을 한 번 더 눌러요.').prop('hidden', false);
+      $('#form-error').text('몇 박인지 고르거나 오는 날을 눌러 주세요.').prop('hidden', false);
       return;
     }
     createTrip(readForm());

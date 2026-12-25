@@ -168,6 +168,7 @@ function renderDates(box) {
   var next = $('<button type="button" class="btn primary block">');
   var refresh = function () { next.text(myDates.size ? myDates.size + '일 골랐어요 · 다음' : '아직 몰라요 · 다음'); };
   var available = dateBoard ? dateBoard.available : {};
+  box.append(cal, next);   // 달 고르기 줄이 자리를 재므로 그리기 전에 붙인다
   availabilityCalendar(cal, { mine: myDates, available: available, total: appMembersOf(trip).length,
     editable: true, onChange: refresh });
   next.click(function () {
@@ -176,7 +177,6 @@ function renderDates(box) {
     goToStep(step + 1);
   });
   refresh();
-  box.append(cal, next);
 }
 
 // PUT: /api/trips/1/members/2/dates  { "dates": ["2027-01-15", "2027-01-16"] }
@@ -191,8 +191,8 @@ function renderAvoid(box) {
   var want = answers.want.slice();
   var avoid = answers.avoid.slice();
   var mobility = answers.mobilityLimited;
-  var wantChips = $('<div class="toggles">');
-  var avoidChips = $('<div class="toggles">');
+  var wantChips = $('<div class="toggle-grid three">');
+  var avoidChips = $('<div class="toggle-grid three">');
   var next = $('<button type="button" class="btn primary block">');
   var paint = function () {
     wantChips.children().each(function () { $(this).attr('aria-pressed', want.indexOf($(this).data('chore')) >= 0); });

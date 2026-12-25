@@ -39,7 +39,7 @@
           </ol>
           <h2>모두 설문을 끝냈어요</h2>
           <p class="muted">장보기만 남았어요. 역할이 마음에 안 들면 역할 화면에서 눌러 바꿔요.</p>
-          <div class="row wrap"><button type="button" class="btn primary" data-goto="shopping">장보기 나눠 맡기</button><button type="button" class="btn" data-goto="roles">역할 보기</button></div>
+          <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="shopping">장보기 나눠 맡기</button><button type="button" class="btn" data-goto="roles">역할 보기</button></div>
         </div>
         <div class="box stack">
           <div class="between"><h2>내 할 일</h2><span class="muted small">나는 바베큐 세팅</span></div>
@@ -153,7 +153,7 @@
           <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 자랑 글이 복사돼요. 단톡방에 붙여 보세요.">자랑 글 복사하기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
-        <div class="row wrap"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
+        <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
           <button type="button" class="btn plain" data-in-room="진짜 방에서는 1분짜리 설문이 다시 열려요.">답 고치기</button></div>
       </div>
     </section>
@@ -165,7 +165,7 @@
       <div class="between wrap">
         <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
           <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 카드를 누르면 다른 역할로 옮길 수 있어요.</p></div>
-        <div class="row wrap"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 저장돼요.">결과 카드 저장하기</button>
+        <div class="row wrap action-row"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 저장돼요.">결과 카드 저장하기</button>
           <button type="button" class="btn" data-in-room="진짜 방에서는 누가 뭘 맡았는지 글로 복사돼요.">글로 복사하기</button></div>
       </div>
       <div class="board">
@@ -265,31 +265,31 @@
       </div>
       <ul class="shop-list">
         <li class="box shop-box"><h3 class="shop-group">고기</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.5kg</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">곁들임</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">술</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">바베큐</h3><ul>
         <li class="shop-row taken mine"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><button type="button" class="btn claimed" data-claim="사" aria-pressed="true">내가 사요 ✓</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">아침</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">물</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">기타</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><button type="button" class="btn" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">챙겨 갈 것</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><button type="button" class="btn" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
         </ul></li>
         <li><details class="box shop-box shop-others"><summary>친구들이 맡은 것 4개</summary><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>
@@ -298,8 +298,8 @@
         <li class="shop-row taken"><div class="shop-name"><span class="strong">블루투스 스피커</span><b class="shop-qty">1개</b></div><span class="muted small">지우가 챙겨요</span></li>
         </ul></details></li>
       </ul>
-      <div class="row wrap">
-        <button type="button" class="btn" data-in-room="진짜 방에서는 빠진 걸 적으면 친구들 목록에도 바로 떠요.">+ 목록에 없는 것 더하기</button>
+      <div class="row wrap action-row">
+        <button type="button" class="btn" data-in-room="진짜 방에서는 빠진 걸 적으면 친구들 목록에도 바로 떠요.">+ 직접 더하기</button>
         <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;쌈무 두 개랑 김치&quot;처럼 말하면 목록에 들어가요.">말로 더하기</button>
       </div>
       <div class="box stack">

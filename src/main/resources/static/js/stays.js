@@ -394,7 +394,7 @@ function cardActions(stay) {
 }
 
 function amenityEditor(stay) {
-  var box = $('<div class="toggles">');
+  var box = $('<div class="toggle-grid two">');
   board.amenities.forEach(function (amenity) {
     var has = stay.amenities.indexOf(amenity.key) >= 0;
     $('<button type="button" class="toggle">').attr('aria-pressed', has).text(amenity.label)

@@ -335,31 +335,46 @@ function aiTalks() {
   onceSeen(log, 0.5, function () { if (!aiTalkRound) playAiTalk('todo'); });
 }
 
-// 절이 화면에 들어올 때 한 번만 살짝 올라온다. JS 가 붙인 .will-reveal 이 없으면 처음부터 그대로 보인다
+// 절 제목은 단어씩, [data-reveal] 안의 것은 하나씩, 화면에 들어올 때 한 번만 나타난다.
+// 절을 통째로 숨기지 않는다. 휴대폰에서는 절이 화면보다 길어 제목이 들어와도 빈 화면이었다.
+// 스크립트가 없으면 클래스가 안 붙어 처음부터 그대로 보인다
 function revealOnScroll() {
   var observer = new IntersectionObserver(function (entries) {
-    entries.forEach(function (entry) {
-      if (!entry.isIntersecting) return;
+    // 같이 들어온 것끼리만 차례를 매긴다. 처음부터 매겨 두면 혼자 들어온 셋째 카드도 앞의 둘만큼 늦었다
+    entries.filter(function (entry) { return entry.isIntersecting; }).forEach(function (entry, i) {
+      entry.target.style.setProperty('--i', i);
       entry.target.classList.add('revealed');
       observer.unobserve(entry.target);
     });
-  }, { rootMargin: '0px 0px -10% 0px' });
-  document.querySelectorAll('[data-reveal]').forEach(function (el) {
-    el.classList.add('will-reveal');
-    observer.observe(el);
+  }, { rootMargin: '0px 0px -8% 0px' });
+
+  document.querySelectorAll('.section > h2, .steps > h2, .band-line, .cta h2').forEach(function (heading) {
+    splitWords(heading);
+    observer.observe(heading);
   });
-  // 카드 묶음은 카드마다 따로 지켜보고, 같이 들어온 카드끼리 --i 차례만큼 늦게 뜬다
-  document.querySelectorAll('[data-stagger]').forEach(function (group) {
-    Array.from(group.children).forEach(function (card, i) {
-      card.style.setProperty('--i', i);
-      card.classList.add('will-reveal');
-      observer.observe(card);
-      // 다 떠오르면 등장용 늦춤을 걷는다. 안 걷으면 마우스를 올릴 때도 카드마다 늦게 반응했다
-      card.addEventListener('transitionend', function () {
-        if (card.classList.contains('revealed')) card.classList.remove('will-reveal', 'revealed');
-      });
+  document.querySelectorAll('[data-reveal] > :not(h2, [data-reveal])').forEach(function (block) {
+    block.classList.add('will-reveal');
+    observer.observe(block);
+    block.addEventListener('transitionend', function (e) {
+      // 다 떠오르면 등장용 늦춤을 걷는다. 안 걷으면 마우스를 올릴 때도 카드마다 늦게 반응했다.
+      // 투표 비교(.duel)는 안의 줄이 뒤이어 떠서 그대로 둔다
+      if (e.target === block && !block.matches('.duel')) block.classList.remove('will-reveal', 'revealed');
     });
   });
+}
+
+// 제목의 단어마다 <span> 으로 감싼다. 빈칸과 <br> 은 그대로 둬서 줄바꿈과 읽어 주는 글이 안 바뀐다
+function splitWords(heading) {
+  var count = 0;
+  Array.from(heading.childNodes).forEach(function (node) {
+    if (node.nodeType !== Node.TEXT_NODE) return;
+    var parts = node.textContent.split(/(\s+)/).map(function (part) {
+      if (!part.trim()) return part;
+      return $('<span>').text(part).css('--i', count++)[0];
+    });
+    node.replaceWith.apply(node, parts);
+  });
+  heading.classList.add('words');
 }
 
 // 내리기 시작하면 머리에 그림자(맨 위에서는 선 하나)

@@ -28,6 +28,7 @@
   /* 움직임: 빠르게 나가서 부드럽게 멈춤(ease-out) 하나. 손에 반응하는 것은 짧게, 장면이 바뀌는 것만 조금 길게.
      transform·opacity 만 움직인다(레이아웃을 다시 계산하지 않아 60fps 가 나온다) */
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* 스크롤 등장에만. 빠르게 나와 끝에서 천천히 멎는다 */
   --dur-fast: 120ms;
   --dur: 200ms;
   --dur-slow: 400ms;
@@ -200,6 +201,7 @@ p > a.link { color: var(--accent); }
   /* 채운 큰 단추는 살짝 떠오르며 빛이 번진다. 누르면(:active) 다시 들어간다 */
   .btn.primary.big:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgb(20 184 166 / 0.35); }
   .hero-link:hover { opacity: 0.8; }
+  .hero-link:hover .arrow { transform: translateX(4px); } /* 가는 쪽을 가리킨다 */
   /* 랜딩 카드·숙소 카드: 테두리가 짙어지며 2px 떠오른다(눌리는 카드인 trip-card 와 같은 몸짓) */
   .step-cards li:hover, .duel-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
   .stay:hover { border-color: var(--line-strong); }
@@ -255,6 +257,13 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 /* 사이트 머리(첫 화면·로그인 등 방 밖 화면) */
 .site-header { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
+/* 위에 붙은 머리·탭 줄은 살짝 비친다. 밑으로 내용이 지나가는 것이 보여 화면이 잘린 느낌이 없다.
+   머리는 ::before 에 건다. 머리에 바로 걸면 안에 뜨는 여행방 창의 흐림이 겹친다 */
+@supports (backdrop-filter: blur(1px)) {
+  .site-header { background: none; }
+  .site-header::before { content: ""; position: absolute; inset: 0; z-index: -1;
+    background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px); }
+}
 .site-header .inner { max-width: 1040px; margin: 0 auto; padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* 글자 링크와 채운 단추가 8px 로 붙으면 한 덩이처럼 보여서 띄운다. 로그인은 손가락으로 누를 만큼 자리를 준다 */
 .site-header nav { gap: 16px; }
@@ -325,6 +334,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .tabs {
   position: sticky; top: 0; z-index: 5; display: flex; gap: 4px; margin: 16px -20px 24px; padding: 0 20px;
   background: var(--bg); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none;
+}
+@supports (backdrop-filter: blur(1px)) {
+  .tabs { background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(12px); }
 }
 .tabs a { padding: 12px; border-bottom: 2px solid transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
 .tabs a.active { position: relative; color: var(--accent); }
@@ -435,6 +447,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .hero .lead b { color: #fff; }
 .hero-actions { display: grid; justify-items: center; gap: 12px; width: min(360px, 100%); margin-top: 8px; }
 .hero-actions .btn { width: 100%; text-shadow: none; }
+.arrow { display: inline-block; margin-left: 4px; transition: transform var(--dur) var(--ease); }
 .hero-link { transition: opacity var(--dur-fast) var(--ease); display: inline-flex; align-items: center; min-height: var(--tap); color: #fff; font-weight: 600; }
 .hero-trust { font-size: var(--fs-sm); color: rgb(255 255 255 / 0.75); }
 /* 휴대폰 양옆 결과 카드(PC 만). 휴대폰 안은 문제, 밖은 결과 */
@@ -516,10 +529,13 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 
 /* 스크롤 등장: 내용은 기본으로 보이고(움직임이 실패해도 읽힌다) JS 가 .will-reveal 을 붙였을 때만 짧게 올라온다 */
-.will-reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.5s var(--ease), transform 0.5s var(--ease); }
+.will-reveal { opacity: 0; transform: translateY(16px); transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out);
+  transition-delay: calc(min(var(--i, 0), 5) * 70ms); } /* 같이 들어온 것끼리만 차례로. --i 는 home.js 가 붙인다 */
 .will-reveal.revealed { opacity: 1; transform: none; }
-/* 카드 묶음은 하나씩 차례로(80ms 간격, 여섯째부터는 같이). --i 는 home.js 가 붙인다 */
-[data-stagger] > .will-reveal { transition-delay: calc(min(var(--i, 0), 5) * 80ms); }
+/* 절 제목은 단어마다 흐릿하다 또렷해진다. 스크롤 자리에 묶지 않아 중간에 멈춰도 반투명하게 남지 않는다 */
+.words > span { display: inline-block; opacity: 0; transform: translateY(8px); filter: blur(8px);
+  transition: opacity 0.6s var(--ease-out), transform 0.6s var(--ease-out), filter 0.6s var(--ease-out); transition-delay: calc(var(--i) * 60ms); }
+.words.revealed > span { opacity: 1; transform: none; filter: none; }
 
 /* 첫 화면: 글이 차례로 올라오며 뜨고, 뒤 사진은 드론으로 훑듯 아주 느리게 다가가며 옆으로 흐른다.
    scale·translate 낱 속성으로 움직여서 PC 스크롤 확대(transform)와 겹쳐도 서로 지우지 않는다 */
@@ -549,13 +565,13 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 @keyframes hero-drift { from { scale: 1.06; translate: 0 0; } to { scale: 1.18; translate: -3% -2%; } }
 /* 내리면 머리 밑에 옅은 그림자. 맨 위에서는 선 하나로 가볍게 */
 .site-header { transition: box-shadow var(--dur) var(--ease); }
-.site-header.scrolled { box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
+.site-header.scrolled { box-shadow: 0 4px 16px rgb(0 0 0 / 0.08); }
 
 /* 움직임 줄이기(윈도우 "애니메이션 효과" 끔도 여기로 온다): 밀기·키우기·기울이기만 끈다.
    서서히 나타나기와 색 바뀜은 남긴다. 다 끄면 페이지가 멈춘 것처럼 보인다 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-property: opacity, color, background-color, border-color !important; }
-  .will-reveal { transform: none; }
+  .will-reveal, .words > span { transform: none; filter: none; }
 }
 
 .phone-wrap { position: relative; display: grid; justify-items: center; width: 100%; text-align: left; text-shadow: none; }
@@ -1257,8 +1273,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
     .scroll-progress { display: block; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; transform-origin: 0 50%;
       background: var(--accent); animation: grow-x linear both; animation-timeline: scroll(root); }
     @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-    /* 휴대폰도: 절 제목이 들어올 때 아래에서 살짝, 사진 띠 안 사진이 스크롤 따라 천천히 */
-    .section > h2 { animation: rise-in linear both; animation-timeline: view(); animation-range: entry 0% entry 60%; }
+    /* 휴대폰도: 사진 띠 안 사진이 스크롤 따라 천천히 */
     @keyframes rise-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
     .band-media { inset: -8% 0; animation: band-pan linear both; animation-timeline: view(); } /* 위아래로 8% 더 크게 깔아 움직여도 띠 끝이 비지 않게 */
     @keyframes band-pan { from { transform: translateY(-6%); } to { transform: translateY(6%); } }

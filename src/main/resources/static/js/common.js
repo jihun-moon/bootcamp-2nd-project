@@ -507,6 +507,17 @@ function smoothly(change) {
   document.startViewTransition(change).ready.catch(function () {});
 }
 
+// 금액이 바뀌면 새 숫자가 아래에서 굴러 올라온다. 그 자리에서만 움직여 읽던 줄은 밀리지 않으니
+// 친구가 바꾼 것(SSE)에도 쓴다. 처음 그릴 때와 값이 같을 때는 그냥 적는다
+// 예) rollText($('#settle-total'), '모두 52,000원')
+function rollText(node, text) {
+  var before = node.text();
+  node.text(text);
+  if (REDUCE_MOTION || !before || before === text) return;
+  node[0].animate([{ opacity: 0, transform: 'translateY(0.5em)' }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: MOVE_EASE });
+}
+
 // 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
 // 예) restartAnimation(document.getElementById('receipt'), 'tear')
 function restartAnimation(node, className) {

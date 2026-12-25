@@ -7,6 +7,7 @@ import com.tripmate.component.ShareText;
 import com.tripmate.dto.StayDto;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Nudge;
 import com.tripmate.entity.Stay;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.entity.Trip;
@@ -272,6 +273,7 @@ public class StayService {
             var stay = stayRepository.findByIdAndTripId(req.stayId(), tripId)
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             current.ifPresentOrElse(vote -> vote.changeTo(stay), () -> voteRepository.save(new Vote(member, stay)));
+            events.publishEvent(new TodoDone(tripId, member.getId(), Nudge.Kind.VOTE));
         }
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
@@ -290,6 +292,7 @@ public class StayService {
             if (chosen != stay.isChosen()) stay.getTrip().skipMart();
             stay.choose(chosen);
         }
+        if (target != null) events.publishEvent(new TodoDone(tripId, null, Nudge.Kind.VOTE));
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
 

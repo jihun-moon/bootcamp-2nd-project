@@ -3,6 +3,7 @@ package com.tripmate.service;
 import com.tripmate.dto.TripDto;
 import com.tripmate.entity.AppUser;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Nudge;
 import com.tripmate.entity.Role;
 import com.tripmate.entity.Trip;
 import com.tripmate.repository.AppUserRepository;
@@ -130,6 +131,7 @@ public class TripService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         member.changeAvailableDates(req.dates());
         events.publishEvent(new TripChanged(tripId, TripChanged.DATES));
+        if (!req.dates().isEmpty()) events.publishEvent(new TodoDone(tripId, memberId, Nudge.Kind.DATES));
         return dates(tripId);
     }
 
@@ -142,6 +144,7 @@ public class TripService {
         var over = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
         if (!over) checkNotPast(req.endDate());
         trip.updatePeriod(req.startDate(), req.endDate());
+        events.publishEvent(new TodoDone(tripId, null, Nudge.Kind.DATES));
         events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
         return TripDto.Response.of(trip, host);
     }

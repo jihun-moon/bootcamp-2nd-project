@@ -165,7 +165,7 @@ function tripCard(trip) {
 }
 
 // 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
-// 앱 화면은 바로 아래 영상 띠와 실제 화면 여섯 장이 보여 주니 여기서는 단톡방만 보인다.
+// 앱 화면은 바로 아래 영상 띠와 이야기 절이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
 var FIRST_LINES = 3;
 var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
@@ -286,10 +286,10 @@ var AI_TALKS = {
   todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
     title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
   stay: { question: '숙소 못 고르겠어. 네가 골라 줘',
-    answer: '숲속 독채 펜션을 권해요. 다들 원한 독채에 바베큐장이 있고, 1박에 1인 6만 원이에요.\n수영장이 꼭 필요하면 강변 온수풀 풀빌라도 있어요.',
+    answer: '숲속 독채 펜션을 권해요. 다들 원한 독채에 바베큐장이 있고, 2박에 1인 8만 원이에요.\n수영장이 꼭 필요하면 바다뷰 풀빌라도 있어요.',
     title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
-  paid: { question: '고기 9만 6천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
-    title: '쓴 돈 96,000원', detail: '식비 · 고기 · 민지 님이 냄', button: '적기' },
+  paid: { question: '숯 1만 8천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
+    title: '쓴 돈 18,000원', detail: '식비 · 숯 · 하준 님이 냄', button: '적기' },
   many: { question: '모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 과자는 내가 살게. 아 맞다 기름값 5만 2천 원 내가 냈어',
     answer: '네 가지 챙겼어요. 맞는지 보고 저장해 주세요.', title: '8시 30분에 모이기 외 3개',
     detail: '어머니 · 과자 · 기름값 52,000원', button: '모두 저장' }
@@ -332,7 +332,7 @@ function aiTalks() {
   if (!log) return;
   $('#ai-asks').on('click', '.chip', function () { playAiTalk(this.dataset.talk); });
   // 내려오기 전에 먼저 다른 말을 눌렀으면 그 대화를 그대로 둔다
-  onceSeen(log, 0.5, function () { if (!aiTalkRound) playAiTalk('todo'); });
+  onceSeen(log, 0.5, function () { if (!aiTalkRound) playAiTalk('many'); });
 }
 
 // 절 제목은 단어씩, [data-reveal] 안의 것은 하나씩, 화면에 들어올 때 한 번만 나타난다.
@@ -386,33 +386,179 @@ function shadeHeaderOnScroll() {
   update();
 }
 
-// PC 이야기: 휴대폰은 화면에 붙어 있고, 내려서 화면 가운데에 온 단계의 화면으로 바뀐다.
-// 시간이 지나면 저절로 넘기던 것을 뺐다. 읽는 빠르기는 사람마다 달라 내리는 손에 맡긴다. 스크롤 자체는 건드리지 않는다
-function tourScroll() {
-  var stage = document.querySelector('.tour-stage .device-view');
-  if (!stage) return;
-  var ring = stage.querySelector('.tap-ring');
-  var steps = document.querySelectorAll('.tour-step');
-  var show = function (step) {
-    steps.forEach(function (item) { item.classList.toggle('on', item === step); });
-    stage.querySelectorAll('.tour-shot').forEach(function (img) {
-      img.classList.toggle('on', img.dataset.shot === step.dataset.shot);
-    });
-    ring.style.setProperty('--x', step.style.getPropertyValue('--x'));
-    ring.style.setProperty('--y', step.style.getPropertyValue('--y'));
-    restartAnimation(ring, 'tapping');
+// 이야기 절의 휴대폰: 체험 방 화면을 그대로 끼워 두고, 단계가 바뀌면 손가락이 한 번 눌러 보여 준다.
+// from 은 처음 보일 자리, tap 은 진짜로 누르고 point 는 가리키기만, next 는 끝나고 "직접 눌러 보세요"로 반짝일 단추.
+// 단추가 하는 일은 demo-room.js(체험 방과 같은 코드)
+var SCENES = {
+  roles: { panel: 'roles', from: '.column[data-role="운전"]', next: '.column[data-role="장보기"] .member-card', play: [
+    { point: '.column[data-role="운전"] .member-card' },
+    { tap: '.column[data-role="바베큐 세팅"] .card:last-child .member-card' },
+    { tap: '[data-move-to="장보기"]' }] },
+  stays: { panel: 'stays', from: '.stay.best', next: '.stay.best [data-vote]', play: [
+    { point: '.stay.best .price' },
+    { tap: '.stay.best [data-vote]' }] },
+  shopping: { panel: 'shopping', from: '[data-claim-all]', next: '[data-claim-all]', play: [{ tap: '[data-claim]' }] },
+  dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
+    { tap: '[data-poke]' },
+    { tap: '.push' }] },
+  eve: { panel: 'overview', from: '.ov-cars', next: '[data-ride="jaehyun"]', talk: true, play: [
+    { tap: '.push' },
+    { point: '.car.mine .strong' }] },
+  duty: { panel: 'overview', from: '#duty-draw', next: '#duty-kinds .toggle:nth-child(2)', play: [
+    { point: '.mart-stop' },
+    { tap: '#duty-kinds .toggle' }] },
+  settle: { panel: 'receipt', from: '.settle-head', next: '#settle-mine summary', play: [{ tap: '[data-received]' }] }
+};
+var LIVE_WIDTH = 390;     // 휴대폰 안 화면을 이 폭으로 그린 뒤 틀 크기에 맞춰 줄인다
+var FINGER_MS = 650;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
+var SCENE_READ_MS = 900;  // 화면을 읽을 틈
+
+// 방에서 일어난 일을 휴대폰 아래 소식으로, 카톡은 잠금 화면으로 보여 준다
+function bindLivePhone(view, room, stop) {
+  bindDemoRoom(room);
+  room.on('demo:did', function (e, what, message) { showLiveNews(view, message); });
+  room.on('demo:talk', function (e, talk, opened) {
+    showTalk($(view.parentNode), talk, opened);
+    restartAnimation(view.closest('.device-phone'), 'ringing');
+  });
+  var fit = function () { view.style.setProperty('--live-zoom', view.clientWidth / LIVE_WIDTH); };
+  fit();
+  window.addEventListener('resize', fit);
+
+  // 사람이 누르기 시작하면 손가락은 비키고, 그때부터 안쪽도 밀 수 있다(먼저 풀어 두면 페이지를 내리다 여기서 걸린다)
+  view.parentNode.addEventListener('pointerdown', function () {
+    stop();
+    view.classList.add('in-use');
+    room.find('.guide-target').removeClass('guide-target');
+  });
+  $(view).on('click', '.tab, [data-goto]', function (e) {
+    e.preventDefault();
+    openLivePanel(view, this.dataset.tab || this.dataset.goto);
+    view.classList.add('in-use');
+  });
+}
+
+// 앞 단계에서 누른 것을 지우고(처음 화면으로) 이 탭을 연다
+function openLivePanel(view, name, from) {
+  var room = $(view).find('.demo-room');
+  clearTimeout(dutyTimer);
+  room.removeData('friend-claimed').html(room.data('fresh'));
+  room.find('[data-panel]').each(function () { this.hidden = this.dataset.panel !== name; });
+  $(view).find('.tab').each(function () {
+    var on = this.dataset.tab === name;
+    $(this).toggleClass('active', on).attr('aria-selected', on);
+  });
+  $(view).find('.live-news').removeClass('on');
+  $(view.parentNode).find('.lock-screen').remove();
+  view.classList.remove('in-use');
+  view.querySelector('.live-scroll').scrollTop = 0;
+  var target = from && room.find(from).filter(':visible')[0];
+  if (target) scrollInPhone(view, target, 'instant');
+}
+
+function tour() {
+  var view = document.querySelector('.tour-stage .device-view');
+  if (!view) return null;
+  var room = $(view).find('.demo-room');
+  var playing = 0;         // 재생 번호. 단계가 바뀌거나 사람이 누르면 올라가고, 옛 재생은 스스로 멈춘다
+  var current = null;
+  var ready = false;
+
+  var stop = function () {
+    playing++;
+    view.classList.remove('is-playing');
   };
-  show(steps[0]);
+  room.data('fresh', room.html());
+  bindLivePhone(view, room, stop);
+
+  var play = async function (scene) {
+    var mine = ++playing;
+    var stillMine = function () { return mine === playing; };
+    await wait(SCENE_READ_MS);
+    for (var i = 0; i < scene.play.length && stillMine(); i++) {
+      await playStep(view, scene.play[i], stillMine);
+    }
+    if (!stillMine()) return;
+    stop();
+    await wait(FRIEND_MS); // 친구가 따라 움직이는 것까지 보고 나서
+    if (mine !== playing - 1) return;
+    showLiveNews(view, '이제 직접 눌러 보세요');
+    room.find(scene.next).filter(':visible').first().addClass('guide-target');
+  };
+  var show = function (step) {
+    if (step === current) return;
+    current = step;
+    document.querySelectorAll('.tour-step').forEach(function (item) { item.classList.toggle('on', item === step); });
+    stop();
+    var scene = SCENES[step.dataset.scene];
+    openLivePanel(view, scene.panel, scene.from);
+    if (scene.talk) demoEve(room);
+    restartAnimation(view, 'scene-in');
+    if (ready && !REDUCE_MOTION) play(scene);
+  };
+
+  show(document.querySelector('.tour-step'));
+  if (!('IntersectionObserver' in window)) return show;
+  onceSeen(view, 0.5, function () {
+    ready = true;
+    if (!REDUCE_MOTION) play(SCENES[current.dataset.scene]);
+  });
+  return show;
+}
+
+// 한 동작: 그 자리가 보이게 화면을 올리고, 손가락이 가서, 누른다
+async function playStep(view, step, stillMine) {
+  var target = $(view.parentNode).find('.demo-room, .lock-screen').find(step.tap || step.point)
+    .filter(':visible')[0];
+  if (!target) return;
+  if (step.tap !== '.push') scrollInPhone(view, target, 'smooth');
+  await wait(500);
+  if (!stillMine()) return;
+
+  var box = target.getBoundingClientRect();
+  var frame = view.getBoundingClientRect();
+  var finger = view.querySelector('.tour-finger');
+  finger.style.left = box.left - frame.left + Math.min(box.width * 0.6, 90) + 'px';
+  finger.style.top = box.top - frame.top + box.height / 2 + 'px';
+  view.classList.add('is-playing');
+  await wait(FINGER_MS + 100);
+  if (!stillMine()) return;
+  if (step.tap) {
+    restartAnimation(finger, 'press');
+    await wait(180);
+    target.click();
+  }
+  await wait(SCENE_READ_MS + 300);
+}
+
+// 줄여 그린 화면이라 눈에 보이는 거리를 줄인 비율로 나눠야 안쪽 스크롤 거리가 된다
+function scrollInPhone(view, target, behavior) {
+  var scroll = view.querySelector('.live-scroll');
+  var box = scroll.getBoundingClientRect();
+  var gap = target.getBoundingClientRect().top - box.top - box.height * 0.4;
+  scroll.scrollBy({ top: gap * LIVE_WIDTH / view.clientWidth, behavior: behavior });
+}
+
+// 휴대폰 안 아래에 잠깐 뜨는 소식("시우가 방금 회비를 냈어요.")
+function showLiveNews(view, message) {
+  var news = $(view).find('.live-news').text(message);
+  restartAnimation(news[0], 'on');
+}
+
+// PC: 내려서 화면 가운데에 온 단계를 보여 준다. 스크롤 자체는 건드리지 않는다
+function tourScroll(show) {
   if (!('IntersectionObserver' in window)) return;
   // 위아래를 50%씩 잘라 화면 한가운데 선 하나만 본다. 그 선에 걸린 단계가 지금 단계
   var observer = new IntersectionObserver(function (entries) {
+    if (!TOUR_WIDE.matches) return; // 휴대폰은 일곱 단계가 옆으로 나란해 한꺼번에 걸린다. 아래 tourSwipe 가 고른다
     entries.forEach(function (entry) { if (entry.isIntersecting) show(entry.target); });
   }, { rootMargin: '-50% 0px -50% 0px' });
-  steps.forEach(function (step) { observer.observe(step); });
+  document.querySelectorAll('.tour-step').forEach(function (step) { observer.observe(step); });
 }
+var TOUR_WIDE = window.matchMedia('(min-width: 960px)');
 
-// 휴대폰 둘러보기: 옆으로 넘기는 카드 여섯 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
-function tourSwipe() {
+// 휴대폰 둘러보기: 옆으로 넘기는 글 카드 일곱 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
+function tourSwipe(show) {
   var list = document.querySelector('.tour-steps');
   var nav = document.querySelector('.tour-nav');
   if (!list || !nav) return;
@@ -434,6 +580,7 @@ function tourSwipe() {
     $(count).empty().append($('<b>').text(i + 1), ' / ' + cards.length + (i === 0 ? ' · 옆으로 넘겨 보세요' : ''));
     prev.disabled = list.scrollLeft <= EDGE_PX;
     next.disabled = atEnd;
+    if (!TOUR_WIDE.matches) show(cards[i]);
   };
   var ticking = false;
   list.addEventListener('scroll', function () {
@@ -706,8 +853,9 @@ $(function () {
   rotateHero();
   lazyVideos();
   filmSteps();
-  tourScroll();
-  tourSwipe();
+  var showScene = tour();
+  tourScroll(showScene);
+  tourSwipe(showScene);
   if (!('IntersectionObserver' in window)) return;
   // 움직임 줄이기여도 말풍선이 하나씩 뜨고 절이 서서히 나타나는 것은 둔다(밀려 오는 움직임은 CSS 가 뺀다).
   // 휴대폰 기울이기와 영수증 뽑히기는 움직임 자체라 그때는 뺀다

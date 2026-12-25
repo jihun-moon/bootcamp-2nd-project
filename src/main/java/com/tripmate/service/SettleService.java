@@ -5,6 +5,7 @@ import com.tripmate.entity.Dues;
 import com.tripmate.entity.Expense;
 import com.tripmate.entity.ExpenseKind;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Nudge;
 import com.tripmate.entity.Payment;
 import com.tripmate.entity.RoleKind;
 import com.tripmate.entity.SettleLink;
@@ -143,6 +144,10 @@ public class SettleService {
         expense.changeSpentOn(req.spentOn());
         expenseRepository.save(expense);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
+        // 영수증 합계를 식비 한 줄로 적었으면 장보기 쓴 돈도 적은 것이다
+        if (req.kind() == ExpenseKind.FOOD) {
+            events.publishEvent(new TodoDone(tripId, payer.getId(), Nudge.Kind.SHOPPING));
+        }
         return board(tripId);
     }
 
@@ -194,6 +199,7 @@ public class SettleService {
         if (!already) {
             var marker = memberIn(trip, me.getId()).orElseThrow();
             paymentRepository.save(Payment.dues(trip, payer, collector, marker, dues.getAmount()));
+            events.publishEvent(new TodoDone(tripId, memberId, Nudge.Kind.DUES));
             events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         }
         return board(tripId);
@@ -229,7 +235,11 @@ public class SettleService {
         }
         paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
-        return board(tripId);
+        var board = board(tripId);
+        // 두 사람에게 보낼 돈이 있으면 다 보냈을 때만
+        var allSent = board.transfers().stream().noneMatch(transfer -> transfer.fromId().equals(from.getId()));
+        if (allSent) events.publishEvent(new TodoDone(tripId, from.getId(), Nudge.Kind.SETTLE));
+        return board;
     }
 
     // 잘못 누른 것 되돌리기: 누른 사람, 보낸·받은 사람, 방장

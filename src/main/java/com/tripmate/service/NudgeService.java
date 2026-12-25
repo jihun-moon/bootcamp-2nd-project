@@ -134,6 +134,16 @@ public class NudgeService {
     }
 
     @EventListener
+    public void onTodoDone(TodoDone e) {
+        var nudges = e.memberId() == null
+                ? nudgeRepository.findByTripIdAndKind(e.tripId(), e.kind())
+                : nudgeRepository.findByTargetIdAndKind(e.memberId(), e.kind());
+        if (nudges.isEmpty()) return;
+        nudgeRepository.deleteAll(nudges);
+        events.publishEvent(new TripChanged(e.tripId(), TripChanged.NUDGES));
+    }
+
+    @EventListener
     public void onTripDeleting(TripDeleting e) {
         nudgeRepository.deleteAll(nudgeRepository.findByTripId(e.tripId()));
     }

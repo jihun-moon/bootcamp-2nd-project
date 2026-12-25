@@ -7,7 +7,7 @@ function enterTrip(res) {
 }
 
 function wrongLink(message) {
-  $('#message').text(message || '초대 링크가 맞지 않아요. 방장에게 링크를 다시 받아 주세요.').prop('hidden', false);
+  $('#message').text(message || '방장이 링크를 새로 만들었거나 주소가 잘렸을 수 있어요. 방장에게 링크를 다시 받아 주세요.').prop('hidden', false);
   $('#guest-form').prop('hidden', true);
   $('#wrong-home').prop('hidden', false);
 }

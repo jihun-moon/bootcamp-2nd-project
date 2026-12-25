@@ -160,13 +160,13 @@ function dropAssistant() {
     { duration: PANEL_CLOSE_MS, easing: MOVE_EASE, fill: 'forwards' }).onfinish = hideAssistant;
 }
 
-// 휴대폰 시트를 연 동안 뒤 화면이 따라 움직이지 않게. 밀 것이 있는 곳(긴 대화·긴 글·옆으로 미는 추천)만 움직인다.
+// 휴대폰 시트를 연 동안 뒤 화면이 따라 움직이지 않게. 밀 것이 있는 곳(긴 대화·긴 글)만 움직인다.
 // CSS 의 overflow: hidden 만으로는 아이폰 사파리에서 뒤 화면이 새어 움직일 때가 있다
 var PHONE_SHEET = window.matchMedia('(max-width: 599px)');
 function holdPageBehind(e) {
   if (!PHONE_SHEET.matches) return;
-  var area = $(e.target).closest('.assistant-log, .assistant-chips, #assistant-input')[0];
-  var canScroll = area && (area.scrollHeight > area.clientHeight || area.scrollWidth > area.clientWidth);
+  var area = $(e.target).closest('.assistant-log, #assistant-input')[0];
+  var canScroll = area && area.scrollHeight > area.clientHeight;
   if (!canScroll && e.cancelable) e.preventDefault();
 }
 
@@ -207,7 +207,7 @@ function showAssistantLeft(left) {
   var text = left > 5 ? '단추를 누르기 전에는 저장 안 돼요'
       : left > 0 ? '이번 한 시간에 ' + left + '번 더 물을 수 있어요'
       : '이번 한 시간은 다 물었어요. 조금 뒤 다시 열려요';
-  $('#assistant-left').text(text);
+  $('#assistant-left').text(text).toggleClass('few', left <= 5);
 }
 
 function scrollAssistantToEnd() {
@@ -300,7 +300,7 @@ function offerSaveAll(actions) {
   var cards = $('#assistant-log .assistant-action').slice(-actions.length);
   var waiting = [];
   actions.forEach(function (action, i) {
-    if (canSaveTogether(action, actions)) waiting.push({ action: action, card: cards.eq(i) });
+    if (!action.done && canSaveTogether(action, actions)) waiting.push({ action: action, card: cards.eq(i) });
   });
   if (waiting.length < 2) return;
   var saveAll = $('<button type="button" class="btn primary" id="assistant-all">').text(waiting.length + '개 모두 저장')
@@ -326,6 +326,11 @@ function offerSaveAll(actions) {
       saveAll.text(waiting.length > 1 ? waiting.length + '개 모두 저장' : '저장').toggle(waiting.length > 0);
     }).appendTo(item.card);
   });
+}
+
+// 할 일을 물은 답은 하나씩 고르라고 준 단추라 묶지 않는다
+function offerSaveTurn(turn) {
+  if (turn.question !== ASSISTANT_TODO) offerSaveAll(turn.actions || []);
 }
 
 function dropButton(title) {
@@ -408,16 +413,17 @@ function startAssistantTurn(question, reading) {
   assistantBusy = true;
   $('#assistant-all, #assistant-next').remove();  // 앞 답의 것이 남아 있으면 무엇을 저장하는지 헷갈린다
   $('#assistant-input').val('').trigger('input');
-  // 방금 누른 말 단추를 잠그면 초점이 사라져 Esc 가 안 듣는다. 창으로 옮겨 둔다
+  // 방금 누른 말 단추가 숨으면 초점이 사라져 Esc 가 안 듣는다. 창으로 옮겨 둔다
   $('#assistant').trigger('focus');
-  $('#assistant-chips .chip, #assistant-photo').prop('disabled', true);
+  // 답을 기다리는 동안 새 대화를 열면 앞 질문의 답이 새 대화에 뜬다
+  $('#assistant-new, #assistant-photo').prop('disabled', true);
   addAssistantBubble('me', question);
   return addAssistantWaiting(reading);
 }
 
 function endAssistantTurn() {
   assistantBusy = false;
-  $('#assistant-chips .chip, #assistant-photo').prop('disabled', false);
+  $('#assistant-new, #assistant-photo').prop('disabled', false);
   $('#assistant-input').trigger('input');
   focusAssistantInput();
 }
@@ -442,9 +448,10 @@ function showAssistantAnswer(question, answer, actions) {
   removeReplacedActions(actions);
   var bubble = addAssistantBubble('ai', answer);
   actions.forEach(addAssistantAction);
-  if (question !== ASSISTANT_TODO) offerSaveAll(actions);
+  var turn = { question: question, answer: answer.slice(0, 2000), actions: actions };
+  offerSaveTurn(turn);
   scrollToAnswer(bubble);
-  assistantTurns.push({ question: question, answer: answer.slice(0, 2000), actions: actions });
+  assistantTurns.push(turn);
   saveAssistantTurns();
 }
 
@@ -541,6 +548,8 @@ $(function () {
     addAssistantBubble('ai', turn.answer);
     (turn.actions || []).forEach(addAssistantAction);
   });
+  // 저장하기 전에 탭을 옮겼다 와도 마지막 답의 "모두 저장"이 그대로 있다
+  if (assistantTurns.length) offerSaveTurn(assistantTurns[assistantTurns.length - 1]);
   $('#btn-assistant').click(function () {
     if (isAssistantOpen()) closeAssistant();
     else openAssistant();

@@ -340,13 +340,16 @@ function showSaved() {
 }
 
 // GET: /api/trips/1/stays  -> { "stays": [{ "id": 3, "chosen": false, "voterIds": [2] }], ... }
-// 올라온 숙소가 없거나 벌써 정했거나 내가 투표했으면 눌러도 할 일이 없어 단추를 안 보인다
+// 올라온 숙소가 없거나 벌써 정했거나 내가 투표했으면 눌러도 할 일이 없어 단추를 안 보인다.
+// 보일 때는 이게 다음 할 일이라 이것만 채운 단추로 둔다
 function showVoteButton() {
   api('GET', '/api/trips/' + tripId + '/stays').done(function (res) {
     var stays = res.stays;
     var chosen = stays.some(function (stay) { return stay.chosen; });
     var voted = stays.some(function (stay) { return stay.voterIds.indexOf(me.id) >= 0; });
-    $('#saved-stays').prop('hidden', !stays.length || chosen || voted);
+    var canVote = stays.length > 0 && !chosen && !voted;
+    $('#saved-stays').prop('hidden', !canVote);
+    $('#saved-roles').toggleClass('primary', !canVote);
   });
 }
 

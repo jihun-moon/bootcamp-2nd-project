@@ -167,10 +167,15 @@ function tripCard(trip) {
 // 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
 // 앱 화면은 바로 아래 영상 띠와 이야기 절이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
-var FIRST_LINES = 3;
-var TYPING_MS = 900;      // "…"(입력 중)이 떠 있는 시간
-var READ_MS = 1300;       // 한 줄을 읽을 시간
-var ROUND_REST_MS = 5000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
+// 줄마다 똑같이 2초씩 쉬면 초대 카드가 나오기 전에 다들 내려가 버린다. 짧은 말은 짧게 쉰다
+var FIRST_LINES = 4;
+var TYPING_MS = 450;      // "…"(입력 중)이 떠 있는 시간
+var INVITE_READ_MS = 2000; // 초대 카드를 읽을 시간
+var ROUND_REST_MS = 4000; // 한 바퀴를 다 보여 주고 처음으로 돌아가기 전 쉬는 시간
+function readMs(line) {
+  return Math.min(1100, 450 + $(line).find('.bubble').text().length * 30);
+}
+
 function playPhone(phone) {
   var visible = true;
   new IntersectionObserver(function (entries) { visible = entries[0].isIntersecting; }).observe(phone);
@@ -188,7 +193,7 @@ function playPhone(phone) {
     for (;;) {
       $(chatSteps).removeClass('shown');
       if (unread) unread.textContent = '7';
-      // 첫 바퀴는 싸움거리 세 줄(운전·숙소·날짜)을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
+      // 첫 바퀴는 앞 네 줄을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
       // 말풍선 하나로는 "우리 단톡방 얘기네"가 안 된다
       if (!firstRound) await wait(600);
       for (var i = 0; i < chatSteps.length; i++) {
@@ -202,10 +207,10 @@ function playPhone(phone) {
   })();
 }
 
-// 첫 바퀴 앞 세 줄은 바로 띄운다. 셋째 줄 뒤에는 읽을 틈을 두고 다음 말로
+// 첫 바퀴 앞 네 줄은 바로 띄운다. 넷째 줄 뒤에는 읽을 틈을 두고 다음 말로
 async function showFirstLine(line, index) {
   line.classList.add('shown');
-  await wait(index < FIRST_LINES - 1 ? 250 : READ_MS);
+  await wait(index < FIRST_LINES - 1 ? 250 : readMs(line));
 }
 
 async function showChatLine(line, typing, unread) {
@@ -219,7 +224,7 @@ async function showChatLine(line, typing, unread) {
   line.classList.add('shown');
   // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
   if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
-  await wait(mine ? 2400 : READ_MS); // 초대 카드는 읽을 시간을 조금 더
+  await wait(mine ? INVITE_READ_MS : readMs(line));
 }
 
 // 히어로에 마우스를 올리면 휴대폰이 마우스 쪽으로 아주 조금(최대 4도) 기운다. 손에 반응한다는 느낌만 주고 읽기를 방해하지 않게 작게.
@@ -292,16 +297,16 @@ async function playAiTalk(key) {
   $('#ai-asks .chip').each(function () { $(this).attr('aria-pressed', String(this.dataset.talk === key)); });
 
   show($('<div class="bubble me">').text(talk.question));
-  await wait(600);
+  await wait(400);
   if (round !== aiTalkRound) return;
   var typing = $('<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>');
   var waiting = show($('<div class="bubble wait">').append(typing, $('<span>').text('방 정보를 읽는 중')));
-  await wait(1400);
+  await wait(900);
   if (round !== aiTalkRound) return;
   waiting.remove();
   show($('<div class="bubble ai">').append($('<span class="bubble-who">').text('AI 답'),
     $('<div class="bubble-text">').text(talk.answer)));
-  await wait(900);
+  await wait(600);
   if (round !== aiTalkRound) return;
   show(aiTalkAction(talk));
 }
@@ -400,8 +405,8 @@ var SCENES = {
   settle: { panel: 'receipt', from: '.settle-head', next: '#settle-mine summary', play: [{ tap: '[data-received]' }] }
 };
 var LIVE_WIDTH = 390;     // 휴대폰 안 화면을 이 폭으로 그린 뒤 틀 크기에 맞춰 줄인다
-var FINGER_MS = 650;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
-var SCENE_READ_MS = 900;  // 화면을 읽을 틈
+var FINGER_MS = 500;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
+var SCENE_READ_MS = 700;  // 화면을 읽을 틈
 
 // 방에서 일어난 일을 휴대폰 아래 소식으로, 카톡은 잠금 화면으로 보여 준다
 function bindLivePhone(view, room, stop) {
@@ -502,7 +507,7 @@ async function playStep(view, step, stillMine) {
     .filter(':visible')[0];
   if (!target) return;
   if (step.tap !== '.push') scrollInPhone(view, target, 'smooth');
-  await wait(500);
+  await wait(350);
   if (!stillMine()) return;
 
   var box = target.getBoundingClientRect();
@@ -518,7 +523,7 @@ async function playStep(view, step, stillMine) {
     await wait(180);
     target.click();
   }
-  await wait(SCENE_READ_MS + 300);
+  await wait(SCENE_READ_MS + 200);
 }
 
 // 줄여 그린 화면이라 눈에 보이는 거리를 줄인 비율로 나눠야 안쪽 스크롤 거리가 된다
@@ -678,6 +683,7 @@ function filmSteps() {
   update();
 }
 
+// 무엇을 해 주는지가 문구만 읽어도 보이는 말만 둔다(운전·날짜·기름값·계획·공지).
 // 첫 문구는 새로고침할 때마다 다른 말(바로 앞과 같은 말은 피한다). 서버가 그린 첫 문구가 기본이라 스크립트가 없어도 읽힌다
 var HERO_KEY = 'tripmate.hero';  // 바로 앞에 보인 문구 번호(sessionStorage)
 var HERO_LINES = [
@@ -685,8 +691,6 @@ var HERO_LINES = [
   '"다들 언제 돼?"<br>그 말만 사흘째라면.',
   '운전도 해 주는데<br>기름값까지 받게요?',
   '"또 나만 계획 짜?"<br>이번엔 다 같이 해요.',
-  '작년에 총무 한 친구,<br>올해는 좀 쉬게 해 줘요.',
-  '여행 가기도 전에<br>지치면 아깝잖아요.',
   '공지 다섯 번 올릴 거<br>링크 한 번만 보내요.'
 ];
 function rotateHero() {

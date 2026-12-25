@@ -61,7 +61,7 @@ class TripLimitTest {
 
         mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "재현"))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{ \"kind\": \"FUEL\", \"amount\": 1000 }"))
+                        .content("{ \"kind\": \"FUEL\", \"amount\": 2000 }"))
                 .andExpect(status().isBadRequest());
     }
 

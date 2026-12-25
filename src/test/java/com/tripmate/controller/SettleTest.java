@@ -51,6 +51,30 @@ class SettleTest {
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
+    @Test
+    void 같은_사람이_낸_같은_금액은_한_번_물어보고_적는다() throws Exception {
+        var meat = "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 96000 }";
+        pay("재현", meat).andExpect(status().isCreated());
+
+        // 총무나 본인이 종류를 다르게 또 적어도 낸 사람과 금액이 같으면 그 줄을 돌려준다
+        pay("재현", "{ \"kind\": \"OTHER\", \"amount\": 96000 }").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.payerName").value("재현")).andExpect(jsonPath("$.label").value("식비 · 고기"));
+        assertThat(board("재현").path("total").asInt()).isEqualTo(96_000);
+
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 95000 }").andExpect(status().isCreated());
+        pay("민지", meat).andExpect(status().isCreated());
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 96000, \"sameOk\": true }").andExpect(status().isCreated());
+    }
+
+    @Test
+    void 장보기에_적은_돈을_정산에_또_적으면_물어본다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/items/SOJU").session(TestLogin.as(mvc, "도윤"))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"amount\": 16000 }")).andExpect(status().isOk());
+
+        pay("도윤", "{ \"kind\": \"DRINK\", \"amount\": 16000 }").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.shopping").value(true));
+    }
+
     private void story(Boolean driverPaysFuel) throws Exception {
         setRules("{ \"driverPaysFuel\": " + driverPaysFuel + ", \"refundNoShow\": null, \"drinksSeparate\": null }");
         pay("재현", "{ \"kind\": \"STAY\", \"memo\": \"숲속 독채\", \"amount\": 480000 }").andExpect(status().isCreated());

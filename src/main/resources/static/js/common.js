@@ -62,6 +62,20 @@ function keepExpense(key, body) {
   localStorage.setItem(key, JSON.stringify(waitingExpenses(key).concat(body)));
 }
 
+// 쓴 돈 적기. 같은 사람이 낸 같은 금액이 이미 있으면(409) 그 줄을 보여 주고 한 번 묻는다. 취소하면 적지 않고 fail 로 끝난다
+// POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
+function saveExpense(tripId, body) {
+  var url = '/api/trips/' + tripId + '/expenses';
+  return api('POST', url, body).then(null, function (xhr) {
+    var same = xhr.status === 409 && xhr.responseJSON;
+    if (!same) return $.Deferred().reject(xhr);
+    var ask = same.payerName + ' 님이 낸 ' + won(same.amount) + '이 이미 적혀 있어요(' + same.label + '). 그래도 또 적을까요?';
+    return askConfirm(ask, '또 적기').then(function () {
+      return api('POST', url, $.extend({}, body, { sameOk: true }));
+    });
+  });
+}
+
 // 보내기 전에 목록에서 먼저 뺀다. 탭 둘이 같이 이어져도 같은 돈이 두 번 올라가지 않는다. 못 보냈으면 도로 넣는다
 function sendWaitingExpenses(tripId, memberId) {
   var key = waitingKey(tripId, memberId);
@@ -69,8 +83,8 @@ function sendWaitingExpenses(tripId, memberId) {
   if (!waiting.length || !navigator.onLine) return;
   localStorage.removeItem(key);
   var sent = waiting.map(function (body) {
-    return api('POST', '/api/trips/' + tripId + '/expenses', body).fail(function (xhr) {
-      if (xhr.status === 0 || xhr.status >= 500) keepExpense(key, body);
+    return saveExpense(tripId, body).fail(function (xhr) {
+      if (xhr && (xhr.status === 0 || xhr.status >= 500)) keepExpense(key, body);
     });
   });
   $.when.apply($, sent).done(function () {
@@ -726,7 +740,7 @@ function offerShare(message, text) {
 }
 
 // 지우기·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
-// 회색 창이라 앱과 같은 모양으로 띄운다. 확인을 누를 때만 done 이 불린다(취소·Esc·바깥 누르기는 아무 일 없음)
+// 회색 창이라 앱과 같은 모양으로 띄운다. 확인을 누를 때만 done 이 불린다(취소·Esc·바깥 누르기는 fail)
 // 예) askConfirm('숙소를 지울까요?', '지우기', true).done(function () { ... })
 function askConfirm(message, okLabel, danger) {
   var answer = $.Deferred();
@@ -739,6 +753,7 @@ function askConfirm(message, okLabel, danger) {
   dialog.on('close', function () {
     dialog.remove();
     if (agreed) answer.resolve();
+    else answer.reject();
   });
   // 어두운 바깥을 누르면 취소
   dialog.on('click', function (e) { if (e.target === this) closeDialog(this); });

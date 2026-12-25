@@ -123,6 +123,22 @@ public class SettleService {
                 recorderIds(trip));
     }
 
+    // 같은 사람이 낸 같은 금액. 낸 사람과 총무가 같은 영수증을 따로 적으면 두 번 나뉜다. 장보기에서 적은 돈도 같이 본다.
+    // 커피를 두 번 산 것처럼 정말 두 번 낸 돈도 있어서 막지 않고 화면이 한 번 묻는다. 쓴 날이 서로 다르면 다른 돈이다
+    @Transactional(readOnly = true)
+    public Optional<SettleDto.Line> findSameExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+        if (Boolean.TRUE.equals(req.sameOk())) return Optional.empty();
+        var payerId = payerOf(findTrip(tripId), me, req.payerId()).getId();
+        return board(tripId).lines().stream()
+                .filter(line -> line.payerId().equals(payerId) && line.amount() == req.amount())
+                .filter(line -> !isOtherDay(line.spentOn(), req.spentOn()))
+                .findFirst();
+    }
+
+    private static boolean isOtherDay(LocalDate one, LocalDate other) {
+        return one != null && other != null && !one.equals(other);
+    }
+
     @Transactional
     public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
         if (expenseRepository.countByTripId(tripId) >= MAX_EXPENSES) {

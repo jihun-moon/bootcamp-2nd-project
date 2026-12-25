@@ -274,10 +274,11 @@ function showAssistantActionDone(card, text) {
 }
 
 // 평소 화면이 쓰는 저장 API 를 그대로 부른다. 방장만·본인만 같은 권한은 그 API 가 본다. 화면은 실시간 알림(SSE)으로 다시 그려진다
-// POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
 function runAssistantAction(action, card) {
   var button = card.find('button').prop('disabled', true);
-  return api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body)
+  var saving = action.method === 'POST' && action.path === '/expenses' ? saveExpense(assistantTripId(), action.body)
+    : api(action.method, '/api/trips/' + assistantTripId() + action.path, action.body);
+  return saving
     .done(function (res) {
       // 콕은 한 시간 안에 이미 찌른 사람을 건너뛴다. 하나도 안 갔으면 갔다고 하지 않는다
       var nobody = action.path === '/nudges' && res.sent === 0 && !(res.talk && res.talk.sent);
@@ -286,8 +287,9 @@ function runAssistantAction(action, card) {
       saveAssistantTurns();
       offerNextTodo();
     })
-    .fail(function () {
+    .fail(function (xhr) {
       button.prop('disabled', false);
+      if (!xhr) return card.find('[role=status]').text('이미 적힌 돈이 있어서 적지 않았어요.');   // 확인창에서 취소
       card.find('[role=status]').text('저장하지 못했어요. 그새 바뀐 게 없는지 화면을 보고 다시 눌러 주세요.');
     });
 }
@@ -546,7 +548,7 @@ $(function () {
   $('#assistant-close, #assistant-scrim').click(closeAssistant);
   // PC 는 어두운 바탕이 없어 창 바깥 아무 데나 누르면 닫는다. 누르는 사이 사라진 단추(말 단추)는 바깥으로 치지 않는다
   $(document).on('click', function (e) {
-    var openers = '#assistant, #btn-assistant, [data-say], [data-ask]';
+    var openers = '#assistant, #btn-assistant, .confirm-dialog, [data-say], [data-ask]';
     var inside = !document.contains(e.target) || $(e.target).closest(openers).length;
     if (!inside && isAssistantOpen()) closeAssistant();
   });

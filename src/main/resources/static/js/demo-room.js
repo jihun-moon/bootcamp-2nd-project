@@ -205,7 +205,7 @@ function demoRide(room, car) {
   room.find('.car[data-car]').each(function () {
     var mine = this.dataset.car === car;
     if (mine) $('<span class="chip on my-seat">').text(DEMO_ME).appendTo($(this).find('.riders'));
-    $(this).toggleClass('mine', mine).find('.seat-count').text(3 + (this.dataset.car === 'jaehyun' ? 1 : 0) + (mine ? 1 : 0) + '명');
+    $(this).toggleClass('mine', mine).find('.seat-count').text($(this).find('.riders .chip').length + 1 + '명');
     $(this).find('[data-ride]').prop('hidden', mine);
     room.find('.demo-lines [data-car="' + this.dataset.car + '"]').toggleClass('mine', mine);
   });

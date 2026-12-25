@@ -582,6 +582,11 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 @keyframes hero-drift { from { scale: 1.06; translate: 0 0; } to { scale: 1.18; translate: -3% -2%; } }
 /* 내리면 머리 밑에 옅은 그림자. 맨 위에서는 선 하나로 가볍게 */
 .site-header { transition: box-shadow var(--dur) var(--ease); }
+/* 휴대폰에서 아래로 읽는 동안은 머리를 치운다(home.js onReading). 여행방 목록을 펼쳤거나 키보드가 머리에 있으면 그대로 */
+@media (max-width: 719px) {
+  .site-header { transition: transform var(--dur) var(--ease); }
+  .site-header.tucked:not(:focus-within):not(:has(#my-trips:not([hidden]))) { transform: translateY(-110%); }
+}
 .site-header.scrolled { box-shadow: 0 4px 16px rgb(0 0 0 / 0.08); }
 
 /* 움직임 줄이기(윈도우 "애니메이션 효과" 끔도 여기로 온다): 밀기·키우기·기울이기만 끈다.
@@ -666,9 +671,12 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 .sticky-cta {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--bg); border-top: 1px solid var(--line); transition: transform var(--dur-slow) var(--ease);
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; padding: 0 16px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 40%, transparent);
+  pointer-events: none; transition: transform var(--dur-slow) var(--ease);
 }
+/* 불투명한 띠 대신 단추만 띄운다. 단추 밑으로 글이 비치지 않을 만큼만 바탕을 깐다 */
+.sticky-cta .btn { pointer-events: auto; box-shadow: var(--shadow); }
 body:has(.sticky-cta) .site-footer { padding-bottom: 96px; }
 /* 첫 화면 단추가 보이는 동안은 숨겨 둔다(같은 단추 두 번은 광고처럼 보인다). JS 가 없으면 그냥 보인다 */
 .sticky-cta.waiting { transform: translateY(110%); }
@@ -885,6 +893,12 @@ body:has(.cta) .site-footer { margin-top: 0; }
 /* 손맛 연출. 짧고 한 번만(0.3초 안팎), transform 만 움직여 버벅이지 않게 */
 .pop { animation: pop 0.32s var(--ease); }
 @keyframes pop { 40% { transform: scale(1.12); } 70% { transform: scale(0.97); } }
+/* 역할 화면 단추 셋: 휴대폰에서 폭이 제각각으로 두 줄이 되지 않게 첫 단추는 한 줄, 나머지는 반씩 */
+@media (max-width: 719px) {
+  .row:has(> #btn-card) { width: 100%; }
+  #btn-card { flex: 1 1 100%; }
+  #btn-copy, #btn-recommend { flex: 1; }
+}
 .stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: var(--radius);
   color: var(--error); font-size: var(--fs-xl); font-weight: 900; letter-spacing: 0.1em; transform: rotate(-12deg);
   animation: stamp 2.2s var(--ease) both; pointer-events: none; }
@@ -894,6 +908,7 @@ body:has(.cta) .site-footer { margin-top: 0; }
 @keyframes tear { 30% { transform: translateY(6px) rotate(-1.5deg); } 60% { transform: translateY(2px) rotate(1deg); } }
 
 /* 글자처럼 생긴 단추(로그아웃·이전·고치기·내려놓기)는 18~21px 라 손가락에 작다. 누르는 영역을 위아래 12px 씩 넓혀 44px 안팎으로 */
+.link.error { color: var(--error); } /* 지우기처럼 되돌리기 어려운 것 */
 button.link { position: relative; }
 button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* 투명한 누르는 영역만. 배지(.tag) 모양도 자리도 안 바뀐다 */
 
@@ -1162,6 +1177,10 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   width: min(560px, calc(100% - 24px)); padding: 12px 8px 12px 16px; transform: translateX(-50%); border: 1px solid var(--line);
   border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); animation: guide-in 0.5s var(--ease-out) 0.6s backwards; }
 .demo-guide[hidden] { display: none; }
+/* 아래로 읽는 동안은 내려가 있고, 올리거나 하나 해내면 다시 올라온다(demo.js) */
+.demo-guide { transition: transform var(--dur) var(--ease), visibility 0s; }
+.demo-guide.tucked:not(:focus-within) { visibility: hidden; transform: translate(-50%, calc(100% + 32px));
+  transition: transform var(--dur) var(--ease), visibility 0s var(--dur); }
 .demo-guide .btn { flex: none; }
 .guide-text { flex: 1; min-width: 0; display: grid; gap: 6px; }
 .guide-text p { font-size: var(--fs-sm); line-height: 1.4; }
@@ -1205,8 +1224,10 @@ body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
   /* 머리·글·넘기기 단추를 뺀 나머지 높이. 아래가 카드 끝에서 잘려 휴대폰을 줄이지 않고도 한 화면에 들어온다 */
   .tour-stage { height: clamp(320px, 100svh - 300px, 520px); padding-top: 4px;
     border-radius: 0 0 24px 24px; touch-action: pan-y; }
-  .tour-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
-  .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; font-size: var(--fs-lg); }
+  /* 밀면 넘어가니 화살표는 테 없이 조용히. ‹ 1 / 7 › 이 한 덩이로 읽히게 가운데 모은다 */
+  .tour-nav { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
+  .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: none;
+    font-size: var(--fs-lg); }
   .tour-nav .btn:disabled { opacity: 0.35; }
   .tour-count b { color: var(--ink); }
   .tour-cta { margin-top: 24px; }

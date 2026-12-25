@@ -379,6 +379,8 @@ function shadeHeaderOnScroll() {
   var update = function () { header.classList.toggle('scrolled', window.scrollY > 8); };
   window.addEventListener('scroll', update, { passive: true });
   update();
+  // 휴대폰은 읽는 동안 머리를 위로 치워 한 줄이라도 더 보인다. 조금만 올리면 다시 나온다(CSS 가 좁은 폭에서만 치운다)
+  onReading(function (reading) { header.classList.toggle('tucked', reading); });
 }
 
 // 이야기 절의 휴대폰: 체험 방 화면을 그대로 끼워 두고, 단계가 바뀌면 손가락이 한 번 눌러 보여 준다.

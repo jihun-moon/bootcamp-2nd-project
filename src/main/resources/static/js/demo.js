@@ -52,6 +52,7 @@ function finishMission(did) {
   if (!isMission || missionsDone.indexOf(did) >= 0) return;
   missionsDone.push(did);
   renderGuide();
+  $('#demo-guide').removeClass('tucked');
   restartAnimation($('#demo-guide')[0], 'cheer');
 }
 
@@ -80,6 +81,7 @@ $(function () {
     smoothly(function () { showTab(name); });
   });
   $('#guide-go').on('click', goToMission);
+  onReading(function (reading) { $('#demo-guide').toggleClass('tucked', reading); });
   $('#guide-close').on('click', function () { $('#demo-guide').prop('hidden', true); });
   renderGuide();
 });

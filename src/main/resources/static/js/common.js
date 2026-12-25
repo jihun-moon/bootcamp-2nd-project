@@ -534,6 +534,26 @@ function rollText(node, text) {
     { duration: 320, easing: MOVE_EASE });
 }
 
+// 화면에 떠 있는 것을 읽는 동안만 치운다. 아래로 내리면 fold(true), 위로 올리거나 맨 위·맨 아래면 fold(false)
+// 예) onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); })
+var READING_AFTER = 160;
+function onReading(fold) {
+  var lastY = window.scrollY;
+  var queued = false;
+  $(window).on('scroll', function () {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(function () {
+      queued = false;
+      var scrollY = window.scrollY;
+      if (Math.abs(scrollY - lastY) < 6) return;
+      var atEnd = window.innerHeight + scrollY >= document.documentElement.scrollHeight - 8;
+      fold(scrollY > lastY && scrollY > READING_AFTER && !atEnd);
+      lastY = scrollY;
+    });
+  });
+}
+
 // 클래스를 뗐다 바로 붙이면 움직임이 다시 돌지 않는다. 그 사이에 한 번 그리게 해서(offsetWidth 읽기) 처음부터 돌린다
 // 예) restartAnimation(document.getElementById('receipt'), 'tear')
 function restartAnimation(node, className) {

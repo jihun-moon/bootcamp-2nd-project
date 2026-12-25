@@ -201,26 +201,6 @@ function bindSheetDrag() {
   });
 }
 
-// 아래로 읽는 동안 "물어보기"를 접고(PC 는 동그라미, 휴대폰은 아예 치움), 위로 올리거나 맨 위·맨 아래면 다시 편다
-var FAB_FOLD_AFTER = 160;
-function bindFabFold() {
-  var fab = $('#btn-assistant');
-  var lastY = window.scrollY;
-  var queued = false;
-  $(window).on('scroll', function () {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(function () {
-      queued = false;
-      var scrollY = window.scrollY;
-      if (Math.abs(scrollY - lastY) < 6) return;
-      var atEnd = window.innerHeight + scrollY >= document.documentElement.scrollHeight - 8;
-      fab.toggleClass('compact', scrollY > lastY && scrollY > FAB_FOLD_AFTER && !atEnd);
-      lastY = scrollY;
-    });
-  });
-}
-
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
 function showAssistantLeft(left) {
   assistantLeft = left;
@@ -572,7 +552,8 @@ $(function () {
   });
   bindAiButtons();
   bindSheetDrag();
-  bindFabFold();
+  // 아래로 읽는 동안 "물어보기"를 접는다(PC 는 동그라미, 휴대폰은 아예 치움)
+  onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); });
   $('#assistant-new').click(startNewAssistantChat);
   $('#assistant-input').on('input', onAssistantInput).on('keydown', function (e) {
     // 엔터는 보내기, Shift+엔터는 줄바꿈. 한글 조합 중 엔터는 글자 확정이라 보내지 않는다

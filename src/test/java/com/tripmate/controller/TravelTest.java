@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -115,6 +117,25 @@ class TravelTest {
                 .andExpect(jsonPath("$.tips[0]", containsString("운전할 사람")));
     }
 
+    // 오피넷이 느려도 길 찾기가 그 뒤에 줄 서지 않는다
+    @Test
+    void 기름값을_기다리는_동안_길을_찾는다() throws Exception {
+        survey(1, host, true, "서울 마포구");
+        var driveAsked = new CountDownLatch(1);
+        when(kakaoMapClient.drive(any(), any())).thenAnswer(call -> {
+            driveAsked.countDown();
+            return Optional.of(new KakaoMapClient.Drive(100_000, 7_800, 5_000));
+        });
+        when(fuelPriceClient.gasoline()).thenAnswer(call -> {
+            var askedFirst = driveAsked.await(5, TimeUnit.SECONDS);
+            return new FuelPriceClient.Price(1_700, askedFirst ? "길 먼저" : "기름값 먼저");
+        });
+
+        mvc.perform(get("/api/trips/1/roles/travel").session(host))
+                .andExpect(jsonPath("$.fuelSource").value("길 먼저"))
+                .andExpect(jsonPath("$.legs[0].km").value(100));
+    }
+
     @Test
     void 출발_동네가_없으면_그_차만_까닭을_적는다() throws Exception {
         survey(1, host, true, null);
@@ -200,8 +221,7 @@ class TravelTest {
         var stay = addStay();
         var spot = new KakaoMapClient.Point(127.3, 37.8);
         when(kakaoMapClient.findStay(stay.getTitle(), "가평"))
-                .thenReturn(Optional.of(new KakaoMapClient.Stay("1", stay.getTitle(), "경기 가평군 북면")));
-        when(kakaoMapClient.find("경기 가평군 북면")).thenReturn(Optional.of(spot));
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("1", stay.getTitle(), "경기 가평군 북면", 127.3, 37.8)));
         mvc.perform(put("/api/trips/1/stays/chosen").session(host).contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"stayId\": " + stay.getId() + " }"))
                 .andExpect(status().is2xxSuccessful());

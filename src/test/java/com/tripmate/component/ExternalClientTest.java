@@ -127,27 +127,30 @@ class ExternalClientTest {
                 .andExpect(requestTo(org.hamcrest.Matchers.containsString("category_group_code=AD5")))
                 .andRespond(withSuccess("""
                         { "documents": [
-                          { "id": "1", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍" },
-                          { "id": "2", "place_name": "브룩5", "address_name": "경기 가평군 가평읍 금대리" } ] }
+                          { "id": "1", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍",
+                            "x": "127.50", "y": "37.82" },
+                          { "id": "2", "place_name": "브룩5", "address_name": "경기 가평군 가평읍 금대리",
+                            "x": "127.51", "y": "37.83" } ] }
                         """, MediaType.APPLICATION_JSON));
 
         var stay = new KakaoMapClient(restTemplate, "test-key").findStay("BROOK5(브룩5)", "가평");
 
         assertThat(stay.map(KakaoMapClient.Stay::pageUrl)).contains("https://place.map.kakao.com/2");
+        assertThat(stay.map(KakaoMapClient.Stay::point)).contains(new KakaoMapClient.Point(127.51, 37.83));
     }
 
     @Test
     void 숙소_종류_낱말만_같으면_다른_숙소로_본다() {
-        var stays = List.of(new KakaoMapClient.Stay("1", "가평펜션", "경기 가평군"),
-                new KakaoMapClient.Stay("2", "하늘 풀빌라", "경기 가평군"));
+        var stays = List.of(new KakaoMapClient.Stay("1", "가평펜션", "경기 가평군", 127.3, 37.8),
+                new KakaoMapClient.Stay("2", "하늘 풀빌라", "경기 가평군", 127.3, 37.8));
 
         assertThat(KakaoMapClient.pickStay(stays, "가평 숲속펜션", "가평")).isEmpty();
     }
 
     @Test
     void 이름이_같은_숙소가_여럿이면_방_지역에_있는_것을_고른다() {
-        var stays = List.of(new KakaoMapClient.Stay("1", "솔향기펜션", "강원 강릉시"),
-                new KakaoMapClient.Stay("2", "솔향기펜션", "경기 가평군 북면"));
+        var stays = List.of(new KakaoMapClient.Stay("1", "솔향기펜션", "강원 강릉시", 127.3, 37.8),
+                new KakaoMapClient.Stay("2", "솔향기펜션", "경기 가평군 북면", 127.3, 37.8));
 
         assertThat(KakaoMapClient.pickStay(stays, "솔향기 펜션", "가평").map(KakaoMapClient.Stay::id)).contains("2");
     }

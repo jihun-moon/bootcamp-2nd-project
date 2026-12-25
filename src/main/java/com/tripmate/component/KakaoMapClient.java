@@ -70,12 +70,14 @@ public class KakaoMapClient {
     record Places(List<Point> documents) {
     }
 
-    // { "documents": [ { "id": "175882170", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍 ..." } ] }
+    // { "documents": [ { "id": "175882170", "place_name": "브룩스펜션", "address_name": "경기 가평군 가평읍 ...",
+    //     "x": "127.51", "y": "37.83" } ] }
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Stay(String id, @JsonProperty("place_name") String name,
-            @JsonProperty("address_name") String address) {
+            @JsonProperty("address_name") String address, double x, double y) {
         // 장소 소개 페이지. og:image 에 대표 사진이 있다
         public String pageUrl() { return "https://place.map.kakao.com/" + id; }
+        public Point point() { return new Point(x, y); }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

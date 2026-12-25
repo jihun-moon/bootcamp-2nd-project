@@ -58,23 +58,22 @@ public class TravelService {
         if (plan.cars().isEmpty()) {
             return TravelDto.Summary.unavailable("아직 차를 가져가는 사람이 없어요. 차가 있는 친구가 설문에 출발 동네를 적으면 계산돼요.");
         }
-        var goal = goal(plan.destination(), plan.stayTitle());
-        if (goal == null) {
-            var hasRegion = plan.destination() != null && !plan.destination().isBlank();
-            return TravelDto.Summary.unavailable(hasRegion
-                    ? "방 지역 '" + plan.destination() + "' 을 지도에서 찾지 못했어요."
-                    : "방 지역이 비어 있어요. 방장이 지역을 넣으면 계산할 수 있어요.");
-        }
-        var to = new KakaoMapClient.Point(goal.x(), goal.y());
-
-        var price = fuelPriceClient.gasoline();
-        // 한 대씩 차례로 물으면 차가 여러 대인 방은 처음에 5초가 걸린다. 한꺼번에 묻고 차례는 그대로 둔다
-        var asked = plan.cars().stream()
-                .map(car -> CompletableFuture.supplyAsync(
-                        () -> leg(car, to, price.wonPerLiter(), plan.riders().get(car.memberId())),
-                        applicationTaskExecutor))
+        // 기름값·출발 동네·도착지는 서로 기다릴 일이 없어 한꺼번에 묻는다. 차례로 물으면 배포 뒤 첫 계산이 4초 넘게 걸린다
+        var priceAsked = CompletableFuture.supplyAsync(fuelPriceClient::gasoline, applicationTaskExecutor);
+        var startsAsked = plan.cars().stream()
+                .map(car -> CompletableFuture.supplyAsync(() -> findStart(car), applicationTaskExecutor))
                 .toList();
-        var legs = asked.stream().map(CompletableFuture::join).toList();
+        var goal = goal(plan.destination(), plan.stayTitle());
+        if (goal == null) return TravelDto.Summary.unavailable(noGoalMessage(plan.destination()));
+        var to = new KakaoMapClient.Point(goal.x(), goal.y());
+        var routesAsked = startsAsked.stream()
+                .map(asked -> asked.thenApplyAsync(start -> findDrive(start, to), applicationTaskExecutor))
+                .toList();
+
+        var price = priceAsked.join();
+        var legs = routesAsked.stream().map(CompletableFuture::join)
+                .map(route -> leg(route, price.wonPerLiter(), plan.riders().get(route.car().memberId())))
+                .toList();
         var driving = legs.stream().filter(l -> l.driver() && l.km() != null).toList();
 
         var tips = new ArrayList<String>();
@@ -99,6 +98,11 @@ public class TravelService {
 
         return new TravelDto.Summary(null, goal.label(), legs, perPerson, perPassenger,
                 price.wonPerLiter(), price.source(), kmPerLiter, tips);
+    }
+
+    private static String noGoalMessage(String region) {
+        if (region == null || region.isBlank()) return "방 지역이 비어 있어요. 방장이 지역을 넣으면 계산할 수 있어요.";
+        return "방 지역 '" + region + "' 을 지도에서 찾지 못했어요.";
     }
 
     // 지도에 찍을 좌표. 같은 곳이면 이름을 한 줄로 모은다("모이는 곳 · 재현 차")
@@ -155,9 +159,7 @@ public class TravelService {
     }
 
     Optional<CarDto.Spot> staySpot(String region, String stayTitle) {
-        return kakaoMapClient.findStay(stayTitle, region)
-                .flatMap(found -> kakaoMapClient.find(found.address()))
-                .map(point -> spot(stayTitle, point));
+        return kakaoMapClient.findStay(stayTitle, region).map(found -> spot(stayTitle, found.point()));
     }
 
     // 차마다 편도 분의 평균. 어느 동네에서 얼마인지는 내보내지 않는다. 출발 동네나 길을 못 찾으면 null
@@ -175,11 +177,25 @@ public class TravelService {
         return new CarDto.Spot(label, point.x(), point.y());
     }
 
-    private TravelDto.Leg leg(TravelDto.Car car, KakaoMapClient.Point to, int wonPerLiter, List<Long> riders) {
+    // 지도에서 찾은 만큼만 채운다. 출발 동네를 못 찾으면 from 이, 길을 못 찾으면 drive 가 null
+    private record Route(TravelDto.Car car, KakaoMapClient.Point from, KakaoMapClient.Drive drive) {
+    }
+
+    private Route findStart(TravelDto.Car car) {
+        var from = Optional.ofNullable(car.departure()).flatMap(kakaoMapClient::find).orElse(null);
+        return new Route(car, from, null);
+    }
+
+    private Route findDrive(Route start, KakaoMapClient.Point to) {
+        if (start.from() == null) return start;
+        return new Route(start.car(), start.from(), kakaoMapClient.drive(start.from(), to).orElse(null));
+    }
+
+    private TravelDto.Leg leg(Route route, int wonPerLiter, List<Long> riders) {
+        var car = route.car();
         if (car.departure() == null) return TravelDto.Leg.missing(car, "설문에 출발 동네가 없어요");
-        var from = kakaoMapClient.find(car.departure()).orElse(null);
-        if (from == null) return TravelDto.Leg.missing(car, "출발 동네를 지도에서 찾지 못했어요");
-        var drive = kakaoMapClient.drive(from, to).orElse(null);
+        if (route.from() == null) return TravelDto.Leg.missing(car, "출발 동네를 지도에서 찾지 못했어요");
+        var drive = route.drive();
         if (drive == null) return TravelDto.Leg.missing(car, "길을 찾지 못했어요");
 
         var fuel = Money.roundUpToHundred((double) drive.meters() / METERS_PER_KM / kmPerLiter * wonPerLiter);

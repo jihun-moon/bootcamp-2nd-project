@@ -133,7 +133,7 @@ class StayControllerTest {
         var blocked = "https://nol.yanolja.com/stay/domestic/1";
         when(linkPreview.fetch(blocked)).thenReturn(LinkPreview.Result.EMPTY);
         when(kakaoMapClient.findStay("빌라코지", "가평"))
-                .thenReturn(Optional.of(new KakaoMapClient.Stay("99", "가평 빌라코지", "경기 가평군 청평면")));
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("99", "가평 빌라코지", "경기 가평군 청평면", 127.3, 37.8)));
         when(linkPreview.fetch("https://place.map.kakao.com/99"))
                 .thenReturn(new LinkPreview.Result("가평 빌라코지", "https://img.kakao.example/v.jpg", null, null));
 
@@ -328,8 +328,7 @@ class StayControllerTest {
         addStay("{ \"url\": \"https://stay.example.com/1\", \"title\": \"숲속 독채\" }");
         addStay("{ \"url\": \"https://stay.example.com/2\", \"title\": \"없는 집\" }");
         when(kakaoMapClient.findStay("숲속 독채", "가평"))
-                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면")));
-        when(kakaoMapClient.find("경기 가평군 청평면")).thenReturn(Optional.of(new KakaoMapClient.Point(127.5, 37.7)));
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면", 127.5, 37.7)));
 
         mvc.perform(get("/api/trips/1/stays/map").session(minji))
                 .andExpect(status().isOk())
@@ -344,8 +343,7 @@ class StayControllerTest {
         var stayPoint = new KakaoMapClient.Point(127.5, 37.7);
         var home = new KakaoMapClient.Point(126.9, 37.5);
         when(kakaoMapClient.findStay("숲속 독채", "가평"))
-                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면")));
-        when(kakaoMapClient.find("경기 가평군 청평면")).thenReturn(Optional.of(stayPoint));
+                .thenReturn(Optional.of(new KakaoMapClient.Stay("8", "숲속 독채", "경기 가평군 청평면", 127.5, 37.7)));
         when(kakaoMapClient.find("서울 마포구")).thenReturn(Optional.of(home));
         when(kakaoMapClient.drive(home, stayPoint)).thenReturn(Optional.of(new KakaoMapClient.Drive(62000, 4200, 0)));
         mvc.perform(put("/api/trips/1/members/3/survey").session(doyun).contentType(MediaType.APPLICATION_JSON)

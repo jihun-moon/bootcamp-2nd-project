@@ -67,12 +67,16 @@ function fitMap(map, box, bounds, padding) {
   show($(box).hasClass('big'));       // 크게 보는 사이 누가 고쳐 다시 그려도 닫히지 않게
 }
 
-// 이름표를 누르면 카카오맵에서 그 자리가 열린다. spot.url 이 있으면 그 장소 소개로
+// 이름표를 누르면 카카오맵에서 그 자리가 열린다. spot.url 이 있으면 그 장소 소개로, spot.pick 이 있으면 그 일을 한다
 function addMapPin(map, spot, position, className) {
   var link = spot.url
     || 'https://map.kakao.com/link/map/' + encodeURIComponent(spot.label) + ',' + spot.y + ',' + spot.x;
-  var pin = $('<a target="_blank" rel="noopener">').attr({ href: link, 'class': className }).text(spot.label);
-  new kakao.maps.CustomOverlay({ map: map, position: position, content: pin[0], yAnchor: 1 });
+  var pin = spot.pick ? $('<button type="button">').click(spot.pick)
+    : $('<a target="_blank" rel="noopener">').attr('href', link);
+  pin.addClass(className).text(spot.label);
+  if (spot.title) pin.attr({ title: spot.title, 'aria-label': spot.title + ' ' + spot.label });
+  // clickable: 이름표를 누른 것이 지도까지 눌러 "크게 보기"를 열지 않게
+  new kakao.maps.CustomOverlay({ map: map, position: position, content: pin[0], yAnchor: 1, clickable: true });
 }
 
 // 화면에 보일 때 한 번만 부른다. 아래까지 안 내린 사람 몫까지 지도와 길을 부르지 않게
@@ -179,19 +183,22 @@ function drawPlaces(box, spots, center) {
     bounds.extend(at(center));
     addMapPin(map, center, at(center), 'map-pin goal');
   }
-  fitMap(map, box, bounds, { top: 48, side: 40, bottom: 24 });
+  fitMap(map, box, bounds, { top: 48, side: 72, bottom: 24 });
+}
+
+// 70 -> "우리 차로 평균 1시간 10분". 차를 가져오는 친구들 출발 동네에서 잰 편도 평균이다
+function carTime(minutes) {
+  var hours = Math.floor(minutes / 60);
+  var rest = minutes % 60;
+  return '우리 차로 평균 ' + [hours ? hours + '시간' : '', rest ? rest + '분' : ''].filter(Boolean).join(' ');
 }
 
 var WALK_LIMIT = 1000;      // 이보다 멀면 장 본 것을 들고 걷기 힘들다(m)
 var WALK_PER_MINUTE = 50;   // 어른은 1분에 67m 쯤인데, 길은 곧은 거리보다 1.3배쯤 길다
 
-// "차로 평균 1시간 10분" 또는 "820m · 걸어서 17분쯤"·"3.2km"
+// "우리 차로 평균 1시간 10분" 또는 "820m · 걸어서 17분쯤"·"3.2km"
 function placeFar(place) {
-  if (place.minutes) {
-    var hours = Math.floor(place.minutes / 60);
-    var rest = place.minutes % 60;
-    return '차로 평균 ' + [hours ? hours + '시간' : '', rest ? rest + '분' : ''].filter(Boolean).join(' ');
-  }
+  if (place.minutes) return carTime(place.minutes);
   if (place.meters === null) return '';
   if (place.meters > WALK_LIMIT) return (place.meters / 1000).toFixed(1) + 'km';
   return place.meters + 'm · 걸어서 ' + Math.ceil(place.meters / WALK_PER_MINUTE) + '분쯤';

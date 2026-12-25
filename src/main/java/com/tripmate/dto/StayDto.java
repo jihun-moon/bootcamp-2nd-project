@@ -54,6 +54,11 @@ public final class StayDto {
     public record SearchResult(List<String> words, List<PlaceView> places) {
     }
 
+    // GET /api/trips/1/stays/map
+    // -> [ { "id": 3, "label": "숲속 독채", "x": 127.51, "y": 37.83, "minutes": 70 } ]   minutes 는 위와 같은 편도 평균
+    public record MapSpot(Long id, String label, double x, double y, Integer minutes) {
+    }
+
     // GET /api/trips/1/stays/nearby?kind=MART
     // -> { "center": { "label": "숲속 독채", "x": 127.5, "y": 37.8 }, "places": [{ "name": "하나로마트", ... }] }
     public record Nearby(CarDto.Spot center, List<PlaceView> places) {

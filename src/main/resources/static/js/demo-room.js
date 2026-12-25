@@ -24,6 +24,21 @@ function bindDemoRoom(room) {
     $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
     $(this).find('.progress-mark').text(inBasket ? '✓' : '');
   });
+  // 글을 복사하거나 카톡으로 보내는 단추는 여기서 할 일이 없어 진짜 방에서 무엇이 되는지만 알려 준다
+  room.on('click', '[data-in-room]', function () { room.trigger('demo:did', ['info', this.dataset.inRoom]); });
+  room.on('click', '[data-demo-help]', function () {
+    var open = $(this).attr('aria-expanded') !== 'true';
+    $(this).attr('aria-expanded', open).next('.help-text').prop('hidden', !open);
+  });
+  room.on('click', '[data-show-all]', function () {
+    $(this).closest('.ov-grid').addClass('show-all');
+    this.hidden = true;
+  });
+  room.on('click', '[data-my-card]', function () {
+    var card = room.find('.member-card').filter(function () { return !!$(this).find('.tag.me').length; });
+    card[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
+    delight(card);
+  });
   // 접어 둔 줄 펼치기("펼쳐 보기", "3명 더 보기")
   room.on('click', '[data-demo-more]', function () {
     var fold = $(this).closest('li');
@@ -59,6 +74,8 @@ function demoVote(room, button) {
       .text((mine ? '내 표 ✓ ' : '투표 ') + names.length);
   });
   room.find('.vote-count').text('3곳 · 표 ' + (wasMine ? 7 : 8) + '/8');
+  room.find('.my-vote').text('3곳 · 내 표 ' + (wasMine ? 0 : 1) + '/1');
+  room.find('.todo-vote').prop('hidden', !wasMine);
   if (wasMine) return;
   delight(button);
   room.trigger('demo:did', ['vote', button.closest('.stay').find('.strong').first().text() + '에 한 표 던졌어요.']);
@@ -109,6 +126,7 @@ function updateClaimCount(room) {
   var all = room.find('.shop-row').length;
   var taken = room.find('.shop-row.taken').length;
   room.find('.claim-count').text(taken + '/' + all + '개 맡음');
+  room.find('.claim-bar').css('width', taken / all * 100 + '%');
   room.find('[data-claim-all]').text('남은 것 다 내가 살게 (' + (all - taken) + ')').prop('hidden', taken === all);
 }
 
@@ -128,7 +146,7 @@ function demoPickRole(room, card) {
 
 function demoMoveRole(room, pick) {
   var card = pick.closest('.card');
-  var name = card.find('.strong').text();
+  var name = card.find('.strong').contents().first().text(); // 뒤의 "나" 표시는 뺀다
   var role = pick.data('move-to');
   pick.closest('.move-picks').remove();
   card.find('.muted').remove(); // 손으로 옮긴 사람은 까닭이 없다(실제 방과 같다)
@@ -175,6 +193,7 @@ function demoPoke(room, button) {
       button.closest('.nudge').addClass('just-changed').empty()
         .append($('<span class="strong small">').text('✓ 시우가 방금 회비를 냈어요'));
       room.find('.dues-count').text('7/7명 냈어요 · 모인 돈 800,000원(총무 몫 포함)');
+      room.find('.dues-bar').css('width', '100%');
       room.trigger('demo:did', ['friend', '시우가 방금 회비를 냈어요.']);
     }, PAID_MS);
   }]);

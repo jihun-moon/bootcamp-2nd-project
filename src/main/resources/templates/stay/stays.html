@@ -20,6 +20,9 @@
       <div>
         <span class="muted small">우리가 갈 숙소로 정했어요</span>
         <h2 id="chosen-title" style="margin:2px 0 0"></h2>
+        <p id="stay-way" class="small" hidden>
+          <span id="stay-minutes"></span> <a class="link" target="_blank" rel="noopener">길찾기 ↗</a>
+        </p>
         <!-- 도착해서 문 앞에서 단톡방을 뒤지지 않게. 개요 맨 위에도 뜬다(trip.js renderNextStay) -->
         <p id="stay-memo" class="small keep-lines" hidden></p>
         <button type="button" id="btn-memo" class="link small" aria-expanded="false"></button>
@@ -44,10 +47,14 @@
 
     <!-- 숙소마다 카드 한 장(넓은 표는 휴대폰에서 옆으로 밀어야 한다). 그룹 취향 점수 높은 순 -->
     <section class="stack">
-      <div class="between"><h2>숙소 후보</h2><span id="stay-count" class="muted small"></span></div>
+      <div class="between">
+        <div class="row"><h2>숙소 후보</h2><span id="stay-count" class="muted small"></span></div>
+        <!-- 찾기 칸은 후보 아래에 있어, 하나 더 올리려고 카드를 다 지나가지 않게 -->
+        <button type="button" id="btn-find" class="link small" hidden>하나 더 찾기</button>
+      </div>
       <p id="vote-nudge" class="nudge" hidden></p>
       <p id="stay-empty" class="hint" hidden>아직 없어요. 후보를 올리면 여기에서 다 같이 투표해요.</p>
-      <!-- 후보가 둘 이상이면 어디쯤인지 한 지도에(stays.js renderStayMap) -->
+      <!-- 후보가 어디쯤인지 한 지도에. 이름표를 누르면 그 카드로(stays.js renderStayMap) -->
       <div id="stay-map" class="car-map" hidden></div>
       <ul id="stay-list" class="stay-list"></ul>
     </section>

@@ -17,7 +17,7 @@ function renderSettle(board) {
   var me = findMe(settleTrip);
   // 회비를 걷는 중(여행 전·중)이면 "총무가 돌려줄 줄"이 미리 뜨지 않게 안내만. 보낼 글도 숨긴다
   var duesPending = board.dues && board.dues.pending;
-  $('#settle-total').text(board.total ? '모두 ' + won(board.total) : '');
+  rollText($('#settle-total'), board.total ? '모두 ' + won(board.total) : '');
   renderMySettle(board, duesPending);
   renderKindBar(board);
   renderTransfers(board, me, duesPending);
@@ -34,6 +34,7 @@ function renderSettle(board) {
 function renderMySettle(board, duesPending) {
   var mine = board.balances.find(function (balance) { return balance.memberId === settleTrip.meId; });
   var wasOpen = $('#settle-mine details').prop('open');   // 남이 돈을 적어 다시 그려도 펴 둔 표는 그대로
+  var oldHeadline = $('#settle-mine > .strong').text();
   var box = $('#settle-mine').empty().prop('hidden', !mine || !board.lines.length);
   if (!mine || !board.lines.length) return;
 
@@ -49,7 +50,8 @@ function renderMySettle(board, duesPending) {
   headline = '나는 ' + headline;
   // 회비를 쓰는 중에는 보낼 돈이 아직 없다. 지금까지 쓴 돈에서 내 몫만 알린다
   if (duesPending) headline = '지금까지 내 몫은 ' + won(mine.share - received);
-  box.append($('<p class="strong">').text(headline));
+  var headlineRow = $('<p class="strong">').text(oldHeadline).appendTo(box);
+  rollText(headlineRow, headline);
   // 송금은 100원 단위로 맞춰서 위 숫자를 더한 값과 몇백 원 다를 때가 있다. 그 차이도 한 줄로 보인다
   var rounding = toSend - toReceive - (mine.share - mine.paid);
   var hasRounding = !duesPending && (toSend || toReceive);

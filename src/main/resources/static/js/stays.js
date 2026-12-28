@@ -388,7 +388,7 @@ function cardActions(stay) {
       .click(function () { chooseStay(stay.chosen ? null : stay.id); })
       .appendTo(buttons);
   }
-  return $('<div class="between">').append(
+  return $('<div class="between stay-actions">').append(
     $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장은 고칠 수 있어요'),
     buttons);
 }

@@ -85,6 +85,5 @@ public class Nudge {
     public Member getTarget() { return target; }
     public Kind getKind() { return kind; }
     public String getFromName() { return fromName; }
-    public Instant getCreatedAt() { return createdAt; }
     public boolean isTalked() { return Boolean.TRUE.equals(talked); }
 }

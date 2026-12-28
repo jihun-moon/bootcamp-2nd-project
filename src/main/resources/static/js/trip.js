@@ -150,7 +150,7 @@ function renderMembers(me) {
     var chip = null;
     if (member.nameOnly) chip = $('<span class="chip">').text('이름만 · 정산에만');
     else if (!member.surveyDone) chip = $('<span class="chip">').text('설문 전');
-    var info = $('<div>').append(name, chip, daysControl(me, member));
+    var info = $('<div>').append(name, chip, memberDays(me, member));
     var row = $('<li class="row">').toggleClass('me-row', member.id === trip.meId)
       .append(avatar(member.name, member.imageUrl), info).appendTo(list);
     if (me.host && member.id !== me.id) row.append(memberActs(member));
@@ -162,6 +162,7 @@ function renderMembers(me) {
       smoothly(function () { renderMembers(me); });
     });
   foldMembers(me, list);
+  renderMyDays(me);
   $('#renew-invite').prop('hidden', !me.host || !membersEditing);   // 드물게 쓰는 일이라 '고치기' 안에
   $('#add-name-only').prop('hidden', !me.host).off('click').click(function () {
     var form = $('#name-only-form');
@@ -221,31 +222,42 @@ function sameGuest(member) {
   }) || null;
 }
 
-// 늦게 오는·일찍 가는 날. 1박 이상일 때 내 줄에서 고친다. 앱을 안 여는 이름만 넣은 사람은 방장이 고친다
+// 내 오는 날·가는 날은 사람 목록 아래 단추에서 고친다. 내 줄에만 단추가 달리면 사람마다 줄 높이가 어긋난다
+function renderMyDays(me) {
+  var canPick = tripDays(trip).length > 0;
+  $('#my-days').prop('hidden', !canPick);
+  if (canPick) bindDays($('#my-days'), $('#my-days-panel'), me);
+  else $('#my-days-panel').prop('hidden', true);
+}
+
+// 줄에는 정한 날만 글로 보인다. 앱을 안 여는 이름만 넣은 사람은 방장이 그 줄에서 고친다
 // (서버는 방장이 누구 것이든 고치게 두지만, 모든 줄에 붙이면 방장 화면이 어지럽다).
 // 정한 날 밖에 쓴 밥·술·기름값은 정산이 저절로 안 나눈다(숙소는 그대로 같이)
-function daysControl(me, member) {
-  var days = tripDays(trip);
+function memberDays(me, member) {
   var text = daysText(member);
-  var canEdit = days.length && (member.id === me.id || (me.host && member.nameOnly));
+  var canEdit = tripDays(trip).length && me.host && member.nameOnly;
   if (!canEdit) return text ? $('<span class="muted small member-days">').text(text) : null;
-  var box = $('<div class="member-days">');
-  var toggle = $('<button type="button" class="link small muted">').text(text || '오는 날·가는 날 고르기')
-    .attr('aria-expanded', String(openDaysId === member.id)).appendTo(box);
-  var panel = $('<div class="stack tight days-panel">').prop('hidden', openDaysId !== member.id).appendTo(box);
+  var toggle = $('<button type="button" class="link small muted">').text(text || '오는 날·가는 날');
+  var panel = $('<div class="stack tight days-panel">');
+  bindDays(toggle, panel, member);
+  return $('<div class="member-days">').append(toggle, panel);
+}
+
+// 단추를 누르면 날짜 칩이 펴진다
+function bindDays(toggle, panel, member) {
+  var days = tripDays(trip);
   var arrive = member.arriveOn || days[0];
   var leave = member.leaveOn || days[days.length - 1];
-  panel.append($('<span class="muted small">').text('오는 날'),
+  panel.empty().prop('hidden', openDaysId !== member.id).append($('<p class="muted small">').text('오는 날'),
     dayChips(days, arrive, function (day) { saveDays(member, day, day > leave ? day : leave, days); }),
-    $('<span class="muted small">').text('가는 날'),
+    $('<p class="muted small">').text('가는 날'),
     dayChips(days, leave, function (day) { saveDays(member, day < arrive ? day : arrive, day, days); }));
-  toggle.click(function () {
+  toggle.attr('aria-expanded', String(openDaysId === member.id)).off('click').click(function () {
     openDaysId = openDaysId === member.id ? null : member.id;
     if (openDaysId === member.id) unfold(panel);
     else fold(panel);
     toggle.attr('aria-expanded', String(openDaysId === member.id));
   });
-  return box;
 }
 
 function daysText(member) {
@@ -502,8 +514,7 @@ function renderNextStay(stays) {
   var line = $('#next-stay').empty().prop('hidden', !stay || !closeToTrip);
   $('#next-memo').prop('hidden', !stay || !stay.memo || !closeToTrip).text(stay && stay.memo || '');
   if (!stay) return;
-  line.append($('<span>').text('숙소 ' + stay.title),
-    $('<a class="link small" target="_blank" rel="noopener">').text('지도').attr('href', mapUrl(stay.title)));
+  line.append($('<span>').append('숙소 ', placeLink(stay.title)));
   if (tripPhase() !== 'during') return;
   line.append($('<a class="link small">').text('근처 식당').attr('href', '/trips/' + tripId + '/stays#nearby'));
 }
@@ -928,14 +939,16 @@ function openMeetForm() {
   });
 }
 
-// "오전 8시 · 합정역 2번 출구  지도"
+// "오전 8시 · 합정역 2번 출구 ↗"
 function meetLine(meet) {
-  var line = $('<p>').text(meetText(meet));
-  if (meet.place) {
-    var link = $('<a class="link small meet-map" target="_blank" rel="noopener">').text('지도');
-    line.append(' ', link.attr('href', mapUrl(meet.place)));
-  }
-  return line;
+  if (!meet.place) return $('<p>').text(meetText(meet));
+  return $('<p>').append(meet.time ? koreanTime(meet.time) + ' · ' : '', placeLink(meet.place));
+}
+
+// 장소 이름이 곧 지도 링크다. "지도" 단추를 따로 두면 고치기와 섞여 어느 것을 눌러야 할지 헷갈린다
+function placeLink(place) {
+  return $('<a class="place-link" target="_blank" rel="noopener">').text(place + ' ↗')
+    .attr({ href: mapUrl(place), 'aria-label': place + ' 지도 보기' });
 }
 
 // 시간 고르기: 자주 모이는 시간 여덟 + 30분씩 −/+. 고른 시간을 다시 누르면 비운다
@@ -1150,7 +1163,7 @@ function drawCars(me, data) {
       label = '나도 차 탈래요';
       driverId = data.cars[0].driverId;
     }
-    box.append($('<button type="button" class="link small">').text(label)
+    box.append($('<button type="button" class="btn small">').text(label)
       .click(function () { chooseCar(me, driverId); }));
   }
 }
@@ -1312,8 +1325,7 @@ function carBlock(me, car, data, driving) {
   var block = $('<div class="car stack">').toggleClass('mine', mine);
   var size = car.riderIds.length + 1;
   var over = size > CAR_SEATS;
-  block.append($('<div class="between">').append($('<span class="strong">').text(car.driverName + ' 차'),
-    $('<span class="small">').toggleClass('muted', !over).toggleClass('error', over).text(size + '명')));
+  block.append(carHead(me, car, data));
   if (over) {
     var warning = CAR_SEATS + '인승이면 ' + (size - CAR_SEATS) + '명 넘어요. '
       + (size <= 7 ? '7인승이면 괜찮아요.' : '차를 한 대 더 정해 주세요.');
@@ -1355,29 +1367,38 @@ function driverNews(car) {
     newsButton('곧 도착해요', 'CAR_NEAR', '곧 도착해요'));
 }
 
-// 태우는 곳·시간: 운전자·방장이 정한다
+// "재현 차 3명 [고치기]". 고치기는 태우는 곳·시간을 정한 뒤 운전자·방장에게만
+function carHead(me, car, data) {
+  var size = car.riderIds.length + 1;
+  var people = $('<span class="small">').addClass(size > CAR_SEATS ? 'error' : 'muted').text(size + '명');
+  var title = $('<span>').append($('<b class="strong">').text(car.driverName + ' 차'), ' ', people);
+  var head = $('<div class="between">').append(title);
+  if (!hasPickup(car) || !canEditCar(me, car) || carEditing === car.driverId) return head;
+  return head.append($('<button type="button" class="link small">').text('고치기')
+    .attr('aria-label', car.driverName + ' 차 태우는 곳 고치기').click(function () { editCarMeet(me, car, data); }));
+}
+
+// 태우는 곳·시간. 아직 없으면 운전자·방장에게 정하는 단추
 function carPickup(me, car, data) {
   if (carEditing === car.driverId) return carMeetForm(car);
-  var canEdit = car.driverId === me.id || me.host;
-  var edit = function () {
-    carEditing = car.driverId;
-    smoothly(function () {
-      $('#cars').empty();
-      drawCars(me, data);
-    });
-  };
-  var when = meetText({ time: car.meetTime, place: car.meetPlace });
-  if (when) {
-    var links = $('<div class="row">');
-    if (car.meetPlace) {
-      links.append($('<a class="link small" target="_blank" rel="noopener">').text('지도')
-        .attr('href', mapUrl(car.meetPlace)));
-    }
-    if (canEdit) links.append($('<button type="button" class="link small">').text('고치기').click(edit));
-    return $('<div>').append($('<span class="small">').text(when), links);
+  if (hasPickup(car)) return meetLine({ time: car.meetTime, place: car.meetPlace }).addClass('small');
+  if (!canEditCar(me, car)) {
+    return $('<p class="muted small">').text('태우는 곳은 ' + withSubject(car.driverName) + ' 정해요.');
   }
-  if (canEdit) return $('<button type="button" class="link small">').text('태우는 곳·시간 정하기').click(edit);
-  return $('<p class="muted small">').text('태우는 곳은 ' + withSubject(car.driverName) + ' 정해요.');
+  return $('<button type="button" class="btn small">').text('태우는 곳·시간 정하기')
+    .click(function () { editCarMeet(me, car, data); });
+}
+
+function canEditCar(me, car) {
+  return car.driverId === me.id || me.host;
+}
+
+function editCarMeet(me, car, data) {
+  carEditing = car.driverId;
+  smoothly(function () {
+    $('#cars').empty();
+    drawCars(me, data);
+  });
 }
 
 // PUT: /api/trips/1/cars/1/meet  { "time": "09:00", "place": "수원역 4번 출구" }
@@ -1436,8 +1457,8 @@ function drawDues(me, dues) {
     box.prop('hidden', true);
     return;
   }
-  box.prop('hidden', false).append($('<h2>').text('회비'));
   var canEdit = me.host || (dues && dues.collectorId === me.id);
+  box.prop('hidden', false).append(duesHead(me, dues, canEdit && !duesEditing));
   if (duesEditing) {
     drawDuesForm(dues, box);
     return;
@@ -1446,8 +1467,11 @@ function drawDues(me, dues) {
   var paid = new Set(dues.paidIds);
   var others = trip.members.filter(function (m) { return m.id !== dues.collectorId; });
   var paidCount = others.filter(function (m) { return paid.has(m.id); }).length;
-  box.append(duesHead(me, dues, canEdit), $('<p class="muted small">').text(paidCount + '/' + others.length
-    + '명 냈어요 · 모인 돈 ' + won(duesPot(dues)) + '(총무 몫 포함)'), progressBar(paidCount, others.length));
+  var paidLine = $('<div class="between">').append(
+    $('<span class="small">').text(paidCount + '/' + others.length + '명 냈어요'));
+  box.append($('<p class="strong">').text('1인 ' + won(dues.amount) + ' · ' + dues.collectorName + '에게'),
+    paidLine, progressBar(paidCount, others.length),
+    $('<p class="muted small">').text('모인 돈 ' + won(duesPot(dues)) + '(총무 몫 포함)'));
   // 여행 중인 휴대폰에서는 내 몫이 끝난 회비 상자를 접는다(style.css .settled). 총무는 쓸 돈을 봐야 해서 둔다
   box.toggleClass('settled', paid.has(me.id) && (!canEdit || paidCount === others.length));
 
@@ -1456,7 +1480,7 @@ function drawDues(me, dues) {
       $('<a class="link">').attr('href', '/trips/' + tripId + '/receipt').text('정산'), '에서 나눠 줘요.'));
   }
   if (me.id !== dues.collectorId) drawMyDues(me, dues, paid, box);
-  if (canEdit) drawDuesCheck(me, dues, others, box);
+  if (canEdit) drawDuesCheck(me, dues, others, { box: box, paidLine: paidLine });
   // 콕 찌르기: 총무·방장, 아니면 내가 낸 뒤에만
   var nudge = $('<p class="nudge" hidden>').appendTo(box);
   if (dues.pending && (canEdit || paid.has(me.id))) {
@@ -1466,10 +1490,9 @@ function drawDues(me, dues) {
   }
 }
 
-// "1인 100,000원 · 도윤에게 [고치기]". 고치기는 방장·총무에게만
+// "회비 [고치기]". 다른 상자처럼 제목 줄 오른쪽 끝에. 방장·총무에게만
 function duesHead(me, dues, canEdit) {
-  var perPerson = '1인 ' + won(dues.amount) + ' · ' + dues.collectorName + '에게';
-  var head = $('<div class="between">').append($('<span class="strong">').text(perPerson));
+  var head = $('<div class="between">').append($('<h2>').text('회비'));
   if (!canEdit) return head;
   return head.append($('<button type="button" class="link small">').text('고치기').click(function () {
     duesEditing = true;
@@ -1478,8 +1501,8 @@ function duesHead(me, dues, canEdit) {
 }
 
 // 총무·방장: 사람마다 눌러서 받음 표시. 돈이 들어온 걸 보는 사람은 총무라 총무에게만 펴 두고,
-// 받은 사람은 빼서 남은 이름만 보인다. 방장과 "잘못 눌렀어요"는 단추로 모두 편다
-function drawDuesCheck(me, dues, others, box) {
+// 받은 사람은 빼서 남은 이름만 보인다. 방장과 "잘못 눌렀어요"는 "7/7명 냈어요" 줄 끝 단추로 모두 편다
+function drawDuesCheck(me, dues, others, place) {
   var shown = others;
   if (!duesChecking) {
     shown = others.filter(function (m) { return me.id === dues.collectorId && dues.paidIds.indexOf(m.id) < 0; });
@@ -1491,13 +1514,14 @@ function drawDuesCheck(me, dues, others, box) {
       $('<button type="button" class="toggle">').text(member.name).attr('aria-pressed', paid)
         .click(function () { markDues(me, member.id, !paid); }).appendTo(group);
     });
-    box.append($('<p class="muted small">').text('받은 사람을 눌러 표시해요'), group);
+    place.box.append($('<p class="muted small">').text('받은 사람을 눌러 표시해요'), group);
   }
-  if (duesChecking || shown.length === others.length) return;
-  box.append($('<button type="button" class="link small">').text('받은 사람 고치기').click(function () {
-    duesChecking = true;
-    drawDues(me, dues);
-  }));
+  if (!duesChecking && shown.length === others.length) return;
+  place.paidLine.append($('<button type="button" class="link small">').text(duesChecking ? '닫기' : '받은 사람 고치기')
+    .click(function () {
+      duesChecking = !duesChecking;
+      drawDues(me, dues);
+    }));
 }
 
 // 내 차례: 총무가 아니면 "냈어요" 한 번

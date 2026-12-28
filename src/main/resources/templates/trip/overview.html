@@ -46,20 +46,22 @@
     <section id="my-todo" class="box stack" hidden>
       <div class="between"><h2>내 할 일</h2><span id="my-role" class="muted small"></span></div>
       <ol id="my-todo-list" class="progress-list"></ol>
-      <div id="host-help" hidden><button type="button" class="link small ai-only" data-ask="방 설정 도와줘" hidden>방 설정, 말로 한 번에 하기</button></div>
+      <div id="host-help" hidden>
+        <button type="button" class="btn small ai-only" data-ask="방 설정 도와줘" hidden>AI로 방 설정하기</button>
+      </div>
     </section>
     <!-- 준비 체크: 탭마다 흩어진 날짜·설문·역할·숙소·장보기를 다 눌러 보지 않고 "뭐가 남았지?"를 알게. 한눈에 다섯 줄(당일치기는 숙소 빼고 넷), 누르면 그 화면 -->
     <section class="ov-progress box stack">
       <div class="between"><h2>준비 체크</h2><span id="progress-count" class="muted small"></span></div>
       <ol id="progress" class="progress-list"></ol>
-      <button type="button" class="link small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>단톡에 알릴 글 써 주기</button>
+      <button type="button" class="btn small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 단톡 글 쓰기</button>
     </section>
     <!-- 날짜 맞추기: 방에 날짜가 없을 때만. 되는 날을 누르면 바로 저장되고, 겹치는 날로 좋은 후보 셋을 보인다 -->
     <section id="dates-card" class="ov-dates box stack" hidden>
       <div class="between"><h2>날짜 맞추기</h2><span id="dates-count" class="muted small"></span></div>
       <p id="dates-nudge" class="nudge" hidden></p>
       <div class="between"><p class="muted small">되는 날을 모두 눌러 주세요. 진할수록 많이 겹친 날이에요.</p>
-        <button type="button" class="link small ai-only" data-say="내가 되는 날: " hidden>말로 적기</button></div>
+        <button type="button" class="link small ai-only" data-say="내가 되는 날: " hidden>AI로 고르기</button></div>
       <div id="dates-cal"></div>
       <div id="dates-length" class="toggles dates-length" role="group" aria-label="몇 박으로"></div>
       <ul id="dates-best" class="stack"></ul>
@@ -114,10 +116,14 @@
       </div>
       <!-- 방장만(trip.js). 이름만 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
            새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
-      <div class="row wrap">
+      <div class="row wrap people-acts">
         <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 이름만 넣기</button>
-        <button type="button" id="renew-invite" class="link small muted" hidden>초대 링크 새로 만들기</button>
+        <button type="button" id="my-days" class="link small" aria-expanded="false" hidden>오는 날·가는 날</button>
+        <button type="button" id="renew-invite" class="link small" hidden>초대 링크 새로 만들기</button>
+        <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
+        <button type="button" id="leave-trip" class="link small muted" hidden>방 나가기</button>
       </div>
+      <div id="my-days-panel" class="stack tight" hidden></div>
       <form id="name-only-form" class="stack tight" hidden>
         <div class="row">
           <input id="name-only-name" type="text" maxlength="20" placeholder="예: 엄마, 막내" aria-label="이름" required>
@@ -125,11 +131,6 @@
         </div>
         <p class="muted small">링크를 안 누르는 부모님·아이도 1인 금액에 들어가요. 설문·역할에서는 빠져요.</p>
       </form>
-      <!-- 같은 멤버로 다음 여행: 사람·규칙을 그대로 옮긴 새 방. 초대를 다시 돌리지 않게 -->
-      <div class="between">
-        <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
-        <button type="button" id="leave-trip" class="link small muted" hidden>방 나가기</button>
-      </div>
     </section>
     <!-- 방·침대 뽑기: 서버가 섞고(몰래 다시 뽑아도 몇 번째인지 보인다), 화면은 이름이 잠깐 돌다 멈춘다 -->
     <section id="draw-card" class="ov-draw box stack" hidden>

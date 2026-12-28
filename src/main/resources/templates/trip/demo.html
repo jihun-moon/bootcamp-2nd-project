@@ -61,9 +61,10 @@
         </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
-          <div class="between"><span class="strong">1인 100,000원 · 도윤에게</span></div>
-          <p class="muted small dues-count">6/7명 냈어요 · 모인 돈 700,000원(총무 몫 포함)</p>
+          <p class="strong">1인 100,000원 · 도윤에게</p>
+          <p class="small dues-count">6/7명 냈어요</p>
           <div class="bar thin" aria-hidden="true"><div class="fill dues-bar" style="width:86%"></div></div>
+          <p class="muted small dues-pot">모인 돈 700,000원(총무 몫 포함)</p>
           <p class="small">✓ 나는 냈어요</p>
           <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
         </div>
@@ -81,7 +82,8 @@
         <!-- 방 규칙·모이는 곳: 실제 개요와 같은 칸. 참여자에게 보이는 꼴(방장이 정한 것을 읽기만) -->
         <div class="ov-rules box stack">
           <h2>모이는 곳</h2>
-          <p>오전 9시 · 합정역 2번 출구</p>
+          <p>오전 9시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구 ↗</a></p>
           <h2>방 규칙</h2>
           <ul class="stack">
             <li class="between"><span class="strong">운전한 사람 기름값</span><span>빼 줘요</span></li>
@@ -101,14 +103,16 @@
           </ul>
           <div class="route"><div class="route-stops">
           <div class="car stack" data-car="jaehyun">
-            <div class="between"><span class="strong">재현 차</span><span class="small muted seat-count">4명</span></div>
-            <span class="small">오전 9시 · 합정역 2번 출구</span>
+            <div class="between"><span><b class="strong">재현 차</b> <span class="small muted seat-count">4명</span></span></div>
+            <p class="small">오전 9시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구 ↗</a></p>
             <div class="row wrap riders"><span class="chip">도윤</span><span class="chip">예린</span><span class="chip">시우</span></div>
             <button type="button" class="btn small" data-ride="jaehyun">이 차 탈래요</button>
           </div>
           <div class="car stack mine" data-car="minji">
-            <div class="between"><span class="strong">민지 차</span><span class="small muted seat-count">4명</span></div>
-            <span class="small">오전 8시 · 수원역 4번 출구</span>
+            <div class="between"><span><b class="strong">민지 차</b> <span class="small muted seat-count">4명</span></span></div>
+            <p class="small">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="수원역 4번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/수원역 4번 출구">수원역 4번 출구 ↗</a></p>
             <div class="row wrap riders"><span class="chip">서연</span><span class="chip">지우</span><span class="chip on my-seat">하준</span></div>
             <button type="button" class="btn small" data-ride="minji" hidden>이 차 탈래요</button>
           </div>
@@ -119,7 +123,7 @@
           </div>
           <!-- 실제 방의 가는 길 지도 아래 줄(trip.js wayRow)과 같은 말 -->
           <p class="mart-stop small"><b>가평 OO마트</b> 들르면 6분 더 걸려요. <span class="muted">장은 여기서 봐요.</span></p>
-          <button type="button" class="link small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
+          <button type="button" class="btn small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
         </div>
         <div class="ov-people box stack">
           <div class="between"><h2>함께하는 사람</h2><span class="muted small">설문 8/8명</span></div>
@@ -160,7 +164,7 @@
 
     <!-- 역할: 실제 역할 보드와 같은 칸. 근거는 RoleScorer 점수 규칙대로 적었다 -->
     <section class="stack" data-panel="roles" hidden>
-      <div class="box between wrap"><span class="strong">나는 바베큐 세팅 · 그릴 준비 · 뒷정리</span>
+      <div class="box between"><span class="strong">나는 바베큐 세팅 · 그릴 준비 · 뒷정리</span>
         <button type="button" class="link small" data-my-card>내 카드 보기</button></div>
       <div class="between wrap">
         <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
@@ -300,7 +304,7 @@
       </ul>
       <div class="row wrap action-row">
         <button type="button" class="btn" data-in-room="진짜 방에서는 빠진 걸 적으면 친구들 목록에도 바로 떠요.">+ 직접 더하기</button>
-        <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;쌈무 두 개랑 김치&quot;처럼 말하면 목록에 들어가요.">말로 더하기</button>
+        <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;쌈무 두 개랑 김치&quot;처럼 말하면 목록에 들어가요.">AI로 더하기</button>
       </div>
       <div class="box stack">
         <div class="between"><h2>쓴 돈</h2><span class="strong">135,000원 · 1인 평균 16,900원</span></div>
@@ -348,7 +352,7 @@
           <p class="strong">내가 먼저 낸 돈 적기</p>
           <div class="settle-ways">
             <button type="button" class="btn" data-in-room="진짜 방에서는 영수증을 찍으면 금액을 읽어서 채워 줘요.">영수증 사진</button>
-            <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;마트에서 3만2천원 냈어&quot;라고만 하면 돼요.">말로 적기</button>
+            <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;마트에서 3만2천원 냈어&quot;라고만 하면 돼요.">AI로 적기</button>
             <button type="button" class="btn" data-in-room="진짜 방에서는 금액 칸이 열려요.">직접 적기</button>
           </div>
         </div>

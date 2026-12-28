@@ -71,8 +71,8 @@ public final class SettleDto {
             Integer sharedBy, LocalDate spentOn, List<Long> sharerIds) {
     }
 
-    // 사람마다: 낸 돈, 몫, 차이(+ 받을 돈 / - 보낼 돈)
-    public record Balance(Long memberId, String name, int paid, int share, int diff) {
+    // 사람마다: 낸 돈, 몫
+    public record Balance(Long memberId, String name, int paid, int share) {
     }
 
     public record Transfer(Long fromId, String fromName, Long toId, String toName, int amount) {

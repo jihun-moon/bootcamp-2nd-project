@@ -5,7 +5,6 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.time.Instant;
 import java.util.List;
 
 public final class NudgeDto {
@@ -33,15 +32,14 @@ public final class NudgeDto {
     public record TalkResult(boolean connected, int sent) {
     }
 
-    // { "id": 7, "fromName": "민지", "kind": "VOTE", "news": false, "label": "숙소 한 표", "path": "/stays", "at": "..." }
+    // { "id": 7, "fromName": "민지", "kind": "VOTE", "news": false, "label": "숙소 한 표", "path": "/stays" }
     // news 가 true 면 할 일이 아니라 소식("날짜가 정해졌어요")
-    public record View(Long id, String fromName, Nudge.Kind kind, boolean news, String label, String path,
-                       Instant at) {
+    public record View(Long id, String fromName, Nudge.Kind kind, boolean news, String label, String path) {
 
         public static View of(Nudge nudge) {
             var kind = nudge.getKind();
             return new View(nudge.getId(), nudge.getFromName(), kind, kind.isNews(), kind.getLabel(),
-                    kind.getPath(), nudge.getCreatedAt());
+                    kind.getPath());
         }
     }
 }

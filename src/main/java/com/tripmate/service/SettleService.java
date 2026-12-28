@@ -501,7 +501,7 @@ public class SettleService {
             var paidSum = paid.getOrDefault(member.getId(), 0.0);
             var owedSum = owed.getOrDefault(member.getId(), 0.0);
             return new SettleDto.Balance(member.getId(), nameOf(member), (int) Math.round(paidSum),
-                    (int) Math.round(owedSum), (int) Math.round(paidSum - owedSum));
+                    (int) Math.round(owedSum));
         }
     }
 

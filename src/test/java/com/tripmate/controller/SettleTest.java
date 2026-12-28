@@ -115,7 +115,9 @@ class SettleTest {
             }
         }
         for (var bal : settlement.get("balances")) {
-            if (bal.get("name").asString().equals("민지")) assertThat(bal.get("diff").asInt()).isEqualTo(-6_000);
+            if (!bal.get("name").asString().equals("민지")) continue;
+            // 낸 돈이 몫보다 6,000원 적다
+            assertThat(bal.get("paid").asInt() - bal.get("share").asInt()).isEqualTo(-6_000);
         }
     }
 

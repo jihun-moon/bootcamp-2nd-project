@@ -72,6 +72,7 @@ public class TripService {
     // 이미 누가 만들었으면 새로 만들지 않고 그 방으로 보낸다(그 사이 들어온 사람이면 그 방에 넣어 준다)
     @Transactional
     public TripDto.Next openNextTrip(Long tripId, AppUser user) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (user.isGuest()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "카카오로 시작하면 다음 여행을 열 수 있어요");
         return tripRepository.findByPreviousTripId(tripId)
                 .map(next -> joinExistingNext(next, user))
@@ -190,6 +191,7 @@ public class TripService {
     // 방·침대 자리 뽑기. 서버에서 섞어야(SecureRandom) 화면을 고쳐 원하는 자리를 고를 수 없다. 사람 수를 방 수로 고르게 나눈다
     @Transactional
     public TripDto.Response drawRooms(Long tripId, Member me, int rooms) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var trip = findTrip(tripId);
         var ids = new ArrayList<>(trip.getMembers().stream().map(Member::getId).toList());
         if (ids.size() < 2) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "두 명부터 뽑을 수 있어요");
@@ -206,6 +208,7 @@ public class TripService {
     // 당번 한 명 뽑기. 바로 앞에 걸린 사람은 빼서 두 번 잇달아 걸리지 않는다. 오늘 아직 안 왔거나 먼저 간 사람도 뺀다
     @Transactional
     public TripDto.Response drawDuty(Long tripId, Member me, String duty) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var trip = findTrip(tripId);
         var today = LocalDate.now();
         var here = trip.getMembers().stream().filter(member -> !member.isAwayOn(today)).toList();
@@ -417,8 +420,11 @@ public class TripService {
     // 초대 링크를 두 번 눌러도 참여자는 한 번만 들어간다
     @Transactional
     public TripDto.Joined join(AppUser user, String inviteCode) {
-        var trip = tripRepository.findByInviteCode(inviteCode)
+        // 둘이 동시에 들어오면 같은 이름이 둘 생기거나 한 사람이 두 번 들어간다. 잠근 뒤 참여자를 읽는다
+        var tripId = tripRepository.findIdByInviteCode(inviteCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        tripRepository.lockById(tripId);
+        var trip = findTrip(tripId);
         // 나갔던 사람이 초대 링크로 다시 오면 그 행을 되살린다(방마다 한 사람 한 행)
         var before = memberOf(trip.getEveryone(), user);
         if (before == null) {

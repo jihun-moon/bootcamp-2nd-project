@@ -1,11 +1,13 @@
 package com.tripmate.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.util.EnumSet;
 import java.util.Set;
 
 @Entity
+@DynamicUpdate // 바뀐 칸만 저장한다. 통째로 저장하면 같은 순간 친구가 고친 다른 칸을 옛 값으로 덮는다
 public class Stay {
 
     // 예약 사이트 링크는 추적 값이 붙어 255자를 쉽게 넘는다. 칼럼 길이와 요청 검사(StayDto)가 이 값 하나를 같이 쓴다

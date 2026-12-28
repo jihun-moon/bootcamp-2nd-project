@@ -68,7 +68,7 @@ function renderMine() {
   $('#board-mine').prop('hidden', !role);
   if (!role) return;
   var tasks = role.tasks && role.tasks.length ? ' · ' + role.tasks.join(' · ') : '';
-  $('#board-mine-text').text('나는 ' + role.title + tasks);
+  $('#board-mine').text('나는 ' + role.title + tasks);
 }
 
 // 배정이 하나도 없으면 칸마다 "꼭 한 명은" 경고만 보여 고장 난 줄 안다. 언제 정해지는지 알려 준다.
@@ -162,10 +162,18 @@ function currentRoleOf(memberId) {
   return assignment ? assignment.roleId : UNASSIGNED;
 }
 
+// 총무는 남이 낸 돈도 적고 지울 수 있어 방장만 넣고 뺀다. 서버도 막지만(403) 누르기 전에 알려 준다
+var TREASURER_HOST_ONLY = '총무는 남의 돈도 적을 수 있어서 방장만 바꿔요.';
+function isHostOnly(roleId) {
+  var role = board.roles.find(function (each) { return each.id === roleId; });
+  return !!role && role.hostOnly && !findMe(trip).host;
+}
+
 // 역할 고르기 창. 정원이 찬 칸도 고를 수 있게 둔다(서버도 막지 않는다). 손으로 한 명 더 넣는 건 사람 판단이다
 function openPicker(memberId) {
-  picking = memberId;
   var now = currentRoleOf(memberId);
+  if (isHostOnly(now)) return showToast(TREASURER_HOST_ONLY);
+  picking = memberId;
   $('#picker-title').text(memberName(trip, memberId) + ' 님을 어디로 옮길까요?');
 
   var list = $('#picker-options').empty();
@@ -173,9 +181,11 @@ function openPicker(memberId) {
     var role = col.role;
     var count = (role.capacity > 0) ? col.cards.length + '/' + role.capacity : col.cards.length + '명';
     if (role.capacity > 0 && col.cards.length >= role.capacity) count += ' · 가득';
+    if (isHostOnly(role.id)) count = '방장만 정해요';
+    if (role.id === now) count = '지금 여기';
     var option = $('<button type="button" class="choice between">')
-      .append($('<span>').text(role.title), $('<span class="muted small">').text(role.id === now ? '지금 여기' : count))
-      .prop('disabled', role.id === now)
+      .append($('<span>').text(role.title), $('<span class="muted small">').text(count))
+      .prop('disabled', role.id === now || isHostOnly(role.id))
       .on('click', function () {
         closePicker();
         moveTo(memberId, role.id);
@@ -266,7 +276,8 @@ function stampOnce() {
   setTimeout(function () { stamp.remove(); }, STAMP_MS);
 }
 
-// GET: /api/trips/1/roles  -> { "roles": [...], "assignments": [{ "roleId", "memberId", "reasons", "version" }] }
+// GET: /api/trips/1/roles
+// -> { "roles": [{ "id", "title", ..., "hostOnly" }], "assignments": [{ "roleId", "memberId", "reasons", "version" }] }
 function loadBoard() {
   return api('GET', '/api/trips/' + tripId + '/roles').done(function (res) {
     board = res;
@@ -280,15 +291,17 @@ function loadBoard() {
 // PATCH: /api/trips/1/roles/assignments/2  { "roleId": 4, "version": 0 }
 // 내가 본 version 이 서버와 다르면 그 사이 누가 옮긴 것이라 409. 최신 보드로 바꾸고 알려 준다
 function moveTo(memberId, roleId) {
-  if (memberId === null || currentRoleOf(memberId) === roleId) return;
+  var before = currentRoleOf(memberId);
+  if (memberId === null || before === roleId) return;
+  if (isHostOnly(before) || isHostOnly(roleId)) return showToast(TREASURER_HOST_ONLY);
   var prev = board.assignments.find(function (a) { return a.memberId === memberId; });
 
-  showNotice('');
   api('PATCH', '/api/trips/' + tripId + '/roles/assignments/' + memberId, {
     roleId: roleId === UNASSIGNED ? null : roleId,
     version: prev ? prev.version : null
   }).done(function (res) {
     board = res;
+    showToast(movedMessage(memberId, roleId), function () { moveTo(memberId, before); });
     // 휴대폰은 칸이 세로로 하나씩이라 옮긴 카드가 화면 밖으로 간다. 잠깐 칠하고 그 칸까지 내려 준다
     justMoved = memberId;
     smoothly(function () {
@@ -304,13 +317,18 @@ function moveTo(memberId, roleId) {
   }).fail(function (xhr) {
     if (xhr.status === 409) {
       loadBoard();
-      showNotice('다른 사람이 먼저 옮겼어요. 새로 불러왔으니 다시 옮겨 주세요.');
-    } else if (xhr.status === 403) {
-      showNotice('총무는 돈을 적고 지울 수 있어서 방장만 정해요.');
+      showToast('다른 사람이 먼저 옮겼어요. 새로 불러왔으니 다시 옮겨 주세요.');
     } else if (xhr.status !== 401) {
-      showNotice('옮기지 못했어요. 다시 해 주세요.');
+      showToast('옮기지 못했어요. 다시 해 주세요.');
     }
   });
+}
+
+// 예) 도윤 님을 운전으로 옮겼어요. / 도윤 님을 역할에서 뺐어요.
+function movedMessage(memberId, roleId) {
+  var role = board.roles.find(function (each) { return each.id === roleId; });
+  var name = memberName(trip, memberId) + ' 님을 ';
+  return role ? name + '"' + role.title + '" 칸으로 옮겼어요.' : name + '역할에서 뺐어요.';
 }
 
 function askRecommend() {
@@ -635,10 +653,6 @@ $(function () {
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });
   $('#btn-picker-close').click(closePicker);
-  $('#board-mine-go').click(function () {
-    var card = $('#board .tag.me').closest('.member-card');
-    if (card.length) card[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
-  });
   // 창 바깥(어두운 곳)을 누르면 닫는다. 창 안을 누르면 target 이 안쪽 요소라 닫히지 않는다
   $('#role-picker').on('click', function (e) { if (e.target === this) closePicker(); })
     .on('close', function () { picking = null; });

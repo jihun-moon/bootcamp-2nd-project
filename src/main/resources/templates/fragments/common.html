@@ -135,12 +135,13 @@
     <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">장보기</a>
     <!-- 먼저 낸 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
     <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'" th:attr="aria-current=${tab == 'receipt'} ? 'page'">정산</a>
-    <!-- 아래로 읽는 동안 위 제목이 사라지면 어느 방인지 여기 남는다(PC). 화면 읽기 프로그램은 위 제목을 읽는다 -->
-    <span id="tabs-title" class="tabs-title" aria-hidden="true"></span>
+    <!-- 아래로 읽는 동안 위 제목이 사라지면 어느 방인지 여기 남는다(PC). 누르면 맨 위로 -->
+    <button type="button" id="tabs-title" class="tabs-title" tabindex="-1"><span></span>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
     <!-- 개요에서 "지금 할 일" 상자가 위로 지나가면 그 단추가 여기로 따라온다(trip.js, PC) -->
     <a id="tabs-next" class="btn primary small tabs-next" hidden></a>
   </nav>
-  <p id="notice" class="notice" hidden></p>
   <!-- 물어보기(assistant.js). 방 화면 어디서나 오른쪽 아래 단추로 연다 -->
   <!-- 아래로 읽는 동안은 동그란 그림만 남겨 글을 덜 가리고, 위로 올리면 다시 "물어보기"가 펴진다(assistant.js) -->
   <button type="button" id="btn-assistant" class="assistant-fab" aria-controls="assistant" aria-expanded="false" aria-label="물어보기" aria-keyshortcuts="/">

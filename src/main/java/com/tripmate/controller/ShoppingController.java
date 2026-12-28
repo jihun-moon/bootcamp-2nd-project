@@ -28,7 +28,7 @@ public class ShoppingController {
         return ResponseEntity.ok(shoppingService.board(tripId));
     }
 
-    // PUT: /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   방장만
+    // PUT: /api/trips/1/shopping/plan  { "meatGrams": 300 }   바꿀 칸만. 방장만
     @PutMapping("/plan")
     public ResponseEntity<ShoppingDto.Board> plan(@PathVariable Long tripId,
             @Valid @RequestBody ShoppingDto.PlanRequest req) {
@@ -52,8 +52,22 @@ public class ShoppingController {
         return ResponseEntity.ok(shoppingService.release(tripId, me, item));
     }
 
+    // PUT: /api/trips/1/shopping/removed/SOJU   기본 목록에서 빼기. 방 사람 누구나. 누가 맡은 줄이면 409
+    @PutMapping("/removed/{item}")
+    public ResponseEntity<ShoppingDto.Board> removeItem(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.removeItem(tripId, item));
+    }
+
+    // DELETE: /api/trips/1/shopping/removed/SOJU   뺀 것 다시 넣기. 방 사람 누구나
+    @DeleteMapping("/removed/{item}")
+    public ResponseEntity<ShoppingDto.Board> restoreItem(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.restoreItem(tripId, item));
+    }
+
     // POST: /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }   방 사람 누구나
-    // 정해진 목록에 없는 것을 더한다. 방마다 30줄까지(넘으면 409)
+    // 정해진 목록에 없는 것을 더한다. 방마다 30줄까지(넘거나 이미 있는 이름이면 409)
     @PostMapping("/extras")
     public ResponseEntity<ShoppingDto.Board> addExtra(@PathVariable Long tripId,
             @Valid @RequestBody ShoppingDto.ExtraRequest req) {

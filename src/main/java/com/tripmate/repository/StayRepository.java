@@ -17,6 +17,9 @@ public interface StayRepository extends JpaRepository<Stay, Long> {
     // select count(*) from stay where trip_id = ?
     long countByTripId(Long tripId);
 
+    // select exists(select 1 from stay where trip_id = ? and url = ?)
+    boolean existsByTripIdAndUrl(Long tripId, String url);
+
     // select ... from stay where id = ? and trip_id = ?
     Optional<Stay> findByIdAndTripId(Long id, Long tripId);
 

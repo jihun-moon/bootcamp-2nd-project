@@ -1,6 +1,7 @@
 package com.tripmate.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -12,6 +13,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Entity
+@DynamicUpdate // 바뀐 칸만 저장한다. 통째로 저장하면 같은 순간 친구가 고친 다른 칸을 옛 값으로 덮는다
 public class Trip {
 
     // "가평 2박 3일" -> "가평 2박 3일 2탄", "… 2탄" -> "… 3탄". 다음 방 이름은 손으로 안 쓴다

@@ -21,6 +21,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
@@ -71,12 +72,13 @@ public class StayService {
     private final ClaudeClient claude;
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate transaction;
     private final Map<Long, Deque<Instant>> recentLinkReads = new ConcurrentHashMap<>();
 
     public StayService(TripRepository tripRepository, StayRepository stayRepository, VoteRepository voteRepository,
                        SurveyAnswerRepository surveyAnswerRepository, LinkPreview linkPreview,
                        KakaoMapClient kakaoMapClient, ClaudeClient claude, JsonMapper jsonMapper,
-                       ApplicationEventPublisher events) {
+                       ApplicationEventPublisher events, TransactionTemplate transaction) {
         this.tripRepository = tripRepository;
         this.stayRepository = stayRepository;
         this.voteRepository = voteRepository;
@@ -86,6 +88,7 @@ public class StayService {
         this.claude = claude;
         this.jsonMapper = jsonMapper;
         this.events = events;
+        this.transaction = transaction;
     }
 
     @Transactional(readOnly = true)
@@ -111,10 +114,18 @@ public class StayService {
         var price = (req.price() != null) ? req.price() : link.price();
         var amenities = (req.amenities() == null) ? EnumSet.noneOf(Amenity.class) : req.amenities();
 
-        var trip = tripRepository.getReferenceById(tripId);
-        var stay = stayRepository.save(new Stay(trip, member, title, link.url(), link.imageUrl(), price, amenities));
-        events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
-        return StayDto.StayView.of(stay, List.of());
+        // 둘이 같은 링크를 동시에 올려도 후보는 하나다. 표가 둘로 갈리지 않게
+        return transaction.execute(status -> {
+            var trip = tripRepository.lockById(tripId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            if (stayRepository.existsByTripIdAndUrl(tripId, link.url())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 올린 숙소예요");
+            }
+            var stay = stayRepository.save(
+                    new Stay(trip, member, title, link.url(), link.imageUrl(), price, amenities));
+            events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
+            return StayDto.StayView.of(stay, List.of());
+        });
     }
 
     // 링크를 붙여 넣자마자 이름·사진과 소개 글에서 찾은 조건을 돌려준다. 사람은 칠해진 조건이 맞는지만 보고 올린다.
@@ -244,9 +255,16 @@ public class StayService {
     // 체크인 시간·비밀번호는 예약한 사람이 알아서, 올린 사람과 방장만이 아니라 방 사람 누구나 적는다
     @Transactional
     public void writeMemo(Long tripId, Long stayId, StayDto.MemoRequest req) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var stay = stayRepository.findByIdAndTripId(stayId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        stay.writeMemo(req.memo());
+        // 물어보기로 적으면(append) 그사이 친구가 적은 메모를 덮지 않게 지금 메모 뒤에 붙인다
+        var memo = req.memo();
+        if (Boolean.TRUE.equals(req.append()) && stay.getMemo() != null) memo = stay.getMemo() + "\n" + memo;
+        if (memo != null && memo.length() > StayDto.MAX_MEMO) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "메모는 " + StayDto.MAX_MEMO + "자까지예요");
+        }
+        stay.writeMemo(memo);
         events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
     }
 

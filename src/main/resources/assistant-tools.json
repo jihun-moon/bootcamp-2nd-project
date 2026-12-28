@@ -83,10 +83,17 @@
   },
   {
     "name": "set_role",
-    "description": "역할 하나를 맡기는 단추. 총무는 방장만 정한다. roleId 를 빼면 맡은 역할에서 뺀다",
+    "description": "역할 하나를 맡기는 단추. 총무를 넣고 빼는 건 방장만 한다. roleId 를 빼면 맡은 역할에서 뺀다",
     "input_schema": { "type": "object", "properties": {
       "roleId": {"type": "integer", "description": "role_board 의 roles id"},
       "memberId": {"type": "integer", "description": "남의 것이면 그 사람 member id(누구나 옮긴다). 묻는 사람 것이면 빼라"}
+    } }
+  },
+  {
+    "name": "remove_role",
+    "description": "역할 칸 하나를 통째로 지우는 단추(방장만). 한 사람만 역할에서 뺄 때는 set_role 을 써라",
+    "input_schema": { "type": "object", "required": ["roleId"], "properties": {
+      "roleId": {"type": "integer", "description": "role_board 의 roles id"}
     } }
   },
   {
@@ -188,9 +195,16 @@
   },
   {
     "name": "remove_shopping",
-    "description": "직접 더한 장보기 한 줄을 목록에서 빼는 단추",
+    "description": "우리한테 필요 없는 장보기 한 줄을 목록에서 빼는 단추. 뺀 기본 목록은 다시 넣을 수 있다",
     "input_schema": { "type": "object", "required": ["item"], "properties": {
-      "item": {"type": "string", "description": "shopping 의 extras id"}
+      "item": {"type": "string", "description": "shopping 의 items 는 key, extras 는 id"}
+    } }
+  },
+  {
+    "name": "restore_shopping",
+    "description": "목록에서 뺀 기본 장보기 한 줄을 다시 넣는 단추",
+    "input_schema": { "type": "object", "required": ["item"], "properties": {
+      "item": {"type": "string", "description": "shopping 의 removed key"}
     } }
   },
   {

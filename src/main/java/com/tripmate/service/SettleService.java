@@ -82,6 +82,7 @@ public class SettleService {
     // 정산 받는 링크 코드. 있으면 그대로, 없으면 만든다(몇 번 불러도 같은 코드)
     @Transactional
     public String linkCode(Long tripId) {
+        lockTrip(tripId);
         return linkRepository.findByTripId(tripId)
                 .orElseGet(() -> linkRepository.save(new SettleLink(tripRepository.getReferenceById(tripId))))
                 .getCode();
@@ -123,10 +124,9 @@ public class SettleService {
                 recorderIds(trip));
     }
 
-    // 같은 사람이 낸 같은 금액. 낸 사람과 총무가 같은 영수증을 따로 적으면 두 번 나뉜다. 장보기에서 적은 돈도 같이 본다.
+    // 같은 사람이 낸 같은 금액이 이미 있으면 적지 않고 그 줄을 돌려준다(없으면 빈 값). 낸 사람과 총무가 같은 영수증을 따로 적으면 두 번 나뉜다. 장보기에서 적은 돈도 같이 본다.
     // 커피를 두 번 산 것처럼 정말 두 번 낸 돈도 있어서 막지 않고 화면이 한 번 묻는다. 쓴 날이 서로 다르면 다른 돈이다
-    @Transactional(readOnly = true)
-    public Optional<SettleDto.Line> findSameExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+    private Optional<SettleDto.Line> findSameExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
         if (Boolean.TRUE.equals(req.sameOk())) return Optional.empty();
         var payerId = payerOf(findTrip(tripId), me, req.payerId()).getId();
         return board(tripId).lines().stream()
@@ -139,8 +139,12 @@ public class SettleService {
         return one != null && other != null && !one.equals(other);
     }
 
+    // 찾기와 적기를 한 트랜잭션에서 한다. 따로 하면 둘이 동시에 적을 때 둘 다 "없음"을 보고 두 줄이 된다
     @Transactional
-    public SettleDto.Board addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+    public SettleDto.AddResult addExpense(Long tripId, Member me, SettleDto.ExpenseRequest req) {
+        lockTrip(tripId);
+        var same = findSameExpense(tripId, me, req);
+        if (same.isPresent()) return new SettleDto.AddResult(null, same.get());
         if (expenseRepository.countByTripId(tripId) >= MAX_EXPENSES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 방에 " + MAX_EXPENSES + "줄까지 적을 수 있어요");
         }
@@ -164,7 +168,7 @@ public class SettleService {
         if (req.kind() == ExpenseKind.FOOD) {
             events.publishEvent(new TodoDone(tripId, payer.getId(), Nudge.Kind.SHOPPING));
         }
-        return board(tripId);
+        return new SettleDto.AddResult(board(tripId), null);
     }
 
     // 낸 사람 본인이나 방장·총무만 지운다. 총무가 대신 적은 줄을 총무가 고칠 수 있게
@@ -184,6 +188,7 @@ public class SettleService {
     // 알고 둔 한계: 낸 뒤 금액을 바꾸면 이미 낸 사람은 옛 금액으로 남는다(차액은 다녀와서 정산이 맞춘다). 차액 알림이 필요해지면 그때
     @Transactional
     public SettleDto.Board setDues(Long tripId, Member me, SettleDto.DuesRequest req) {
+        lockTrip(tripId);
         var trip = findTrip(tripId);
         var current = duesRepository.findByTripId(tripId);
         var isCollector = current.map(d -> d.getCollector().getId().equals(me.getId())).orElse(false);
@@ -200,6 +205,7 @@ public class SettleService {
     // 회비 냈어요: 낸 사람 본인, 총무, 방장. 두 번 눌러도 한 번(이미 있으면 그대로)
     @Transactional
     public SettleDto.Board markDues(Long tripId, Member me, Long memberId) {
+        lockTrip(tripId);
         var trip = findTrip(tripId);
         var dues = duesRepository.findByTripId(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -233,9 +239,12 @@ public class SettleService {
         return board(tripId);
     }
 
-    // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다)
+    // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다).
+    // 두 사람이 같이 눌렀으면 늦은 쪽은 보낼 줄이 이미 없으니 409. 안 그러면 두 번 보낸 것이 된다.
+    // 금액은 따지지 않는다. 화면에 적힌 대로 보낸 사이 쓴 돈이 늘었어도 보낸 것은 사실이고, 모자란 몫은 줄로 남는다
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
+        lockTrip(tripId);
         if (paymentRepository.countByTripId(tripId) >= MAX_PAYMENTS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 방에 " + MAX_PAYMENTS + "번까지 누를 수 있어요");
         }
@@ -249,6 +258,9 @@ public class SettleService {
         if (from == null || to == null || from == to) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
         }
+        var waiting = board(tripId).transfers().stream().anyMatch(transfer ->
+                transfer.fromId().equals(req.fromId()) && transfer.toId().equals(req.toId()));
+        if (!waiting) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝난 송금이에요");
         paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         var board = board(tripId);
@@ -270,6 +282,11 @@ public class SettleService {
         paymentRepository.delete(payment);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         return board(tripId);
+    }
+
+    // 같은 방 돈은 차례로만 적는다
+    private void lockTrip(Long tripId) {
+        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     // 낸 사람. 비우면 나. 남의 이름으로 적기는 방장·총무만 된다: 우리 모임은 보통 총무가 영수증을 모아 적고,

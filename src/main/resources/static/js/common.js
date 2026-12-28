@@ -115,8 +115,8 @@ function api(method, url, body) {
   }).fail(function (xhr) {
     if (xhr.status === 401) goLogin();
     // 화면마다 따로 쓰지 않아도 되게 공통으로. 화면이 더 맞는 말을 쓰면 그 말이 뒤에 덮는다
-    else if (xhr.status === 0) showNotice('인터넷 연결이 끊긴 것 같아요. 연결되면 다시 눌러 주세요.');
-    else if (xhr.status >= 500) showNotice('잠시 문제가 생겼어요. 조금 뒤 다시 눌러 주세요.');
+    else if (xhr.status === 0) showToast('인터넷 연결이 끊긴 것 같아요. 연결되면 다시 눌러 주세요.');
+    else if (xhr.status >= 500) showToast('잠시 문제가 생겼어요. 조금 뒤 다시 눌러 주세요.');
   });
 }
 
@@ -148,7 +148,7 @@ function shareText(text, copiedMessage) {
 function copyAndTell(text, copiedMessage) {
   return copyText(text).then(
     function () { showToast(copiedMessage || '복사했어요. 단톡방에 붙여 넣어 주세요.'); },
-    function () { showNotice('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
+    function () { showToast('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
 }
 
 // 오늘 0시. 지금 시각이 섞이면 날 수가 하루 밀린다
@@ -710,9 +710,10 @@ function splitLongWords(ctx, text, maxWidth) {
   return words;
 }
 
-// 결과만 짧게 알릴 때(복사했어요 등). #notice 칸이 없는 화면(첫 화면)의 오류와 그림 만들기 실패도 여기로 알린다.
-// 그 밖에 사람이 읽고 해야 할 일이 있는 막힘·오류는 showNotice 를 쓴다
+// 누른 결과는 되든 안 되든 모두 토스트 하나로 알린다. 화면 속 상자로 끼우면 읽던 자리가 밀리고, 아래를 보던 사람은 못 본다.
+// 폼과 창 안에서 틀린 칸을 짚어 주는 글(.error)만 그 칸 옆에 둔다
 var TOAST_MS = 2500;
+var TOAST_LETTER_MS = 40; // 글이 길면 한 글자에 이만큼 더 떠 있다(마흔 자면 4초)
 var UNDO_TOAST_MS = 6000;
 var toastTimer = null;
 function actionLink(label, href, primary) {
@@ -740,7 +741,7 @@ function showToast(message, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () {
     leave(toast, function () { toast.prop('hidden', true); });
-  }, undo ? UNDO_TOAST_MS : TOAST_MS);
+  }, undo ? UNDO_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
 }
 
 // 날짜·숙소를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
@@ -794,15 +795,6 @@ function askConfirm(message, okLabel, danger) {
   // 위험한 일은 실수로 엔터를 쳐도 안 되게 처음 초점을 취소에 둔다
   (danger ? cancel : ok).trigger('focus');
   return answer.promise();
-}
-
-// 방 화면 밖(첫 화면·초대·로그인)에는 #notice 칸이 없다. 거기서는 잠깐 뜨는 알림으로 보인다
-function showNotice(message) {
-  if (!$('#notice').length) {
-    if (message) showToast(message);
-    return;
-  }
-  $('#notice').text(message).prop('hidden', !message);
 }
 
 // 사진이 있으면 사진, 없으면 이름 첫 글자 동그라미
@@ -925,12 +917,22 @@ function bindMenu(button, panel) {
   });
 }
 
-// 제목이 화면 위로 지나가면 붙어 있는 탭 줄 오른쪽에 방 이름을 띄운다
+// 제목이 화면 위로 지나가면 붙어 있는 탭 줄 오른쪽에 방 이름을 띄운다. 누르면 맨 위로 간다.
+// 휴대폰은 탭만으로 줄이 차서 이름 대신, 보고 있는 탭을 한 번 더 누르면 맨 위로 간다
 function bindTabsTitle() {
   var title = document.getElementById('trip-title');
   if (!title) return;
+  var goTop = function () { window.scrollTo({ top: 0, behavior: SCROLL_BEHAVIOR }); };
+  $('#tabs-title').on('click', goTop);
+  $('.tabs').on('click', '.active', function (e) {
+    if (window.scrollY === 0) return; // 맨 위에서 누르면 원래대로 화면을 새로 연다
+    e.preventDefault();
+    goTop();
+  });
   new IntersectionObserver(function (entries) {
-    $('#tabs-title').text($(title).text()).toggleClass('shown', !entries[0].isIntersecting);
+    var passed = !entries[0].isIntersecting;
+    $('#tabs-title').toggleClass('shown', passed).attr('tabindex', passed ? 0 : -1)
+      .attr('aria-label', $(title).text() + ' 맨 위로').find('span').text($(title).text());
   }).observe(title);
 }
 

@@ -125,7 +125,7 @@ function paintMarts(trip, board) {
       paintMarts(trip, changed);
       showToast(mart ? '가는 길에 들러요. 개요 지도에도 그려져요.' : '안 들르는 걸로 바꿨어요.');
     }).fail(function (xhr) {
-      if (xhr.status !== 401) showNotice('바꾸지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status !== 401) showToast('바꾸지 못했어요. 다시 눌러 주세요.');
     });
   };
   showPlaceRows('#nearby', nearbyMarts, function (place) {

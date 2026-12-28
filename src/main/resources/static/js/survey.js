@@ -278,11 +278,10 @@ function renderPreferences() {
 //   "preferences": { "DETACHED": 5, ... } }
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
-  $('#save-error').prop('hidden', true);
   var body = $.extend({}, answers, { preferences: preferences, wish: $('#wish').val().trim() || null });
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/survey', body)
     .done(showSaved)
-    .fail(function () { $('#save-error').prop('hidden', false); })
+    .fail(function (xhr) { if (xhr.status !== 401) showToast('저장하지 못했어요. 다시 눌러 주세요.'); })
     .always(function () { $('#btn-save').prop('disabled', false).text('다 했어요'); });
 }
 

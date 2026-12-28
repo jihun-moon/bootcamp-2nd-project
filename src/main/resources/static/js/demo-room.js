@@ -1,6 +1,7 @@
 // 체험 방 안의 단추. 체험 방(demo.js)과 소개 페이지 휴대폰(home.js)이 같은 화면(trip/demo.html 의 room 조각)을 쓴다.
 // 서버에 저장하지 않고 화면만 바꾼다. 나는 하준이고, 내가 누르면 친구도 뒤따라 움직여서 여럿이 쓰는 방처럼 보인다.
 // 무엇을 했는지는 room 에 'demo:did' 로 알린다: room.on('demo:did', function (e, what, message) { ... })
+var TREASURER = '총무·일정'; // 방장만 넣고 뺀다. 하준은 방장이 아니다
 var DEMO_ME = '하준';
 var DEMO_NAMES = ['재현', '민지', '도윤', '서연', '하준', '지우', '예린', '시우'];
 var DUTY_SPINS = 10;
@@ -9,8 +10,13 @@ var PAID_MS = 1300;     // 시우가 "냈어요"를 누르고 화면이 닫히�
 var FRIEND_MS = 1400; // 내가 누른 뒤 친구가 따라 움직이기까지
 
 function bindDemoRoom(room) {
+  // 보내는 단추 이름은 진짜 방처럼 기기에 맞춘다. 소개 페이지의 휴대폰은 PC 에서 봐도 휴대폰이다
+  if (CAN_SHARE || room.closest('.live-room').length) {
+    room.find('[data-phone]').text(function () { return this.dataset.phone; });
+  }
   room.on('click', '[data-vote]', function () { demoVote(room, $(this)); });
   room.on('click', '[data-claim]', function () { demoClaim(room, $(this)); });
+  room.on('click', '[data-remove]', function () { demoRemove(room, $(this).closest('.shop-row')); });
   room.on('click', '[data-claim-all]', function () { demoClaimAll(room); });
   room.on('click', '.member-card', function () { demoPickRole(room, $(this)); });
   room.on('click', '[data-move-to]', function () { demoMoveRole(room, $(this)); });
@@ -35,12 +41,7 @@ function bindDemoRoom(room) {
     this.hidden = true;
     showFirst(grid.find('.ov-progress'));
   });
-  room.on('click', '[data-my-card]', function () {
-    var card = room.find('.member-card').filter(function () { return !!$(this).find('.tag.me').length; });
-    card[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
-    delight(card);
-  });
-  // 접어 둔 줄 펼치기("펼쳐 보기", "3명 더 보기")
+  // 접어 둔 줄 펼치기("펼쳐 보기", "+3 더 보기")
   room.on('click', '[data-demo-more]', function () {
     var fold = $(this).closest('li');
     fold.siblings().prop('hidden', false);
@@ -95,7 +96,8 @@ function demoClaim(room, button) {
 }
 
 function demoClaimAll(room) {
-  room.find('[data-claim][aria-pressed="false"]').each(function () { claimLine($(this), true); });
+  var left = room.find('.shop-row:not([hidden]) [data-claim][aria-pressed="false"]');
+  left.each(function () { claimLine($(this), true); });
   updateClaimCount(room);
   room.trigger('demo:did', ['claim', '남은 걸 다 맡았어요. 못 살 것만 다시 눌러 빼면 돼요.']);
 }
@@ -104,14 +106,16 @@ function claimLine(button, mine) {
   var verb = button.data('claim'); // "사" 또는 "챙겨"
   var before = verb === '챙겨' ? '내가 챙길게' : '내가 살게';
   button.attr('aria-pressed', mine).toggleClass('claimed', mine).text(mine ? '내가 ' + verb + '요 ✓' : before);
+  button.siblings('[data-remove]').prop('hidden', mine);
   button.closest('.shop-row').toggleClass('taken mine', mine);
 }
 
 // 내가 하나 맡으면 예린이가 다른 하나를 맡는다
 function friendClaims(room) {
-  var button = room.find('[data-claim][aria-pressed="false"]').first();
+  var button = room.find('.shop-row:not([hidden]) [data-claim][aria-pressed="false"]').first();
   if (!button.length) return;
   var row = button.closest('.shop-row').addClass('taken just-changed');
+  button.siblings('[data-remove]').remove();
   button.replaceWith($('<span class="muted small">').text('예린이 ' + button.data('claim') + '요'));
   updateClaimCount(room);
   room.trigger('demo:did', ['friend', '예린이가 방금 ' + row.find('.strong').text() + withObject(row) + ' 맡았어요.']);
@@ -123,8 +127,31 @@ function withObject(row) {
   return last >= 0 && last % 28 > 0 ? '을' : '를';
 }
 
+// 뺀 줄은 그 자리에 숨겨 두고 아래 "뺀 것"에 이름만 보인다. 다시 넣으면 있던 자리에 그대로 나온다
+function demoRemove(room, row) {
+  var name = row.find('.strong').text();
+  var restore = $('<button type="button" class="btn small">').text('다시 넣기').on('click', function () {
+    row.prop('hidden', false);
+    $(this).closest('li').remove();
+    updateRemoved(room);
+  });
+  row.prop('hidden', true);
+  room.find('.removed-box ul').append($('<li class="between">').append($('<span>').text(name), restore));
+  updateRemoved(room);
+  room.trigger('demo:did', ['remove', '"' + name + '" 뺐어요. 아래 "뺀 것"에서 다시 넣을 수 있어요.']);
+}
+
+function updateRemoved(room) {
+  var removed = room.find('.shop-row[hidden]').length;
+  room.find('.removed-box').prop('hidden', !removed).find('summary').text('뺀 것 ' + removed + '개');
+  room.find('.shop-list > .shop-box').each(function () {
+    this.hidden = !$(this).find('.shop-row:not([hidden])').length; // 다 뺀 묶음은 이름도 숨긴다
+  });
+  updateClaimCount(room);
+}
+
 function updateClaimCount(room) {
-  var all = room.find('.shop-row').length;
+  var all = room.find('.shop-row:not([hidden])').length;
   var taken = room.find('.shop-row.taken').length;
   room.find('.claim-count').text(taken + '/' + all + '개 맡음');
   room.find('.claim-bar').css('width', taken / all * 100 + '%');
@@ -137,10 +164,15 @@ function demoPickRole(room, card) {
   room.find('.move-picks').remove();
   if (wasOpen) return;
   var now = card.closest('.column')[0];
+  if (now.dataset.role === TREASURER) {
+    room.trigger('demo:did', ['info', '총무는 남의 돈도 적을 수 있어서 방장만 바꿔요.']);
+    return;
+  }
   var picks = $('<div class="move-picks row wrap">');
   room.find('.column').not(now).each(function () {
-    $('<button type="button" class="chip">').attr('data-move-to', this.dataset.role).text(this.dataset.role)
-      .appendTo(picks);
+    var hostOnly = this.dataset.role === TREASURER;
+    $('<button type="button" class="chip">').attr('data-move-to', this.dataset.role)
+      .text(this.dataset.role + (hostOnly ? ' (방장만)' : '')).prop('disabled', hostOnly).appendTo(picks);
   });
   card.after(picks);
 }
@@ -151,7 +183,9 @@ function demoMoveRole(room, pick) {
   var role = pick.data('move-to');
   pick.closest('.move-picks').remove();
   card.find('.muted').remove(); // 손으로 옮긴 사람은 까닭이 없다(실제 방과 같다)
-  room.find('.column[data-role="' + role + '"] ul').append(card);
+  var column = room.find('.column[data-role="' + role + '"]');
+  column.find('ul').append(card);
+  if (card.find('.tag.me').length) room.find('.my-role').text('나는 ' + role + ' · ' + column.children('p').text());
   room.find('.column').each(function () {
     var count = $(this).find('.card').length;
     $(this).find('.role-count').text(count + '/' + this.dataset.capacity);

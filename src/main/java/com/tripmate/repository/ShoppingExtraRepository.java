@@ -18,9 +18,6 @@ public interface ShoppingExtraRepository extends JpaRepository<ShoppingExtra, Lo
     // select ... from shopping_extra where id = ? and trip_id = ?
     Optional<ShoppingExtra> findByIdAndTripId(Long id, Long tripId);
 
-    // select count(*) from shopping_extra where trip_id = ?
-    long countByTripId(Long tripId);
-
     // select ... from shopping_extra where buyer_id = ?
     List<ShoppingExtra> findByBuyerId(Long memberId);
 }

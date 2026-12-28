@@ -231,7 +231,12 @@ function markPaid(transfer, button) {
       renderSettle(board);
       showToast(transfer.fromName + ' → ' + transfer.toName + ' 송금 끝! 목록에서 뺐어요.');
     })
-    .fail(function () { button.prop('disabled', false); });
+    .fail(function (xhr) {
+      button.prop('disabled', false);
+      if (xhr.status !== 409) return;
+      showToast('방금 다른 사람이 눌러서 이미 끝난 송금이에요.');
+      loadSettle();
+    });
 }
 
 // 끝난 송금: 누가 눌렀는지와 되돌리기(누른 사람, 보낸·받은 사람, 방장)
@@ -489,7 +494,7 @@ function readReceiptPhoto() {
       if (xhr && xhr.status === 401) return;
       var tooMany = xhr && xhr.status === 429;
       openSettleFields(true);
-      showNotice(tooMany ? '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 직접 적어 주세요.'
+      showToast(tooMany ? '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 직접 적어 주세요.'
         : '이 사진은 읽지 못했어요. 금액을 직접 적어 주세요.');
     })
     .always(function () { button.prop('disabled', false).text('영수증 사진'); });

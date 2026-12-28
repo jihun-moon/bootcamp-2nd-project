@@ -5,13 +5,13 @@
 <!-- 로그인 없이 눌러 보는 체험 방. DB·API 를 쓰지 않고 실제 화면과 같은 부품(클래스)으로 예시 여행 하나를 보여 준다. 나는 하준이다.
      누르면 이 화면에서만 바뀐다(demo-room.js). 소개 페이지의 휴대폰도 아래 tabs·room 조각을 그대로 끼워 쓴다 -->
 <div class="page">
-  <header class="trip-header">
+  <header class="trip-header" th:with="inDemo=true">
     <div class="top">
       <a th:replace="~{fragments/common :: logo}"></a>
       <a th:href="@{/trips/new}" class="btn">우리 방 만들기</a>
     </div>
     <p class="hint demo-banner">체험 방이에요. 여기서는 내가 <b>하준</b>이에요. 마음껏 눌러 보세요. 저장은 안 돼요.</p>
-    <h1>겨울 펜션 2박 3일</h1>
+    <h1 id="trip-title">겨울 펜션 2박 3일</h1>
     <p class="muted">가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</p>
     <nav class="tabs" role="tablist" th:fragment="tabs">
       <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">개요</button>
@@ -20,6 +20,9 @@
       <button type="button" class="tab" data-tab="stays" role="tab" aria-selected="false">숙소</button>
       <button type="button" class="tab" data-tab="shopping" role="tab" aria-selected="false">장보기</button>
       <button type="button" class="tab" data-tab="receipt" role="tab" aria-selected="false">정산</button>
+      <button th:if="${inDemo}" type="button" id="tabs-title" class="tabs-title" tabindex="-1"><span></span>
+      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" stroke-linejoin="round"><path d="M6 14l6-6 6 6"/></svg></button>
     </nav>
   </header>
 
@@ -137,7 +140,7 @@
             <li class="row" hidden><span class="avatar">지</span><div><div class="strong">지우</div></div></li>
             <li class="row" hidden><span class="avatar">예</span><div><div class="strong">예린</div></div></li>
             <li class="row" hidden><span class="avatar">시</span><div><div class="strong">시우</div></div></li>
-            <li><button type="button" class="link small" data-demo-more>3명 더 보기</button></li>
+            <li><button type="button" class="row people-more" data-demo-more aria-label="3명 더 보기"><span class="avatar">+3</span><span class="strong">더 보기</span></button></li>
           </ul>
         </div>
       </div>
@@ -154,7 +157,7 @@
           <h3>온수풀 독채 지킴이</h3>
           <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
           <p class="type-tags">#온수풀 러버 #독채 집순이 #바베큐 대기</p>
-          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 자랑 글이 복사돼요. 단톡방에 붙여 보세요.">자랑 글 복사하기</button></div>
+          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
         <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
@@ -164,13 +167,12 @@
 
     <!-- 역할: 실제 역할 보드와 같은 칸. 근거는 RoleScorer 점수 규칙대로 적었다 -->
     <section class="stack" data-panel="roles" hidden>
-      <div class="box between"><span class="strong">나는 바베큐 세팅 · 그릴 준비 · 뒷정리</span>
-        <button type="button" class="link small" data-my-card>내 카드 보기</button></div>
+      <p class="box strong my-role">나는 바베큐 세팅 · 그릴 준비 · 뒷정리</p>
       <div class="between wrap">
         <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
           <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 카드를 누르면 다른 역할로 옮길 수 있어요.</p></div>
-        <div class="row wrap action-row"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 저장돼요.">결과 카드 저장하기</button>
-          <button type="button" class="btn" data-in-room="진짜 방에서는 누가 뭘 맡았는지 글로 복사돼요.">글로 복사하기</button></div>
+        <div class="row wrap action-row"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 나와요." data-phone="카톡으로 결과 카드 보내기">결과 카드 저장하기</button>
+          <button type="button" class="btn" data-in-room="진짜 방에서는 누가 뭘 맡았는지 글로 나와요." data-phone="카톡으로 글 보내기">글로 복사하기</button></div>
       </div>
       <div class="board">
         <section class="column" data-role="총무·일정" data-capacity="1"><h3>총무·일정<span class="tag">필수</span><span class="tag role-count">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
@@ -269,31 +271,31 @@
       </div>
       <ul class="shop-list">
         <li class="box shop-box"><h3 class="shop-group">고기</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.4kg</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.4kg</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="목살 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">곁들임</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="쌈장 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">술</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="맥주 500ml 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">바베큐</h3><ul>
         <li class="shop-row taken mine"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><button type="button" class="btn claimed" data-claim="사" aria-pressed="true">내가 사요 ✓</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">아침</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="햇반 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="라면 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">물</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="생수 2L 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">기타</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="일회용 접시·컵·수저 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">챙겨 갈 것</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="멀티탭·충전기 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="보드게임·카드 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="상비약(소화제·밴드) 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
         </ul></li>
         <li><details class="box shop-box shop-others"><summary>친구들이 맡은 것 4개</summary><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>
@@ -301,6 +303,7 @@
         <li class="shop-row taken"><div class="shop-name"><span class="strong">소주</span><b class="shop-qty">10병</b></div><span class="muted small">도윤이 사요 · 21,000원</span></li>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">블루투스 스피커</span><b class="shop-qty">1개</b></div><span class="muted small">지우가 챙겨요</span></li>
         </ul></details></li>
+        <li class="removed-box" hidden><details class="box shop-box shop-others"><summary></summary><ul></ul></details></li>
       </ul>
       <div class="row wrap action-row">
         <button type="button" class="btn" data-in-room="진짜 방에서는 빠진 걸 적으면 친구들 목록에도 바로 떠요.">+ 직접 더하기</button>
@@ -310,7 +313,7 @@
         <div class="between"><h2>쓴 돈</h2><span class="strong">135,000원 · 1인 평균 16,900원</span></div>
         <div class="bar thin" aria-hidden="true"><div class="fill claim-bar" style="width:33%"></div></div>
         <p class="muted small"><span class="claim-count">5/15개 맡음</span> · 남은 건 "내가 살게"를 눌러 주세요</p>
-        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 뭘 사는지 적힌 목록이 복사돼요.">장보기 목록 복사하기</button>
+        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 뭘 사는지 목록으로 나와요." data-phone="카톡으로 장보기 목록 보내기">장보기 목록 복사하기</button>
       </div>
     </section>
 
@@ -347,7 +350,7 @@
           <li class="settle-row"><span><b>예린</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">4,600원</b></li>
           <li class="settle-row"><span><b>시우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">1,600원</b></li>
         </ol>
-        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 얼마 보낼지 단톡방에 바로 가요.">카톡으로 정산 보내기</button>
+        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 얼마 보낼지 글로 나와요." data-phone="카톡으로 정산 보내기">정산 글 복사하기</button>
         <div class="stack settle-form">
           <p class="strong">내가 먼저 낸 돈 적기</p>
           <div class="settle-ways">
@@ -390,7 +393,7 @@
         <hr class="receipt-cut">
         <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
       </article></div></div>
-      <button type="button" class="btn primary big block" data-in-room="진짜 방에서는 이 영수증이 그림으로 단톡방에 바로 가요.">카톡으로 영수증 보내기</button>
+      <button type="button" class="btn primary big block" data-in-room="진짜 방에서는 이 영수증이 그림 한 장으로 나와요." data-phone="카톡으로 영수증 보내기">영수증 그림 저장하기</button>
       </div>
     </section>
 

@@ -37,12 +37,14 @@ public final class RoleDto {
         }
     }
 
-    public record RoleView(Long id, String title, boolean required, int capacity, List<String> tasks) {
+    // hostOnly 는 방장만 넣고 빼는 역할(총무). 화면이 누르기 전에 알려 준다
+    public record RoleView(Long id, String title, boolean required, int capacity, List<String> tasks,
+            boolean hostOnly) {
 
         static RoleView from(Role role, boolean noCar) {
             var required = role.isRequired() && !(noCar && role.getKind() == RoleKind.DRIVER);
             return new RoleView(role.getId(), role.getTitle(), required, role.getCapacity(),
-                    List.copyOf(role.getTasks()));
+                    List.copyOf(role.getTasks()), role.getKind() == RoleKind.TREASURER);
         }
     }
 

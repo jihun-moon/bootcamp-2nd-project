@@ -322,7 +322,6 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 /* 방 머리. 휴대폰에서 탭이 화면 위에 붙어 있어 어느 화면이든 한 번에 옮긴다 */
 .trip-header { display: contents; } /* 상자를 없애야 안의 탭 줄이 화면 끝까지 따라 내려온다(sticky 는 부모 상자 안에서만 붙는다) */
-#notice { margin: -8px 0 24px; }
 .trip-header h1 { margin: 16px 0 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } /* 백 자 방 이름이 탭을 첫 화면 밖으로 밀지 않게 두 줄까지 */
 #me-name > span:last-child { max-width: 6em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 로고 줄과 방 이름이 붙어 보이지 않게 */
 .trip-header .top { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-sm); }
@@ -343,9 +342,11 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
   border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow); font-size: var(--fs-sm); font-weight: 400; }
 .tabs-title, .tabs-next { display: none; }
 @media (min-width: 960px) {
-  .tabs-title { display: block; margin-left: auto; align-self: center; max-width: 24em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-    font-size: var(--fs-sm); font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
-  .tabs-title.shown { opacity: 1; transform: none; }
+  .tabs-title { display: flex; align-items: center; gap: 4px; margin-left: auto; min-height: var(--tap); max-width: 24em; padding: 0; border: 0;
+    background: none; color: var(--ink); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; pointer-events: none; opacity: 0; transform: translateY(8px); transition: opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  .tabs-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tabs-title > svg { flex: none; color: var(--muted); }
+  .tabs-title.shown { opacity: 1; transform: none; pointer-events: auto; }
   .tabs .tabs-next:not([hidden]) { display: inline-flex; align-self: center; margin-left: 12px; min-height: 36px; padding: 0 12px; border: 0;
     color: var(--accent-ink); animation: open-down var(--dur) var(--ease); }
 }
@@ -432,9 +433,13 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 
 /* 아래에서 올라오는 창(역할 고르기·역할 편집) */
 .sheet {
-  width: min(440px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px;
+  width: min(440px, calc(100% - 32px)); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px;
   background: var(--surface); color: var(--ink); box-shadow: var(--shadow);
 }
+/* 뜨는 창은 모두 제목 아래 16px, 맨 아래 단추 위 24px */
+:is(.sheet, .confirm-dialog) h2 { margin-bottom: 16px; }
+:is(.sheet, .confirm-dialog) > .btn.block, .sheet .form-actions { margin-top: 24px; }
+#picker-options > * + * { margin-top: 8px; }
 .sheet::backdrop { background: rgb(0 0 0 / 0.45); }
 .sheet .choice { width: 100%; }
 .sheet .choice:disabled { opacity: 0.6; cursor: default; }
@@ -640,8 +645,6 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 .faq summary::-webkit-details-marker { display: none; } /* 브라우저 기본 ▶ 대신 오른쪽 + 하나 */
 .faq summary::after { content: "+"; font-size: var(--fs-lg); font-weight: 400; color: var(--muted); transition: transform var(--dur) var(--ease); }
 .faq details[open] > summary::after { transform: rotate(45deg); }
-.faq-more { border-bottom: 0; }
-.faq .faq-more > summary { color: var(--muted); }
 .faq details p { margin-top: 8px; padding-bottom: 16px; color: var(--muted); }
 /* 자주 묻는 것 안 "다른 앱이랑 뭐가 달라요?": 좁은 칸이라 비교 줄을 한 줄씩 */
 
@@ -692,6 +695,7 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 @media (max-width: 599px) {
   .share-offer { flex-wrap: wrap; width: calc(100% - 32px); }
   .share-offer > span { flex: 1 1 100%; }
+  body:has(main form:focus-within) .assistant-fab { visibility: hidden; } /* 적는 중에는 저장·더하기 단추를 가리지 않게 */
   body:has(.assistant-fab) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
@@ -750,7 +754,8 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
 
 /* 휴대폰: 창은 엄지가 닿게 화면 아래에 붙인다 */
 @media (max-width: 600px) {
-  .sheet { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0; }
+  .sheet { width: 100%; max-width: none; margin: auto 0 0; border-radius: var(--radius) var(--radius) 0 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 }
 
 /* 재생을 시작하는 첫 순간에는 장면 전환을 끈다. 안 끄면 결과 화면이 사라지는 0.3초 동안 두 장면이 겹쳐 보인다 */
@@ -890,9 +895,10 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
   .shop-list > .shop-box { border-radius: 0; }
   .shop-list > .shop-box + .shop-box { border-top: 0; }
   .shop-list > .shop-box:first-child { border-radius: var(--radius) var(--radius) 0 0; }
+  .shop-list > [hidden]:first-child + .shop-box { border-top: 1px solid var(--line); border-radius: var(--radius) var(--radius) 0 0; }
   .shop-list > .shop-box:not(:has(+ .shop-box)) { border-radius: 0 0 var(--radius) var(--radius); }
   .shop-list > .shop-box:first-child:not(:has(+ .shop-box)) { border-radius: var(--radius); }
-  .shop-list > .shop-box + :not(.shop-box) { margin-top: 8px; }
+  .shop-list > * + :not(.shop-box) { margin-top: 8px; } /* 접어 둔 칸(친구들이 맡은 것, 뺀 것)은 떨어진 상자 */
 }
 .shop-group { margin: 0; font-size: var(--fs-xs); font-weight: 700; color: var(--muted); letter-spacing: 0.04em; }
 .shop-others { padding-bottom: 12px; }
@@ -1088,6 +1094,9 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .ov-people .grid4 { row-gap: 12px; }
 .ov-people .grid4 > .row { align-items: flex-start; }
 .ov-people .avatar ~ * { padding-top: 4px; }
+/* 접어 둔 사람: 동그라미에 "+3", 이름 자리에 "더 보기". 옆 사람 줄과 똑같이 선다 */
+.people-more { width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ov-people .people-more { align-items: flex-start; }
 .people-acts #leave-trip { margin-left: auto; } /* 나가기는 자주 쓰는 단추와 떨어뜨려 오른쪽 끝에 */
 #members .member-acts { margin-left: auto; display: inline-flex; gap: 12px; }
 #members .member-acts .link { color: var(--muted); }
@@ -1530,12 +1539,13 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 /* 한 줄에 놓인 글자 단추("고치기", "되돌리기")는 글씨를 크게 키운 휴대폰에서 두 줄로 꺾이지 않게 */
 .between > .link, .between > button.link { white-space: nowrap; flex-shrink: 0; }
 
-/* 자주 묻는 것: 왼쪽에 제목만 있고 오른쪽에 목록이면 PC 에서 왼쪽이 통째로 빈다. 가운데 한 기둥(720px), 질문은 한 단계 크게 */
-.faq { max-width: 720px; margin-inline: auto; }
+/* 자주 묻는 것: 넓은 화면은 두 기둥, 휴대폰은 위아래로. 기둥이 따로라 한쪽을 펼쳐도 옆 질문은 안 움직인다 */
+.faq-columns { display: grid; gap: 32px; }
+.faq-columns h3 { margin-bottom: 4px; font-size: var(--fs-sm); color: var(--accent); }
 .faq-lead { color: var(--muted); margin-bottom: 16px; }
 @media (min-width: 960px) {
-  .faq summary { min-height: 68px; font-size: var(--fs-lg); }
-  .faq details p { font-size: var(--fs-md); }
+  .faq-columns { grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: start; }
+  .faq summary { min-height: 64px; }
 }
 
 /* 영수증 화면 PC: 왼쪽 영수증(스크롤해도 붙어 있음) · 오른쪽 정산·2탄 */
@@ -1782,7 +1792,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   color: var(--muted); font: inherit; font-size: var(--fs-xs); line-height: 20px; text-align: center; }
 .assistant-fab kbd { margin-left: 4px; }
-.shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; margin: 0 0 16px; }
+.shortcut-list { display: grid; grid-template-columns: auto 1fr; gap: 12px 16px; margin: 0; }
 .shortcut-list dd { margin: 0; }
 @media not all and (hover: hover) and (pointer: fine) { .column.drop-only { display: none; } }
 @media not all and (hover: hover) and (pointer: fine) { .assistant-fab kbd, .me-menu #btn-shortcuts { display: none; } }

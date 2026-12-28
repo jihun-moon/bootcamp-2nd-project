@@ -24,6 +24,10 @@ public interface TripRepository extends JpaRepository<Trip, Long> {
     @EntityGraph(attributePaths = "members")
     Optional<Trip> findByInviteCode(String inviteCode);
 
+    // select id from trip where invite_code = ?
+    @Query("select t.id from Trip t where t.inviteCode = :inviteCode")
+    Optional<Long> findIdByInviteCode(@Param("inviteCode") String inviteCode);
+
     // 나가기·빼기·방 지우기를 한 줄로 세운다. 두 사람이 동시에 나가면 둘 다 "혼자가 아님"을 보고 빈 방이 되거나
     // 방장과 다음 방장이 같이 나가 방장 없는 방이 남을 수 있다. 그래서 같은 방은 차례로만
     // select ... from trip where id = ? for update

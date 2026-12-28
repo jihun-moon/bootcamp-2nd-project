@@ -64,6 +64,10 @@ public final class SettleDto {
             Long markedById, String markedByName, boolean dues) {
     }
 
+    // 적었으면 board, 같은 돈이 이미 있어 안 적었으면 same
+    public record AddResult(Board board, Line same) {
+    }
+
     // 낸 돈 한 줄. shopping 이 true 면 장보기 표에서 온 줄이라 여기서는 못 지운다(장보기 화면에서 고친다)
     // sharedBy 는 직접 고른 나눌 사람 수(기본이면 null). 화면에 "2명만"처럼 보인다
     // sharerIds 는 이 돈을 실제로 나눈 사람. 정산 화면이 "내 몫"을 종류마다 풀어 보일 때 쓴다

@@ -6,10 +6,7 @@
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <main class="stack" aria-busy="true">
     <!-- 내 역할 한 줄. 휴대폰에서는 칸이 일곱 개 넘게 세로로 쌓여 내 카드를 찾으려면 한참 내려가야 해서 -->
-    <div id="board-mine" class="box between" hidden>
-      <span id="board-mine-text" class="strong"></span>
-      <button type="button" id="board-mine-go" class="link small">내 카드 보기</button>
-    </div>
+    <p id="board-mine" class="box strong" hidden></p>
     <div class="between wrap">
       <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
         <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 카드를 누르면 다른 역할로 옮기고, PC에서는 끌어서 옮겨도 돼요.</p></div>
@@ -41,7 +38,7 @@
 <!-- 카드를 누르면 뜨는 역할 고르기 창. 휴대폰에서는 화면 아래에 붙는다 -->
 <dialog id="role-picker" class="sheet">
   <h2 id="picker-title"></h2>
-  <ul id="picker-options" class="stack"></ul>
+  <ul id="picker-options"></ul>
   <button type="button" id="btn-picker-close" class="btn block">닫기</button>
 </dialog>
 <!-- 방장만: 역할 더하기·고치기. 지우면 그 역할에 있던 사람은 미배정으로 -->

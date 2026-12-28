@@ -214,7 +214,7 @@ function claimPart(item) {
     // 기본 줄은 누구나, 직접 더한 줄은 더한 사람과 방장이 뺀다(아무도 안 맡았을 때만)
     var canRemove = !item.id || item.addedById === trip.meId || findMe(trip).host;
     if (!canRemove) return take;
-    var remove = $('<button type="button" class="link small muted">').text('빼기')
+    var remove = $('<button type="button" class="icon-btn remove-btn" title="빼기">')
       .attr('aria-label', item.label + ' 목록에서 빼기').click(function () { removeLine(item); });
     return $('<div class="row">').append(remove, take);
   }

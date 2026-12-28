@@ -915,7 +915,7 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
 .shop-row .basket + .shop-name { flex: 1 1 5em; } /* 돈 칸이 옆에 서도 이름이 한 글자씩 꺾이지 않게. 모자라면 돈 칸이 아랫줄로 */
 .shop-row.in-basket .shop-name { opacity: 0.45; }
 .basket[aria-pressed="true"] .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
-.shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "빼기"가 두 줄로 깨지지 않게 */
+.shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "취소"가 두 줄로 깨지지 않게 */
 .extra-fields > input { min-width: 0; }
 .extra-fields > input + input { flex: 0 0 40%; } /* 둘째 칸(양)은 짧게 */
 .shop-amount { width: 7.5em; }
@@ -1841,6 +1841,15 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
   transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 @media (hover: hover) { .icon-btn:hover { background: var(--surface-2); color: var(--ink); } }
 .icon-btn:active { transform: scale(0.92); }
+/* 줄마다 있는 빼기·지우기(×). 마우스가 있으면 그 줄에 올리거나 Tab 으로 갈 때만 보인다. 손가락은 올릴 수 없어 흐리게 늘 보인다 */
+.remove-btn { margin: 0; transition-property: background-color, color, opacity, transform; }
+.remove-btn::before { content: "✕"; font-size: var(--fs-sm); line-height: 1; }
+.between > .remove-btn { margin: -12px 0 -12px auto; } /* 단추가 있는 줄만 높아지지 않게 */
+@media (hover: hover) and (pointer: fine) {
+  .remove-btn { opacity: 0; }
+  li:hover > .remove-btn, li:hover > .row > .remove-btn, .remove-btn:focus-visible,
+  .live-room .remove-btn { opacity: 1; } /* 소개 페이지 휴대폰은 PC 에서 봐도 휴대폰 모습 */
+}
 .assistant-head > div { flex: 1; min-width: 0; }
 .assistant-head p { margin: 4px 0 0; }
 .assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;

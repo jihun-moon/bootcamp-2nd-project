@@ -1119,9 +1119,14 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 띠를 둘 겹치지 않는다. 친구가 부탁한 일이 먼저고 로그인 안내는 그다음에 들어올 때 보인다 */
 .page:has(#nudge-bar:not([hidden])) .guest-band { display: none; }
 .nudge-bar { display: grid; gap: 8px; margin-bottom: 16px; grid-column: 1 / -1; }
-.nudge-row { max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
-.nudge-row > span:first-child { flex: 1 1 200px; }
-.nudge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 글과 닫기(×)가 윗줄, 단추는 아랫줄에 같은 크기로. 넓으면 글 · 단추 · × 한 줄 */
+.nudge-row { display: grid; grid-template: "say close" "act act" / 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 16px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
+.nudge-row .icon-btn { grid-area: close; margin: 0 -12px 0 0; }
+.nudge-actions { grid-area: act; display: flex; flex-wrap: wrap; gap: 8px; }
+.nudge-actions .btn { flex: 1 1 auto; }
+@media (min-width: 720px) {
+  .nudge-row { grid-template: "say act close" / 1fr auto auto; padding: 8px 16px; }
+}
 .nudge-row .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 .nudge .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 

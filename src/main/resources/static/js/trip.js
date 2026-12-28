@@ -867,7 +867,7 @@ function renderAutoTalk(me) {
       if (on) {
         return askConfirm(AUTO_TALK_GUIDE + '이제 그만 보낼까요?', '그만 보내기').done(function () { saveAutoTalk(me, false); });
       }
-      askConfirm(AUTO_TALK_GUIDE + '카톡으로 주고받기를 켠 친구에게만 가요.', '켜기').done(function () { saveAutoTalk(me, true); });
+      askConfirm(AUTO_TALK_GUIDE + '이름 메뉴에서 "카톡으로 알림 받기"를 켠 친구에게만 가요.', '켜기').done(function () { saveAutoTalk(me, true); });
     });
 }
 
@@ -879,12 +879,6 @@ function saveAutoTalk(me, on) {
     renderAutoTalk(me);
     showToast(on ? '켰어요. 때가 되면 알아서 보낼게요.' : '이제 자동으로 보내지 않아요.');
   });
-}
-
-// 카카오 동의 화면에 갔다가 이 화면으로 돌아온다
-function connectTalk() {
-  rememberReturnPath(location.pathname);
-  location.href = '/oauth2/authorization/kakao-talk';
 }
 
 // 모일 시간·장소. 방장은 빠른 고르기(MEET_TIMES) + 30분씩 −/+, 장소 칸. 바꾸면 0.6초 뒤 저장. 참여자는 한 줄.

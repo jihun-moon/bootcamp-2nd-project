@@ -366,7 +366,7 @@ function sendNudges(tripId, groups, shareTextForChat) {
       return;
     }
     if (talks.length && talks[0].connected && sent) {
-      offerShare('앱에는 알렸는데 카톡은 못 보냈어요. 친구도 카톡을 켜 둬야 가요.', shareTextForChat);
+      offerShare('앱에는 알렸는데 카톡은 못 보냈어요. 친구도 이름 메뉴에서 "카톡으로 알림 받기"를 켜야 가요.', shareTextForChat);
       return;
     }
     var message = sent ? '콕 찔렀어요. 친구 화면 맨 위에 떠요.' : '방금 찔러서 한 시간 뒤에 다시 찌를 수 있어요.';
@@ -382,6 +382,37 @@ function offerTalk(nudge) {
     rememberReturnPath(location.pathname);
     try { sessionStorage.setItem(TALK_KEY, JSON.stringify(nudge)); } catch (e) { /* 돌아와서 한 번 더 누르면 된다 */ }
   }).appendTo('#share-offer');
+}
+
+// 카카오 동의 화면은 "친구 목록·메시지"만 물어 왜 묻는지 모른다. 넘어가기 전에 무엇이 좋은지 먼저 말한다
+var TALK_GUIDE = '콕과 날짜·숙소 소식이 내 카톡으로도 와요.\n'
+  + '내가 콕 찌르면 친구 카톡에 내 이름으로 가요.\n\n'
+  + '서로 카톡 친구이고 둘 다 켜 둬야 해요.\n'
+  + '다음 화면에서 친구 목록·메시지에 동의해 주세요.';
+
+// 카카오 동의 화면에 갔다가 이 화면으로 돌아온다
+function connectTalk() {
+  rememberReturnPath(location.pathname);
+  location.href = '/oauth2/authorization/kakao-talk';
+}
+
+function askTalk() {
+  return askConfirm(TALK_GUIDE, '카카오에서 켜기').done(connectTalk);
+}
+
+// 콕을 받은 자리에서 "다음엔 카톡으로 받기". 아직 안 켠 사람에게만, 취소하면 이 기기에서는 다시 권하지 않는다(이름 메뉴에는 남는다)
+var TALK_SKIP_KEY = 'tripmate.talk-skip';
+function talkInvite() {
+  var skipped = false;
+  try { skipped = !!localStorage.getItem(TALK_SKIP_KEY); } catch (e) { /* 저장이 막힌 브라우저면 다음에 또 권한다 */ }
+  if (skipped || talkState() !== 'ask') return null;
+  return $('<button type="button" class="btn small">').text('다음엔 카톡으로 받기').click(function () {
+    var button = $(this);
+    askTalk().fail(function () {
+      button.remove();
+      try { localStorage.setItem(TALK_SKIP_KEY, '1'); } catch (e) { /* 위와 같다 */ }
+    });
+  });
 }
 
 function resumeTalk() {
@@ -419,11 +450,13 @@ function loadNudges(tripId) {
           dismiss(nudge).always(function () { location.href = href; });
         }).appendTo(actions);
     });
-    $('<button type="button" class="link small">').text('닫기').click(function () {
+    actions.append(talkInvite());
+    var close = $('<button type="button" class="icon-btn" aria-label="닫기" title="닫기">');
+    close.append($('#assistant-close svg').clone()).click(function () {
       // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
       $.when.apply($, nudges.map(dismiss)).always(function () { loadNudges(tripId); });
-    }).appendTo(actions);
-    bar.append($('<p class="nudge-row">').append(nudgeSentence(nudges), actions));
+    });
+    bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges), close, actions));
   });
 }
 
@@ -1121,7 +1154,10 @@ $(function () {
   $('#btn-big-text').click(toggleBigText);
   showTripHead();
   resumeTalk();
-  $('#talk-connect').click(function () { rememberReturnPath(location.pathname); });
+  $('#talk-connect').click(function (e) {
+    e.preventDefault();
+    askTalk();
+  });
   showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();

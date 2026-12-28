@@ -18,10 +18,10 @@
       <form id="settle-form" class="stack settle-form">
         <p class="strong">내가 먼저 낸 돈 적기</p>
         <!-- 적는 길 셋. 칸은 접어 두고 "직접 적기"를 누르거나 사진을 읽었을 때만 편다(처음부터 다섯 칸이면 길고 어려워 보인다).
-             사진·말은 AI 키가 있을 때만 보인다(assistant.js). 말로 적기는 물어보기 창에 "내가 낸 돈: "까지 써 준다 -->
+             사진·말은 AI 키가 있을 때만 보인다(assistant.js). AI로 적기는 물어보기 창에 "내가 낸 돈: "까지 써 준다 -->
         <div class="settle-ways">
           <button type="button" id="settle-photo" class="btn ai-only" hidden>영수증 사진</button>
-          <button type="button" class="btn ai-only" data-say="내가 낸 돈: " hidden>말로 적기</button>
+          <button type="button" class="btn ai-only" data-say="내가 낸 돈: " hidden>AI로 적기</button>
           <button type="button" id="settle-write" class="btn" data-esc aria-expanded="false" aria-controls="settle-fields">직접 적기</button>
         </div>
         <input type="file" id="settle-photo-file" accept="image/*" hidden>
@@ -56,10 +56,10 @@
       <ul id="settle-lines" class="stack small settle-lines"></ul>
       <!-- 방 규칙이 "술값은 마신 사람만"일 때만: 누가 마셨는지 눌러 고르면 술값이 그 사람들끼리 나뉜다 -->
       <div id="settle-drinkers" class="stack settle-drinkers" hidden>
-        <p class="strong">술값은 마신 사람끼리</p>
+        <div class="between"><p class="strong">술값은 마신 사람끼리</p>
+          <button type="button" id="btn-drinkers" class="link small" aria-label="마신 사람 고치기" hidden>고치기</button></div>
         <div id="settle-drinkers-list" class="toggles"></div>
         <p class="muted small"></p>
-        <button type="button" id="btn-drinkers" class="link small" hidden>다른 사람도 고치기</button>
       </div>
       <p id="settle-rule" class="muted small"></p>
       <!-- 끝난 일이라 맨 아래. 위에 두면 돈 적는 칸이 그만큼 밀려 내려간다 -->

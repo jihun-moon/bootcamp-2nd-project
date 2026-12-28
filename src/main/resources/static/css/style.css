@@ -106,7 +106,6 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 /* 바깥 틀 */
 .page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; } /* 휴대폰 양옆 20: 16 은 글이 테두리에 붙어 보인다 */
 .page.narrow, .receipt-page { max-width: 480px; }
-.page.center { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; gap: 16px; }
 
 /* 줄 맞추기 */
 .row { display: flex; align-items: center; gap: 8px; }
@@ -162,6 +161,7 @@ label > input { margin-top: 4px; }
 label.row { display: flex; color: var(--ink); flex: none; }
 label.row > input { margin-top: 0; }
 fieldset { border: 0; padding: 0; margin: 0; }
+legend { padding: 0; } /* 브라우저 기본 2px 때문에 제목만 아래 단추보다 안으로 들어간다 */
 
 /* 버튼 */
 button { font: inherit; cursor: pointer; }
@@ -190,7 +190,7 @@ a.progress-row:active, .tabs a:active, .tabs .tab:active { background: var(--sur
 .link { background: none; border: 0; padding: 0; color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
   transition: color var(--dur-fast) var(--ease); }
 /* 글자 단추와 링크에는 밑줄을 긋지 않는다(지저분해 보인다). 굵기로 보이고, 글 문장 속 링크는 초록으로 눌리는 곳을 알린다 */
-p > a.link:not(.meet-map) { color: var(--accent); }
+p > a.link { color: var(--accent); }
 
 /* 마우스가 있는 기기에서만 hover. 휴대폰은 누른 뒤 hover 가 남아 "눌린 채"로 보이는 문제가 있어서 막는다 */
 @media (hover: hover) {
@@ -388,6 +388,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-grid[data-phase="before"] #draw-card { display: none; }
 .ov-grid[data-phase="during"] :is(.ov-progress, #dates-card) { display: none; }
 .ov-grid[data-phase="after"] :is(.ov-progress, #dates-card, #cars-card, #draw-card, #meet, .ov-later) { display: none; }
+.ov-grid[data-phase="after"] .ov-rules > .between { margin-top: 0; } /* 모이는 곳이 숨어 방 규칙이 상자 맨 위다 */
 .ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
 /* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-progress, .ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
@@ -446,7 +447,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .place-list li { display: flex; align-items: flex-start; gap: 12px; }
 .place-list li > div { flex: 1; min-width: 0; }
 /* 글씨 크기와 줄 간격은 그대로 두고 손가락이 닿는 자리만 넓힌다(글씨만 한 16~19px 은 잘 안 눌린다) */
-.place-list a.strong, .meet-map { padding: 12px 8px; margin: -12px -8px; }
+.place-list a.strong, .place-link { padding: 12px 8px; margin: -12px -8px; }
 .place-no { flex: none; width: 24px; height: 24px; border-radius: 50%; background: #0e7c72; color: #fff; font-size: var(--fs-sm); font-weight: 600; line-height: 24px; text-align: center; }
 
 .mart-on { flex: none; display: grid; justify-items: end; gap: 4px; }
@@ -464,7 +465,9 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
     content: "사진 없음"; display: grid; place-items: center; aspect-ratio: 16 / 9;
     border-radius: var(--radius-sm); background: var(--surface-2); color: var(--muted); font-size: var(--fs-sm); }
 }
-.stay > .between:last-child { margin-top: auto; } /* 사진 있는 카드와 없는 카드의 투표 단추 높이를 맞춘다 */
+/* 조건 칩이 한 줄이든 두 줄이든 고치기·투표 줄 높이가 카드마다 같게 아래로 민다 */
+.stay > .between:last-child, .stay > .stay-actions { margin-top: auto; }
+.stay > .stay-actions + .between:last-child { margin-top: 0; }
 .stay .rank { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); white-space: nowrap; }
 .stay.best { border-color: var(--ink); }
 
@@ -620,6 +623,7 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 
 .phone-wrap { position: relative; display: grid; justify-items: center; width: 100%; text-align: left; text-shadow: none; }
 .quiz fieldset { display: grid; gap: 8px; }
+.quiz legend { margin-bottom: 8px; } /* legend 에는 grid 의 gap 이 안 먹는다 */
 .quiz label.chip input { position: absolute; opacity: 0; } /* 동그라미 대신 칩 전체가 고른 표시 */
 .quiz label.chip:has(input:checked) { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .quiz label.chip { position: relative; justify-content: center; align-items: center; min-height: var(--tap); border: 1px solid var(--line); background: var(--surface); font-size: var(--fs-md); font-weight: 600; transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
@@ -722,6 +726,7 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
   .page > main.stack > * + * { margin-top: 24px; }
   .box { padding: 24px; }
   .page { padding: 32px 24px 64px; }
+  .site-header .inner { padding-inline: 24px; } /* 로고와 본문 왼쪽 끝을 한 줄로 */
   .hero { padding: 96px 24px 0; }
   h1 { font-size: var(--fs-2xl); }
   .hero .lead { font-size: var(--fs-lg); }
@@ -771,7 +776,7 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
 .photo-band { position: relative; margin-top: 64px; background: #1b1f24; overflow: clip; } /* 스크롤 움직임(band-pan)으로 움직여도 띠 밖으로 안 삐져나오게. hidden 이면 띠가 스크롤 칸이 돼서 view() 움직임이 멈춘다 */
 
 /* 마지막 권유: 친구들이 모인 모닥불 사진 위에 어둡게 한 겹, 흰 글씨. 단추만 브랜드 색 */
-.cta { position: relative; overflow: hidden; margin-top: 96px; padding: 96px 16px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
+.cta { position: relative; overflow: hidden; margin-top: 96px; padding: 96px 20px; text-align: center; color: #fff; text-shadow: 0 1px 10px rgb(0 0 0 / 0.5);
   background: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), url("/video/campfire.jpg") center / cover, #2a1a10; }
 .cta .muted { color: inherit; opacity: 0.92; }
 .cta .btn { text-shadow: none; }
@@ -845,7 +850,6 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
   .page.with-photo > * { grid-column: 2; }
   .page.with-photo > .cover { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 96px; aspect-ratio: 4 / 5; }
   .page.with-photo > .cover + * { margin-top: 0; }
-  .page.with-photo.center { min-height: auto; padding-top: 64px; }
 }
 
 /* 우리 여행 영수증: 다크 모드에서도 흰 종이. 점선 구분, 숫자 폭 고정, 아래 톱니 */
@@ -894,6 +898,7 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
 .shop-others { padding-bottom: 12px; }
 .shop-others summary { font-size: var(--fs-sm); }
 .shop-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 0; }
+.shop-row > .shop-name { flex: 1 1 8em; } /* 이름이 길면 단추를 아랫줄로 밀지 않고 이름만 두 줄로 */
 .shop-row .take { min-width: 108px; margin-left: auto; } /* "내가 살게"와 "내가 챙길게" 폭을 같게 */
 .shop-row + .shop-row { border-top: 1px solid var(--line); }
 .shop-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
@@ -948,6 +953,7 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
   .action-row > * { flex: 1 1 40%; padding-inline: 8px; white-space: nowrap; }
   .action-row > .primary { flex-basis: 100%; }
   .action-row > #driver-news { flex-basis: 100%; padding: 0; }
+  .ov-grid :is(.box, #host-help, #cars) > .btn.small { width: 100%; } /* 상자 맨 아래에 혼자 있는 단추도 다른 상자처럼 꽉 차게 */
 }
 .stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: var(--radius);
   color: var(--error); font-size: var(--fs-xl); font-weight: 900; letter-spacing: 0.1em; transform: rotate(-12deg);
@@ -964,16 +970,20 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 
 /* 개요: 휴대폰은 위아래 한 줄. 넓은 화면은 왼쪽 "지금 할 일"(다음 할 일·준비 체크·날짜), 오른쪽 "사람과 규칙" 두 기둥.
    기둥은 서로 높이를 안 맞추니 달력이 길어도 오른쪽에 빈자리가 안 생긴다. 오른쪽은 사람이 먼저(초대가 급하다) */
-.ov-main > * + *, .ov-side > * + * { margin-top: 24px; }
-@media (min-width: 720px) { .ov-main > * + *, .ov-side > * + * { margin-top: 24px; } }
+/* 칸 사이는 gap 이 맡는다. 방 화면 공통 간격(.page > main.stack)과 체험 방 .stack 보다 세게 */
+.page > main.ov-grid > * + *, .stack.ov-grid > * + * { margin-top: 0; }
+.ov-main > *, .ov-side > * { margin-top: 0; }
+/* 한 줄 화면: 두 기둥을 풀어 상자를 한 줄로 세우고, 접은 것을 펴는 단추는 맨 끝에 둔다(기둥째 두면 단추 아래로 상자가 또 나온다) */
+@media (max-width: 959px) {
+  .ov-grid { display: flex; flex-direction: column; gap: 24px; }
+  .ov-main, .ov-side { display: contents; }
+  #show-all { order: 1; }
+}
 @media (min-width: 960px) {
   .ov-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px; align-items: start; }
-  /* 칸 사이는 grid gap 이 맡는다. 방 화면 공통 간격(.page > main.stack)과 체험 방 .stack 보다 세게 */
-  .page > main.ov-grid > * + *, .stack.ov-grid > * + * { margin-top: 0; }
   .ov-cover { grid-column: 1 / -1; }
   .ov-cover .cover.thin { aspect-ratio: 7 / 1; } /* PC 첫 화면에 다음 할 일과 사람까지 같이 보이게 사진을 낮춘다 */
   .ov-main, .ov-side { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-  .ov-main > *, .ov-side > * { margin-top: 0; }
   .ov-people { order: -1; }
   .ov-people .grid4 { grid-template-columns: 1fr 1fr; }
 }
@@ -1020,6 +1030,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
 /* 이름과 금액이 한 줄에 들어가면 한 줄, 모자라면 금액·단추가 아래 줄 오른쪽으로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
    그때만 낱말 사이에서 꺾는다(nowrap 이면 페이지가 옆으로 밀린다) */
+@media (max-width: 719px) { .settle-row { gap: 8px; padding-inline: 12px; } } /* 십만 원이 넘어도 이름과 한 줄에 */
 .settle-row > span:first-child { flex: 1 1 auto; min-width: 0; }
 .settle-amount { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .settle-done { min-width: 80px; } /* "받았어요"와 "받음 표시" 폭이 달라 줄마다 금액 자리가 어긋나지 않게 */
@@ -1073,9 +1084,15 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 /* 방장만: 사진 오른쪽 위 "이름·지역 고치기"(D-day 알약과 같은 꼴, 반대쪽) */
 .rename { position: absolute; right: 12px; top: 12px; padding: 8px 12px; border: 0; border-radius: var(--radius-pill); background: rgb(0 0 0 / 0.5); color: #fff; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; backdrop-filter: blur(6px); }
 /* 사람 줄 오른쪽 방장 도구(방장 주기·빼기) */
+/* 프로필은 누구나 이름 첫 줄에 맞춘다. 가운데로 맞추면 설문 전·날짜가 붙은 사람만 동그라미가 내려간다 */
+.ov-people .grid4 { row-gap: 12px; }
+.ov-people .grid4 > .row { align-items: flex-start; }
+.ov-people .avatar ~ * { padding-top: 4px; }
+.people-acts #leave-trip { margin-left: auto; } /* 나가기는 자주 쓰는 단추와 떨어뜨려 오른쪽 끝에 */
 #members .member-acts { margin-left: auto; display: inline-flex; gap: 12px; }
 #members .member-acts .link { color: var(--muted); }
 #members .member-days { margin-top: 6px; }
+:is(#my-days-panel, .days-panel) > .toggles + p { margin-top: 16px; } /* 오는 날과 가는 날을 두 덩이로 */
 #members li.folded { display: none; }
 #members .member-days .days-panel { margin-top: 8px; }
 .meet-quick { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: center; gap: 8px; } /* 줄 앞 오전·오후 + 시간 넷 */
@@ -1098,7 +1115,6 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 #members .member-acts .link, #members .chip { white-space: nowrap; }
 
 /* 초대 화면 손님 칸, 방 안 손님 띠 */
-.guest-form { width: 100%; max-width: 360px; margin-inline: auto; text-align: left; }
 .guest-band { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
 .guest-band > span { flex: 1 1 220px; }
 
@@ -1118,17 +1134,22 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 /* 내가 받은 콕. 방 화면 맨 위 */
 /* 띠를 둘 겹치지 않는다. 친구가 부탁한 일이 먼저고 로그인 안내는 그다음에 들어올 때 보인다 */
 .page:has(#nudge-bar:not([hidden])) .guest-band { display: none; }
+.nudge > span:first-child { flex: 1 1 10em; } /* 좁은 휴대폰에서도 단추가 오른쪽 끝에 남게 */
 .nudge-bar { display: grid; gap: 8px; margin-bottom: 16px; grid-column: 1 / -1; }
-.nudge-row { max-width: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; padding: 12px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
-.nudge-row > span:first-child { flex: 1 1 200px; }
-.nudge-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* 글과 닫기(×)가 윗줄, 단추는 아랫줄에 같은 크기로. 넓으면 글 · 단추 · × 한 줄 */
+.nudge-row { display: grid; grid-template: "say close" "act act" / 1fr auto; align-items: center; gap: 4px 12px; padding: 8px 16px 16px; border: 1px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
+.nudge-row .icon-btn { grid-area: close; margin: 0 -12px 0 0; }
+.nudge-actions { grid-area: act; display: flex; flex-wrap: wrap; gap: 8px; }
+.nudge-actions .btn { flex: 1 1 auto; }
+@media (min-width: 720px) {
+  .nudge-row { grid-template: "say act close" / 1fr auto auto; padding: 8px 16px; }
+}
 .nudge-row .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 .nudge .btn.small { min-height: var(--tap); padding: 8px 12px; font-size: var(--fs-sm); }
 
 /* 정산 받는 링크: 내 이름을 고르면 내 줄만 진하게, 나머지는 흐리게 */
 .shared-settle #who { align-items: center; }
 .shared-settle .settle-list:has(.mine) .settle-row:not(.mine) { opacity: .45; }
-.shared-settle details summary { cursor: pointer; }
 .shared-settle details[open] summary { margin-bottom: 12px; }
 
 /* 회비 받는 사람·정산 낸 사람 고르기 select 를 다른 입력칸과 같은 꼴로 */
@@ -1159,8 +1180,20 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
   padding: 0 20px; background: var(--bg); color: var(--ink); }
 .live-room .tabs { flex: none; margin: 4px -20px 16px; padding: 0 8px; }
 .live-scroll { flex: 1; min-height: 0; margin: 0 -20px; padding: 0 20px 24px; overflow: hidden; }
-.live-room .ov-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
-.live-room :is(.stay-list, .shop-list) { grid-template-columns: minmax(0, 1fr); }
+.live-room .ov-grid { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+.live-room :is(.ov-main, .ov-side) { display: contents; }
+.live-room .ov-grid.brief #show-all { display: block; order: 1; }
+.live-room .ov-grid.brief:not(.show-all) :is(.ov-progress, .ov-people, .ov-rules) { display: none; }
+.live-room .ov-cover .cover.thin { aspect-ratio: 5 / 2; }
+.live-room .dday { left: 16px; bottom: 16px; font-size: var(--fs-sm); }
+.live-room .box:not(.shop-box) { padding: 20px; }
+.live-room :is(.stay-list, .shop-list, .shop-plan) { grid-template-columns: minmax(0, 1fr); }
+.live-room #pref-radar { display: none !important; }
+.live-room .action-row { width: 100%; }
+.live-room .action-row > * { flex: 1 1 40%; padding-inline: 8px; white-space: nowrap; }
+.live-room .action-row > .primary { flex-basis: 100%; }
+.live-room .settle-row { gap: 8px; padding-inline: 12px; }
+.live-room :is(.box, #cars) > .btn.small { width: 100%; }
 .in-use .live-scroll { overflow-y: auto; scrollbar-width: none; }
 .device-view.scene-in .live-scroll { animation: fade-in 0.35s var(--ease); }
 .tour-phone .device-status { background: var(--bg); color: var(--ink); }
@@ -1341,12 +1374,13 @@ button.map-pin { font-family: inherit; cursor: pointer; }
 .kind-bar .OTHER, .kind-names .OTHER::before { background: var(--muted); }
 .ov-cars .car { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); gap: 8px; }
 .ov-cars .car > * + * { margin-top: 8px; }
+.ov-cars .car > .between { column-gap: 8px; white-space: nowrap; } /* 폭 300 휴대폰에서도 "민지 차 4명 고치기"가 한 줄 */
 .ov-cars .car.mine { border-color: var(--accent); }
 
 
 /* 마지막 권유: 휴대폰은 가운데 한 줄, PC 는 왼쪽 말 · 오른쪽 노트북+휴대폰으로 양쪽을 맞춘다 */
 /* 가운데 정렬은 그대로 두고(체험 방 끝 절 등), 첫 화면의 두 칸짜리 끝 절만 왼쪽 정렬. .cta 에 left 를 걸면 체험 방 끝 절까지 어긋난다 */
-.cta-inner { position: relative; text-align: left; max-width: 1040px; margin: 0 auto; display: grid;
+.cta-inner { position: relative; text-align: left; max-width: 992px; margin: 0 auto; display: grid;
   gap: 64px; } /* 휴대폰 그림이 노트북 위로 솟아 단추를 덮지 않을 만큼 */
 .cta-copy { justify-items: start; }
 .cta-copy p { margin-inline: 0; }
@@ -1691,6 +1725,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   /* 글자 단추끼리 나란하면 양쪽 8px 여백이 겹쳐 엉뚱한 쪽이 눌린다("로그아웃·탈퇴", "이름만 넣기·초대 링크"). 옆은 24px, 위아래 줄은 28px 띄운다 */
   :is(.row, .between, .user-menu):has(> :is(button.link, a.link)) { column-gap: 24px; }
   .stack > :is(.row, .between):has(> button.link) ~ :is(.row, .between):has(> button.link) { margin-top: 28px; } /* 사이에 숨은 폼이 끼어도 걸리게 ~ */
+  .ov-dues > .between:has(> button.link) ~ .between:has(> button.link) { margin-top: 16px; } /* 줄 사이에 글이 있어 누름 칸이 안 겹친다 */
   details > summary { min-height: 44px; display: flex; align-items: center; }
   .stay .between > a.strong { padding: 12px 0; margin: -12px 0; } /* 숙소 이름 링크도 손가락으로 누를 만큼 */
 }
@@ -1734,7 +1769,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 
 /* 방 비서(assistant.js). 오른쪽 아래 단추, 누르면 휴대폰은 아래에서 올라오는 창, PC 는 오른쪽 아래 창 */
 .assistant-fab {
-  position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 42;
+  position: fixed; right: 20px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 42;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   min-width: var(--tap); min-height: var(--tap); padding: 0 16px; border: 1px solid var(--line-strong); border-radius: var(--radius-pill);
   background: var(--surface); color: var(--ink); font: inherit; font-weight: 600; box-shadow: var(--shadow); cursor: pointer;
@@ -1849,10 +1884,10 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 .assistant-off { margin: auto 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-privacy { color: var(--muted); font-size: var(--fs-xs); }
 /* 휴대폰에서는 summary 가 44px 줄(flex)이라 브라우저 기본 ▶ 가 안 보인다. 정산의 "내 몫 풀어 보기"와 같은 표시로 맞춘다 */
-.assistant-privacy summary { cursor: pointer; list-style: none; }
-.assistant-privacy summary::-webkit-details-marker { display: none; }
-.assistant-privacy summary::after { content: "▾"; margin-left: 4px; }
-.assistant-privacy[open] summary::after { content: "▴"; }
+:is(.assistant-privacy, .shop-others, .shared-settle details) summary { cursor: pointer; list-style: none; }
+:is(.assistant-privacy, .shop-others, .shared-settle details) summary::-webkit-details-marker { display: none; }
+:is(.assistant-privacy, .shop-others, .shared-settle details) summary::after { content: "▾"; margin-left: 4px; color: var(--muted); }
+:is(.assistant-privacy, .shop-others, .shared-settle details)[open] summary::after { content: "▴"; }
 .assistant-privacy p { margin: 8px 0 0; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 /* 비서 질문 단추만. 그냥 .chip 으로 두면 숙소 조건 칩(누르지 않는 것)까지 알약·손가락 모양이 된다 */

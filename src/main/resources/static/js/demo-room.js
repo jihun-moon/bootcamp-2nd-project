@@ -193,7 +193,8 @@ function demoPoke(room, button) {
       room.trigger('demo:talk-closed');
       button.closest('.nudge').addClass('just-changed').empty()
         .append($('<span class="strong small">').text('✓ 시우가 방금 회비를 냈어요'));
-      room.find('.dues-count').text('7/7명 냈어요 · 모인 돈 800,000원(총무 몫 포함)');
+      room.find('.dues-count').text('7/7명 냈어요');
+      room.find('.dues-pot').text('모인 돈 800,000원(총무 몫 포함)');
       room.find('.dues-bar').css('width', '100%');
       room.trigger('demo:did', ['friend', '시우가 방금 회비를 냈어요.']);
     }, PAID_MS);

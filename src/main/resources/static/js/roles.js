@@ -105,7 +105,7 @@ function columnSection(col, isHost) {
   if (role.required) title.append($('<span class="tag">').text('필수'));
   if (role.capacity > 0) title.append($('<span class="tag">').text(col.cards.length + '/' + role.capacity));
   if (isHost && role.id !== UNASSIGNED) {
-    title.append($('<button type="button" class="link tag">').text('고치기')
+    title.append(editButton($('<button type="button">'), role.title)
       .on('click', function () { openEditor(role); }));
   }
 

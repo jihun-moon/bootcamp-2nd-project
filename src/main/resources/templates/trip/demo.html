@@ -61,6 +61,7 @@
             <li hidden><a href="#" class="progress-row done" data-goto="stays"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">숙소</span><span class="muted small"><span class="vote-count">3곳 · 표 7/8</span></span></a></li>
             <li><a href="#" class="progress-row" data-goto="shopping"><span class="progress-mark" aria-hidden="true"></span><span class="strong">장보기</span><span class="muted small claim-count">5/15개 맡음</span></a></li>
           </ol>
+          <button type="button" class="btn small" data-in-room="진짜 방에서는 AI가 준비 현황을 단톡에 보낼 글로 써 줘요.">AI로 단톡 글 쓰기</button>
         </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
@@ -68,7 +69,7 @@
           <p class="small dues-count">6/7명 냈어요</p>
           <div class="bar thin" aria-hidden="true"><div class="fill dues-bar" style="width:86%"></div></div>
           <p class="muted small dues-pot">모인 돈 700,000원(총무 몫 포함)</p>
-          <p class="small">✓ 나는 냈어요</p>
+          <p class="between small"><span>✓ 나는 냈어요</span><button type="button" class="link small" data-in-room="진짜 방에서는 잘못 눌렀을 때 냈다는 표시를 되돌려요.">되돌리기</button></p>
           <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
         </div>
         <!-- 저장할 것이 없어 체험 방에서도 진짜로 뽑힌다(demo.js) -->
@@ -84,9 +85,10 @@
       <div class="ov-side">
         <!-- 방 규칙·모이는 곳: 실제 개요와 같은 칸. 참여자에게 보이는 꼴(방장이 정한 것을 읽기만) -->
         <div class="ov-rules box stack">
-          <h2>모이는 곳</h2>
-          <p>오전 9시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
-              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구 ↗</a></p>
+          <!-- 내가 타는 차가 태우는 곳. 차를 바꾸면 같이 바뀐다(demo-room.js demoRide) -->
+          <div class="stack meet"><h2>모이는 곳</h2>
+            <p class="my-meet">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="수원역 4번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/수원역 4번 출구">수원역 4번 출구 ↗</a></p></div>
           <h2>방 규칙</h2>
           <ul class="stack">
             <li class="between"><span class="strong">운전한 사람 기름값</span><span>빼 줘요</span></li>
@@ -157,7 +159,8 @@
           <h3>온수풀 독채 지킴이</h3>
           <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
           <p class="type-tags">#온수풀 러버 #독채 집순이 #바베큐 대기</p>
-          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button></div>
+          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button>
+            <button type="button" class="link" data-in-room="진짜 방에서는 AI가 다른 이름을 지어 줘요.">다른 이름으로 다시 짓기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
         <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>

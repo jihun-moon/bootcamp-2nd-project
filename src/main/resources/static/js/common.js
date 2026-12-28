@@ -773,6 +773,14 @@ function offerShare(message, text) {
   shareOfferTimer = setTimeout(hide, SHARE_OFFER_MS);
 }
 
+// 상자마다 있는 "고치기"는 편집 아이콘 하나로. 연 동안에는 같은 자리에 닫는 글(closeText)이 보인다
+// 예) editButton($('#edit-rules'), '방 규칙', rulesEditing && '다 했어요')
+function editButton(button, what, closeText) {
+  var open = !!closeText;
+  return button.text(closeText || '').toggleClass('link small', open).toggleClass('icon-btn edit-btn', !open)
+    .attr({ title: open ? null : '고치기', 'aria-label': open ? null : what + ' 고치기' });
+}
+
 // 지우기·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
 // 회색 창이라 앱과 같은 모양으로 띄운다. 확인을 누를 때만 done 이 불린다(취소·Esc·바깥 누르기는 fail)
 // 예) askConfirm('숙소를 지울까요?', '지우기', true).done(function () { ... })

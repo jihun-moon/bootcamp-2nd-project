@@ -19,10 +19,13 @@ public final class ShoppingDto {
     //   "items": [{ "key": "PORK_BELLY", "label": "삼겹살", "group": "고기", "quantity": "3.4kg",
     //               "buyerId": 2, "buyerName": "민지", "amount": 52000 }],
     //   "extras": [{ "id": 3, "label": "마시멜로", "quantity": "2봉", "bring": false, "addedById": 2, ... }],
-    //   "spent": 52000, "perPerson": 6500 }
-    // extras 는 방 사람이 직접 더한 줄. spent 에 같이 들어간다
+    //   "removed": [{ "key": "SOJU", "label": "소주" }], "spent": 52000, "perPerson": 6500 }
+    // extras 는 방 사람이 직접 더한 줄. spent 에 같이 들어간다. removed 는 이 방이 뺀 기본 줄(다시 넣을 수 있다)
     public record Board(int people, int nights, int drinkers, int meatGrams, List<Item> items, List<Extra> extras,
-            int spent, int perPerson) {
+            List<Removed> removed, int spent, int perPerson) {
+    }
+
+    public record Removed(ShoppingItem key, String label) {
     }
 
     // bring 이 true 면 사는 게 아니라 챙겨 가는 줄("내가 챙길게", 쓴 돈 없음)
@@ -41,8 +44,8 @@ public final class ShoppingDto {
             boolean bring, Boolean mine) {
     }
 
-    // PUT /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }   drinkers null = 각자 고른 "술 마셔요"로 센다
-    public record PlanRequest(@Min(0) @Max(100) Integer drinkers, @Min(100) @Max(600) int meatGrams) {
+    // PUT /api/trips/1/shopping/plan  { "meatGrams": 300 }   바꿀 칸만 보낸다. 술 마시는 사람을 한 번도 안 정했으면 각자 고른 "술 마셔요"로 센다
+    public record PlanRequest(@Min(0) @Max(100) Integer drinkers, @Min(100) @Max(600) Integer meatGrams) {
     }
 
     // PUT /api/trips/1/shopping/items/PORK_BELLY  { "amount": 52000 }   amount 는 산 뒤에 적는다(처음엔 null)

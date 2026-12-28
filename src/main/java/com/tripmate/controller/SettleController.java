@@ -67,9 +67,9 @@ public class SettleController {
     public ResponseEntity<?> addExpense(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.ExpenseRequest req) {
         var me = tripAccess.requireMember(tripId);
-        var same = settleService.findSameExpense(tripId, me, req);
-        if (same.isPresent()) return ResponseEntity.status(HttpStatus.CONFLICT).body(same.get());
-        return ResponseEntity.status(HttpStatus.CREATED).body(settleService.addExpense(tripId, me, req));
+        var result = settleService.addExpense(tripId, me, req);
+        if (result.same() != null) return ResponseEntity.status(HttpStatus.CONFLICT).body(result.same());
+        return ResponseEntity.status(HttpStatus.CREATED).body(result.board());
     }
 
     // POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }   영수증 사진을 읽어 금액·종류·가게 이름만 돌려준다.

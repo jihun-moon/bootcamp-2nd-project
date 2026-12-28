@@ -174,7 +174,7 @@ function saveMemo(e) {
       showToast('적어 뒀어요. 떠나기 전날부터 개요 맨 위에도 떠요.');
       loadBoard();
     }).fail(function (xhr) {
-      if (xhr.status !== 401) showNotice('저장하지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status !== 401) showToast('저장하지 못했어요. 다시 눌러 주세요.');
     });
 }
 
@@ -556,11 +556,10 @@ function renderBoard(res) {
 
 // PUT: /api/trips/1/votes/2  { "stayId": 3 }   같은 숙소를 다시 누르면 취소(null)
 function vote(stayId) {
-  showNotice('');
   api('PUT', '/api/trips/' + tripId + '/votes/' + trip.meId, { stayId: stayId })
     .fail(function (xhr) {
-      if (xhr.status === 409) showNotice('숙소가 정해져서 표를 바꿀 수 없어요.');
-      else if (xhr.status !== 401) showNotice('투표하지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status === 409) showToast('숙소가 정해져서 표를 바꿀 수 없어요.');
+      else if (xhr.status !== 401) showToast('투표하지 못했어요. 다시 눌러 주세요.');
     })
     .always(function () {
       reloadSmoothly().done(function () { delight($('#stay-list .btn.primary')); });
@@ -582,7 +581,6 @@ function chooseStay(stayId) {
 }
 
 function saveChosenStay(stayId) {
-  showNotice('');
   api('PUT', '/api/trips/' + tripId + '/stays/chosen', { stayId: stayId }).done(function () {
     var stay = board.stays.find(function (candidate) { return candidate.id === stayId; });
     if (!stay) {
@@ -593,29 +591,27 @@ function saveChosenStay(stayId) {
       + '\n' + location.origin + '/trips/' + tripId + '/stays';
     offerNews(trip, 'STAY_SET', '숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
-    if (xhr.status !== 401) showNotice('숙소는 방장만 정할 수 있어요.');
+    if (xhr.status !== 401) showToast('숙소는 방장만 정할 수 있어요.');
   }).always(reloadSmoothly);
 }
 
 // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
 function toggleAmenity(stay, key, checked) {
-  showNotice('');
   var next = stay.amenities.filter(function (existing) { return existing !== key; });
   if (checked) next.push(key);
   api('PATCH', '/api/trips/' + tripId + '/stays/' + stay.id, { amenities: next })
-    .fail(function (xhr) { if (xhr.status !== 401) showNotice('조건을 고치지 못했어요. 다시 눌러 주세요.'); })
+    .fail(function (xhr) { if (xhr.status !== 401) showToast('조건을 고치지 못했어요. 다시 눌러 주세요.'); })
     .always(loadBoard);
 }
 
 // DELETE: /api/trips/1/stays/3
 function deleteStay(stay) {
   askConfirm('"' + stay.title + '" 숙소를 지울까요? 받은 표도 같이 지워져요.', '지우기', true).done(function () {
-    showNotice('');
     api('DELETE', '/api/trips/' + tripId + '/stays/' + stay.id).done(function () {
       if (editingStayId === stay.id) editingStayId = null;
       showToast('숙소를 지웠어요.');
     }).fail(function (xhr) {
-      if (xhr.status !== 401) showNotice('숙소를 지우지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status !== 401) showToast('숙소를 지우지 못했어요. 다시 눌러 주세요.');
     }).always(reloadSmoothly);
   });
 }
@@ -640,6 +636,12 @@ function submitForm(e) {
 
 // POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
 // -> { "words": ["독채펜션"], "places": [{ "name", "address", "url", "x", "y", "minutes": 70 }] }
+var ALREADY_ADDED = '이미 올라와 있는 숙소예요. 목록에서 찾아보세요.';
+var FOUND_FAILS = { 400: '숙소는 30곳까지 올릴 수 있어요.', 409: ALREADY_ADDED };
+var ADD_FAILS = {
+  400: '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 올릴 수 있어요)',
+  409: ALREADY_ADDED
+};
 var SEARCH_FAILS = {
   400: '방 지역이 비어 있어요. 방장이 지역을 넣으면 찾을 수 있어요.',
   429: '너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.',
@@ -652,7 +654,6 @@ function searchStays(wish) {
     wish = '펜션';
     $('#stay-url').val(wish);
   }
-  showNotice('');
   var button = $('#btn-add').prop('disabled', true).text('찾는 중…');
   $('#found').prop('hidden', false);
   $('#found-note').text('지도에서 찾고 있어요. 몇 초 걸려요.');
@@ -665,7 +666,7 @@ function searchStays(wish) {
     showPlaces('#found', found.places, null, foundButton);
   }).fail(function (xhr) {
     $('#found').prop('hidden', true);
-    if (xhr.status !== 401) showNotice(SEARCH_FAILS[xhr.status] || '숙소를 찾지 못했어요. 다시 눌러 주세요.');
+    if (xhr.status !== 401) showToast(SEARCH_FAILS[xhr.status] || '숙소를 찾지 못했어요. 다시 눌러 주세요.');
   }).always(function () {
     button.prop('disabled', false);
     paintForm();
@@ -684,15 +685,13 @@ function foundButton(place) {
       loadBoard();
     }).fail(function (xhr) {
       button.prop('disabled', false).text('후보로');
-      if (xhr.status !== 401) showNotice(xhr.status === 400 ? '숙소는 30곳까지 올릴 수 있어요.'
-        : '숙소를 올리지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status !== 401) showToast(FOUND_FAILS[xhr.status] || '숙소를 올리지 못했어요. 다시 눌러 주세요.');
     });
   });
 }
 
 // POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }
 function addStay() {
-  showNotice('');
   $('#btn-add').prop('disabled', true).text('올리는 중…');
   api('POST', '/api/trips/' + tripId + '/stays', {
     url: $('#stay-url').val().trim(),
@@ -709,9 +708,7 @@ function addStay() {
     showToast('숙소를 올렸어요. 친구들 화면에도 바로 보여요.');
     loadBoard();
   }).fail(function (xhr) {
-    if (xhr.status !== 401) showNotice(xhr.status === 400
-      ? '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 올릴 수 있어요)'
-      : '숙소를 올리지 못했어요. 다시 눌러 주세요.');
+    if (xhr.status !== 401) showToast(ADD_FAILS[xhr.status] || '숙소를 올리지 못했어요. 다시 눌러 주세요.');
   }).always(function () {
     $('#btn-add').prop('disabled', false);
     paintForm();

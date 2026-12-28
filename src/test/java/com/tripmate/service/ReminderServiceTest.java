@@ -162,16 +162,16 @@ class ReminderServiceTest {
     void 전날_저녁에는_사람마다_탈_차와_챙길_것이_간다() {
         makeDriver(minji);
         carService.updateMeet(trip.getId(), minji.getId(), new CarDto.MeetRequest(LocalTime.of(8, 30), "수원역 4번 출구"));
-        shoppingService.addExtra(trip.getId(), doyun, new ShoppingDto.ExtraRequest("블루투스 스피커", null, true, null));
-        var speaker = shoppingService.board(trip.getId()).extras().get(0);
-        shoppingService.claimExtra(trip.getId(), doyun, speaker.id(), new ShoppingDto.ClaimRequest(null));
+        shoppingService.addExtra(trip.getId(), doyun, new ShoppingDto.ExtraRequest("캠핑 의자", null, true, null));
+        var chair = shoppingService.board(trip.getId()).extras().get(0);
+        shoppingService.claimExtra(trip.getId(), doyun, chair.id(), new ShoppingDto.ClaimRequest(null));
 
         reminderService.sendBeforeDeparture(trip.getId(), START.minusDays(1));
 
         assertThat(sent).hasSize(3);
         assertThat(textTo("uuid-minji")).contains("[겨울 펜션] 내일 출발이에요.", "태울 사람 재현, 도윤 · 오전 8:30 · 수원역 4번 출구")
-                .doesNotContain("스피커");
-        assertThat(textTo("uuid-doyun")).contains("민지 차 · 오전 8:30 · 수원역 4번 출구", "챙길 것: 블루투스 스피커",
+                .doesNotContain("캠핑 의자");
+        assertThat(textTo("uuid-doyun")).contains("민지 차 · 오전 8:30 · 수원역 4번 출구", "챙길 것: 캠핑 의자",
                 "/trips/" + trip.getId());
     }
 

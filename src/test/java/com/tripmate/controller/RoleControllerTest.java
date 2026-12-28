@@ -128,7 +128,7 @@ class RoleControllerTest {
     @Test
     void 방장이_미배정으로_빼_둔_사람은_남이_설문을_고쳐도_그대로다() throws Exception {
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id <= 2);
-        for (var id = 1; id <= 8; id++) move(id, null, versionOf(id)).andExpect(status().isOk());
+        for (var id = 1; id <= 8; id++) move(host, id, null, versionOf(id)).andExpect(status().isOk());
 
         survey(3, "PLANNER", false);
         mvc.perform(get("/api/trips/1/roles").session(minji)).andExpect(jsonPath("$.assignments", hasSize(0)));
@@ -345,8 +345,12 @@ class RoleControllerTest {
     }
 
     private ResultActions move(int memberId, Integer roleId, Integer version) throws Exception {
+        return move(minji, memberId, roleId, version);
+    }
+
+    private ResultActions move(MockHttpSession who, int memberId, Integer roleId, Integer version) throws Exception {
         var body = "{ \"roleId\": %s, \"version\": %s }".formatted(roleId, version);
-        return mvc.perform(patch("/api/trips/1/roles/assignments/" + memberId).session(minji)
+        return mvc.perform(patch("/api/trips/1/roles/assignments/" + memberId).session(who)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -407,5 +411,13 @@ class RoleControllerTest {
         mvc.perform(get("/api/trips/999/roles").session(minji)).andExpect(status().isNotFound());
         recommend(host).andExpect(status().isOk());
         mvc.perform(post("/api/trips/999/roles/recommend").session(host)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 총무는_방장이_아니면_넣지도_빼지도_못한다() throws Exception {
+        move(host, 3, 1, versionOf(3)).andExpect(status().isOk());
+        move(minji, 3, 4, versionOf(3)).andExpect(status().isForbidden());
+        move(minji, 3, null, versionOf(3)).andExpect(status().isForbidden());
+        move(host, 3, null, versionOf(3)).andExpect(status().isOk());
     }
 }

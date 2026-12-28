@@ -27,6 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 @Service
 public class AssistantActions {
 
+    private static final String TREASURER_HOST_ONLY = "총무를 넣고 빼는 건 방장만 한다";
     private static final DateTimeFormatter KOREAN_DAY = DateTimeFormatter.ofPattern("M월 d일");
     // 설문 답을 단추에 보일 말로
     private static final Map<String, String> SURVEY_WORDS = Map.ofEntries(
@@ -104,7 +106,8 @@ public class AssistantActions {
                 case "claim_shopping" -> claim(input, tripId, me);
                 case "release_shopping" -> releaseShopping(input, tripId, me);
                 case "remove_shopping" -> removeShopping(input, tripId, me);
-                case "set_shopping_plan" -> shoppingPlan(input, tripId, me);
+                case "restore_shopping" -> restoreShopping(input, tripId);
+                case "set_shopping_plan" -> shoppingPlan(input, me);
                 case "add_shopping" -> addShopping(read(input, ShoppingDto.ExtraRequest.class));
                 case "set_my_dates" -> myDates(read(input, TripDto.DatesRequest.class), me);
                 case "vote_stay" -> vote(read(input, StayDto.VoteRequest.class), tripId, me);
@@ -119,6 +122,7 @@ public class AssistantActions {
                 case "draw_rooms" -> drawRooms(read(input, TripDto.DrawRequest.class));
                 case "nudge" -> nudge(read(input, NudgeDto.SendRequest.class), tripId, me);
                 case "set_role" -> setRole(input, tripId, me);
+                case "remove_role" -> removeRole(input.path("roleId").asLong(), tripId, me);
                 case "recommend_roles" -> recommendRoles(me);
                 case "set_period" -> period(read(input, TripDto.PeriodRequest.class), me);
                 case "set_days" -> days(input, tripId, me);
@@ -250,10 +254,19 @@ public class AssistantActions {
 
     private Action removeShopping(JsonNode input, Long tripId, Member me) {
         var line = shoppingLine(input, tripId);
-        if (line.addedById() == null) throw new NotPossible("기본 목록은 못 뺀다. 아무도 안 맡고 두면 된다");
         if (line.buyerId() != null) throw new NotPossible("누가 맡은 건 못 뺀다. 먼저 내려놓아야 한다");
+        if (line.addedById() == null) {
+            return new Action(line.what(), "장보기 목록에서 빼요", "빼기", "PUT", "/shopping/removed/" + line.key(), null);
+        }
         if (!line.addedById().equals(me.getId()) && !me.isHost()) throw new NotPossible("더한 사람이나 방장만 뺀다");
         return new Action(line.what(), "장보기 목록에서 빼요", "빼기", "DELETE", line.path(), null);
+    }
+
+    private Action restoreShopping(JsonNode input, Long tripId) {
+        var key = input.path("item").asString();
+        var item = shoppingService.board(tripId).removed().stream().filter(each -> each.key().name().equals(key))
+                .findFirst().orElseThrow(() -> new NotPossible("뺀 것에 없는 줄이다"));
+        return new Action(item.label(), "뺀 것을 목록에 다시 넣어요", "다시 넣기", "DELETE", "/shopping/removed/" + key, null);
     }
 
     // 정해진 줄(items)과 직접 더한 줄(extras)을 같은 꼴로. 정해진 줄은 더한 사람(addedById)이 없다
@@ -278,14 +291,14 @@ public class AssistantActions {
                 .orElseThrow(() -> new NotPossible("장보기 목록에 없는 줄이다"));
     }
 
-    private Action shoppingPlan(JsonNode input, Long tripId, Member me) {
+    private Action shoppingPlan(JsonNode input, Member me) {
         if (!me.isHost()) throw new NotPossible("고기 양과 술 마시는 사람 수는 방장만 정한다");
-        var now = shoppingService.board(tripId);
-        var plan = jsonMapper.createObjectNode().put("drinkers", input.path("drinkers").asInt(now.drinkers()))
-                .put("meatGrams", input.path("meatGrams").asInt(now.meatGrams()));
-        var request = read(plan, ShoppingDto.PlanRequest.class);
-        var detail = "1인 고기 " + request.meatGrams() + "g · 술 마시는 사람 " + request.drinkers() + "명";
-        return new Action("장보기 양", detail, "정하기", "PUT", "/shopping/plan", request);
+        var request = read(input, ShoppingDto.PlanRequest.class);
+        var parts = new ArrayList<String>();
+        if (request.meatGrams() != null) parts.add("1인 고기 " + request.meatGrams() + "g");
+        if (request.drinkers() != null) parts.add("술 마시는 사람 " + request.drinkers() + "명");
+        if (parts.isEmpty()) throw new NotPossible("고기 양이나 술 마시는 사람 수를 말해야 한다");
+        return new Action("장보기 양", String.join(" · ", parts), "정하기", "PUT", "/shopping/plan", request);
     }
 
     private Action addShopping(ShoppingDto.ExtraRequest request) {
@@ -344,9 +357,9 @@ public class AssistantActions {
     private Action stayMemo(StayDto.MemoRequest request, Long tripId) {
         var stay = stayService.board(tripId).stays().stream().filter(StayDto.StayView::chosen).findFirst()
                 .orElseThrow(() -> new NotPossible("숙소를 아직 안 정했다. 정한 숙소에만 적는다"));
-        var memo = stay.memo() == null ? request.memo() : stay.memo() + "\n" + request.memo();
-        var whole = read(jsonMapper.createObjectNode().put("memo", memo), StayDto.MemoRequest.class);
-        return new Action("숙소 메모", request.memo(), "적기", "PUT", "/stays/" + stay.id() + "/memo", whole);
+        // 뒤에 붙이는 것은 저장할 때 서버가 한다. 단추를 띄운 뒤 친구가 적은 메모까지 남는다
+        return new Action("숙소 메모", request.memo(), "적기", "PUT", "/stays/" + stay.id() + "/memo",
+                new StayDto.MemoRequest(request.memo(), true));
     }
 
     // 좌표는 AI 에게 묻지 않고 카카오맵이 찾은 가까운 마트에서 이름으로 고른다
@@ -452,17 +465,32 @@ public class AssistantActions {
         var memberId = idOrMine(input, "memberId", me);
         var name = nameOrMe(memberId, tripId, me);
         var board = roleService.board(tripId);
-        var version = board.assignments().stream().filter(each -> each.memberId().equals(memberId)).findFirst()
-                .map(RoleDto.AssignmentView::version).orElse(null);
+        var assignment = board.assignments().stream().filter(each -> each.memberId().equals(memberId)).findFirst();
+        var version = assignment.map(RoleDto.AssignmentView::version).orElse(null);
+        var isTreasurer = assignment.isPresent()
+                && roleOf(board, assignment.get().roleId()).hostOnly();
+        if (isTreasurer && !me.isHost()) throw new NotPossible(TREASURER_HOST_ONLY);
         var path = "/roles/assignments/" + memberId;
         if (!input.path("roleId").isNumber()) {
             if (version == null) throw new NotPossible("맡은 역할이 없다");
             return new Action(name, "맡은 역할에서 빼요", "빼기", "PATCH", path, new RoleDto.MoveRequest(null, version));
         }
-        var role = board.roles().stream().filter(each -> each.id().equals(input.path("roleId").asLong())).findFirst()
-                .orElseThrow(() -> new NotPossible("역할 목록에 없다"));
+        var role = roleOf(board, input.path("roleId").asLong());
+        if (role.hostOnly() && !me.isHost()) throw new NotPossible(TREASURER_HOST_ONLY);
         return new Action(role.title(), name.equals("나") ? "내가 맡아요" : name + "이 맡아요", "맡기기", "PATCH", path,
                 new RoleDto.MoveRequest(role.id(), version));
+    }
+
+    private Action removeRole(Long roleId, Long tripId, Member me) {
+        if (!me.isHost()) throw new NotPossible("역할 칸을 지우는 건 방장만 한다");
+        var role = roleOf(roleService.board(tripId), roleId);
+        return new Action(role.title() + " 역할", "역할 칸을 지워요. 맡은 사람은 역할이 없어져요", "지우기", "DELETE",
+                "/roles/" + role.id(), null);
+    }
+
+    private static RoleDto.RoleView roleOf(RoleDto.Board board, Long roleId) {
+        return board.roles().stream().filter(each -> each.id().equals(roleId)).findFirst()
+                .orElseThrow(() -> new NotPossible("역할 목록에 없다"));
     }
 
     private Action recommendRoles(Member me) {

@@ -481,4 +481,11 @@ class StayControllerTest {
                 .andExpect(jsonPath("$.title").value("숲속집"))
                 .andExpect(jsonPath("$.aiFilled").value(false));
     }
+
+    @Test
+    void 같은_링크는_한_번만_올라간다() throws Exception {
+        var body = "{ \"title\": \"숲속 펜션\", \"url\": \"https://example.com/same-stay\", \"tags\": [] }";
+        postStay(body).andExpect(status().isCreated());
+        postStay(body).andExpect(status().isConflict());
+    }
 }

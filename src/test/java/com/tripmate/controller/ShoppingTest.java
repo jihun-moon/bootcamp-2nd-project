@@ -110,4 +110,32 @@ class ShoppingTest {
                 .andExpect(jsonPath("$.spent").value(0));
         claim(TestLogin.as(mvc, "도윤"), "SPEAKER", null).andExpect(status().isConflict());
     }
+
+    @Test
+    void 필요_없는_기본_줄은_누구나_빼고_다시_넣는다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/removed/SOJU").session(TestLogin.as(mvc, "하준")))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')]").isEmpty())
+                .andExpect(jsonPath("$.removed[0].label").value("소주"));
+
+        mvc.perform(delete("/api/trips/1/shopping/removed/SOJU").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')]").isNotEmpty())
+                .andExpect(jsonPath("$.removed").isEmpty());
+    }
+
+    @Test
+    void 누가_맡은_기본_줄은_못_뺀다() throws Exception {
+        claim(TestLogin.as(mvc, "민지"), "SOJU", null).andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/shopping/removed/SOJU").session(TestLogin.as(mvc, "하준")))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void 고기_양만_고치면_술_마시는_사람_수는_그대로다() throws Exception {
+        var host = TestLogin.as(mvc, "재현");
+        mvc.perform(put("/api/trips/1/shopping/plan").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"drinkers\": 3 }")).andExpect(jsonPath("$.drinkers").value(3));
+        mvc.perform(put("/api/trips/1/shopping/plan").session(host).contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"meatGrams\": 400 }"))
+                .andExpect(jsonPath("$.drinkers").value(3)).andExpect(jsonPath("$.meatGrams").value(400));
+    }
 }

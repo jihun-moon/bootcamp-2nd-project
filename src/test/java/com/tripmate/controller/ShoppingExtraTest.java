@@ -144,4 +144,19 @@ class ShoppingExtraTest {
     void 다른_방의_줄_번호로는_못_고친다() throws Exception {
         claim(minji, 999_999, null).andExpect(status().isNotFound());
     }
+
+    @Test
+    void 목록에_이미_있는_이름은_또_못_더한다() throws Exception {
+        addMarshmallow();
+        add(doyun, "{ \"label\": \"마시멜로\", \"bring\": false }").andExpect(status().isConflict());
+        add(doyun, "{ \"label\": \"소주\", \"bring\": false }").andExpect(status().isConflict());
+    }
+
+    @Test
+    void 뺀_기본_줄과_같은_이름을_더하면_그_줄이_돌아온다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/removed/SOJU").session(minji)).andExpect(status().isOk());
+        add(doyun, "{ \"label\": \"소주\", \"bring\": false, \"mine\": true }").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.extras").isEmpty())
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].buyerName", hasItem("도윤")));
+    }
 }

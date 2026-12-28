@@ -199,17 +199,19 @@ function memberActs(member) {
   return acts.children().length ? acts : null;
 }
 
-// 사람이 많으면 다섯 명만 보이고 나머지는 "N명 더 보기"로. 방장이 "고치기"를 누르면 다 보인다
+// 사람이 많으면 다섯 명만 보이고 나머지는 "+3 더 보기"로. 방장이 "고치기"를 누르면 다 보인다
 function foldMembers(me, list) {
   var rows = list.children('li');
   var hidden = rows.slice(MEMBERS_SHOWN).not('.me-row').not(':has(.member-acts)');  // 합치기 단추가 있는 줄은 늘 보인다
   if (membersEditing || membersOpen || hidden.length < 2) return;
   hidden.addClass('folded');
-  var more = $('<button type="button" class="link small">').text(hidden.length + '명 더 보기').click(function () {
-    membersOpen = true;
-    rows.removeClass('folded');
-    $(this).closest('li').remove();
-  });
+  var more = $('<button type="button" class="row people-more">').attr('aria-label', hidden.length + '명 더 보기')
+    .append($('<span class="avatar">').text('+' + hidden.length), $('<span class="strong">').text('더 보기'))
+    .click(function () {
+      membersOpen = true;
+      rows.removeClass('folded');
+      $(this).closest('li').remove();
+    });
   list.append($('<li>').append(more));
 }
 
@@ -317,7 +319,7 @@ function mergeMember(copy, original) {
         showToast(original.name + ' 님 자리로 합쳤어요.');
         render(res);
       })
-      .fail(function (xhr) { if (xhr.status === 409) showNotice('이 두 자리는 합칠 수 없어요.'); });
+      .fail(function (xhr) { if (xhr.status === 409) showToast('이 두 자리는 합칠 수 없어요.'); });
   });
 }
 
@@ -1114,7 +1116,7 @@ function saveRule(key, value) {
     .done(render)
     .fail(function (xhr) {
       if (xhr.status === 401) return;
-      showNotice('규칙을 저장하지 못했어요. 다시 눌러 주세요.');
+      showToast('규칙을 저장하지 못했어요. 다시 눌러 주세요.');
       loadRoom().done(render);
     });
 }
@@ -1598,7 +1600,7 @@ function saveDues(button, amount, collectorId) {
     })
     .fail(function (xhr) {
       button.prop('disabled', false);
-      if (xhr.status === 400) showNotice('회비는 1천 원부터 1천만 원까지예요.');
+      if (xhr.status === 400) showToast('회비는 1천 원부터 1천만 원까지예요.');
     });
 }
 
@@ -1809,7 +1811,7 @@ function removeMember(member) {
       showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
       reloadSmoothly();
     }).fail(function (xhr) {
-      if (xhr.status === 409) showNotice(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 뺄 수 있어요.');
+      if (xhr.status === 409) showToast(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 뺄 수 있어요.');
     });
   });
 }

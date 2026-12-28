@@ -103,7 +103,7 @@ class AssistantTest {
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(3000);
-        assertThat(body.path("tools")).hasSize(47);   // 이름만 부르는 읽기 9 + assistant-tools.json 38
+        assertThat(body.path("tools")).hasSize(49);   // 이름만 부르는 읽기 9 + assistant-tools.json 40
         var messages = body.path("messages");
         assertThat(messages.get(0).path("content").asString()).contains("민지", "member id 2", "장보기 뭐 사?");
         // 받은 블록은 thinking 까지 고치지 않고 돌려보낸다
@@ -509,7 +509,36 @@ class AssistantTest {
 
         claudeCalls("write_stay_memo", "{ \"memo\": \"체크인 3시\" }", "맞으면 눌러 주세요.");
         ask("{ \"question\": \"체크인 3시래 적어 줘\" }")
-                .andExpect(jsonPath("$.actions[0].body.memo").value("문 비밀번호 1234\n체크인 3시"));
+                .andExpect(jsonPath("$.actions[0].body.memo").value("체크인 3시"))
+                .andExpect(jsonPath("$.actions[0].body.append").value(true));
         assertThat(toolResult()).contains("체크인 3시").doesNotContain("1234");
+    }
+
+    @Test
+    void 필요_없는_기본_장보기도_빼_달라고_하면_단추를_만들고_다시_넣을_수도_있다() throws Exception {
+        claudeCalls("remove_shopping", "{ \"item\": \"SOJU\" }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"소주는 빼 줘\" }")
+                .andExpect(jsonPath("$.actions[0].method").value("PUT"))
+                .andExpect(jsonPath("$.actions[0].path").value("/shopping/removed/SOJU"));
+
+        mvc.perform(put("/api/trips/1/shopping/removed/SOJU").session(minji)).andExpect(status().isOk());
+        claudeCalls("restore_shopping", "{ \"item\": \"SOJU\" }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"소주 다시 넣어 줘\" }")
+                .andExpect(jsonPath("$.actions[0].method").value("DELETE"))
+                .andExpect(jsonPath("$.actions[0].path").value("/shopping/removed/SOJU"));
+    }
+
+    @Test
+    void 총무로_옮기거나_역할_칸을_지우는_단추는_방장에게만_나온다() throws Exception {
+        // 1 총무·일정
+        claudeCalls("set_role", "{ \"roleId\": 1 }", "방장만 정해요.");
+        ask("{ \"question\": \"총무 내가 할게\" }").andExpect(jsonPath("$.actions").isEmpty());
+        claudeCalls("remove_role", "{ \"roleId\": 4 }", "방장만 지워요.");
+        ask("{ \"question\": \"바베큐 역할 지워 줘\" }").andExpect(jsonPath("$.actions").isEmpty());
+
+        minji = TestLogin.as(mvc, "재현");
+        ask("{ \"question\": \"바베큐 역할 지워 줘\" }")
+                .andExpect(jsonPath("$.actions[0].method").value("DELETE"))
+                .andExpect(jsonPath("$.actions[0].path").value("/roles/4"));
     }
 }

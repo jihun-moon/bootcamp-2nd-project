@@ -63,13 +63,13 @@ class DeleteTripTest {
                 { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
                   "departure": null, "mobilityLimited": false, "avoid": [] }""").andExpect(status().isOk());
         mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
-        send(minji, "PUT", "/api/trips/1/shopping/items/SOJU", "{ \"amount\": 12000 }").andExpect(status().isOk());
         send(host, "PUT", "/api/trips/1/shopping/plan", "{ \"drinkers\": 6, \"meatGrams\": 300 }")
                 .andExpect(status().isOk());
         send(host, "POST", "/api/trips/1/expenses", "{ \"kind\": \"STAY\", \"amount\": 80000 }")
                 .andExpect(status().isCreated());
         send(host, "POST", "/api/trips/1/payments", "{ \"fromId\": 2, \"toId\": 1, \"amount\": 10000 }")
                 .andExpect(status().isCreated());
+        send(minji, "PUT", "/api/trips/1/shopping/items/SOJU", "{ \"amount\": 12000 }").andExpect(status().isOk());
         send(host, "POST", "/api/trips/1/room-draw", "{ \"rooms\": 2 }").andExpect(status().isOk());
         send(host, "PUT", "/api/trips/1/members/1/dates", "{ \"dates\": [\"" + LocalDate.now().plusDays(10) + "\"] }");
 

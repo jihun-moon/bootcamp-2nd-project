@@ -65,7 +65,8 @@ public class NudgeService {
     // 나, 이름만 넣은 사람(앱을 안 연다), 나간 사람, 다른 방 사람은 건너뛴다.
     // 소식은 한 시간 안에 또 보내도 새것으로 바꾼다(날짜를 다시 정하면 다시 알려야 한다)
     private Saved save(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
-        var trip = tripRepository.findById(tripId).orElseThrow();
+        // 둘이 같은 순간에 찔러도 한 시간에 한 번만 가게 차례로 센다
+        var trip = tripRepository.lockById(tripId).orElseThrow();
         var recent = nudgeRepository.findByTripIdAndKindAndCreatedAtAfter(tripId, req.kind(), now.minus(AGAIN_AFTER))
                 .stream().collect(Collectors.toMap(nudge -> nudge.getTarget().getId(), nudge -> nudge, (a, b) -> a));
         var sent = 0;

@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS survey_want (
     chore varchar(255) NOT NULL,
     PRIMARY KEY (survey_answer_id, chore)
 );
+-- 방마다 뺀 기본 장보기 줄. survey_want 와 같은 까닭으로 외래 키는 걸지 않는다
+CREATE TABLE IF NOT EXISTS shopping_removed (
+    shopping_plan_id bigint NOT NULL,
+    item varchar(255) NOT NULL,
+    PRIMARY KEY (shopping_plan_id, item)
+);
 -- 일 종류에 장보기·사진·음악을 더해서, 처음 표를 만들 때 붙은 옛 값 셋만 받는 검사를 뗀다
 ALTER TABLE IF EXISTS survey_avoid DROP CONSTRAINT IF EXISTS survey_avoid_chore_check;
 -- 콕 찌르기. 찔린 사람 방 화면 맨 위에 뜬다. 빈 DB 에서도 깨지지 않게 외래 키는 걸지 않는다

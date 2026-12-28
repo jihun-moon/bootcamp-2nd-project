@@ -96,8 +96,7 @@ public class RoleService {
 
     @Transactional
     public RoleDto.Board addRole(Long tripId, RoleDto.SaveRequest req) {
-        var trip = tripRepository.findById(tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var trip = lockTrip(tripId);
         if (roleRepository.countByTripId(tripId) >= MAX_ROLES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "역할은 " + MAX_ROLES + "개까지 둘 수 있어요");
         }
@@ -131,11 +130,14 @@ public class RoleService {
         var member = memberRepository.findByIdAndTripId(memberId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var target = (req.roleId() == null) ? null : findRole(tripId, req.roleId());
-        // 총무는 남의 이름으로 쓴 돈을 적고 지울 수 있다. 아무나 스스로 총무가 되면 정산을 흔들 수 있어 방장만 앉힌다
-        if (target != null && target.getKind() == RoleKind.TREASURER && !me.isHost()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "총무는 방장만 정할 수 있어요");
-        }
         var current = assignmentRepository.findByMemberId(memberId);
+        // 총무는 남의 이름으로 쓴 돈을 적고 지울 수 있다. 아무나 스스로 총무가 되면 정산을 흔들 수 있어 방장만 앉힌다.
+        // 빼는 것도 방장만 한다. 다른 사람이 빼면 도로 앉힐 수가 없다
+        var toTreasurer = target != null && target.getKind() == RoleKind.TREASURER;
+        var fromTreasurer = current.filter(RoleService::isTreasurer).isPresent();
+        if ((toTreasurer || fromTreasurer) && !me.isHost()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "총무는 방장만 바꿀 수 있어요");
+        }
 
         if (!Objects.equals(current.map(Assignment::getVersion).orElse(null), req.version())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
@@ -350,8 +352,8 @@ public class RoleService {
     }
 
     // 둘이 동시에 설문을 내거나 그사이 카드를 옮기면 같은 사람 카드가 두 장 생기거나 어긋난다. 같은 방은 차례로만
-    private void lockTrip(Long tripId) {
-        tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    private Trip lockTrip(Long tripId) {
+        return tripRepository.lockById(tripId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     private static List<String> strip(List<String> tasks) {

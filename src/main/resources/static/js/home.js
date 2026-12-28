@@ -465,8 +465,8 @@ function tour() {
     playing++;
     view.classList.remove('is-playing');
   };
-  room.data('fresh', room.html());
   bindLivePhone(view, room, stop);
+  room.data('fresh', room.html());   // 단추 이름을 휴대폰 것으로 바꾼 뒤의 처음 모습
 
   var play = async function (scene) {
     var mine = ++playing;

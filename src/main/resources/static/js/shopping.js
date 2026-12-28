@@ -6,10 +6,12 @@ var eachAmount = false; // 줄마다 쓴 돈 칸을 폈나
 var BASKET_KEY = 'tripmate.basket.' + tripId; // 마트에서 담은 줄(localStorage). 장 보는 그 휴대폰에만 남긴다
 var basket = readBasket();
 var othersOpen = false; // 친구들이 맡은 것을 펼쳤나. 다시 그려도 그대로 둔다
+var removedOpen = false; // 뺀 것을 펼쳤나
 var FOLD_OTHERS_FROM = 3; // 친구들이 맡은 줄이 이만큼 모이면 접는다
 var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
+var MAX_EXTRAS = 30; // ShoppingService.MAX_EXTRAS 와 같다
 var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 
 // 장보기 API 는 모두 바뀐 장보기 목록을 돌려준다
@@ -61,6 +63,7 @@ function renderLines(lines) {
     rows.append(shopRow(item));
   });
   if (foldOthers) list.append(othersBox(others));
+  if (board.removed.length) list.append(removedBox());
 }
 
 function shopRow(item) {
@@ -78,6 +81,19 @@ function othersBox(others) {
     .append($('<summary>').text('친구들이 맡은 것 ' + others.length + '개'), $('<ul>').append(others.map(shopRow)));
   box.on('toggle', function () { othersOpen = this.open; });
   return $('<li>').append(box);
+}
+
+// 우리한테 필요 없다고 뺀 기본 줄. 누구나 다시 넣는다
+function removedBox() {
+  var box = $('<details class="box shop-box shop-others">').prop('open', removedOpen)
+    .append($('<summary>').text('뺀 것 ' + board.removed.length + '개'), $('<ul>').append(board.removed.map(removedRow)));
+  box.on('toggle', function () { removedOpen = this.open; });
+  return $('<li>').append(box);
+}
+
+function removedRow(item) {
+  var restore = $('<button type="button" class="btn small">').text('다시 넣기').click(function () { restoreItem(item); });
+  return $('<li class="shop-row">').append($('<div class="shop-name">').append($('<span>').text(item.label)), restore);
 }
 
 // 마트에서 하나씩 담으며 누르는 동그라미. 담은 줄은 흐려져서 남은 것만 눈에 들어온다
@@ -182,9 +198,9 @@ function renderPlan() {
     stepper('1인 고기', board.meatGrams, 'g', MEAT_STEP, MEAT_MIN, MEAT_MAX, 'meatGrams'));
 }
 
-// PUT: /api/trips/1/shopping/plan  { "drinkers": 6, "meatGrams": 300 }
+// PUT: /api/trips/1/shopping/plan  { "meatGrams": 300 }   바꾼 칸만 보낸다
 function changePlan(key, value) {
-  var body = { drinkers: board.drinkers, meatGrams: board.meatGrams };
+  var body = {};
   body[key] = value;
   api('PUT', '/api/trips/' + tripId + '/shopping/plan', body).done(applyBoard);
 }
@@ -195,10 +211,11 @@ function claimPart(item) {
   if (!item.buyerId) {
     var take = $('<button type="button" class="btn take">').text(item.bring ? '내가 챙길게' : '내가 살게')
       .click(function () { claim(item); });
-    // 직접 더한 줄은 더한 사람과 방장이 뺄 수 있다(아무도 안 맡았을 때만)
-    var canRemove = item.id && (item.addedById === trip.meId || findMe(trip).host);
+    // 기본 줄은 누구나, 직접 더한 줄은 더한 사람과 방장이 뺀다(아무도 안 맡았을 때만)
+    var canRemove = !item.id || item.addedById === trip.meId || findMe(trip).host;
     if (!canRemove) return take;
-    var remove = $('<button type="button" class="link small">').text('빼기').click(function () { removeExtra(item); });
+    var remove = $('<button type="button" class="link small muted">').text('빼기')
+      .attr('aria-label', item.label + ' 목록에서 빼기').click(function () { removeLine(item); });
     return $('<div class="row">').append(remove, take);
   }
   if (item.buyerId !== trip.meId) return othersPart(item);
@@ -286,23 +303,47 @@ function addExtra(e) {
   api('POST', '/api/trips/' + tripId + '/shopping/extras', body).done(function (res) {
     applyBoard(res);
     $('#extra-label, #extra-qty').val('');
-    showToast('"' + label + '" 더했어요. 목록 "직접 더한 것"에 있어요.');
+    showToast('"' + label + '" 목록에 더했어요.');
   }).fail(function (xhr) {
-    if (xhr.status === 409) showToast('직접 더하는 건 30개까지예요.');
+    if (xhr.status !== 409) return;
+    showToast(board.extras.length >= MAX_EXTRAS ? '직접 더하는 건 ' + MAX_EXTRAS + '개까지예요.'
+      : '"' + label + '" 이미 목록에 있어요.');
+    loadBoard();
   }).always(function () { button.prop('disabled', false); });
 }
 
-// DELETE: /api/trips/1/shopping/extras/3   더한 사람·방장. 누가 맡은 줄이면 409
-function removeExtra(item) {
-  api('DELETE', itemUrl(item)).done(function (res) {
+// DELETE: /api/trips/1/shopping/extras/3   직접 더한 줄은 지운다. 누가 맡은 줄이면 409
+// PUT: /api/trips/1/shopping/removed/SOJU   기본 줄은 "뺀 것"으로 옮긴다
+function removeLine(item) {
+  var removing = item.id ? api('DELETE', itemUrl(item)) : api('PUT', removedUrl(item));
+  removing.done(function (res) {
     smoothly(function () { applyBoard(res); });
-    showToast('"' + item.label + '" 뺐어요.');
+    showToast('"' + item.label + '" 뺐어요.', function () { putBack(item); });
   }).fail(function (xhr) {
     if (xhr.status === 409) {
       showToast('이미 맡은 사람이 있어요. 그 사람이 취소해야 지울 수 있어요.');
       loadBoard();
     }
   });
+}
+
+// 되돌리기. 직접 더한 줄은 지워졌으니 같은 이름으로 새로 더한다
+function putBack(item) {
+  if (!item.id) return restoreItem(item);
+  var body = { label: item.label, quantity: item.quantity, bring: item.bring };
+  api('POST', '/api/trips/' + tripId + '/shopping/extras', body).done(applyBoard);
+}
+
+// DELETE: /api/trips/1/shopping/removed/SOJU   뺀 기본 줄 다시 넣기
+function restoreItem(item) {
+  api('DELETE', removedUrl(item)).done(function (res) {
+    smoothly(function () { applyBoard(res); });
+    showToast('"' + item.label + '" 다시 넣었어요.');
+  });
+}
+
+function removedUrl(item) {
+  return '/api/trips/' + tripId + '/shopping/removed/' + item.key;
 }
 
 // 카톡 글: 줄마다 양과 맡은 사람. 안 맡은 줄은 "누가?"로 남겨 단톡방에서 손 들게
@@ -318,7 +359,8 @@ function shareList() {
 // GET: /api/trips/1/shopping
 // -> { "people", "nights", "drinkers", "meatGrams", "spent", "perPerson",
 //      "items": [{ "key", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount" }],
-//      "extras": [{ "id", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount", "addedById" }] }
+//      "extras": [{ "id", "label", "group", "quantity", "bring", "buyerId", "buyerName", "amount", "addedById" }],
+//      "removed": [{ "key": "SOJU", "label": "소주" }] }
 function loadBoard() {
   return api('GET', '/api/trips/' + tripId + '/shopping').done(applyBoard);
 }

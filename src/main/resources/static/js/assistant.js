@@ -290,7 +290,8 @@ function runAssistantAction(action, card) {
     .fail(function (xhr) {
       button.prop('disabled', false);
       if (!xhr) return card.find('[role=status]').text('이미 적힌 돈이 있어서 적지 않았어요.');   // 확인창에서 취소
-      card.find('[role=status]').text('저장하지 못했어요. 그새 바뀐 게 없는지 화면을 보고 다시 눌러 주세요.');
+      card.find('[role=status]').text(xhr.status === 409 ? '이미 되어 있거나 그새 친구가 바꿨어요. 화면을 확인해 주세요.'
+        : '저장하지 못했어요. 다시 눌러 주세요.');
     });
 }
 

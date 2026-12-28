@@ -15,6 +15,8 @@ import java.util.Set;
 
 public final class StayDto {
 
+    public static final int MAX_MEMO = 200;
+
     private StayDto() {
     }
 
@@ -89,8 +91,8 @@ public final class StayDto {
     public record UpdateRequest(Set<Amenity> amenities) {
     }
 
-    // { "memo": "체크인 3시, 문 비밀번호는 전날 문자로" }
-    public record MemoRequest(@Size(max = 200) String memo) {
+    // { "memo": "체크인 3시, 문 비밀번호는 전날 문자로" }   append 가 true 면 지금 메모 뒤에 한 줄 붙인다
+    public record MemoRequest(@Size(max = MAX_MEMO) String memo, Boolean append) {
     }
 
     // { "stayId": 3 }   stayId null = 표 취소

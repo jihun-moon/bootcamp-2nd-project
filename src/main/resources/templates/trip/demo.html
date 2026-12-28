@@ -61,6 +61,7 @@
             <li hidden><a href="#" class="progress-row done" data-goto="stays"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">숙소</span><span class="muted small"><span class="vote-count">3곳 · 표 7/8</span></span></a></li>
             <li><a href="#" class="progress-row" data-goto="shopping"><span class="progress-mark" aria-hidden="true"></span><span class="strong">장보기</span><span class="muted small claim-count">5/15개 맡음</span></a></li>
           </ol>
+          <button type="button" class="btn small" data-in-room="진짜 방에서는 AI가 준비 현황을 단톡에 보낼 글로 써 줘요.">AI로 단톡 글 쓰기</button>
         </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
@@ -68,7 +69,7 @@
           <p class="small dues-count">6/7명 냈어요</p>
           <div class="bar thin" aria-hidden="true"><div class="fill dues-bar" style="width:86%"></div></div>
           <p class="muted small dues-pot">모인 돈 700,000원(총무 몫 포함)</p>
-          <p class="small">✓ 나는 냈어요</p>
+          <p class="between small"><span>✓ 나는 냈어요</span><button type="button" class="link small" data-in-room="진짜 방에서는 잘못 눌렀을 때 냈다는 표시를 되돌려요.">되돌리기</button></p>
           <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
         </div>
         <!-- 저장할 것이 없어 체험 방에서도 진짜로 뽑힌다(demo.js) -->
@@ -84,9 +85,10 @@
       <div class="ov-side">
         <!-- 방 규칙·모이는 곳: 실제 개요와 같은 칸. 참여자에게 보이는 꼴(방장이 정한 것을 읽기만) -->
         <div class="ov-rules box stack">
-          <h2>모이는 곳</h2>
-          <p>오전 9시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
-              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구 ↗</a></p>
+          <!-- 내가 타는 차가 태우는 곳. 차를 바꾸면 같이 바뀐다(demo-room.js demoRide) -->
+          <div class="stack meet"><h2>모이는 곳</h2>
+            <p class="my-meet">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="수원역 4번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/수원역 4번 출구">수원역 4번 출구 ↗</a></p></div>
           <h2>방 규칙</h2>
           <ul class="stack">
             <li class="between"><span class="strong">운전한 사람 기름값</span><span>빼 줘요</span></li>
@@ -157,7 +159,8 @@
           <h3>온수풀 독채 지킴이</h3>
           <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
           <p class="type-tags">#온수풀 러버 #독채 집순이 #바베큐 대기</p>
-          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button></div>
+          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button>
+            <button type="button" class="link" data-in-room="진짜 방에서는 AI가 다른 이름을 지어 줘요.">다른 이름으로 다시 짓기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
         <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
@@ -271,31 +274,31 @@
       </div>
       <ul class="shop-list">
         <li class="box shop-box"><h3 class="shop-group">고기</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.4kg</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="목살 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">목살</span><b class="shop-qty">1.4kg</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="목살 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">곁들임</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="쌈장 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">쌈장</span><b class="shop-qty">1통</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="쌈장 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">술</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="맥주 500ml 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">맥주 500ml</span><b class="shop-qty">28캔</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="맥주 500ml 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">바베큐</h3><ul>
         <li class="shop-row taken mine"><button type="button" class="basket" aria-pressed="false" aria-label="숯 3kg 담았어요"><span class="progress-mark" aria-hidden="true"></span></button><div class="shop-name"><span class="strong">숯 3kg</span><b class="shop-qty">4봉</b></div><button type="button" class="btn claimed" data-claim="사" aria-pressed="true">내가 사요 ✓</button></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">아침</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="햇반 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="라면 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">햇반</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="햇반 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">라면</span><b class="shop-qty">16개</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="라면 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">물</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="생수 2L 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">생수 2L</span><b class="shop-qty">12병</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="생수 2L 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">기타</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="일회용 접시·컵·수저 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">일회용 접시·컵·수저</span><b class="shop-qty">1세트</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="일회용 접시·컵·수저 목록에서 빼기"></button><button type="button" class="btn take" data-claim="사" aria-pressed="false">내가 살게</button></div></li>
         </ul></li>
         <li class="box shop-box"><h3 class="shop-group">챙겨 갈 것</h3><ul>
-        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="멀티탭·충전기 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="보드게임·카드 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
-        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="link small muted" data-remove aria-label="상비약(소화제·밴드) 목록에서 빼기">빼기</button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">멀티탭·충전기</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="멀티탭·충전기 목록에서 빼기"></button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">보드게임·카드</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="보드게임·카드 목록에서 빼기"></button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
+        <li class="shop-row"><div class="shop-name"><span class="strong">상비약(소화제·밴드)</span><b class="shop-qty">1개</b></div><div class="row"><button type="button" class="icon-btn remove-btn" data-remove title="빼기" aria-label="상비약(소화제·밴드) 목록에서 빼기"></button><button type="button" class="btn take" data-claim="챙겨" aria-pressed="false">내가 챙길게</button></div></li>
         </ul></li>
         <li><details class="box shop-box shop-others"><summary>친구들이 맡은 것 4개</summary><ul>
         <li class="shop-row taken"><div class="shop-name"><span class="strong">삼겹살</span><b class="shop-qty">3.4kg</b></div><span class="muted small">서연이 사요 · 96,000원</span></li>

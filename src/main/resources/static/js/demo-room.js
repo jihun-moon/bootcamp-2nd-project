@@ -265,6 +265,9 @@ function demoRide(room, car) {
     room.find('.demo-lines [data-car="' + this.dataset.car + '"]').toggleClass('mine', mine);
   });
   room.find('[data-ride="alone"]').prop('hidden', car === 'alone');
+  // 따로 가는 사람에게는 방장이 정한 곳(재현 차가 태우는 곳)이 보인다
+  var meetCar = car === 'minji' ? 'minji' : 'jaehyun';
+  room.find('.my-meet').html(room.find('.car[data-car="' + meetCar + '"] > p').html());
   var where = { jaehyun: '재현 차에 탔어요. 모이는 곳은 합정역이에요.', minji: '민지 차에 탔어요. 모이는 곳은 수원역이에요.',
     alone: '따로 가기로 했어요. 기름값은 안 나눠요.' };
   room.trigger('demo:did', ['ride', where[car]]);

@@ -281,12 +281,12 @@ function renderLines(board, me) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
     var day = line.spentOn ? dayLabel(line.spentOn) + ' ' : '';
     var label = $('<span>').text(day + line.payerName + ' · ' + line.label + sharedBy);
-    var row = $('<li class="between">').append(label, $('<span>').text(won(line.amount)));
+    var row = $('<li class="between">').append(label);
     if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
-      row.append($('<button type="button" class="link small">').text('지우기').attr('aria-label', line.label + ' 지우기')
-        .click(function () { deleteExpense(line); }));
+      $('<button type="button" class="icon-btn remove-btn" title="지우기">').attr('aria-label', line.label + ' 지우기')
+        .click(function () { deleteExpense(line); }).appendTo(row);
     }
-    list.append(row);
+    list.append(row.append($('<span>').text(won(line.amount))));
   });
   foldList(list, LINES_SHOWN, '쓴 돈', '건');
 }
@@ -310,10 +310,13 @@ function renderPayerPicker(board) {
   box.closest('form').find('.strong').first().text('먼저 낸 돈 적기');
 }
 
-// DELETE: /api/trips/1/expenses/3
+// DELETE: /api/trips/1/expenses/3   지우면 모두의 보낼 돈이 바뀌고 되돌릴 수 없어 한 번 묻는다
 function deleteExpense(line) {
-  api('DELETE', '/api/trips/' + tripId + '/expenses/' + line.id).done(function (res) {
-    smoothly(function () { renderSettle(res); });
+  var ask = '"' + line.label + ' ' + won(line.amount) + '" 지울까요? 모두의 보낼 돈이 다시 계산돼요.';
+  askConfirm(ask, '지우기', true).done(function () {
+    api('DELETE', '/api/trips/' + tripId + '/expenses/' + line.id).done(function (res) {
+      smoothly(function () { renderSettle(res); });
+    });
   });
 }
 

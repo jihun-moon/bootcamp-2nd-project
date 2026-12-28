@@ -377,20 +377,21 @@ function cardActions(stay) {
   var host = findMe(trip).host;
   if (!isOwner && !host) return null;
 
-  var buttons = $('<div class="row wrap">');
-  // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다(둘 다 아니면 위에서 돌아갔다)
+  // 올린 사람이 나간 숙소도 정리할 수 있게 방장도 고치고 지운다(둘 다 아니면 위에서 돌아갔다).
+  // 고치기는 올린 사람 이름 옆에 둔다. "이 숙소로 결정" 옆에 있으면 결정을 고치는 것처럼 보인다
   var editing = editingStayId === stay.id;
-  $('<button type="button" class="link small">').text(editing ? '닫기' : '고치기')
-    .click(function () { editingStayId = editing ? null : stay.id; renderStays(); })
-    .appendTo(buttons);
+  var addedBy = findMember(trip, stay.addedById);
+  var addedText = isOwner ? '내가 올림' : addedBy ? addedBy.name + ' 님이 올림' : '나간 사람이 올림';
+  var edit = editButton($('<button type="button">'), stay.title, editing && '닫기')
+    .click(function () { editingStayId = editing ? null : stay.id; renderStays(); });
+  var actions = $('<div class="between stay-actions">')
+    .append($('<div class="row">').append($('<span class="muted small">').text(addedText), edit));
   if (host) {
     $('<button type="button" class="link small">').text(stay.chosen ? '결정 취소' : '이 숙소로 결정')
       .click(function () { chooseStay(stay.chosen ? null : stay.id); })
-      .appendTo(buttons);
+      .appendTo(actions);
   }
-  return $('<div class="between stay-actions">').append(
-    $('<span class="muted small">').text(isOwner ? '내가 올림' : '방장은 고칠 수 있어요'),
-    buttons);
+  return actions;
 }
 
 function amenityEditor(stay) {

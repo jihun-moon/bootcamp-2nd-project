@@ -155,8 +155,8 @@ function renderMembers(me) {
       .append(avatar(member.name, member.imageUrl), info).appendTo(list);
     if (me.host && member.id !== me.id) row.append(memberActs(member));
   });
-  $('#edit-members').prop('hidden', !me.host || appMembersOf(trip).length < 2)
-    .text(membersEditing ? '다 했어요' : '고치기').attr('aria-expanded', String(membersEditing))
+  editButton($('#edit-members'), '함께하는 사람', membersEditing && '다 했어요')
+    .prop('hidden', !me.host || appMembersOf(trip).length < 2).attr('aria-expanded', String(membersEditing))
     .off('click').click(function () {
       membersEditing = !membersEditing;
       smoothly(function () { renderMembers(me); });
@@ -925,8 +925,9 @@ function renderMeet(me) {
   }
   var decided = meetText(meet);
   var title = $('<h2>').text('모이는 곳');
-  var open = $('<button type="button">').attr('class', decided ? 'link small' : 'btn')
-    .text(decided ? '고치기' : '모일 시간·장소 정하기').click(function () { meetEditing = true; renderMeet(me); });
+  var open = decided ? editButton($('<button type="button">'), '모이는 곳')
+    : $('<button type="button" class="btn">').text('모일 시간·장소 정하기');
+  open.click(function () { meetEditing = true; renderMeet(me); });
   box.empty();
   if (decided) box.append($('<div class="between">').append(title, open), meetLine(meet));
   else box.append(title, $('<div>').append(open));
@@ -1053,8 +1054,8 @@ function renderRules(me) {
   if (!me.host) return;
   if (noRuleYet()) list.prepend($('<li>').append(commonRulesButton()));
   // 아직 정한 것이 없으면 고칠 것도 없어 "하나씩 정하기"로 연다
-  var openText = noRuleYet() ? '하나씩 정하기' : '고치기';
-  $('#edit-rules').prop('hidden', false).text(rulesEditing ? '다 했어요' : openText)
+  var openText = noRuleYet() && '하나씩 정하기';
+  editButton($('#edit-rules'), '방 규칙', rulesEditing ? '다 했어요' : openText).prop('hidden', false)
     .attr('aria-expanded', rulesEditing).off('click').click(function () {
       rulesEditing = !rulesEditing;
       renderRules(me);
@@ -1084,7 +1085,7 @@ function applyCommonRules() {
   api('PUT', '/api/trips/' + tripId + '/rules', COMMON_RULES)
     .done(function (res) {
       render(res);
-      showToast('많이들 하는 대로 정했어요. 다른 것만 "고치기"로 바꿔요.');
+      showToast('많이들 하는 대로 정했어요. 다른 것만 제목 옆 편집 아이콘으로 바꿔요.');
     })
     .fail(function () { button.prop('disabled', false); });
 }
@@ -1376,8 +1377,8 @@ function carHead(me, car, data) {
   var title = $('<span>').append($('<b class="strong">').text(car.driverName + ' 차'), ' ', people);
   var head = $('<div class="between">').append(title);
   if (!hasPickup(car) || !canEditCar(me, car) || carEditing === car.driverId) return head;
-  return head.append($('<button type="button" class="link small">').text('고치기')
-    .attr('aria-label', car.driverName + ' 차 태우는 곳 고치기').click(function () { editCarMeet(me, car, data); }));
+  return head.append(editButton($('<button type="button">'), car.driverName + ' 차 태우는 곳')
+    .click(function () { editCarMeet(me, car, data); }));
 }
 
 // 태우는 곳·시간. 아직 없으면 운전자·방장에게 정하는 단추
@@ -1496,7 +1497,7 @@ function drawDues(me, dues) {
 function duesHead(me, dues, canEdit) {
   var head = $('<div class="between">').append($('<h2>').text('회비'));
   if (!canEdit) return head;
-  return head.append($('<button type="button" class="link small">').text('고치기').click(function () {
+  return head.append(editButton($('<button type="button">'), '회비').click(function () {
     duesEditing = true;
     smoothly(function () { drawDues(me, dues); });
   }));

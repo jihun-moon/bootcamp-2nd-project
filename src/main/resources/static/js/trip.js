@@ -3,7 +3,7 @@ var tripId = $('body').data('trip-id');
 var trip = null;
 var openDaysId = null;   // 날짜 칩을 펼친 사람. 다시 그려도 펼친 채로 둔다
 var membersOpen = false;     // 사람 목록을 다 펼쳤는지
-var membersEditing = false;  // 방장이 "고치기"로 넘기기·빼기를 펼쳤는지
+var membersEditing = false;  // 방장이 "수정"으로 넘기기·내보내기를 펼쳤는지
 var MEMBERS_SHOWN = 5;     // 참여자에게 처음 보이는 사람 수(나는 늘 보인다)
 
 var SAVE_DELAY_MS = 600;  // 연달아 눌러도 기다렸다 요청 하나로 저장한다
@@ -143,7 +143,7 @@ function renderMembers(me) {
       .append(avatar(member.name, member.imageUrl), info).appendTo(list);
     if (me.host && member.id !== me.id) row.append(memberActs(member));
   });
-  editButton($('#edit-members'), '함께하는 사람', membersEditing && '다 했어요')
+  editButton($('#edit-members'), '함께하는 사람', membersEditing && '완료')
     .prop('hidden', !me.host || appMembersOf(trip).length < 2).attr('aria-expanded', String(membersEditing))
     .off('click').click(function () {
       membersEditing = !membersEditing;
@@ -151,7 +151,7 @@ function renderMembers(me) {
     });
   foldMembers(me, list);
   renderMyDays(me);
-  $('#renew-invite').prop('hidden', !me.host || !membersEditing);   // 드물게 쓰는 일이라 '고치기' 안에
+  $('#renew-invite').prop('hidden', !me.host || !membersEditing);   // 드물게 쓰는 일이라 '수정' 안에
   $('#add-name-only').prop('hidden', !me.host).off('click').click(function () {
     var form = $('#name-only-form');
     var opening = isFolded(form);
@@ -181,13 +181,13 @@ function memberActs(member) {
       .click(function () { mergeMember(member, original); }));
   }
   if (membersEditing) {
-    acts.append($('<button type="button" class="link small">').text('빼기')
-      .attr('aria-label', member.name + ' 님 빼기').click(function () { removeMember(member); }));
+    acts.append($('<button type="button" class="link small">').text('내보내기')
+      .attr('aria-label', member.name + ' 님 내보내기').click(function () { removeMember(member); }));
   }
   return acts.children().length ? acts : null;
 }
 
-// 사람이 많으면 다섯 명만 보이고 나머지는 "+3 더 보기"로. 방장이 "고치기"를 누르면 다 보인다
+// 사람이 많으면 다섯 명만 보이고 나머지는 "+3 더 보기"로. 방장이 "수정"을 누르면 다 보인다
 function foldMembers(me, list) {
   var rows = list.children('li');
   var hidden = rows.slice(MEMBERS_SHOWN).not('.me-row').not(':has(.member-acts)');  // 합치기 단추가 있는 줄은 늘 보인다
@@ -289,7 +289,7 @@ function addNameOnly(e) {
   if (!name) return;
   api('POST', '/api/trips/' + tripId + '/members', { name: name }).done(function (res) {
     $('#name-only-name').val('');
-    showToast(name + ' 님을 넣었어요. 1인 금액을 다시 나눴어요.');
+    showToast(name + ' 님을 추가했어요. 1인 금액을 다시 나눴어요.');
     render(res);
   }).fail(function (xhr) {
     if (xhr.status === 400) showToast('이름을 1~20자로 적어 주세요.');
@@ -572,8 +572,8 @@ function renderAfterMySurvey(me, notYet, actions) {
       $('#next-text').text(waitText);
       actions.append(actionLink('역할 보기', '/trips/' + tripId + '/roles', true));
     } else {
-      $('#next-text').text(waitText + ' 마음에 드는 숙소가 있으면 지금 올려도 돼요.');
-      actions.append(actionLink('숙소 올리기', '/trips/' + tripId + '/stays', true),
+      $('#next-text').text(waitText + ' 마음에 드는 숙소가 있으면 지금 추가해도 돼요.');
+      actions.append(actionLink('숙소 추가', '/trips/' + tripId + '/stays', true),
         actionLink('역할 보기', '/trips/' + tripId + '/roles'));
     }
   } else {
@@ -715,7 +715,7 @@ function staySteps(me) {
   var step = { title: '숙소', href: '/stays', done: !!chosen, text: chosen ? chosen.title : '' };
   if (chosen) return [step];
   if (!boards.stays.length) {
-    step.text = '숙소 링크 올리기';
+    step.text = '숙소 추가';
     step.headline = '묵을 곳을 골라요';
     step.why = '마음에 드는 숙소 링크를 붙여 넣으면 1인당 얼마인지 나와요. 추천도 받을 수 있어요.';
     step.button = '숙소 고르기';
@@ -727,7 +727,7 @@ function staySteps(me) {
   if (trip.duo && me.host) step.text = '한 곳 정하기';
   if (step.done) step.text = '한 표 눌렀어요';
   step.headline = '숙소를 정해요';
-  step.why = !isSurveyNeeded(trip) ? '올려 둔 숙소 가운데 한 곳을 정하면 돼요.' : '표가 모였으면 한 곳을 정해 주세요. 모두의 화면에 떠요.';
+  step.why = !isSurveyNeeded(trip) ? '추가한 숙소 가운데 한 곳을 정하면 돼요.' : '표가 모였으면 한 곳을 정해 주세요. 모두의 화면에 떠요.';
   step.button = '숙소 정하기';
   return [step];
 }
@@ -1071,7 +1071,7 @@ function meetLine(meet) {
   return $('<p>').append(meet.time ? koreanTime(meet.time) + ' · ' : '', placeLink(meet.place));
 }
 
-// 장소 이름이 곧 지도 링크다. "지도" 단추를 따로 두면 고치기와 섞여 어느 것을 눌러야 할지 헷갈린다
+// 장소 이름이 곧 지도 링크다. "지도" 단추를 따로 두면 수정과 섞여 어느 것을 눌러야 할지 헷갈린다
 function placeLink(place) {
   return $('<a class="place-link" target="_blank" rel="noopener">').text(place + PAGE_ARROW)
     .attr({ href: mapUrl(place), 'aria-label': place + ' 지도 보기' });
@@ -1127,8 +1127,8 @@ function drawMeetForm(box, meet) {
     save();
   });
   place.on('input', save);
-  // "다 했어요"는 방금 누른 "고치기"와 같은 자리(제목 오른쪽)에 둔다
-  var done = $('<button type="button" class="link small" data-esc>').text('다 했어요').click(function () {
+  // "완료"는 방금 누른 "수정"와 같은 자리(제목 오른쪽)에 둔다
+  var done = $('<button type="button" class="link small" data-esc>').text('완료').click(function () {
     meetEditing = false;
     renderMeet(findMe(trip));
   });
@@ -1181,7 +1181,7 @@ function renderRules(me) {
   if (noRuleYet()) list.prepend($('<li>').append(commonRulesButton()));
   // 아직 정한 것이 없으면 고칠 것도 없어 "하나씩 정하기"로 연다
   var openText = noRuleYet() && '하나씩 정하기';
-  editButton($('#edit-rules'), '방 규칙', rulesEditing ? '다 했어요' : openText).prop('hidden', false)
+  editButton($('#edit-rules'), '방 규칙', rulesEditing ? '완료' : openText).prop('hidden', false)
     .attr('aria-expanded', rulesEditing).off('click').click(function () {
       rulesEditing = !rulesEditing;
       renderRules(me);
@@ -1496,7 +1496,7 @@ function driverNews(car) {
     newsButton('곧 도착해요', 'CAR_NEAR', '곧 도착해요'));
 }
 
-// "재현 차 3명 [고치기]". 고치기는 태우는 곳·시간을 정한 뒤 운전자·방장에게만
+// "재현 차 3명 [수정]". 수정은 태우는 곳·시간을 정한 뒤 운전자·방장에게만
 function carHead(me, car, data) {
   var size = car.riderIds.length + 1;
   var people = $('<span class="small">').addClass(size > CAR_SEATS ? 'error' : 'muted').text(size + '명');
@@ -1624,7 +1624,7 @@ function drawDues(me, dues) {
   }
 }
 
-// "회비 [고치기]". 다른 상자처럼 제목 줄 오른쪽 끝에. 방장·총무에게만
+// "회비 [수정]". 다른 상자처럼 제목 줄 오른쪽 끝에. 방장·총무에게만
 function duesHead(me, dues, canEdit) {
   var head = $('<div class="between">').append($('<h2>').text('회비'));
   if (!canEdit) return head;
@@ -1651,7 +1651,7 @@ function drawDuesCheck(me, dues, others, place) {
     place.box.append($('<p class="muted small">').text('받은 사람을 눌러 표시해요'), group);
   }
   if (!duesChecking && shown.length === others.length) return;
-  place.paidLine.append($('<button type="button" class="link small">').text(duesChecking ? '닫기' : '받은 사람 고치기')
+  place.paidLine.append($('<button type="button" class="link small">').text(duesChecking ? '닫기' : '받은 사람 수정')
     .click(function () {
       duesChecking = !duesChecking;
       drawDues(me, dues);
@@ -1674,15 +1674,15 @@ function drawMyDues(me, dues, paid, box) {
 function drawDuesForm(dues, box) {
   var amount = dues ? dues.amount : DUES_DEFAULT;
   var quick = $('<div class="toggle-grid four" role="group" aria-label="1인 회비">');
-  var input = $('<input type="number" inputmode="numeric" min="1000" max="10000000" step="1000" aria-label="1인 회비(원)">')
-    .val(amount);
+  var input = $('<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" class="money" aria-label="1인 회비(원)">')
+    .val(commaNumber(amount));
   var paint = function () {
-    var typed = Number(input.val());
+    var typed = numberIn(input);
     quick.children().each(function () { $(this).attr('aria-pressed', $(this).data('amount') === typed); });
   };
   DUES_QUICK.forEach(function (option) {
     $('<button type="button" class="toggle">').text(option / 10000 + '만').data('amount', option)
-      .click(function () { input.val(option); paint(); }).appendTo(quick);
+      .click(function () { input.val(commaNumber(option)); paint(); }).appendTo(quick);
   });
   input.on('input', paint);
   var who = $('<select aria-label="누구에게 걷나">');
@@ -1691,7 +1691,7 @@ function drawDuesForm(dues, box) {
   who.val(dues ? dues.collectorId : host.id);
   var save = $('<button type="button" class="btn primary">')
     .text(dues ? '저장' : '이 금액으로 걷기').click(function () {
-    saveDues($(this), Number(input.val()), Number(who.val()));
+    saveDues($(this), numberIn(input), Number(who.val()));
   });
   // 총무를 읽기 전에 저장하면 돈 받는 사람이 방장으로 굳는다. 읽을 때까지만 막는다
   if (!dues) {
@@ -1892,7 +1892,7 @@ function closeGuestBand() {
 
 // PUT: /api/trips/1/host  { "memberId": 3 }   방장 넘기기. 넘기면 나는 참여자가 된다
 function handOverHost(member) {
-  var ask = member.name + ' 님에게 방장을 넘길까요? 날짜 정하기·규칙·사람 빼기는 이제 ' + member.name + ' 님이 해요.';
+  var ask = member.name + ' 님에게 방장을 넘길까요? 날짜 정하기·규칙·사람 내보내기는 이제 ' + member.name + ' 님이 해요.';
   askConfirm(ask, '방장 넘기기').done(function () {
     api('PUT', '/api/trips/' + tripId + '/host', { memberId: member.id }).done(function (res) {
       showToast(member.name + ' 님이 이제 방장이에요.');
@@ -1901,7 +1901,7 @@ function handOverHost(member) {
   });
 }
 
-// 이름·지역 고치기는 방장만. 사진 위 단추로 연다
+// 이름·지역 수정은 방장만. 사진 위 단추로 연다
 function renderRename(me) {
   $('#btn-rename').prop('hidden', !me.host);
   $('#later-roles').prop('hidden', !me.host || !trip.duo);
@@ -1930,9 +1930,9 @@ function saveRename(e) {
 
 // DELETE: /api/trips/1   방장만. 되돌릴 수 없으니 무엇이 사라지는지 적어 한 번 더 묻는다
 function deleteTrip() {
-  var ask = '"' + trip.title + '" 방을 지울까요? 모두의 설문·역할·숙소·메모·정산이 함께 사라지고 되돌릴 수 없어요.';
-  askConfirm(ask, '방 지우기', true).done(function () {
-    api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 지웠어요.'); });
+  var ask = '"' + trip.title + '" 방을 삭제할까요? 모두의 설문·역할·숙소·메모·정산이 함께 사라지고 되돌릴 수 없어요.';
+  askConfirm(ask, '방 삭제', true).done(function () {
+    api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 삭제했어요.'); });
   });
 }
 
@@ -1950,15 +1950,15 @@ function renewInvite() {
 
 // DELETE: /api/trips/1/members/7   방장이 뺀다. 설문·숙소 표·장보기 맡은 것도 같이 빠진다
 function removeMember(member) {
-  var ask = member.name + ' 님을 방에서 뺄까요? 설문·숙소 표·챙기기로 한 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
+  var ask = member.name + ' 님을 방에서 내보낼까요? 설문·숙소 표·챙기기로 한 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
     + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
     + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
-  askConfirm(ask, '빼기', true).done(function () {
+  askConfirm(ask, '내보내기', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
-      showToast(member.name + ' 님을 뺐어요. 1인 금액을 다시 나눴어요.');
+      showToast(member.name + ' 님을 내보냈어요. 1인 금액을 다시 나눴어요.');
       reloadSmoothly();
     }).fail(function (xhr) {
-      if (xhr.status === 409) showToast(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 뺄 수 있어요.');
+      if (xhr.status === 409) showToast(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 내보낼 수 있어요.');
     });
   });
 }
@@ -2065,7 +2065,7 @@ $(function () {
     render(res);
     listen(tripId, function (changed) {
       // 방장이 방을 지웠으면 다른 사람 화면은 첫 화면으로(머문 채로 404 를 보지 않게)
-      if (changed === 'deleted') goWithToast('/', '방장이 이 방을 지웠어요.');
+      if (changed === 'deleted') goWithToast('/', '방장이 이 방을 삭제했어요.');
       else loadRoom().done(render);
     });
   });

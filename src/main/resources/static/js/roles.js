@@ -15,7 +15,7 @@ var board = { roles: [], assignments: [] };
 var dragging = null;
 var picking = null; // 역할 고르기 창을 연 사람
 var justMoved = null;
-var editing = null; // 고치는 중인 역할. null 이면 새로 더하기
+var editing = null; // 고치는 중인 역할. null 이면 새로 추가
 var travel = null; // 마지막으로 센 이동·회비 근거. 역할이 바뀌면 운전하는 차가 달라지니 "다시 계산"으로 새로 센다
 var travelTimer = null;
 
@@ -47,9 +47,9 @@ function render() {
   var sections = columns().map(function (col) { return columnSection(col, isHost); });
   var unassigned = sections.pop().addClass('unassigned'); // 역할 칸들 아래에 한 줄로 넓게
   box.append(sections);
-  // 역할 더하기는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾인다
+  // 역할 추가는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾인다
   if (isHost) {
-    var add = $('<button type="button" class="link">').text('+ 역할 더하기').click(function () { openEditor(null); });
+    var add = $('<button type="button" class="link">').text('+ 역할 추가').click(function () { openEditor(null); });
     box.append($('<section class="column dashed add-role">').append(add));
   }
   box.append(unassigned);
@@ -142,13 +142,13 @@ function columnSection(col, isHost) {
   return section;
 }
 
-// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게. 자리가 찼으면 단추가 없고, 바꾸기는 그 친구 카드를 눌러서 한다
+// 역할마다 단추 하나: 내 것이면 취소, 빈자리면 내가 할게. 자리가 찼으면 단추가 없고, 바꾸기는 그 친구 카드를 눌러서 한다
 function takeButton(col) {
   var role = col.role;
   var mine = col.cards.some(function (card) { return card.member.id === trip.meId; });
   if (isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
   var button = $('<button type="button" class="btn small take-role">');
-  if (mine) return button.text('내려놓기').click(function () { moveTo(trip.meId, UNASSIGNED); });
+  if (mine) return button.text('취소').click(function () { moveTo(trip.meId, UNASSIGNED); });
   return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
 }
 
@@ -259,10 +259,10 @@ function closePicker() {
   closeDialog($('#role-picker')[0]);
 }
 
-// 역할 편집 창. role 이 없으면 새로 더하기
+// 역할 편집 창. role 이 없으면 새로 추가
 function openEditor(role) {
   editing = role;
-  $('#editor-title').text(role ? '역할 고치기' : '역할 더하기');
+  $('#editor-title').text(role ? '역할 수정' : '역할 추가');
   $('#role-title').val(role ? role.title : '');
   $('#role-capacity').val(role ? role.capacity : 1);
   $('#role-required').prop('checked', role ? role.required : false);
@@ -305,13 +305,13 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  var ask = "'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '역할 없는 친구' 칸으로 가요.";
-  askConfirm(ask, '지우기', true).done(function () {
+  var ask = "'" + editing.title + "' 역할을 삭제할까요? 이 역할에 있던 사람은 '역할 없는 친구' 칸으로 가요.";
+  askConfirm(ask, '삭제', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
       closeDialog($('#role-editor')[0]);
       loadBoard();
     }).fail(function (xhr) {
-      if (xhr.status !== 401) $('#role-error').text('지우지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
+      if (xhr.status !== 401) $('#role-error').text('삭제하지 못했어요. 다시 눌러 주세요.').prop('hidden', false);
     });
   });
 }
@@ -389,7 +389,7 @@ function movedMessage(memberId, roleId) {
 }
 
 function askRecommend() {
-  // 추천한 카드에는 늘 까닭이 붙는다. 까닭이 없는 카드는 손으로 옮긴 것이라 지우기 전에 묻는다
+  // 추천한 카드에는 늘 까닭이 붙는다. 까닭이 없는 카드는 손으로 옮긴 것이라 삭제 전에 묻는다
   var movedByHand = board.assignments.some(function (card) { return !card.reasons.length; });
   if (!movedByHand) return recommend();
   askConfirm('손으로 옮긴 역할까지 지우고 설문대로 다시 추천받을까요?', '다시 추천받기').done(recommend);

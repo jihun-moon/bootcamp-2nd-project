@@ -35,7 +35,7 @@
         <!-- 칸 안 글만 두면 숫자를 치는 순간 "원"이 사라져서 보이는 라벨을 둔다 -->
         <div class="stack tight">
           <label for="settle-amount">금액 (원)</label>
-          <input id="settle-amount" type="number" inputmode="numeric" min="1" max="100000000" step="1" placeholder="예: 32000" required>
+          <input id="settle-amount" type="text" class="money" maxlength="11" inputmode="numeric" autocomplete="off" placeholder="예: 32,000" required>
         </div>
         <div class="stack tight">
           <label for="settle-memo">메모 <span class="muted">(안 적어도 돼요)</span></label>
@@ -56,14 +56,14 @@
         <button type="button" id="settle-who" class="link small settle-who" aria-expanded="false">나눌 사람: 모두</button>
         <div id="settle-sharers" class="toggle-grid names" hidden></div>
         <!-- 메모·쓴 날·나눌 사람을 다 고른 뒤 누르게 맨 아래에. 금액 옆에 있으면 그 아래 칸을 건너뛰고 눌렀다 -->
-        <button type="submit" class="btn primary block">적기</button>
+        <button type="submit" class="btn primary block">저장</button>
         </div>
       </form>
       <ul id="settle-lines" class="stack small settle-lines"></ul>
       <!-- 방 규칙이 "술값은 마신 사람만"일 때만: 누가 마셨는지 눌러 고르면 술값이 그 사람들끼리 나뉜다 -->
       <div id="settle-drinkers" class="stack settle-drinkers" hidden>
         <div class="between"><p class="strong">술값은 마신 사람끼리</p>
-          <button type="button" id="btn-drinkers" class="icon-btn edit-btn" title="고치기" aria-label="마신 사람 고치기" hidden></button></div>
+          <button type="button" id="btn-drinkers" class="icon-btn edit-btn" title="수정" aria-label="마신 사람 수정" hidden></button></div>
         <div id="settle-drinkers-list" class="toggles"></div>
         <p class="muted small"></p>
       </div>

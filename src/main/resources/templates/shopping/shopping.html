@@ -12,8 +12,8 @@
         <div class="row"><span id="memo-state" class="muted small" role="status"></span><button type="button" id="btn-memo-edit" hidden></button></div></div>
       <div id="memo-view" class="memo-view" hidden></div>
       <form id="memo-add" class="row add-line" hidden>
-        <input type="text" name="label" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 더할 살 것" required>
-        <button type="submit" class="btn">더하기</button>
+        <input type="text" name="label" autocomplete="off" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 추가할 살 것" required>
+        <button type="submit" class="btn">추가</button>
       </form>
       <textarea id="memo" class="memo" aria-labelledby="memo-title" maxlength="1000" rows="5"
                 placeholder="살 것&#10;- 삼겹살 2kg&#10;- 과자&#10;&#10;알아 둘 것&#10;숯은 펜션에서 빌려준대"></textarea>
@@ -35,7 +35,7 @@
         <div class="between"><h2>우리 인원이면 이만큼</h2><span id="shop-basis" class="muted small"></span></div>
         <div id="shop-plan" class="shop-plan"></div>
         <dl id="shop-amounts" class="amounts"></dl>
-        <button type="button" id="btn-amounts" class="btn" hidden>이 양을 메모에 넣기</button>
+        <button type="button" id="btn-amounts" class="btn" hidden>이 양을 메모에 추가</button>
         <!-- 방을 막 만들면 한 사람 몫이라 왜 이렇게 적은지 알려 준다 -->
         <p id="shop-early" class="muted small" hidden>친구들이 들어오고 날짜가 정해지면 양도 저절로 바뀌어요.</p>
         <p class="muted small">나머지 끼니는 남은 걸 먹거나 사 먹는 걸로 셌어요. 숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
@@ -64,9 +64,9 @@
       <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
       <ul id="bring-list" class="shop-list"></ul>
       <form id="bring-form" class="row add-line" data-bring="true">
-        <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
-        <input type="text" name="quantity" maxlength="10" placeholder="양" aria-label="양">
-        <button type="submit" class="btn">더하기</button>
+        <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
+        <input type="text" name="quantity" autocomplete="off" maxlength="10" placeholder="양" aria-label="양">
+        <button type="submit" class="btn">추가</button>
       </form>
       <div id="home-items" class="box stack tight" hidden>
         <h2>집에 있으면 안 사도 돼요</h2>
@@ -79,8 +79,8 @@
       <p class="muted small">나만 보는 목록이에요. 가방에 넣은 것을 눌러 표시해요.</p>
       <ul id="packing-list" class="box shop-box"></ul>
       <form id="packing-form" class="row add-line">
-        <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 안대)" aria-label="내 짐에 더할 것" required>
-        <button type="submit" class="btn">더하기</button>
+        <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 안대)" aria-label="내 짐에 추가할 것" required>
+        <button type="submit" class="btn">추가</button>
       </form>
     </section>
   </main>

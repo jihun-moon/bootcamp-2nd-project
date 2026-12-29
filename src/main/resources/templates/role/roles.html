@@ -41,10 +41,10 @@
   <ul id="picker-options"></ul>
   <button type="button" id="btn-picker-close" class="btn block">닫기</button>
 </dialog>
-<!-- 방장만: 역할 더하기·고치기. 지우면 그 역할에 있던 사람은 미배정으로 -->
+<!-- 방장만: 역할 추가·수정. 지우면 그 역할에 있던 사람은 미배정으로 -->
 <dialog id="role-editor" class="sheet">
   <form id="role-form" class="stack">
-    <h2 id="editor-title">역할 더하기</h2>
+    <h2 id="editor-title">역할 추가</h2>
     <label>이름 <input type="text" id="role-title" required maxlength="30" placeholder="예: 설거지"></label>
     <div class="row">
       <label>몇 명 <input type="number" inputmode="numeric" id="role-capacity" required min="1" max="8" value="1"></label>
@@ -54,7 +54,7 @@
     <p class="muted small">할 일은 쉼표(,)로 나눠 5개까지 적어요. 직접 더한 역할은 아직 역할이 없는 친구에게 돌아가요.</p>
     <p id="role-error" class="error" hidden></p>
     <div class="form-actions">
-      <button type="button" id="btn-role-delete" class="btn danger" hidden>지우기</button>
+      <button type="button" id="btn-role-delete" class="btn danger" hidden>삭제</button>
       <button type="button" id="btn-role-cancel" class="btn">취소</button>
       <button type="submit" id="btn-role-save" class="btn primary">저장</button>
     </div>

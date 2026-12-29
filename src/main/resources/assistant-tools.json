@@ -228,7 +228,7 @@
   },
   {
     "name": "add_stay",
-    "description": "들은 숙소 링크를 후보에 올리는 단추. 이름·사진·가격은 링크에서 읽는다. 링크를 지어내지 마라",
+    "description": "들은 숙소 링크를 후보에 추가하는 단추. 이름·사진·가격은 링크에서 읽는다. 링크를 지어내지 마라",
     "input_schema": { "type": "object", "required": ["url"], "properties": {
       "url": {"type": "string", "description": "묻는 사람이 준 주소 그대로"},
       "title": {"type": "string"},

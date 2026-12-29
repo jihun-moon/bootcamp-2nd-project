@@ -98,7 +98,7 @@ public class TripService {
         checkNewPeriod(req.startDate(), req.endDate());
         if (memberRepository.countOpenTripsHostedBy(user.getId(), LocalDate.now()) >= MAX_OPEN_TRIPS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "진행 중인 방은 " + MAX_OPEN_TRIPS + "개까지 만들 수 있어요. 안 쓰는 방을 지우고 다시 만들어 주세요");
+                    "진행 중인 방은 " + MAX_OPEN_TRIPS + "개까지 만들 수 있어요. 안 쓰는 방을 삭제하고 다시 만들어 주세요");
         }
         var trip = new Trip(req.title(), req.destination(), req.startDate(), req.endDate());
         var me = trip.addMember(user, user.getNickname(), true);
@@ -451,7 +451,7 @@ public class TripService {
             trip.addMember(user, uniqueName(trip, user.getNickname()), false);
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
         } else if (before.isKicked()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 뺐어요. 방장에게 물어봐 주세요");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 내보냈어요. 방장에게 물어봐 주세요");
         } else if (before.isDeparted()) {
             before.rejoin();
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
@@ -463,7 +463,7 @@ public class TripService {
         var myMember = memberOf(next.getEveryone(), user);
         // 새 방에서 방장이 뺀 사람은 지난 방 단추로 다시 못 들어온다. 스스로 나간 사람은 초대 링크처럼 되살린다
         if (myMember != null && myMember.isKicked()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 뺐어요. 방장에게 물어봐 주세요");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "방장이 이 방에서 내보냈어요. 방장에게 물어봐 주세요");
         }
         if (myMember == null || myMember.isDeparted()) {
             if (myMember == null) next.addMember(user, uniqueName(next, user.getNickname()), false);

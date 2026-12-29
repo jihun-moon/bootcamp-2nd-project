@@ -112,7 +112,7 @@ public class ShoppingService {
     public ShoppingDto.Board saveMemo(Long tripId, ShoppingDto.MemoRequest req) {
         var plan = planOf(lockTrip(tripId));
         if (!plan.getMemo().equals(req.before())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "그사이 다른 사람이 메모를 고쳤어요");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "그사이 다른 사람이 메모를 수정했어요");
         }
         plan.writeMemo(req.memo().strip());
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
@@ -171,7 +171,7 @@ public class ShoppingService {
     public ShoppingDto.Board removeItem(Long tripId, ShoppingItem item) {
         var trip = lockTrip(tripId);
         if (claimRepository.findByTripIdAndItem(tripId, item).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 못 빼요");
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 삭제할 수 없어요");
         }
         var plan = planOf(trip);
         plan.remove(item);
@@ -312,7 +312,7 @@ public class ShoppingService {
         var extra = findExtra(tripId, extraId);
         var allowed = me.isHost() || extra.getAddedBy().getId().equals(me.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        if (extra.getBuyer() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 못 빼요");
+        if (extra.getBuyer() != null) throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 삭제할 수 없어요");
         extraRepository.delete(extra);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);

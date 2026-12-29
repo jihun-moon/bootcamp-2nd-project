@@ -30,9 +30,9 @@ function drawSavedCourse(me, stops) {
   if (!canPlan) return;
   actions.append(
     $('<button type="button" class="btn">').text('다시 추천받기').click(recommendCourse),
-    $('<button type="button" class="link small error">').text('코스 지우기').click(function () {
-      askConfirm('정한 코스를 지울까요?', '지우기', true).done(function () {
-        saveCourse([], function () { showToast('코스를 지웠어요.'); });
+    $('<button type="button" class="link small error">').text('코스 삭제').click(function () {
+      askConfirm('정한 코스를 삭제할까요?', '삭제', true).done(function () {
+        saveCourse([], function () { showToast('코스를 삭제했어요.'); });
       });
     }));
 }

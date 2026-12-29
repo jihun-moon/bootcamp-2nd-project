@@ -4,8 +4,6 @@
 <body th:attr="data-logged-in=${loggedIn}">
 <header th:replace="~{fragments/common :: siteHeader(true)}"></header>
 
-<!-- 맨 위 진행 막대(스크롤에 따라 차오른다, CSS 만) -->
-<div class="scroll-progress" aria-hidden="true"></div>
 <main class="page">
   <!-- 처음 온 사람이 3초 안에 "무엇을 해 주는지"를 알게. 여행지 사진을 화면 가득 무대로 깔고 가운데에 문구 하나,
        그 아래로 단톡방 휴대폰이 올라온다. 왼쪽 글·오른쪽 화면으로 나누면 다른 소개 페이지와 구별이 안 된다 -->

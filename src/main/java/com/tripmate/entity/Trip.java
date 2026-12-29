@@ -43,6 +43,9 @@ public class Trip {
     private Boolean refundNoShow;    // 전날 빠지면 예약금을 돌려주나
     private Boolean drinksSeparate;  // 술값은 마신 사람만 내나
 
+    // 방장이 "혼자 가요"를 골랐다. 친구가 들어오면 여럿이 쓰는 방으로 돌아간다(isSolo)
+    private Boolean solo;
+
     // 모일 시간·장소(출발일 기준). 커뮤니티 불편 "지각·늦은 출발". 방장이 한 번 적으면 D-day 줄에 뜬다
     private LocalTime meetTime;
     private String meetPlace;
@@ -182,6 +185,10 @@ public class Trip {
         members.forEach(member -> member.clearDaysOutside(startDate, endDate));
     }
 
+    public void changeSolo(boolean solo) {
+        this.solo = solo;
+    }
+
     public void updateRules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
         this.driverPaysFuel = driverPaysFuel;
         this.refundNoShow = refundNoShow;
@@ -213,6 +220,8 @@ public class Trip {
     public boolean isDriverExemptFromFuel() { return Boolean.FALSE.equals(driverPaysFuel); }
     public boolean isDrinksSplitAmongDrinkers() { return Boolean.TRUE.equals(drinksSeparate); }
     public boolean isStayOwedAfterLeaving() { return Boolean.FALSE.equals(refundNoShow); }
+
+    public boolean isSolo() { return Boolean.TRUE.equals(solo) && getMembers().size() == 1; }
 
     public LocalTime getMeetTime() { return meetTime; }
     public String getMeetPlace() { return meetPlace; }

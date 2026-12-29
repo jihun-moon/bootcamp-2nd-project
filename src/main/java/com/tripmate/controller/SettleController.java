@@ -39,12 +39,19 @@ public class SettleController {
         return ResponseEntity.ok(new SettleDto.Link(settleService.linkCode(tripId)));
     }
 
-    // PUT: /api/trips/1/dues  { "amount": 100000, "collectorId": 3 }   방장이나 지금 총무
+    // PUT: /api/trips/1/dues  { "amount": 100000, "collectorId": 3 }   방장이나 총무
     @PutMapping("/dues")
     public ResponseEntity<SettleDto.Board> setDues(@PathVariable Long tripId,
             @Valid @RequestBody SettleDto.DuesRequest req) {
         var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(settleService.setDues(tripId, me, req));
+    }
+
+    // DELETE: /api/trips/1/dues   안 걷기로 했을 때. 이미 낸 사람이 있으면 409
+    @DeleteMapping("/dues")
+    public ResponseEntity<SettleDto.Board> removeDues(@PathVariable Long tripId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(settleService.removeDues(tripId, me));
     }
 
     // PUT: /api/trips/1/dues/paid/2   회비 냈어요(본인·총무·방장). 몇 번 눌러도 한 번

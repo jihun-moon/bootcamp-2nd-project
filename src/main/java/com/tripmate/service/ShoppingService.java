@@ -1,6 +1,7 @@
 package com.tripmate.service;
 
 import com.tripmate.dto.ShoppingDto;
+import com.tripmate.entity.DrinkLevel;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Nudge;
 import com.tripmate.entity.ShoppingClaim;
@@ -29,7 +30,7 @@ import java.util.stream.Stream;
 @Service
 public class ShoppingService {
 
-    // 직접 더한 줄은 방마다 30줄까지. 정해진 목록이 15줄이라 넉넉하고, 장난으로 수백 줄을 넣지 못하게
+    // 직접 더한 줄은 방마다 30줄까지. 정해진 목록이 스무 줄 남짓이라 넉넉하고, 장난으로 수백 줄을 넣지 못하게
     private static final int MAX_EXTRAS = 30;
     private static final String EXTRA_GROUP = "직접 더한 것";
 
@@ -63,27 +64,46 @@ public class ShoppingService {
         var drinking = (int) trip.getMembers().stream().filter(Member::drinks).count();
         var drinkers = Math.min(people, plan.map(ShoppingPlan::getDrinkers).orElse(drinking));
         var meatGrams = plan.map(ShoppingPlan::getMeatGrams).orElse(ShoppingPlan.DEFAULT_MEAT_GRAMS);
+        var drinkLevel = plan.map(ShoppingPlan::getDrinkLevel).orElse(DrinkLevel.NORMAL);
 
         var claimByItem = claimRepository.findByTripId(tripId).stream()
                 .collect(Collectors.toMap(ShoppingClaim::getItem, Function.identity()));
-        var needed = Arrays.stream(ShoppingItem.values()).filter(item -> item.needed(drinkers, nights)).toList();
+        // 이미 맡은 줄은 인원·날짜가 바뀌어 필요 없어져도 보인다. 숨기면 쓴 돈이 어디서 왔는지 모른다
+        var needed = Arrays.stream(ShoppingItem.values())
+                .filter(item -> item.needed(people, drinkers, nights) || claimByItem.containsKey(item)).toList();
         var removedItems = plan.map(ShoppingPlan::getRemovedItems).orElse(Set.of());
         var removed = needed.stream().filter(removedItems::contains)
                 .map(item -> new ShoppingDto.Removed(item, item.getLabel())).toList();
+        // 목살을 뺀 방은 그만큼을 삼겹살로 산다
+        var basis = new ShoppingItem.Basis(people, drinkers, nights, meatGrams, drinkLevel,
+                removedItems.contains(ShoppingItem.PORK_NECK));
+        var checkedItems = plan.map(ShoppingPlan::getCheckedItems).orElse(Set.of());
         var items = needed.stream().filter(item -> !removedItems.contains(item))
-                .map(item -> itemOf(item, item.quantity(people, drinkers, nights, meatGrams), claimByItem.get(item)))
+                .map(item -> itemOf(item, item.quantity(basis), claimByItem.get(item), checkedItems.contains(item)))
                 .toList();
         var extras = extraRepository.findByTripIdOrderById(tripId).stream().map(ShoppingService::extraOf).toList();
         var spent = claimByItem.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum()
                 + extras.stream().mapToInt(e -> e.amount() == null ? 0 : e.amount()).sum();
         var perPerson = people == 0 ? 0 : Money.roundUpToHundred(spent / (double) people);
-        return new ShoppingDto.Board(people, nights, drinkers, meatGrams, items, extras, removed,
-                spent, perPerson);
+        return new ShoppingDto.Board(people, nights, drinkers, meatGrams, drinkLevel, items, extras, removed,
+                spent, perPerson, plan.map(ShoppingPlan::getMemo).orElse(""));
     }
 
     @Transactional
     public ShoppingDto.Board savePlan(Long tripId, ShoppingDto.PlanRequest req) {
-        planOf(lockTrip(tripId)).change(req.drinkers(), req.meatGrams());
+        planOf(lockTrip(tripId)).change(req.drinkers(), req.meatGrams(), req.drinkLevel());
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
+        return board(tripId);
+    }
+
+    // 다 같이 보는 메모. 방 사람 누구나 고친다
+    @Transactional
+    public ShoppingDto.Board saveMemo(Long tripId, ShoppingDto.MemoRequest req) {
+        var plan = planOf(lockTrip(tripId));
+        if (!plan.getMemo().equals(req.before())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "그사이 다른 사람이 메모를 고쳤어요");
+        }
+        plan.writeMemo(req.memo().strip());
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -95,7 +115,9 @@ public class ShoppingService {
         if (claimRepository.findByTripIdAndItem(tripId, item).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "누가 맡은 건 못 빼요");
         }
-        planOf(trip).remove(item);
+        var plan = planOf(trip);
+        plan.remove(item);
+        plan.uncheck(item);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -104,6 +126,29 @@ public class ShoppingService {
     public ShoppingDto.Board restoreItem(Long tripId, ShoppingItem item) {
         lockTrip(tripId);
         planRepository.findByTripId(tripId).ifPresent(plan -> plan.restore(item));
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
+        return board(tripId);
+    }
+
+    // 담았어요·챙겼어요. 아무도 안 맡은 챙겨 갈 것이면 누른 사람이 맡은 것이다
+    @Transactional
+    public ShoppingDto.Board checkItem(Long tripId, Member me, ShoppingItem item, boolean checked) {
+        var plan = planOf(lockTrip(tripId));
+        if (checked) plan.check(item);
+        else plan.uncheck(item);
+        if (checked && item.isBring() && claimRepository.findByTripIdAndItem(tripId, item).isEmpty()) {
+            return claim(tripId, me, item, new ShoppingDto.ClaimRequest(null));
+        }
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
+        return board(tripId);
+    }
+
+    @Transactional
+    public ShoppingDto.Board checkExtra(Long tripId, Member me, Long extraId, boolean checked) {
+        lockTrip(tripId);
+        var extra = findExtra(tripId, extraId);
+        extra.check(checked);
+        if (checked && extra.isBring() && extra.getBuyer() == null) extra.claim(me, null);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -144,6 +189,7 @@ public class ShoppingService {
         var allowed = me.isHost() || claim.getMember().getId().equals(me.getId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         claimRepository.delete(claim);
+        planRepository.findByTripId(tripId).ifPresent(plan -> plan.uncheck(item));
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -247,17 +293,18 @@ public class ShoppingService {
             buyerName = buyer.getName();
         }
         return new ShoppingDto.Extra(extra.getId(), extra.getLabel(), EXTRA_GROUP, extra.getQuantity(),
-                buyerId, buyerName, extra.getAmount(), extra.isBring(), extra.getAddedBy().getId());
+                buyerId, buyerName, extra.getAmount(), extra.isBring(), extra.isChecked(), extra.getAddedBy().getId());
     }
 
     // 아무도 안 맡은 줄은 산 사람·쓴 돈이 비어 있다
-    private static ShoppingDto.Item itemOf(ShoppingItem item, String quantity, ShoppingClaim claim) {
+    private static ShoppingDto.Item itemOf(ShoppingItem item, String quantity, ShoppingClaim claim,
+            boolean checked) {
         if (claim == null) {
             return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
-                    null, null, null, item.isBring());
+                    null, null, null, item.isBring(), checked);
         }
         var buyer = claim.getMember();
         return new ShoppingDto.Item(item, item.getLabel(), item.getGroup(), quantity,
-                buyer.getId(), buyer.getName(), claim.getAmount(), item.isBring());
+                buyer.getId(), buyer.getName(), claim.getAmount(), item.isBring(), checked);
     }
 }

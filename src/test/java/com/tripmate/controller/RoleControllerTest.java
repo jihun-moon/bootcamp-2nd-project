@@ -26,7 +26,6 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.hasItems;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -138,8 +137,9 @@ class RoleControllerTest {
     void 손으로_옮긴_카드는_두고_나머지만_저절로_나눈다() throws Exception {
         move(2, 5, null).andExpect(status().isOk());
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id == 2);
+        // 차 있는 민지를 DJ 로 옮겨 운전 둘은 비고 나머지 여섯 자리만 찬다
         mvc.perform(get("/api/trips/1/roles").session(minji))
-                .andExpect(jsonPath("$.assignments", hasSize(8)))
+                .andExpect(jsonPath("$.assignments", hasSize(6)))
                 .andExpect(jsonPath("$.assignments[?(@.memberId == 2)].roleId").value(hasItem(5)));
     }
 
@@ -156,7 +156,7 @@ class RoleControllerTest {
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", id <= 2);
         survey(2, "OUTLINE", false);
         mvc.perform(get("/api/trips/1/roles").session(minji))
-                .andExpect(jsonPath("$.assignments", hasSize(8)))
+                .andExpect(jsonPath("$.assignments", hasSize(7)))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 2)].memberId", contains(1)));
     }
 
@@ -224,14 +224,14 @@ class RoleControllerTest {
     }
 
     @Test
-    void 운전을_피하고_싶던_사람은_차_있는_친구가_오면_놓아_준다() throws Exception {
+    void 운전은_쉬겠다는_사람만_차가_있으면_운전_자리를_비워_둔다() throws Exception {
         survey(1, "PLANNER", false);
         survey(2, "SPONTANEOUS", false);
         survey(3, """
                 { "activity": "BOTH", "planning": "SPONTANEOUS", "hasCar": true, "separateDeparture": false,
                   "mobilityLimited": false, "avoid": ["DRIVING"] }
                 """);
-        expectDrivers(3);
+        expectDrivers();
 
         survey(5, "SPONTANEOUS", true);
         expectDrivers(5);
@@ -264,16 +264,16 @@ class RoleControllerTest {
         mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/trips/1/roles").session(minji))
-                .andExpect(jsonPath("$.assignments", hasSize(7)))
+                .andExpect(jsonPath("$.assignments", hasSize(6)))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 1)]", hasSize(1)));
     }
 
     @Test
-    void 차가_없는_여덟_명도_자리를_더해_모두_역할을_받는다() throws Exception {
+    void 자리보다_사람이_많으면_남는_사람은_역할이_없다() throws Exception {
         for (var id = 1; id <= 8; id++) survey(id, "OUTLINE", false);
         mvc.perform(get("/api/trips/1/roles").session(minji))
-                .andExpect(jsonPath("$.assignments", hasSize(8)))
-                .andExpect(jsonPath("$.roles[*].title", hasItems("설거지", "방 정리")));
+                .andExpect(jsonPath("$.assignments", hasSize(6)))
+                .andExpect(jsonPath("$.roles", hasSize(6)));
     }
 
     @Test
@@ -419,5 +419,39 @@ class RoleControllerTest {
         move(minji, 3, 4, versionOf(3)).andExpect(status().isForbidden());
         move(minji, 3, null, versionOf(3)).andExpect(status().isForbidden());
         move(host, 3, null, versionOf(3)).andExpect(status().isOk());
+    }
+
+    private ResultActions swap(MockHttpSession session, int myId, int otherId) throws Exception {
+        var body = "{ \"myVersion\": " + versionOf(myId) + ", \"version\": " + versionOf(otherId) + " }";
+        return mvc.perform(post("/api/trips/1/roles/assignments/" + otherId + "/swap").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 두_사람이_역할을_맞바꾼다() throws Exception {
+        move(minji, 2, 5, null).andExpect(status().isOk());
+        move(minji, 3, 4, null).andExpect(status().isOk());
+
+        swap(minji, 2, 3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 2)].roleId").value(hasItem(4)))
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 3)].roleId").value(hasItem(5)));
+    }
+
+    @Test
+    void 역할이_없는_친구에게는_넘겨준다() throws Exception {
+        move(minji, 2, 5, null).andExpect(status().isOk());
+
+        swap(minji, 2, 3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 3)].roleId").value(hasItem(5)))
+                .andExpect(jsonPath("$.assignments[?(@.memberId == 2)]", hasSize(0)));
+    }
+
+    @Test
+    void 총무는_스스로_넘겨줄_수_있지만_남이_가져가지는_못한다() throws Exception {
+        move(host, 2, 1, null).andExpect(status().isOk());
+
+        swap(TestLogin.as(mvc, "도윤"), 3, 2).andExpect(status().isForbidden());
+        swap(minji, 2, 3).andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId", contains(3)));
     }
 }

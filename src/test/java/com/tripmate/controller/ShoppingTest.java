@@ -1,6 +1,7 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.entity.DrinkLevel;
 import com.tripmate.entity.ShoppingItem;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,16 +53,14 @@ class ShoppingTest {
 
     @Test
     void 혼자여도_삼겹살과_목살을_더하면_1인_고기와_같다() {
-        assertThat(ShoppingItem.PORK_BELLY.quantity(1, 0, 1, 300)).isEqualTo("200g");
-        assertThat(ShoppingItem.PORK_NECK.quantity(1, 0, 1, 300)).isEqualTo("100g");
+        var alone = new ShoppingItem.Basis(1, 0, 1, 300, DrinkLevel.NORMAL, false);
+        assertThat(ShoppingItem.PORK_BELLY.quantity(alone)).isEqualTo("200g");
+        assertThat(ShoppingItem.PORK_NECK.quantity(alone)).isEqualTo("100g");
     }
 
     @Test
-    void 방장이_술_안_마시는_사람과_고기_양을_고치면_다시_센다() throws Exception {
+    void 누구나_술_안_마시는_사람과_고기_양을_고치면_다시_센다() throws Exception {
         mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "민지"))
-                .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkers\": 0, \"meatGrams\": 250 }"))
-                .andExpect(status().isForbidden());
-        mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "재현"))
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkers\": 0, \"meatGrams\": 250 }"))
                 .andExpect(status().isOk())
                 // 8 × 250 × 0.7 × 2 = 2,800g, 술 마시는 사람이 없으면 술 줄은 빠진다
@@ -137,5 +136,54 @@ class ShoppingTest {
         mvc.perform(put("/api/trips/1/shopping/plan").session(host).contentType(MediaType.APPLICATION_JSON)
                         .content("{ \"meatGrams\": 400 }"))
                 .andExpect(jsonPath("$.drinkers").value(3)).andExpect(jsonPath("$.meatGrams").value(400));
+    }
+
+    @Test
+    void 목살을_빼면_그만큼_삼겹살로_산다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/removed/PORK_NECK").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("4.8kg")));
+    }
+
+    @Test
+    void 술을_가볍게로_고르면_반만_산다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkLevel\": \"LIGHT\" }"))
+                .andExpect(jsonPath("$.drinkLevel").value("LIGHT"))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("6병")))
+                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("16캔")));
+    }
+
+    @Test
+    void 챙겼어요를_누르면_내가_맡은_것이_되고_내려놓으면_표시도_지워진다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        mvc.perform(put("/api/trips/1/shopping/checked/SPEAKER").session(minji))
+                .andExpect(jsonPath("$.items[?(@.key == 'SPEAKER')].checked").value(hasItem(true)))
+                .andExpect(jsonPath("$.items[?(@.key == 'SPEAKER')].buyerName").value(hasItem("민지")));
+        mvc.perform(delete("/api/trips/1/shopping/items/SPEAKER").session(minji))
+                .andExpect(jsonPath("$.items[?(@.key == 'SPEAKER')].checked").value(hasItem(false)));
+    }
+
+    @Test
+    void 살_것은_담았어요를_눌러도_누가_맡지_않는다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/checked/SOJU").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].checked").value(hasItem(true)))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].buyerName").value(hasItem((Object) null)));
+        mvc.perform(delete("/api/trips/1/shopping/checked/SOJU").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].checked").value(hasItem(false)));
+    }
+
+    private ResultActions writeMemo(String who, String memo, String before) throws Exception {
+        var body = "{ \"memo\": \"" + memo + "\", \"before\": \"" + before + "\" }";
+        return mvc.perform(put("/api/trips/1/shopping/memo").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 메모는_누구나_적고_그사이_남이_고쳤으면_409() throws Exception {
+        writeMemo("민지", "숯은 펜션에 있대", "").andExpect(status().isOk())
+                .andExpect(jsonPath("$.memo").value("숯은 펜션에 있대"));
+        writeMemo("도윤", "새우 못 먹는 사람 있음", "").andExpect(status().isConflict());
+        writeMemo("도윤", "숯은 펜션에 있대. 새우 빼기", "숯은 펜션에 있대").andExpect(status().isOk());
+        writeMemo("민지", "가".repeat(1001), "").andExpect(status().isBadRequest());
     }
 }

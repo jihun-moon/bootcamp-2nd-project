@@ -114,14 +114,14 @@ class ScenarioTest {
         assertThat(board.get("responded").asInt()).isEqualTo(8);
         assertThat(board.get("available").get(D1.plusDays(2).toString()).size()).isEqualTo(7);
 
-        // 설문: 차 있는 사람 둘(방장, 친구1), 계획형 한 명(친구2). 한 명이 늦어도 답한 일곱은 역할이 있다
+        // 설문: 차 있는 사람 둘(방장, 친구1), 계획형 한 명(친구2). 한 명이 늦어도 총무와 운전은 정해진다
         for (var i = 0; i < 7; i++) api.survey(tripId, people.get(i), i <= 1, i == 2 ? "PLANNER" : "OUTLINE");
-        assertThat(roles(tripId, people.get(0)).get("assignments").size()).isEqualTo(7);
+        assertThat(roles(tripId, people.get(0)).get("assignments").size()).isEqualTo(3);
 
-        // 마지막 사람까지 끝내면 방장이 누르지 않아도 8명 모두 역할이 생긴다. 운전은 차 있는 둘, 총무는 계획형
+        // 마지막 사람까지 끝내면 방장이 누르지 않아도 다시 맞춘다. 운전은 차 있는 둘, 총무는 계획형
         api.survey(tripId, people.get(7), false, "SPONTANEOUS");
         var after = roles(tripId, people.get(3));
-        assertThat(after.get("assignments").size()).isEqualTo(8);
+        assertThat(after.get("assignments").size()).isEqualTo(3);
         assertThat(membersIn(after, "운전"))
                 .containsExactlyInAnyOrder(people.get(0).memberId(), people.get(1).memberId());
         assertThat(membersIn(after, "총무·일정")).containsExactly(people.get(2).memberId());
@@ -148,28 +148,30 @@ class ScenarioTest {
     }
 
     @Test
-    void 세_명이면_필수_역할부터_차고_차_없으면_운전은_비운다() throws Exception {
+    void 세_명이고_차가_없으면_총무만_정하고_운전은_비운다() throws Exception {
         var room = room(3);
         var tripId = room.tripId();
         var people = room.people();
         for (var person : people) api.survey(tripId, person, false, "OUTLINE");
 
         var board = roles(tripId, people.get(0));
-        assertThat(board.get("assignments").size()).isEqualTo(3);
+        assertThat(board.get("assignments").size()).isEqualTo(1);
         assertThat(membersIn(board, "운전")).isEmpty();
     }
 
     @Test
-    void 열다섯_명이면_자리를_저절로_더해_모두_역할이_생긴다() throws Exception {
-        var room = room(15);
-        var tripId = room.tripId();
-        var people = room.people();
-        for (var i = 0; i < 15; i++) api.survey(tripId, people.get(i), i < 2, "OUTLINE");
+    void 세_명이면_차가_둘_있어도_한_대로_간다() throws Exception {
+        var room = room(3);
+        for (var person : room.people()) api.survey(room.tripId(), person, true, "OUTLINE");
 
-        var board = roles(tripId, people.get(0));
-        assertThat(board.get("assignments").size()).isEqualTo(15);
-        // 기본 자리 8개로 모자란 일곱을 둘로 나눈다
-        assertThat(membersIn(board, "설거지")).hasSize(4);
-        assertThat(membersIn(board, "방 정리")).hasSize(3);
+        assertThat(membersIn(roles(room.tripId(), room.people().get(0)), "운전")).hasSize(1);
+    }
+
+    @Test
+    void 새_방에는_총무와_운전만_있다() throws Exception {
+        var room = room(2);
+        var titles = new ArrayList<String>();
+        roles(room.tripId(), room.people().get(0)).get("roles").forEach(role -> titles.add(role.get("title").asString()));
+        assertThat(titles).containsExactly("총무·일정", "운전");
     }
 }

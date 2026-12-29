@@ -77,13 +77,13 @@ class FlexibilityTest {
     }
 
     @Test
-    void 둘이_당일치기면_아침_장보기는_빠지고_역할은_둘에게() throws Exception {
+    void 둘이_당일치기면_아침_장보기는_빠지고_차가_없으면_총무만() throws Exception {
         var room = room("당일", 2, D1, D1);
         var tripId = room.tripId();
         var two = room.people();
         for (var person : two) survey(tripId, person, false);
         var roles = read(two.get(0).session(), "/api/trips/" + tripId + "/roles");
-        assertThat(roles.get("assignments").size()).isEqualTo(2);
+        assertThat(roles.get("assignments").size()).isEqualTo(1);
         mvc.perform(get("/api/trips/" + tripId + "/shopping").session(two.get(1).session()))
                 .andExpect(jsonPath("$.nights").value(0))
                 .andExpect(jsonPath("$.items[*].key", not(hasItem("RICE"))))

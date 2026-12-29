@@ -13,6 +13,8 @@
   <meta name="theme-color" content="#0e7c72">
   <!-- 보내기 단추가 카톡을 바로 보낼지, 공유 창을 띄울지 common.js 가 읽는다 -->
   <meta name="kakao-talk" th:content="${kakaoTalk}">
+  <!-- 초대 보내기가 카톡 친구 고르는 창을 바로 연다. 키가 없는 서버면 공유 창·복사로 간다(common.js sendInvite) -->
+  <meta name="kakao-key" th:if="${mapKey}" th:content="${mapKey}">
   <title th:text="${title} + ' | TripMate'">TripMate</title>
   <!-- 정산 받는 링크처럼 이름·금액이 든 공개 화면은 검색에 안 잡히게 -->
   <meta name="robots" content="noindex, nofollow" th:if="${noindex}">
@@ -72,7 +74,7 @@
         <h2>내 여행방 <span id="my-trips-todo" class="todo-pill" hidden></span></h2>
         <a th:href="@{/trips/new}" class="btn small">+ 새 방</a>
       </div>
-      <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·장보기는 방에 들어가 같이 정해요.</p>
+      <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·메모는 방에 들어가 같이 정해요.</p>
       <p id="my-trips-empty" class="muted small" hidden>아직 들어간 방이 없어요. 친구에게 받은 초대 링크를 누르거나 새 방을 만들어요.</p>
       <ul id="trip-list" class="trip-list"><li class="muted small">불러오는 중…</li></ul>
       <button type="button" id="trips-tidy" class="link small" hidden>여러 방 한 번에 나가기</button>
@@ -112,6 +114,7 @@
         <button type="button" id="btn-share-invite">친구 초대하기</button>
         <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
         <hr>
+        <a th:href="@{/demo}">쓰는 법 보기(체험 방)</a>
         <button type="button" id="btn-big-text">글씨 크게 보기</button>
         <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 같은 자리가 "끄기"가 된다 -->
         <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 알림 받기</a>
@@ -130,10 +133,10 @@
   <p id="trip-meta" class="muted"></p>
   <nav class="tabs">
     <a th:href="@{/trips/{id}(id=${tripId})}" th:classappend="${tab == 'overview'} ? 'active'" th:attr="aria-current=${tab == 'overview'} ? 'page'">개요</a>
-    <a th:href="@{/trips/{id}/survey(id=${tripId})}" th:classappend="${tab == 'survey'} ? 'active'" th:attr="aria-current=${tab == 'survey'} ? 'page'">설문</a>
-    <a th:href="@{/trips/{id}/roles(id=${tripId})}" th:classappend="${tab == 'roles'} ? 'active'" th:attr="aria-current=${tab == 'roles'} ? 'page'">역할</a>
+    <a id="tab-survey" th:href="@{/trips/{id}/survey(id=${tripId})}" th:classappend="${tab == 'survey'} ? 'active'" th:attr="aria-current=${tab == 'survey'} ? 'page'">설문</a>
+    <a id="tab-roles" th:href="@{/trips/{id}/roles(id=${tripId})}" th:classappend="${tab == 'roles'} ? 'active'" th:attr="aria-current=${tab == 'roles'} ? 'page'">역할</a>
     <a id="tab-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" th:classappend="${tab == 'stays'} ? 'active'" th:attr="aria-current=${tab == 'stays'} ? 'page'">숙소</a>
-    <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">장보기</a>
+    <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">메모</a>
     <!-- 먼저 낸 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
     <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'" th:attr="aria-current=${tab == 'receipt'} ? 'page'">정산</a>
     <!-- 아래로 읽는 동안 위 제목이 사라지면 어느 방인지 여기 남는다(PC). 누르면 맨 위로 -->
@@ -168,12 +171,12 @@
     <div id="assistant-log" class="assistant-log" aria-live="polite">
       <div id="assistant-hello" class="assistant-hello">
         <p>생각나는 대로 길게 말하세요. 여러 가지를 한 번에 말해도 하나씩 다 챙겨 줘요. 영수증은 사진만 올리면 돼요.</p>
-        <p class="muted small">"고기 9만 원 내가 냈고 과자는 내가 살게. 근데 숙소는 어디가 나아?"</p>
+        <p class="muted small">"고기 9만 원 내가 냈고 보드게임은 내가 챙길게. 근데 우리 뭐 빠졌어?"</p>
       </div>
       <!-- 대화가 길어지면 위로 밀려 올라간다. 대화 칸을 줄이지 않고, 올려 보면 언제나 있다 -->
       <details class="assistant-privacy">
         <summary>AI로 보내는 것</summary>
-        <p>질문, 올린 영수증 사진, 이 방 정보(이름·역할·차·숙소·장보기·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고
+        <p>질문, 올린 영수증 사진, 이 방 정보(이름·역할·차·숙소·우리 메모·목록·정산, 설문에서는 여행 유형과 하고 싶은 것만)가 답을 만들려고
           AI(Anthropic, 미국)로 보내져요. 서버는 대화와 사진을 저장하지 않고, 이 창의 대화는 브라우저 탭을 닫으면 사라져요.</p>
       </details>
     </div>

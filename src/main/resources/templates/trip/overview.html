@@ -35,31 +35,19 @@
         <button type="button" id="rename-cancel" class="btn" data-esc>닫기</button>
         <button type="submit" class="btn primary">저장</button>
       </div>
-      <!-- 방 지우기(방장): 설문·역할·숙소·장보기·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
+      <!-- 방 지우기(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
       <button type="button" id="btn-delete-trip" class="link small danger-link">이 방 지우기</button>
     </form>
-    <!-- 지금 나에게 맞는 다음 할 일 하나. 처음 들어온 사람이 "여기서 뭘 하지?"를 고민하지 않게 trip.js 가 고른다 -->
+    <!-- 지금 나에게 맞는 할 일 하나와, 그 아래 내가 할 일 전부. 방장·총무·운전·초대받은 친구가 서로 다르게 본다(trip.js mySteps).
+         처음 들어온 사람이 "여기서 뭘 하지?"를 고민하지 않게 상자 하나로 끝낸다 -->
     <section id="next" class="ov-next box stack">
-      <ol id="trip-steps" class="trip-steps" aria-label="여행 준비 순서"></ol>
+      <p id="my-role" class="my-role-line small" hidden></p>
       <h2 id="next-title"></h2>
       <p id="next-text" class="muted"></p>
       <p id="next-stay" class="between small" hidden></p>
       <p id="next-memo" class="small keep-lines" hidden></p>
       <div id="next-actions" class="row wrap action-row"></div>
-    </section>
-    <!-- 내 할 일: 내 역할, 내가 맡은 장보기, 안 낸 회비, 보낼 돈, 숙소 표. 탭마다 흩어진 것을 한 장으로 -->
-    <section id="my-todo" class="box stack" hidden>
-      <div class="between"><h2>내 할 일</h2><span id="my-role" class="muted small"></span></div>
-      <ol id="my-todo-list" class="progress-list"></ol>
-      <div id="host-help" hidden>
-        <button type="button" class="btn small ai-only" data-ask="방 설정 도와줘" hidden>AI로 방 설정하기</button>
-      </div>
-    </section>
-    <!-- 준비 체크: 탭마다 흩어진 날짜·설문·역할·숙소·장보기를 다 눌러 보지 않고 "뭐가 남았지?"를 알게. 한눈에 다섯 줄(당일치기는 숙소 빼고 넷), 누르면 그 화면 -->
-    <section class="ov-progress box stack">
-      <div class="between"><h2>준비 체크</h2><span id="progress-count" class="muted small"></span></div>
-      <ol id="progress" class="progress-list"></ol>
-      <button type="button" class="btn small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 단톡 글 쓰기</button>
+      <ol id="my-steps" class="progress-list" aria-label="내가 할 일" hidden></ol>
     </section>
     <!-- 날짜 맞추기: 방에 날짜가 없을 때만. 되는 날을 누르면 바로 저장되고, 겹치는 날로 좋은 후보 셋을 보인다 -->
     <section id="dates-card" class="ov-dates box stack" hidden>
@@ -82,7 +70,7 @@
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
          정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js drawDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
-    <!-- 방장만: 안 해도 여행이 굴러가는 일은 상자를 따로 펴지 않고 단추로만 둔다. 누르면 그 상자가 열린다(trip.js) -->
+    <!-- 방장·총무만: 안 해도 여행이 굴러가는 일은 상자를 따로 펴지 않고 단추로만 둔다. 누르면 그 상자가 열린다(trip.js) -->
     <section class="ov-later box stack">
       <h2>필요할 때만</h2>
       <div class="row wrap action-row">
@@ -90,10 +78,11 @@
         <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
         <button type="button" id="later-talk" class="btn small" hidden>카톡 자동으로 보내기</button>
+        <button type="button" class="btn small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 단톡 글 쓰기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
-    <button type="button" id="show-all" class="link small muted" hidden>모이는 곳·규칙·준비 상황도 보기</button>
+    <button type="button" id="show-all" class="link small muted" hidden>모이는 곳·규칙·사람 보기</button>
     </div>
     <div class="ov-side">
     <!-- 방 규칙: 운전자 기름값, 전날 불참 예약금, 술값. 방 개요에서 모두가 보고 방장만 바꾼다 -->
@@ -126,8 +115,9 @@
       <ul id="members" class="grid4"></ul>
       <div class="row">
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
-        <button type="button" id="btn-invite" class="btn">보내기</button>
+        <button type="button" id="btn-copy-invite" class="btn">복사</button>
       </div>
+      <button type="button" id="btn-invite" class="btn block">카톡으로 초대 보내기</button>
       <!-- 방장만(trip.js). 링크 없이 친구 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
            새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
       <div class="row wrap people-acts">

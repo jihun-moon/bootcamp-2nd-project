@@ -276,9 +276,11 @@ var AI_TALKS = {
     title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
   paid: { question: '숯 1만 8천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
     title: '쓴 돈 18,000원', detail: '식비 · 숯 · 하준 님이 냄', button: '적기' },
-  many: { question: '모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 과자는 내가 살게. 아 맞다 기름값 5만 2천 원 내가 냈어',
+  many: { question: '모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 보드게임은 내가 챙길게. 아 맞다 기름값 5만 2천 원 내가 냈어',
     answer: '네 가지 챙겼어요. 맞는지 보고 저장해 주세요.', title: '8시 30분에 모이기 외 3개',
-    detail: '어머니 · 과자 · 기름값 52,000원', button: '모두 저장' }
+    detail: '어머니 · 보드게임 · 기름값 52,000원', button: '모두 저장' },
+  memo: { question: '우리 뭐 빠졌어?', answer: '메모랑 목록을 봤어요. 고기는 있는데 집게와 가위가 없어요.\n예린 님 새우 알레르기도 적혀 있으니 해산물은 따로 구워요.',
+    title: '챙겨 갈 것에 더하기', detail: '집게 1개 · 가위 1개', button: '더하기' }
 };
 var aiTalkRound = 0;  // 도중에 다른 말을 누르면 앞 대화는 이 번호가 달라져 멈춘다
 async function playAiTalk(key) {
@@ -379,7 +381,10 @@ function shadeHeaderOnScroll() {
 // from 은 처음 보일 자리, tap 은 진짜로 누르고 point 는 가리키기만, next 는 끝나고 "직접 눌러 보세요"로 반짝일 단추.
 // 단추가 하는 일은 demo-room.js(체험 방과 같은 코드)
 var SCENES = {
-  shopping: { panel: 'shopping', from: '[data-claim-all]', next: '[data-claim-all]', play: [{ tap: '[data-claim]' }] },
+  shopping: { panel: 'shopping', from: '.memo', next: '[data-claim]', play: [
+    { point: '.memo' },
+    { tap: '.list-view [data-view="bring"]' },
+    { tap: '[data-claim]' }] },
   dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
     { tap: '[data-poke]' },
     { tap: '.push-open' }] },
@@ -416,6 +421,7 @@ function bindLivePhone(view, room, stop) {
   $(view).on('click', '.tab, [data-goto]', function (e) {
     e.preventDefault();
     openLivePanel(view, this.dataset.tab || this.dataset.goto);
+    if (this.dataset.list) showDemoList(room, this.dataset.list);
     view.classList.add('in-use');
   });
 }

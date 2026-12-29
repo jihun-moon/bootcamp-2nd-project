@@ -319,4 +319,20 @@ class SettleTest {
         }
         assertThat(board("재현").get("transfers").size()).isZero();
     }
+
+    @Test
+    void 무엇을_샀는지_같이_적어_둔다() throws Exception {
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 35000, \"detail\": \" 삼겹살 32,000 · 상추 3,000 \" }")
+                .andExpect(status().isCreated());
+        assertThat(board("도윤").get("lines").get(0).get("detail").asString()).isEqualTo("삼겹살 32,000 · 상추 3,000");
+    }
+
+    @Test
+    void 렌트비는_고른_사람끼리만_나눈다() throws Exception {
+        pay("민지", "{ \"kind\": \"RENT\", \"amount\": 90000, \"sharerIds\": [2, 3, 4] }")
+                .andExpect(status().isCreated());
+        var transfers = board("민지").get("transfers");
+        assertThat(transfers.size()).isEqualTo(2);
+        assertThat(transfers.get(0).get("amount").asInt()).isEqualTo(30_000);
+    }
 }

@@ -1,4 +1,4 @@
-// 우리 여행 영수증. 방·역할·숙소·교통비·장보기를 한 번에 읽어 영수증 한 장으로 그리고, 같은 내용을 그림(PNG)으로 만들어 보낸다
+// 우리 여행 영수증. 방·역할·숙소·교통비·쓴 돈을 한 번에 읽어 영수증 한 장으로 그리고, 같은 내용을 그림(PNG)으로 만들어 보낸다
 var tripId = $('body').data('trip-id');
 var receiptLines = null; // 화면과 그림이 같이 쓰는 줄: { kind: 'title'|'meta'|'cut'|'row'|'total'|'note', left, right }
 
@@ -17,7 +17,7 @@ function pickStay(stays) {
   return ranked[0] || null;
 }
 
-// parts: 역할 보드, 숙소 목록, 교통비(못 찾았으면 null), 장보기, 정산. 영수증 화면이 한 번에 읽어 넘긴다
+// parts: 역할 보드, 숙소 목록, 교통비(못 찾았으면 null), 정산. 영수증 화면이 한 번에 읽어 넘긴다
 function buildLines(trip, parts) {
   var people = trip.members.length;
   var meta = [trip.destination || '지역 미정', formatPeriod(trip.startDate, trip.endDate), people + '명'].join(' · ');
@@ -59,10 +59,10 @@ function addSpentLines(out, trip, settlement) {
   out.push({ kind: 'note', left: '먼저 낸 돈과 회비를 뺀 금액은 정산에 있어요' });
 }
 
-// 다녀오기 전: 숙소·교통·장보기로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
+// 다녀오기 전: 숙소·교통·산 먹을거리로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
 function addExpectedLines(out, trip, parts) {
   var stayPart = addStayLine(out, trip, parts.stays, sumWhere(parts.settlement.lines, 'kind', 'STAY'));
-  var total = stayPart + addTravelLines(out, trip, parts.travel) + addShoppingLine(out, trip, parts);
+  var total = stayPart + addTravelLines(out, trip, parts.travel) + addSpentLines(out, trip, parts.settlement);
   if (!total) {
     var missing = isDayTrip(trip) ? '운전' : '숙소 가격과 운전';
     out.push({ kind: 'note', left: missing + '이 정해지면 1인 예상 금액이 찍혀요' });
@@ -83,7 +83,7 @@ function addRoleLines(out, trip, roleBoard) {
     var reason = (picked[0].reasons || [])[0];
     out.push({ kind: 'row', left: role.title + '  ' + names, right: reason || '' });
   });
-  if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 두 명이 설문하면 정해져요' });
+  if (!roleBoard.assignments.length && !trip.solo) out.push({ kind: 'note', left: '역할은 아직 안 정했어요' });
 }
 
 // 숙소 줄을 더하고 1인 숙소비를 돌려준다. 1박(추가 인원 요금까지) × 박 수와 정산에 적힌 숙소값(paid) 가운데 큰 쪽을 나눈다
@@ -130,17 +130,22 @@ function addMyCarLine(out, trip, carLegs, exemptRule) {
   return share;
 }
 
-// 장보기 줄을 더하고 내 몫을 돌려준다. 술값은 마신 사람끼리 나누는 방이 있어 인원으로 똑같이 나누지 않고
-// 정산이 줄마다 정한 나눌 사람(sharerIds)으로 센다. 그래야 위의 "지금까지 내 몫"과 숫자가 같다
-function addShoppingLine(out, trip, parts) {
-  var shopping = parts.shopping;
-  if (!shopping || !shopping.spent) return 0;
-  var mine = parts.settlement.lines.filter(function (line) {
-    return line.shopping && line.sharerIds.indexOf(trip.meId) >= 0;
-  }).reduce(function (sum, line) { return sum + line.amount / line.sharerIds.length; }, 0);
+// 이미 쓴 렌트비와 먹을거리(술 포함)에서 내 몫을 더한다. 술은 마신 사람, 렌트비는 탄 사람끼리 나누는 방이 있어
+// 정산이 줄마다 정한 나눌 사람(sharerIds)으로 센다. line.shopping 은 예전에 장보기 줄마다 적은 돈이다
+function addSpentLines(out, trip, settlement) {
+  var rent = settlement.lines.filter(function (line) { return line.kind === 'RENT'; });
+  var food = settlement.lines.filter(function (line) {
+    return line.shopping || line.kind === 'FOOD' || line.kind === 'DRINK';
+  });
+  return addMyShare(out, trip, '렌트비', rent) + addMyShare(out, trip, '장보기·식비', food);
+}
+
+function addMyShare(out, trip, label, lines) {
+  var mine = lines.filter(function (line) { return line.sharerIds.indexOf(trip.meId) >= 0; })
+    .reduce(function (sum, line) { return sum + line.amount / line.sharerIds.length; }, 0);
+  if (!mine) return 0;
   var part = Math.ceil(Math.round(mine) / WON_UNIT) * WON_UNIT;
-  var bought = shopping.items.concat(shopping.extras).filter(function (i) { return i.buyerId; }).length;
-  out.push({ kind: 'row', left: '장보기  ' + bought + '가지', right: won(part) });
+  out.push({ kind: 'row', left: label, right: won(part) });
   return part;
 }
 
@@ -267,7 +272,7 @@ function shareReceipt() {
   }).finally(function () { $('#btn-receipt-share').prop('disabled', false); });
 }
 
-// GET: /api/trips/1/roles, /api/trips/1/stays, /api/trips/1/roles/travel, /api/trips/1/shopping
+// GET: /api/trips/1/roles, /api/trips/1/stays, /api/trips/1/roles/travel
 // 교통비는 길찾기를 부르니 느리거나 안 될 수 있다. 실패해도 나머지로 영수증을 뽑는다
 // settlement 는 정산 상자가 이미 읽는 중인 응답(settle.js initSettle)이라 한 번 더 부르지 않는다
 function loadReceipt(trip, settlement) {
@@ -277,12 +282,11 @@ function loadReceipt(trip, settlement) {
     .fail(function () { travel.resolve(null); });
   // $.when 은 ajax 마다 [값, 상태, xhr] 를 넘겨서 [0] 으로 값을 꺼낸다
   $.when(api('GET', '/api/trips/' + tripId + '/roles'), api('GET', '/api/trips/' + tripId + '/stays'), travel,
-    api('GET', '/api/trips/' + tripId + '/shopping'), settlement)
-    .done(function (roles, stays, travelData, shopping, settled) {
+    settlement)
+    .done(function (roles, stays, travelData, settled) {
       // message 가 오면 길을 못 찾은 것이라 교통 줄을 뺀다
       var usableTravel = (travelData && travelData.message) ? null : travelData;
-      var parts = { roleBoard: roles[0], stays: stays[0].stays, travel: usableTravel, shopping: shopping[0],
-        settlement: settled[0] };
+      var parts = { roleBoard: roles[0], stays: stays[0].stays, travel: usableTravel, settlement: settled[0] };
       receiptLines = buildLines(trip, parts);
       renderReceipt();
       // 역할도 숙소도 없으면 빈 종이라 보내라고 하지 않는다

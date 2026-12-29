@@ -80,7 +80,8 @@ public class TravelService {
         Integer perPerson = null;
         Integer perPassenger = null;
         if (driving.isEmpty()) {
-            tips.add("운전할 사람이 정해지면 1인 교통비가 나와요.");
+            var hasDriver = legs.stream().anyMatch(TravelDto.Leg::driver);
+            tips.add(hasDriver ? "운전하는 친구의 출발 동네를 알면 1인 교통비가 나와요." : "운전할 사람이 정해지면 1인 교통비가 나와요.");
         } else {
             var total = driving.stream().mapToInt(l -> (l.fuel() + l.toll()) * ROUND_TRIP).sum();
             perPerson = Money.roundUpToHundred((double) total / plan.memberCount());

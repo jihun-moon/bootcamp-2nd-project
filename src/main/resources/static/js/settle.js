@@ -1,11 +1,12 @@
-// 다녀와서 "누가 누구에게 얼마". 먼저 낸 돈을 적으면 보낼 줄이 바로 나온다. 장보기 "내가 살게"에 적은 돈은 저절로 들어온다.
+// 다녀와서 "누가 누구에게 얼마". 먼저 낸 돈을 적으면 보낼 줄이 바로 나온다. 예전 방에서 장보기 줄마다 적은 돈도 같이 센다.
 // 영수증 화면(receipt.js)이 방을 읽은 뒤 initSettle(trip) 을 부른다. tripId 는 receipt.js 가 정한 것을 같이 쓴다
 var SETTLED_KEY_PREFIX = 'tripmate.settled.';  // "정산 끝" 도장을 이 휴대폰에서 봤는지(localStorage, 뒤에 방 번호)
 var settle = null;
 var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이라 모두 나눈다
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
 var settleKind = 'STAY';
-// 띠에는 장보기 화면에서 저절로 들어온 돈도 보인다. 빠지면 띠의 합이 "모두 얼마"와 어긋난다
+var photoDrink = 0;     // 영수증 사진에서 읽은 술값. 술값은 마신 사람끼리 나누는 방에서만 따로 적는다
+// 띠에는 예전 방에서 장보기 줄마다 적은 돈도 보인다. 빠지면 띠의 합이 "모두 얼마"와 어긋난다
 var KIND_BAR_KINDS = SETTLE_KINDS.concat([['SHOPPING', '장보기']]);
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
 var settleSharers = null;
@@ -86,6 +87,7 @@ function myShareByKind(board, share) {
 function zeroShareNote(kind) {
   var note = $('<div class="muted small">');
   if (kind.kind === 'FUEL') fillFuelNote(note);
+  else if (kind.kind === 'RENT') note.text('렌트비는 0원이에요. 차를 안 탄 걸로 되어 있어요.');
   else if (kind.kind === 'DRINK') note.text('술값은 0원이에요. 안 마시는 걸로 되어 있어요.');
   else note.text(kind.label + ' 0원 · 나눌 사람에서 빠졌어요.');
   return note;
@@ -160,20 +162,13 @@ function settleRulesText(board) {
   return text + '보낼 돈은 100원 단위로 맞춰요.';
 }
 
-// 총무가 낸 돈은 회비에서 나간 것으로 본다. "회비 얼마 남았어?"를 총무에게 묻지 않게
-function duesLeftText(board) {
-  var pot = duesPot(board.dues);
-  var spent = sumWhere(board.lines, 'payerId', board.dues.collectorId);
-  if (spent > pot) return '모인 회비 ' + won(pot) + '보다 ' + won(spent - pot) + ' 더 썼어요';
-  if (spent) return '모인 회비 ' + won(pot) + ' 중 ' + won(pot - spent) + ' 남았어요';
-  return '회비 ' + won(pot) + (duesAllPaid(board.dues, settleTrip.members) ? '이 다 모였어요' : ' 모이는 중');
-}
-
 // 아직 남은 보낼 줄
 function renderTransfers(board, me, duesPending) {
   var list = $('#settle-transfers').empty();
   if (duesPending) {
-    list.append($('<li class="strong">').text(duesLeftText(board)),
+    var more = moreDuesButton(settleTrip, board.dues, renderSettle);
+    list.append($('<li class="strong">').text(duesLeftText(board.dues, settleTrip.members)),
+      more && $('<li>').append(more),
       $('<li class="muted">').text('보낼 돈은 다녀오면 여기에 나와요. ' + (board.dues.collectorId === me.id
         ? '회비로 낸 돈은 아래에 적어 주세요.' : '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 적어요.')));
   } else if (!board.lines.length) {
@@ -272,7 +267,7 @@ function undoPayment(payment) {
   });
 }
 
-// 먼저 낸 돈. 장보기 줄은 장보기 화면에서 고친다. 내가 적은 줄과 방장은 지울 수 있다
+// 먼저 낸 돈. 예전 방에서 장보기 줄마다 적은 돈은 메모 화면에서 고친다. 내가 적은 줄과 방장은 지울 수 있다
 // 새로 적은 줄이 맨 위에 오게 뒤집고, 열 줄 넘으면 접는다(한 방에 300줄까지 쌓인다)
 var LINES_SHOWN = 10;
 function renderLines(board, me) {
@@ -281,6 +276,11 @@ function renderLines(board, me) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
     var day = line.spentOn ? dayLabel(line.spentOn) + ' ' : '';
     var label = $('<span>').text(day + line.payerName + ' · ' + line.label + sharedBy);
+    // 무엇을 샀는지는 접어 둔다. 총무가 "여기서 뭐 샀더라" 할 때 펴 본다
+    if (line.detail) {
+      label = $('<details class="line-detail">').append($('<summary>').text(label.text()),
+        $('<p class="muted keep-lines">').text(line.detail));
+    }
     var row = $('<li class="between">').append(label);
     if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
       $('<button type="button" class="icon-btn remove-btn" title="지우기">').attr('aria-label', line.label + ' 지우기')
@@ -445,7 +445,10 @@ function toggleSharers() {
 }
 
 function clearExpenseForm() {
-  $('#settle-amount, #settle-memo').val('');
+  $('#settle-amount, #settle-memo, #settle-detail').val('');
+  $('#settle-detail-box').prop('hidden', true);
+  photoDrink = 0;
+  $('#settle-drink').prop('hidden', true);
   resetSharers();   // 다음 돈은 다시 모두로
 }
 
@@ -462,16 +465,25 @@ function addExpense(e) {
   var payerId = isRecorder(settle) ? Number($('#settle-payer').val()) : null;
   var spentOn = $('#settle-day-box').prop('hidden') ? null : settleDay;
   var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
-    payerId: payerId, spentOn: spentOn };
+    payerId: payerId, spentOn: spentOn, detail: $('#settle-detail').val().trim() || null };
+  var drink = photoDrink < amount && $('#settle-drink [aria-pressed]').attr('aria-pressed') === 'true' ? photoDrink : 0;
+  body.amount -= drink;
   // 끊긴 게 확실할 때만 여기 둔다. 신호가 약해 답만 못 받은 것까지 두면 같은 돈이 두 번 적힌다
   if (!navigator.onLine) {
-    keepExpense(waitingKey(tripId, settleTrip.meId), body);
+    var waitingAt = waitingKey(tripId, settleTrip.meId);
+    keepExpense(waitingAt, body);
+    if (drink) keepExpense(waitingAt, $.extend({}, body, { kind: 'DRINK', amount: drink, detail: null }));
     button.prop('disabled', false);
     clearExpenseForm();
     showToast('인터넷이 끊겨서 이 휴대폰에 적어 뒀어요. 이어지면 저절로 올려요.');
     return;
   }
+  // 술값을 떼면 두 줄이다. 앞줄이 적힌 뒤에 술 줄을 적어야 하나만 적히고 끝나는 일을 바로 안다
   saveExpense(tripId, body)
+    .then(function (board) {
+      if (!drink) return board;
+      return saveExpense(tripId, $.extend({}, body, { kind: 'DRINK', amount: drink, detail: null }));
+    })
     .done(function (board) {
       var kind = SETTLE_KINDS.find(function (each) { return each[0] === body.kind; });
       renderSettle(board);
@@ -485,7 +497,8 @@ function addExpense(e) {
 // 영수증 사진: 줄여서 JPEG 로 보내고, 읽은 값으로 칸만 채운다.
 // 적기는 사람이 누른다(AI 가 틀린 숫자가 바로 나뉘지 않게)
 // POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." }
-//   -> { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
+//   -> { "amount": 92000, "kind": "FOOD", "memo": "OO마트", "detail": "삼겹살 x2 54,000원\n소주 x6 11,400원",
+//        "drinkAmount": 11400 }
 function readReceiptPhoto() {
   var file = this.files[0];
   this.value = '';   // 같은 사진을 다시 골라도 change 가 뜨게
@@ -522,6 +535,11 @@ function fillFromPhoto(read) {
   drawSettleKinds();
   $('#settle-amount').val(read.amount);
   if (read.memo) $('#settle-memo').val(read.memo);
+  $('#settle-detail').val(read.detail);
+  $('#settle-detail-box').prop('hidden', !read.detail);
+  photoDrink = settle.drinksSeparate && read.kind !== 'DRINK' ? read.drinkAmount : 0;
+  $('#settle-drink').prop('hidden', !photoDrink).find('button').attr('aria-pressed', true)
+    .text('술 ' + won(photoDrink) + '은 마신 사람끼리');
   $('#settle-amount').focus();
   showToast(won(read.amount) + ' 읽었어요. 맞으면 "적기"를 눌러 주세요.');
 }
@@ -559,12 +577,16 @@ function initSettle(trip) {
     if (opening) $('#settle-amount').focus();
   });
   if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
-  // 장보기의 "영수증 합계로 적기"에서 왔으면 무엇에 냈나까지 골라 둔다
-  if (new URLSearchParams(location.search).get('kind') === 'FOOD') {
-    settleKind = 'FOOD';
+  // 메모의 "영수증 적기"(FOOD), 개요의 "렌트비 적기"(RENT)에서 왔으면 무엇에 냈나까지 골라 둔다
+  var asked = new URLSearchParams(location.search).get('kind');
+  if (SETTLE_KINDS.some(function (kind) { return kind[0] === asked; })) {
+    settleKind = asked;
     drawSettleKinds();
-    $('#settle-memo').val('장보기');
+    if (asked === 'FOOD') $('#settle-memo').val('장보기');
   }
+  $('#settle-drink button').click(function () {
+    $(this).attr('aria-pressed', $(this).attr('aria-pressed') !== 'true');
+  });
   $('#btn-settle-share').text(tellLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
     tellFriends(settleTrip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
   });

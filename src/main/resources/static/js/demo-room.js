@@ -1,25 +1,60 @@
 // 체험 방 안의 단추. 체험 방(demo.js)과 소개 페이지 휴대폰(home.js)이 같은 화면(trip/demo.html 의 room 조각)을 쓴다.
 // 서버에 저장하지 않고 화면만 바꾼다. 나는 하준이고, 내가 누르면 친구도 뒤따라 움직여서 여럿이 쓰는 방처럼 보인다.
 // 무엇을 했는지는 room 에 'demo:did' 로 알린다: room.on('demo:did', function (e, what, message) { ... })
-var TREASURER = '총무·일정'; // 방장만 넣고 뺀다. 하준은 방장이 아니다
+var TREASURER = '총무·일정'; // 방장이나 지금 총무만 넣고 뺀다. 하준은 둘 다 아니다
+var NO_ROLE = '역할 없는 친구';
 var DEMO_ME = '하준';
 var DEMO_NAMES = ['재현', '민지', '도윤', '서연', '하준', '지우', '예린', '시우'];
 var DUTY_SPINS = 10;
 var dutyTimer = null;
 var PAID_MS = 1300;     // 시우가 "냈어요"를 누르고 화면이 닫히기까지
 var FRIEND_MS = 1400; // 내가 누른 뒤 친구가 따라 움직이기까지
+var MEMO_SAVED_MS = 1000;
+
+// 실제 방의 기본 목록(ShoppingItem, PackingService)과 같은 이름·차례. 8명·2박·7명 마심의 양이다
+var DEMO_BUY = [
+  ['고기', [['삼겹살', '3.4kg'], ['목살', '1.4kg']]],
+  ['곁들임', [['쌈채소', '4봉'], ['쌈장', '1통']]],
+  ['술', [['소주', '10병'], ['맥주 500ml', '28캔']]],
+  ['바베큐', [['숯 3kg', '4봉']]],
+  ['아침', [['햇반', '16개'], ['라면', '16개']]],
+  ['물', [['생수 2L', '12병']]],
+  ['일회용품', [['일회용 접시', '32장'], ['종이컵', '72개'], ['나무젓가락', '32벌'], ['물티슈', '2팩']]]
+];
+var DEMO_BRING = [
+  ['챙겨 갈 것', [['블루투스 스피커', '1개', '지우'], ['멀티탭', '2개'], ['보드게임', '2개'], ['트럼프 카드', '1벌'],
+    ['소화제', '1통'], ['진통제', '1통'], ['밴드', '1통']]]
+];
+var DEMO_PACKING = ['신분증', '휴대폰 충전기', '보조 배터리', '먹는 약', '갈아입을 옷', '속옷·양말', '잠옷', '칫솔·치약',
+  '세면도구', '수건'];
+var ADDED_GROUP = '직접 더한 것';
 
 function bindDemoRoom(room) {
   // 보내는 단추 이름은 진짜 방처럼 기기에 맞춘다. 소개 페이지의 휴대폰은 PC 에서 봐도 휴대폰이다
   if (CAN_SHARE || room.closest('.live-room').length) {
     room.find('[data-phone]').text(function () { return this.dataset.phone; });
   }
+  fillDemoLists(room);
   room.on('click', '[data-vote]', function () { demoVote(room, $(this)); });
   room.on('click', '[data-claim]', function () { demoClaim(room, $(this)); });
   room.on('click', '[data-remove]', function () { demoRemove(room, $(this).closest('.shop-row')); });
-  room.on('click', '[data-claim-all]', function () { demoClaimAll(room); });
-  room.on('click', '.member-card', function () { demoPickRole(room, $(this)); });
-  room.on('click', '[data-move-to]', function () { demoMoveRole(room, $(this)); });
+  room.on('click', '.list-view button', function () { showDemoList(room, this.dataset.view); });
+  room.on('click', '[data-step]', function () { demoStep(room, $(this)); });
+  room.on('click', '.plan-choice button', function () {
+    $(this).attr('aria-pressed', true).siblings().attr('aria-pressed', false);
+    countDemoPlan(room);
+  });
+  room.on('submit', '[data-add]', function (e) {
+    e.preventDefault();
+    demoAdd(room, $(this));
+  });
+  room.on('click', '[data-home-item]', function () {
+    addDemoLine(room, 'bring', [$(this).text(), '', DEMO_ME]);
+    $(this).remove();
+  });
+  room.on('input', '.memo', function () { demoMemo(room); });
+  room.on('click', '.member-card', function () { demoPickRole(room, $(this).closest('.card')); });
+  room.on('click', '.take-role', function () { demoTakeRole(room, $(this)); });
   room.on('click', '[data-poke]', function () { demoPoke(room, $(this)); });
   room.on('click', '[data-received]', function () { demoReceive(room, $(this)); });
   room.on('click', '[data-ride]', function () { demoRide(room, this.dataset.ride); });
@@ -29,6 +64,12 @@ function bindDemoRoom(room) {
     var inBasket = $(this).attr('aria-pressed') !== 'true';
     $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
     $(this).find('.progress-mark').text(inBasket ? '✓' : '');
+    countDemoLists(room);
+    var rows = $(this).closest('[data-list]').find('.shop-row:not([hidden])');
+    if (rows.not('.in-basket').length) return;
+    var list = $(this).closest('[data-list]').data('list');
+    var done = { buy: '다 담았어요!', bring: '다 챙겼어요!', packing: '내 짐 다 챙겼어요!' };
+    room.trigger('demo:did', ['info', done[list]]);
   });
   // 글을 복사하거나 카톡으로 보내는 단추는 여기서 할 일이 없어 진짜 방에서 무엇이 되는지만 알려 준다
   room.on('click', '[data-in-room]', function () { room.trigger('demo:did', ['info', this.dataset.inRoom]); });
@@ -39,7 +80,7 @@ function bindDemoRoom(room) {
   room.on('click', '[data-show-all]', function () {
     var grid = $(this).closest('.ov-grid').addClass('show-all');
     this.hidden = true;
-    showFirst(grid.find('.ov-progress'));
+    showFirst(grid.find('.ov-rules'));
   });
   // 접어 둔 줄 펼치기("펼쳐 보기", "+3 더 보기")
   room.on('click', '[data-demo-more]', function () {
@@ -77,48 +118,177 @@ function demoVote(room, button) {
   });
   room.find('.vote-count').text('3곳 · 표 ' + (wasMine ? 7 : 8) + '/8');
   room.find('.my-vote').text('3곳 · 내 표 ' + (wasMine ? 0 : 1) + '/1');
-  room.find('.todo-vote').prop('hidden', !wasMine);
+  drawNext(room, !wasMine);
   if (wasMine) return;
   delight(button);
   room.trigger('demo:did', ['vote', button.closest('.stay').find('.strong').first().text() + '에 한 표 던졌어요.']);
 }
 
+// 투표를 마치면 개요 맨 위가 다음 할 일로 넘어간다(실제 방 trip.js renderWhatsLeft 와 같은 말)
+function drawNext(room, voted) {
+  room.find('.todo-vote').toggleClass('done', voted).find('.progress-mark').text(voted ? '✓' : '');
+  room.find('.todo-vote .small').text(voted ? '한 표 눌렀어요' : '마음에 드는 곳에 한 표');
+  room.find('.next-title').text(voted ? '준비 끝! 이제 가기만 하면 돼요' : '숙소만 한 표 눌러 주세요');
+  room.find('.next-text').text(voted ? '떠나기 전에 내 짐만 한 번 챙겨요.'
+    : '올라온 숙소 중에 마음에 드는 곳을 누르면 끝이에요.');
+  var go = room.find('.next-go').text(voted ? '내 짐 챙기기' : '숙소 투표하기');
+  go[0].dataset.goto = voted ? 'shopping' : 'stays';
+  if (voted) go[0].dataset.list = 'packing';
+  else delete go[0].dataset.list;
+}
+
+// ---- 메모 탭의 목록 셋 ----
+
+function fillDemoLists(room) {
+  DEMO_BUY.forEach(function (group) {
+    group[1].forEach(function (line) { appendDemoRow(room, 'buy', group[0], line); });
+  });
+  DEMO_BRING.forEach(function (group) {
+    group[1].forEach(function (line) { appendDemoRow(room, 'bring', group[0], line); });
+  });
+  DEMO_PACKING.forEach(function (label) { room.find('[data-list="packing"]').append(demoRow('packing', [label])); });
+  drawTakeRoles(room);
+}
+
+// line 은 [이름, 양, 챙기는 사람]
+function appendDemoRow(room, list, group, line) {
+  var box = room.find('[data-list="' + list + '"]');
+  if (list === 'packing') return box.append(demoRow(list, line));
+  var groupBox = box.children('.shop-box').filter(function () { return $(this).children('h3').text() === group; });
+  if (!groupBox.length) {
+    groupBox = $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(group), '<ul></ul>');
+    if (box.children('.removed-box').length) box.children('.removed-box').before(groupBox);
+    else box.append(groupBox);
+  }
+  return groupBox.children('ul').append(demoRow(list, line));
+}
+
+function demoRow(list, line) {
+  var friend = line[2] && line[2] !== DEMO_ME;
+  var did = list === 'buy' ? ' 담았어요' : ' 챙겼어요';
+  var name = $('<div class="shop-name">').append($('<span class="strong">').text(line[0]));
+  if (list !== 'packing') name.append($('<b class="shop-qty">').text(line[1] || ''));
+  var basket = $('<button type="button" class="basket" aria-pressed="false">')
+    .attr('aria-label', line[0] + did).prop('disabled', !!friend)
+    .append('<span class="progress-mark" aria-hidden="true"></span>');
+  var row = $('<li class="shop-row">').append(basket, name);
+  if (friend) return row.addClass('taken').append($('<span class="muted small">').text(line[2] + '이 챙겨요'));
+
+  var remove = $('<button type="button" class="icon-btn remove-btn" data-remove title="빼기">')
+    .attr('aria-label', line[0] + ' 목록에서 빼기');
+  var part = $('<div class="row">').append(remove);
+  if (list === 'bring') {
+    part.append('<button type="button" class="btn take" data-claim aria-pressed="false">내가 챙길게</button>');
+  }
+  row.append(part);
+  if (line[2] === DEMO_ME) claimLine(row.find('[data-claim]'), true);
+  return row;
+}
+
+function showDemoList(room, view) {
+  room.find('.list-view button').each(function () { $(this).attr('aria-pressed', this.dataset.view === view); });
+  room.find('[data-list-view]').each(function () { this.hidden = this.dataset.listView !== view; });
+}
+
+// "살 것 3/14". 담은 것이 있을 때만 숫자가 붙는다
+function countDemoLists(room) {
+  room.find('.list-view button').each(function () {
+    var rows = room.find('[data-list="' + this.dataset.view + '"] .shop-row:not([hidden])');
+    var done = rows.filter('.in-basket').length;
+    var name = $(this).text().replace(/ \d+\/\d+$/, '');
+    $(this).text(name + (done ? ' ' + done + '/' + rows.length : ''));
+  });
+}
+
+function demoAdd(room, form) {
+  var label = form.find('[name="label"]');
+  var quantity = (form.find('[name="quantity"]').val() || '').trim();
+  addDemoLine(room, form.data('add'), [label.val().trim(), quantity]);
+  form[0].reset();
+  label.trigger('focus');
+}
+
+function addDemoLine(room, list, line) {
+  appendDemoRow(room, list, ADDED_GROUP, line);
+  countDemoLists(room);
+  room.trigger('demo:did', ['add', '"' + line[0] + '" 더했어요.']);
+}
+
+var demoMemoTimer = null;
+function demoMemo(room) {
+  clearTimeout(demoMemoTimer);
+  room.find('.memo-state').text('적는 중');
+  demoMemoTimer = setTimeout(function () { room.find('.memo-state').text('저장했어요'); }, MEMO_SAVED_MS);
+}
+
+function demoStep(room, button) {
+  var value = button.siblings('b');
+  var isMeat = value.hasClass('plan-meat');
+  var next = parseInt(value.text(), 10) + Number(button.data('step'));
+  var min = isMeat ? 100 : 0;
+  var max = isMeat ? 600 : DEMO_NAMES.length;
+  value.text(next + (isMeat ? 'g' : '명'));
+  value.siblings('[data-step^="-"]').prop('disabled', next === min);
+  value.siblings(':not([data-step^="-"])').prop('disabled', next === max);
+  countDemoPlan(room);
+}
+
+// 양은 서버(ShoppingItem.quantity)와 같은 셈. 8명·2박
+var DEMO_NIGHTS = 2;
+var DRINK_RATES = { '가볍게': 0.5, '보통': 1, '많이': 1.5 };
+function countDemoPlan(room) {
+  var meat = DEMO_NAMES.length * parseInt(room.find('.plan-meat').text(), 10) * DEMO_NIGHTS;
+  var bellyOnly = room.find('.plan-kind [aria-pressed="true"]').text() === '삼겹살만';
+  var belly = Math.round(meat * 0.7 / 100) * 100;
+  var rate = DRINK_RATES[room.find('.plan-drink [aria-pressed="true"]').text()];
+  var drinkers = parseInt(room.find('.plan-drinkers').text(), 10);
+  var drinks = drinkers * DEMO_NIGHTS * rate;
+  setDemoQuantity(room, '삼겹살', demoKg(bellyOnly ? meat : belly));
+  setDemoQuantity(room, '목살', bellyOnly ? '' : demoKg(meat - belly));
+  setDemoQuantity(room, '소주', drinks ? Math.ceil(drinks * 0.7 - 1e-9) + '병' : '');
+  setDemoQuantity(room, '맥주 500ml', drinks ? Math.ceil(drinks * 2) + '캔' : '');
+  room.find('.plan-drink').parent().prop('hidden', !drinkers);
+  hideEmptyGroups(room);
+}
+
+function demoKg(grams) {
+  return grams < 1000 ? grams + 'g' : (grams / 1000).toFixed(1).replace('.0', '') + 'kg';
+}
+
+// 양이 없으면 안 사는 것이라 줄을 숨긴다
+function setDemoQuantity(room, label, quantity) {
+  room.find('[data-list="buy"] .shop-row').filter(function () { return rowName($(this)) === label; })
+    .prop('hidden', !quantity).find('.shop-qty').text(quantity);
+}
+
+function rowName(row) {
+  return row.find('.strong').text();
+}
+
 function demoClaim(room, button) {
   var mine = button.attr('aria-pressed') === 'true';
   claimLine(button, !mine);
-  updateClaimCount(room);
   if (mine) return;
   delight(button);
-  room.trigger('demo:did', ['claim', '친구들 화면에도 "하준이 사요"라고 떠요.']);
+  room.trigger('demo:did', ['claim', '친구들 화면에도 "하준이 챙겨요"라고 떠요.']);
   if (room.data('friend-claimed')) return;
   room.data('friend-claimed', true);
   setTimeout(function () { friendClaims(room); }, FRIEND_MS);
 }
 
-function demoClaimAll(room) {
-  var left = room.find('.shop-row:not([hidden]) [data-claim][aria-pressed="false"]');
-  left.each(function () { claimLine($(this), true); });
-  updateClaimCount(room);
-  room.trigger('demo:did', ['claim', '남은 걸 다 맡았어요. 못 살 것만 다시 눌러 빼면 돼요.']);
-}
-
 function claimLine(button, mine) {
-  var verb = button.data('claim'); // "사" 또는 "챙겨"
-  var before = verb === '챙겨' ? '내가 챙길게' : '내가 살게';
-  button.attr('aria-pressed', mine).toggleClass('claimed', mine).text(mine ? '내가 ' + verb + '요 ✓' : before);
+  button.attr('aria-pressed', mine).toggleClass('claimed', mine).text(mine ? '내가 챙겨요 ✓' : '내가 챙길게');
   button.siblings('[data-remove]').prop('hidden', mine);
   button.closest('.shop-row').toggleClass('taken mine', mine);
 }
 
 // 내가 하나 맡으면 예린이가 다른 하나를 맡는다
 function friendClaims(room) {
-  var button = room.find('.shop-row:not([hidden]) [data-claim][aria-pressed="false"]').first();
-  if (!button.length) return;
-  var row = button.closest('.shop-row').addClass('taken just-changed');
-  button.siblings('[data-remove]').remove();
-  button.replaceWith($('<span class="muted small">').text('예린이 ' + button.data('claim') + '요'));
-  updateClaimCount(room);
-  room.trigger('demo:did', ['friend', '예린이가 방금 ' + row.find('.strong').text() + withObject(row) + ' 맡았어요.']);
+  var row = room.find('[data-list="bring"] .shop-row:not([hidden], .taken)').first();
+  if (!row.length) return;
+  row.addClass('taken just-changed').children('.row').replaceWith($('<span class="muted small">').text('예린이 챙겨요'));
+  row.find('.basket').prop('disabled', true);
+  room.trigger('demo:did', ['friend', '예린이가 방금 ' + rowName(row) + withObject(row) + ' 챙기기로 했어요.']);
 }
 
 function withObject(row) {
@@ -127,78 +297,144 @@ function withObject(row) {
   return last >= 0 && last % 28 > 0 ? '을' : '를';
 }
 
-// 뺀 줄은 그 자리에 숨겨 두고 아래 "뺀 것"에 이름만 보인다. 다시 넣으면 있던 자리에 그대로 나온다
+// 뺀 줄은 그 자리에 숨겨 두고 살 것 맨 아래 "뺀 것"에 이름만 보인다. 다시 넣으면 있던 자리에 그대로 나온다
 function demoRemove(room, row) {
-  var name = row.find('.strong').text();
-  var restore = $('<button type="button" class="btn small">').text('다시 넣기').on('click', function () {
+  var name = rowName(row);
+  var isPacking = row.closest('[data-list]').data('list') === 'packing';
+  var restored = $('<li class="shop-row">').append($('<div class="shop-name">').append($('<span>').text(name)));
+  var restore = function () {
     row.prop('hidden', false);
-    $(this).closest('li').remove();
+    restored.remove();
     updateRemoved(room);
-  });
+  };
   row.prop('hidden', true);
-  room.find('.removed-box ul').append($('<li class="between">').append($('<span>').text(name), restore));
+  if (!isPacking) {
+    restored.append($('<button type="button" class="btn small">').text('다시 넣기').on('click', restore));
+    removedBox(room).find('ul').append(restored);
+  }
   updateRemoved(room);
-  room.trigger('demo:did', ['remove', '"' + name + '" 뺐어요. 아래 "뺀 것"에서 다시 넣을 수 있어요.']);
+  room.trigger('demo:did', ['remove', '"' + name + '" 뺐어요.', restore]);
+}
+
+function removedBox(room) {
+  var box = room.find('.removed-box');
+  if (box.length) return box;
+  return $('<li class="removed-box">').append(
+    $('<details class="box shop-box shop-others">').append('<summary></summary>', '<ul></ul>'))
+    .appendTo(room.find('[data-list="buy"]'));
 }
 
 function updateRemoved(room) {
-  var removed = room.find('.shop-row[hidden]').length;
+  var removed = room.find('.removed-box .shop-row').length;
   room.find('.removed-box').prop('hidden', !removed).find('summary').text('뺀 것 ' + removed + '개');
+  hideEmptyGroups(room);
+}
+
+// 줄이 다 빠진 묶음은 이름도 숨긴다
+function hideEmptyGroups(room) {
   room.find('.shop-list > .shop-box').each(function () {
-    this.hidden = !$(this).find('.shop-row:not([hidden])').length; // 다 뺀 묶음은 이름도 숨긴다
+    this.hidden = !$(this).find('.shop-row:not([hidden])').length;
   });
-  updateClaimCount(room);
+  countDemoLists(room);
 }
 
-function updateClaimCount(room) {
-  var all = room.find('.shop-row:not([hidden])').length;
-  var taken = room.find('.shop-row.taken').length;
-  room.find('.claim-count').text(taken + '/' + all + '개 맡음');
-  room.find('.claim-bar').css('width', taken / all * 100 + '%');
-  room.find('[data-claim-all]').text('남은 것 다 내가 살게 (' + (all - taken) + ')').prop('hidden', taken === all);
+// ---- 역할 ----
+
+// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게(실제 방 roles.js takeButton)
+function drawTakeRoles(room) {
+  room.find('.take-role').remove();
+  room.find('.column[data-capacity]').each(function () {
+    var count = $(this).find('.card').length;
+    var mine = $(this).find('.tag.me').length > 0;
+    $(this).find('.role-count').text(count + '/' + this.dataset.capacity);
+    if (this.dataset.role === TREASURER || !mine && count >= Number(this.dataset.capacity)) return;
+    $('<button type="button" class="btn small take-role">').text(mine ? '내려놓기' : '내가 할게').appendTo(this);
+  });
 }
 
-// 이름 카드를 누르면 바로 아래에 옮길 역할이 펼쳐진다. 다시 누르면 접힌다
+function demoTakeRole(room, button) {
+  var dropping = button.text() === '내려놓기';
+  var myCard = room.find('.board .tag.me').closest('.card');
+  moveDemoCard(room, myCard, dropping ? NO_ROLE : button.closest('.column').data('role'));
+}
+
+// 카드를 누르면 실제 방과 같은 "어디로 옮길까요?" 창이 뜬다
 function demoPickRole(room, card) {
-  var wasOpen = card.next('.move-picks').length > 0;
-  room.find('.move-picks').remove();
-  if (wasOpen) return;
-  var now = card.closest('.column')[0];
-  if (now.dataset.role === TREASURER) {
-    room.trigger('demo:did', ['info', '총무는 남의 돈도 적을 수 있어서 방장만 바꿔요.']);
+  var now = card.closest('.column').data('role');
+  if (now === TREASURER) {
+    room.trigger('demo:did', ['info', '총무는 남의 돈도 적을 수 있어서 방장이나 지금 총무만 바꿔요.']);
     return;
   }
-  var picks = $('<div class="move-picks row wrap">');
-  room.find('.column').not(now).each(function () {
-    var hostOnly = this.dataset.role === TREASURER;
-    $('<button type="button" class="chip">').attr('data-move-to', this.dataset.role)
-      .text(this.dataset.role + (hostOnly ? ' (방장만)' : '')).prop('disabled', hostOnly).appendTo(picks);
+  var dialog = $('<dialog class="sheet">');
+  var name = cardName(card);
+  var pick = function (label, note, run) {
+    $('<li>').append($('<button type="button" class="choice between">').prop('disabled', !run)
+      .append($('<span>').text(label), $('<span class="muted small">').text(note)).on('click', function () {
+        closeDialog(dialog[0]);
+        run();
+      })).appendTo(list);
+  };
+  var list = $('<ul class="picker-options">');
+  if (name !== DEMO_ME) addSwapChoice(room, card, pick);
+  room.find('.column').each(function () {
+    var role = this.dataset.role;
+    var count = $(this).find('.card').length;
+    var note = this.dataset.capacity ? count + '/' + this.dataset.capacity : count + '명';
+    if (this.dataset.capacity && count >= Number(this.dataset.capacity)) note += ' · 가득';
+    if (role === TREASURER) note = '방장만 정해요';
+    if (role === now) note = '지금 여기';
+    pick(role, note, role === now || role === TREASURER ? null : function () { moveDemoCard(room, card, role); });
   });
-  card.after(picks);
+  var close = $('<button type="button" class="btn block">').text('닫기')
+    .on('click', function () { closeDialog(dialog[0]); });
+  dialog.append($('<h2>').text(name + ' 님을 어디로 옮길까요?'), list, close)
+    .on('close', function () { dialog.remove(); })
+    .on('click', function (e) { if (e.target === this) closeDialog(this); });
+  bindDialogSwipe(dialog);
+  dialog.appendTo('body')[0].showModal();
 }
 
-function demoMoveRole(room, pick) {
-  var card = pick.closest('.card');
-  var name = card.find('.strong').contents().first().text(); // 뒤의 "나" 표시는 뺀다
-  var role = pick.data('move-to');
-  pick.closest('.move-picks').remove();
-  card.find('.muted').remove(); // 손으로 옮긴 사람은 까닭이 없다(실제 방과 같다)
-  var column = room.find('.column[data-role="' + role + '"]');
-  column.find('ul').append(card);
-  if (card.find('.tag.me').length) room.find('.my-role').text('나는 ' + role + ' · ' + column.children('p').text());
-  room.find('.column').each(function () {
-    var count = $(this).find('.card').length;
-    $(this).find('.role-count').text(count + '/' + this.dataset.capacity);
+// 둘의 역할이 다를 때만. 한쪽이 역할이 없으면 바꾸기가 아니라 넘겨받기·넘겨주기다
+function addSwapChoice(room, card, pick) {
+  var myCard = room.find('.board .tag.me').closest('.card');
+  var myRole = myCard.closest('.column').data('role');
+  var role = card.closest('.column').data('role');
+  if (role === myRole) return;
+  var label = '나와 역할 바꾸기';
+  var ask = cardName(card) + ' 님과 역할을 바꿀까요?';
+  if (myRole === NO_ROLE) {
+    label = '내가 대신 할게';
+    ask = cardName(card) + ' 님이 하던 일을 내가 할까요?';
+  } else if (role === NO_ROLE) {
+    label = '내 역할 넘기기';
+    ask = '내 역할을 ' + cardName(card) + ' 님에게 넘길까요?';
+  }
+  pick(label, '', function () {
+    askConfirm(ask, '바꾸기').done(function () {
+      moveDemoCard(room, card, myRole);
+      moveDemoCard(room, myCard, role);
+    });
   });
+}
+
+function cardName(card) {
+  return card.find('.strong').contents().first().text(); // 뒤의 "나" 표시는 뺀다
+}
+
+function moveDemoCard(room, card, role) {
+  card.find('.muted').remove(); // 손으로 옮긴 사람은 까닭이 없다(실제 방과 같다)
+  room.find('.column').filter(function () { return this.dataset.role === role; }).find('ul').append(card);
+  drawTakeRoles(room);
   restartAnimation(card[0], 'moved');
-  room.trigger('demo:did', ['role', name + ' 님을 ' + role + ' 칸으로 옮겼어요.']);
+  var where = role === NO_ROLE ? ' 님을 역할에서 뺐어요.' : ' 님을 ' + role + ' 칸으로 옮겼어요.';
+  room.trigger('demo:did', ['role', cardName(card) + where]);
 }
 
 // 카톡으로 가는 글. 말투와 값은 서버가 보내는 것과 같다(NudgeService, ReminderService)
 var DUES_TALK = { owner: '시우 휴대폰', date: '12월 25일 금요일', time: '9:12',
   text: '[겨울 펜션 2박 3일] 하준 님이 콕! 회비 보내기 남았어요.' };
 var EVE_TALK = { owner: '내 휴대폰', date: '1월 14일 목요일', time: '7:00',
-  text: '[겨울 펜션 2박 3일] 내일 출발이에요.\n민지 차 · 오전 8시 · 수원역 4번 출구\n숙소: 숲속 독채 펜션\n살 것: 숯'
+  text: '[겨울 펜션 2박 3일] 내일 출발이에요.\n민지 차 · 오전 8시 · 수원역 4번 출구\n숙소: 숲속 독채 펜션{bring}'
     + '\n첫날 코스: OO막국수 → OO수목원 → 가평 OO마트' };
 
 // 잠금 화면에 카톡이 온 모습. 알림을 누르면(잠금 화면 어디든) opened 를 부르고 닫힌다
@@ -228,7 +464,7 @@ function demoPoke(room, button) {
       button.closest('.nudge').addClass('just-changed').empty()
         .append($('<span class="strong small">').text('✓ 시우가 방금 회비를 냈어요'));
       room.find('.dues-count').text('7/7명 냈어요');
-      room.find('.dues-pot').text('모인 돈 800,000원(총무 몫 포함)');
+      room.find('.dues-pot').text('회비 800,000원이 다 모였어요 (총무 몫 포함)');
       room.find('.dues-bar').css('width', '100%');
       room.trigger('demo:did', ['friend', '시우가 방금 회비를 냈어요.']);
     }, PAID_MS);
@@ -237,7 +473,9 @@ function demoPoke(room, button) {
 
 // 출발 전날 저녁에 저절로 오는 카톡. 열면 내가 탈 차가 보인다
 function demoEve(room) {
-  room.trigger('demo:talk', [EVE_TALK, function (lock) {
+  var mine = room.find('.shop-row.mine').map(function () { return rowName($(this)); }).get().join(', ');
+  var talk = $.extend({}, EVE_TALK, { text: EVE_TALK.text.replace('{bring}', mine && '\n챙길 것: ' + mine) });
+  room.trigger('demo:talk', [talk, function (lock) {
     lock.remove();
     room.trigger('demo:talk-closed');
     restartAnimation(room.find('.car.mine')[0], 'just-changed');

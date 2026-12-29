@@ -21,7 +21,7 @@ var travelTimer = null;
 
 // 미배정까지 넣은 칸 목록. 칸마다 그 칸에 있는 카드를 같이 담는다
 function columns() {
-  var unassigned = { id: UNASSIGNED, title: '아직 역할 없음', required: false, capacity: 0, tasks: [] };
+  var unassigned = { id: UNASSIGNED, title: '역할 없는 친구', required: false, capacity: 0, tasks: [] };
   return board.roles.concat([unassigned]).map(function (role) {
     return { role: role, cards: cardsIn(role.id) };
   });
@@ -125,6 +125,8 @@ function columnSection(col, isHost) {
     if (board.assignments.length) list.append($('<li class="muted small">').text(emptyText));
   }
 
+  if (role.id !== UNASSIGNED) section.append(takeButton(col));
+
   // 모두 역할이 있으면 빈 칸이다. 끌어다 뺄 수 있는 PC 에서만 남긴다(style.css)
   if (!col.cards.length && role.id === UNASSIGNED) {
     section.addClass('drop-only');
@@ -140,6 +142,53 @@ function columnSection(col, isHost) {
   return section;
 }
 
+// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게, 한 명 자리가 찼으면 그 친구와 바꾸기
+function takeButton(col) {
+  var role = col.role;
+  var mine = col.cards.some(function (card) { return card.member.id === trip.meId; });
+  var full = col.cards.length >= role.capacity;
+  if (isHostOnly(role.id) || full && !mine && col.cards.length > 1) return $();
+  var button = $('<button type="button" class="btn small take-role">');
+  if (mine) return button.text('내려놓기').click(function () { moveTo(trip.meId, UNASSIGNED); });
+  if (!full) return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
+  var other = col.cards[0].member;
+  return button.text(swapLabel(other.id)).click(function () { askSwap(other.id); });
+}
+
+// 나와 그 친구 가운데 한쪽만 역할이 있으면 바꾸기가 아니라 넘겨받기·넘겨주기다
+function swapLabel(memberId) {
+  if (currentRoleOf(trip.meId) === UNASSIGNED) return '내가 대신 할게';
+  return currentRoleOf(memberId) === UNASSIGNED ? '내 역할 넘기기' : '나와 역할 바꾸기';
+}
+
+function askSwap(memberId) {
+  var name = memberName(trip, memberId);
+  var ask = { '내가 대신 할게': name + ' 님이 하던 일을 내가 할까요?', '내 역할 넘기기': '내 역할을 ' + name + ' 님에게 넘길까요?',
+    '나와 역할 바꾸기': name + ' 님과 역할을 바꿀까요?' }[swapLabel(memberId)];
+  askConfirm(ask, '바꾸기').done(function () { swapWith(memberId); });
+}
+
+// POST: /api/trips/1/roles/assignments/2/swap  { "myVersion": 0, "version": 3 }   역할이 없는 쪽은 null
+function swapWith(memberId) {
+  var body = { myVersion: versionOf(trip.meId), version: versionOf(memberId) };
+  api('POST', '/api/trips/' + tripId + '/roles/assignments/' + memberId + '/swap', body).done(function (res) {
+    board = res;
+    smoothly(render);
+    // 총무를 넘기고 나면 되돌릴 권한도 같이 넘어간다
+    var undo = isHostOnly(currentRoleOf(memberId)) ? null : function () { swapWith(memberId); };
+    showToast('바꿨어요.', undo);
+  }).fail(function (xhr) {
+    if (xhr.status !== 409) return;
+    loadBoard();
+    showToast('그사이 역할이 바뀌었어요. 다시 봐 주세요.');
+  });
+}
+
+function versionOf(memberId) {
+  var assignment = board.assignments.find(function (each) { return each.memberId === memberId; });
+  return assignment ? assignment.version : null;
+}
+
 // 카드 전체가 단추라 휴대폰은 눌러서, 키보드는 Tab·Enter 로 옮긴다. 끌기는 PC 용으로 같이 둔다
 function memberCard(card) {
   var member = card.member;
@@ -149,6 +198,8 @@ function memberCard(card) {
 
   var button = $('<button type="button" class="member-card">').append(name);
   if (card.reasons.length) button.append($('<div class="muted small">').text(card.reasons.join(', ')));
+  var wished = board.wishes.find(function (each) { return each.memberId === member.id; });
+  if (wished) button.append($('<div class="small wish">').text('“' + wished.wish + '”'));
   button.on('click', function () { openPicker(member.id); });
 
   var item = $('<li class="card" draggable="true">').toggleClass('moved', member.id === justMoved)
@@ -162,8 +213,8 @@ function currentRoleOf(memberId) {
   return assignment ? assignment.roleId : UNASSIGNED;
 }
 
-// 총무는 남이 낸 돈도 적고 지울 수 있어 방장만 넣고 뺀다. 서버도 막지만(403) 누르기 전에 알려 준다
-var TREASURER_HOST_ONLY = '총무는 남의 돈도 적을 수 있어서 방장만 바꿔요.';
+// 총무는 남이 낸 돈도 적고 지울 수 있어 방장이나 지금 총무만 바꾼다. 서버도 막지만(403) 누르기 전에 알려 준다
+var TREASURER_HOST_ONLY = '총무는 남의 돈도 적을 수 있어서 방장이나 지금 총무만 바꿔요.';
 function isHostOnly(roleId) {
   var role = board.roles.find(function (each) { return each.id === roleId; });
   return !!role && role.hostOnly && !findMe(trip).host;
@@ -172,11 +223,20 @@ function isHostOnly(roleId) {
 // 역할 고르기 창. 정원이 찬 칸도 고를 수 있게 둔다(서버도 막지 않는다). 손으로 한 명 더 넣는 건 사람 판단이다
 function openPicker(memberId) {
   var now = currentRoleOf(memberId);
-  if (isHostOnly(now)) return showToast(TREASURER_HOST_ONLY);
+  if (isHostOnly(now)) {
+    return showToast(memberId === trip.meId ? '넘겨줄 친구 카드를 누르면 총무를 넘길 수 있어요.' : TREASURER_HOST_ONLY);
+  }
   picking = memberId;
   $('#picker-title').text(memberName(trip, memberId) + ' 님을 어디로 옮길까요?');
 
   var list = $('#picker-options').empty();
+  if (memberId !== trip.meId && currentRoleOf(trip.meId) !== now) {
+    list.append($('<li>').append($('<button type="button" class="choice">').text(swapLabel(memberId))
+      .on('click', function () {
+        closePicker();
+        askSwap(memberId);
+      })));
+  }
   columns().forEach(function (col) {
     var role = col.role;
     var count = (role.capacity > 0) ? col.cards.length + '/' + role.capacity : col.cards.length + '명';
@@ -248,7 +308,7 @@ function saveRole(e) {
 
 // DELETE: /api/trips/1/roles/7  -> 204. 그 역할에 있던 사람은 미배정으로
 function deleteRole() {
-  var ask = "'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '아직 역할 없음' 칸으로 가요.";
+  var ask = "'" + editing.title + "' 역할을 지울까요? 이 역할에 있던 사람은 '역할 없는 친구' 칸으로 가요.";
   askConfirm(ask, '지우기', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/roles/' + editing.id).done(function () {
       closeDialog($('#role-editor')[0]);
@@ -445,7 +505,7 @@ function splitChoice(label, amount, chosen) {
 function resultText() {
   var lines = ['[' + trip.title + '] 역할'];
   columns().forEach(function (col) {
-    if (col.role.id === UNASSIGNED && !col.cards.length) return;
+    if (col.role.id === UNASSIGNED) return;
     var names = col.cards.map(function (c) { return c.member.name; });
     // 꼭 있어야 하는 칸이 아니면(차 없는 모임의 운전 등) 빈 칸은 글에 안 넣는다
     if (!names.length && !col.role.required) return;
@@ -513,8 +573,7 @@ function cutToWidth(ctx, text, maxWidth) {
 
 function drawRoleCard() {
   var rows = columns().filter(function (col) { return col.role.id !== UNASSIGNED && col.cards.length; });
-  var unassignedCount = appMembersOf(trip).length - board.assignments.length;
-  var height = CARD.top + 64 + rows.length * CARD.rowHeight + (unassignedCount ? 60 : 0) + 250;
+  var height = CARD.top + 64 + rows.length * CARD.rowHeight + 250;
   var cover = tripPhoto(trip.destination, trip.startDate);
   var headPhoto = cover ? cover.src : '/img/photo/forest-hills.jpg';
   var srcs = [headPhoto].concat(rows.map(function (row) { return rolePhoto(row.role.title); }));
@@ -527,12 +586,7 @@ function drawRoleCard() {
     ctx.fillRect(0, 0, CARD.width, height);
 
     drawCardHead(ctx, imgs[0]);
-    var bottom = drawCardRows(ctx, rows, imgs.slice(1));
-    if (unassignedCount) {
-      ctx.fillStyle = CARD.muted;
-      ctx.font = '400 32px ' + CARD.font;
-      ctx.fillText('아직 역할 없는 사람 ' + unassignedCount + '명', CARD.pad, bottom + 20);
-    }
+    drawCardRows(ctx, rows, imgs.slice(1));
     drawCardStamp(ctx);
     drawCardFoot(ctx, height);
     // 사진이 들어가 PNG 는 무겁다
@@ -653,6 +707,8 @@ $(function () {
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });
   $('#btn-picker-close').click(closePicker);
+  bindDialogSwipe($('#role-picker'));
+  bindDialogSwipe($('#role-editor'));
   // 창 바깥(어두운 곳)을 누르면 닫는다. 창 안을 누르면 target 이 안쪽 요소라 닫히지 않는다
   $('#role-picker').on('click', function (e) { if (e.target === this) closePicker(); })
     .on('close', function () { picking = null; });

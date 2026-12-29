@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.component.ClaudeClient;
+import com.tripmate.entity.ExpenseKind;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -18,8 +19,13 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Base64;
+import java.util.Collections;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.hasLength;
+import static org.hamcrest.Matchers.lessThanOrEqualTo;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -100,7 +106,8 @@ class SettlePhotoTest {
         assertThat(image.path("source").path("data").asString()).isEqualTo(JPEG);
         var format = sent.getValue().path("output_config").path("format");
         assertThat(format.path("type").asString()).isEqualTo("json_schema");
-        assertThat(format.path("schema").path("properties").path("kind").path("enum")).hasSize(5);
+        var kinds = format.path("schema").path("properties").path("kind").path("enum");
+        assertThat(kinds).hasSize(ExpenseKind.values().length);
     }
 
     @Test
@@ -144,5 +151,29 @@ class SettlePhotoTest {
     void 방_사람이_아니면_못_보낸다() throws Exception {
         mvc.perform(post("/api/trips/1/expenses/photo").contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"image\": \"" + JPEG + "\" }")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void 무엇을_샀는지와_술값을_같이_읽는다() throws Exception {
+        claudeReads("""
+                { "amount": 43000, "kind": "FOOD", "memo": "가평 하나로마트", "items": [
+                  { "name": "삼겹살", "price": 32000, "drink": false },
+                  { "name": "상추", "price": 3000, "drink": false },
+                  { "name": "소주 x4", "price": 8000, "drink": true }] }
+                """);
+
+        send(JPEG).andExpect(status().isOk())
+                .andExpect(jsonPath("$.detail").value("삼겹살 32,000 · 상추 3,000 · 소주 x4 8,000"))
+                .andExpect(jsonPath("$.drinkAmount").value(8000));
+    }
+
+    @Test
+    void 산_것이_아주_많으면_적을_수_있는_만큼만() throws Exception {
+        var item = "{ \"name\": \"아주 긴 이름의 과자\", \"price\": 1000, \"drink\": false }";
+        var items = String.join(",", Collections.nCopies(60, item));
+        claudeReads("{ \"amount\": 60000, \"kind\": \"FOOD\", \"memo\": \"\", \"items\": [" + items + "] }");
+
+        send(JPEG).andExpect(status().isOk())
+                .andExpect(jsonPath("$.detail").value(allOf(endsWith("1,000 …"), hasLength(lessThanOrEqualTo(500)))));
     }
 }

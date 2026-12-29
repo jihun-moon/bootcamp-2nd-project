@@ -1,6 +1,6 @@
 // 설문: 질문을 한 장씩 고르고, 마지막 장에서 숙소에 없으면 아쉬운 것을 고르고 저장한다.
-// 귀찮으면 안 한다. 점수에 쓰는 것만 묻고(RoleScorer), 한 번 누르면 다음 장으로 넘어가고, 차 없는 사람에게는 차 질문을 건너뛴다.
-// 질문은 차 없음 5장, 차 있음 6장(날짜가 없는 방은 1장 더, 당일치기는 1장 덜), 그 뒤 마지막 1장
+// 귀찮으면 안 한다. 점수에 쓰는 것만 묻고(RoleScorer), 한 번 누르면 다음 장으로 넘어가고, 차 없는 사람에게는 운전을 묻지 않는다.
+// 질문은 다섯 장(운전하면 1장 더, 날짜가 없는 방은 1장 더, 당일치기는 1장 덜), 그 뒤 마지막 1장
 var tripId = $('body').data('trip-id');
 
 // key 와 value 는 Spring SurveyDto.Request 의 칸 이름·enum 값과 같아야 한다
@@ -13,15 +13,23 @@ var QUESTIONS = [
   { key: 'planning', title: '일정은 어떻게 짜는 편?', options: [
     { label: '분 단위로 계획', value: 'PLANNER' }, { label: '큰 틀만', value: 'OUTLINE' },
     { label: '그때그때', value: 'SPONTANEOUS' }] },
-  { key: 'hasCar', title: '차를 가져갈 수 있어요?', options: [
-    { label: '돼요', value: true }, { label: '어려워요', value: false }] },
-  // 차 있는 사람만. 출발 동네는 길찾기 출발점, 따로 출발은 운전 점수(-2)에만 쓰여서 차 없는 사람에게는 묻지 않는다
+  // 운전할지까지 여기서 끝낸다. 따로 물으면 차가 없다고 한 사람에게 "운전 맡을래요?"가 또 나온다.
+  // 서버에는 hasCar·separateDeparture 와 피하고 싶은 일(DRIVING)로 보낸다(saveSurvey)
+  { key: 'ride', title: '어떻게 가요?', options: [
+    { label: '내 차로 운전할게요', value: 'CAR' }, { label: '차는 있는데 운전은 쉴래요', value: 'CAR_REST' },
+    { label: '친구 차 얻어 탈래요', value: 'RIDE' }, { label: '기차·버스로 따로 가요', value: 'TRANSIT' }] },
+  // 운전하는 사람만. 출발 동네는 길찾기 출발점, 따로 출발은 운전 점수(-2)에만 쓰여서 차 없는 사람에게는 묻지 않는다
   { key: 'departure', title: '차는 어디서 출발해요?', type: 'departure',
     note: '동네까지만 적어 주세요. 길찾기에만 쓰고, 다른 사람에게는 거리·시간만 보여요.',
-    when: function () { return answers.hasCar === true; } },
-  // 하고 싶은 일·피하고 싶은 일·이동 제약을 한 장에. 성향만으로 정하면 계획형이 늘 총무가 되니 본인 뜻을 같이 받는다
-  { key: 'avoid', title: '하고 싶은 일 있어요?', type: 'avoid',
-    note: '두 개까지 골라요. 없으면 그냥 넘어가요.' },
+    when: function () { return answers.ride === 'CAR'; } },
+  // 성향만으로 정하면 계획형이 늘 총무가 되니 본인 뜻을 같이 받는다. 새 방은 남은 일이 총무 하나라 한 번만 누른다
+  { key: 'money', title: '총무, 맡아 줄래요?', note: '돈 걷고 쓴 돈 적는 일이에요.', options: [
+    { label: '제가 할게요', value: 'WANT' }, { label: '아무나 괜찮아요', value: 'ANY' },
+    { label: '저는 빼 주세요', value: 'AVOID' }],
+    when: asksMoneyOnly },
+  // 예전 방은 장보기·요리 같은 일도 있어 여러 개를 고른다
+  { key: 'avoid', title: '맡고 싶은 일 있어요?', type: 'avoid', note: '없으면 그냥 넘어가요.',
+    when: function () { return CHORES.length > 0 && !asksMoneyOnly(); } },
   // 숙소 추천은 이 답으로 한다(StaySearchService.recommend). 당일치기는 숙소가 없어 묻지 않는다
   { key: 'stayType', title: '어떤 숙소가 끌려요?', options: [
     { label: '우리끼리 쓰는 독채', value: 'PRIVATE_HOUSE' }, { label: '물놀이 되는 풀빌라', value: 'POOL_VILLA' },
@@ -30,9 +38,9 @@ var QUESTIONS = [
     when: function () { return !isDayTrip(trip); } }
 ];
 
-// Spring Chore enum 과 같은 목록. 역할마다 하나씩 이어져 있다(RoleKind)
+// Spring Chore enum 에서 운전만 뺀 목록(운전은 "어떻게 가요?"에서 정한다). 이 방에 있는 역할의 일만 묻는다(loadChores)
 var CHORES = [
-  { label: '운전', value: 'DRIVING' }, { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' },
+  { label: '요리·바베큐', value: 'COOKING' }, { label: '돈 관리', value: 'MONEY' },
   { label: '장보기', value: 'SHOPPING' }, { label: '사진·기록', value: 'PHOTO' }, { label: '음악 틀기', value: 'MUSIC' }
 ];
 var MAX_WANT = 2;
@@ -63,6 +71,10 @@ var step = 0;
 var answers = { separateDeparture: false, mobilityLimited: false, avoid: [], want: [], stayType: null };
 var preferences = {};
 
+function asksMoneyOnly() {
+  return CHORES.length === 1 && CHORES[0].value === 'MONEY';
+}
+
 // 지금 사람에게 보이는 장(차 없으면 출발 장이 빠진다)
 function visibleQuestions() {
   return QUESTIONS.filter(function (q) { return !q.when || q.when(); });
@@ -89,7 +101,7 @@ function goToStep(next) {
   step = next;
   var question = QUESTIONS[step];
   if (question && question.when && !question.when()) {
-    if (question.key === 'departure') { answers.departure = null; answers.separateDeparture = false; }
+    if (question.key === 'departure') answers.departure = null;
     goToStep(forward ? step + 1 : step - 1);
     return;
   }
@@ -191,14 +203,14 @@ function saveDates() {
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/dates', { dates: Array.from(myDates) });
 }
 
-// 먼저 하고 싶은 일 여섯 개만 보인다. 피하고 싶은 일은 있는 사람만 펼친다(전에 고른 것이 있으면 펼친 채로).
-// 같은 일은 한 줄에만 켜지고, 하고 싶은 일은 두 개를 넘기면 먼저 고른 것이 꺼진다
+// 먼저 하고 싶은 일만 보인다. 피하고 싶은 일은 있는 사람만 펼친다(전에 고른 것이 있으면 펼친 채로).
+// 같은 일은 한 줄에만 켜지고, 맡고 싶은 일은 두 개를 넘기면 먼저 고른 것이 꺼진다
 function renderAvoid(box) {
   var want = answers.want.slice();
   var avoid = answers.avoid.slice();
   var mobility = answers.mobilityLimited;
-  var wantChips = $('<div class="toggle-grid three">');
-  var avoidChips = $('<div class="toggle-grid three">');
+  var wantChips = $('<div class="toggle-grid two">');
+  var avoidChips = $('<div class="toggle-grid two">');
   var next = $('<button type="button" class="btn primary block">');
   var paint = function () {
     wantChips.children().each(function () { $(this).attr('aria-pressed', want.indexOf($(this).data('chore')) >= 0); });
@@ -218,7 +230,7 @@ function renderAvoid(box) {
     }).appendTo(avoidChips);
   });
   // 이동 제약은 남에게 사정이 보이지 않아야 한다. 고른 사람과 방장만 보고, 역할 근거에도 적히지 않는다
-  $('<button type="button" class="toggle">').text('오래 걷거나 이동 많은 일').attr('aria-pressed', mobility).click(function () {
+  $('<button type="button" class="toggle">').text('많이 걷는 일').attr('aria-pressed', mobility).click(function () {
     mobility = !mobility;
     $(this).attr('aria-pressed', mobility);
     paint();
@@ -285,6 +297,15 @@ function renderPreferences() {
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   var body = $.extend({}, answers, { preferences: preferences, wish: $('#wish').val().trim() || null });
+  body.hasCar = answers.ride === 'CAR' || answers.ride === 'CAR_REST';
+  body.separateDeparture = answers.ride === 'TRANSIT' || (answers.ride === 'CAR' && answers.separateDeparture);
+  if (asksMoneyOnly()) {
+    body.want = answers.money === 'WANT' ? ['MONEY'] : [];
+    body.avoid = answers.money === 'AVOID' ? ['MONEY'] : [];
+  }
+  if (answers.ride === 'CAR_REST') body.avoid = body.avoid.concat('DRIVING');
+  delete body.ride;
+  delete body.money;
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/survey', body)
     .done(showSaved)
     .fail(function (xhr) { if (xhr.status !== 401) showToast('저장하지 못했어요. 다시 눌러 주세요.'); })
@@ -307,12 +328,37 @@ function loadLastSurvey() {
   });
 }
 
+function moneyOf(survey) {
+  if (survey.want.indexOf('MONEY') >= 0) return 'WANT';
+  return survey.avoid.indexOf('MONEY') >= 0 ? 'AVOID' : 'ANY';
+}
+
+function rideOf(survey) {
+  if (survey.hasCar) return survey.avoid.indexOf('DRIVING') >= 0 ? 'CAR_REST' : 'CAR';
+  return survey.separateDeparture ? 'TRANSIT' : 'RIDE';
+}
+
+// GET: /api/trips/1/roles  -> { "roles": [{ "title": "운전", "chore": "DRIVING" }], ... }
+// 없는 역할의 일까지 물으면 "사진 찍고 싶다"고 답해도 아무 일이 안 생긴다. 못 읽었으면 모두 묻는다
+function loadChores() {
+  return api('GET', '/api/trips/' + tripId + '/roles').done(function (board) {
+    var inRoom = CHORES.filter(function (chore) {
+      return board.roles.some(function (role) { return role.chore === chore.value; });
+    });
+    CHORES = inRoom;
+  });
+}
+
+function isNotDriving(chore) {
+  return chore !== 'DRIVING';
+}
+
 function fillAnswers(survey) {
   answers = {
-    activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
-    separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
-    mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || [],
-    stayType: survey.stayType || null
+    activity: survey.activity, planning: survey.planning, ride: rideOf(survey),
+    separateDeparture: survey.hasCar && survey.separateDeparture, departure: survey.departure || null,
+    mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid.filter(isNotDriving),
+    want: survey.want.filter(isNotDriving), money: moneyOf(survey), stayType: survey.stayType || null
   };
   $.extend(preferences, survey.preferences);
   // 종류를 묻기 전에 낸 답이면 "독채 꼭"을 독채로 옮겨 준다
@@ -404,8 +450,11 @@ $(function () {
   loadTrip(tripId).done(function (res) {
     trip = res;
     me = findMe(trip);
-    if (trip.startDate) startSurvey();
-    else loadDates().always(startSurvey);
+    var ready = [loadChores()];
+    if (!trip.startDate) ready.push(loadDates());
+    // 하나를 못 읽어도 설문은 연다
+    var settled = ready.map(function (call) { return call.then(null, function () { return $.when(); }); });
+    $.when.apply($, settled).done(startSurvey);
   });
 
   $('.btn-back').click(function () { goToStep(step - 1); });

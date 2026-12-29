@@ -103,7 +103,7 @@ class AssistantTest {
         verify(claude).sendMore(bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(3000);
-        assertThat(body.path("tools")).hasSize(49);   // 이름만 부르는 읽기 9 + assistant-tools.json 40
+        assertThat(body.path("tools")).hasSize(50);   // 이름만 부르는 읽기 9 + assistant-tools.json 41
         var messages = body.path("messages");
         assertThat(messages.get(0).path("content").asString()).contains("민지", "member id 2", "장보기 뭐 사?");
         // 받은 블록은 thinking 까지 고치지 않고 돌려보낸다
@@ -540,5 +540,26 @@ class AssistantTest {
         ask("{ \"question\": \"바베큐 역할 지워 줘\" }")
                 .andExpect(jsonPath("$.actions[0].method").value("DELETE"))
                 .andExpect(jsonPath("$.actions[0].path").value("/roles/4"));
+    }
+
+    @Test
+    void 메모를_정리하면_적기_단추에_지금_메모도_같이_담는다() throws Exception {
+        mvc.perform(put("/api/trips/1/shopping/memo").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"memo\": \"고기 숯\", \"before\": \"\" }")).andExpect(status().isOk());
+        claudeCalls("write_memo", "{ \"memo\": \"살 것: 고기, 숯\" }", "맞으면 눌러 주세요.");
+
+        // before 가 있어야 그사이 친구가 고친 메모를 덮지 않는다
+        ask("{ \"question\": \"메모 정리해 줘\" }")
+                .andExpect(jsonPath("$.actions[0].path").value("/shopping/memo"))
+                .andExpect(jsonPath("$.actions[0].body.memo").value("살 것: 고기, 숯"))
+                .andExpect(jsonPath("$.actions[0].body.before").value("고기 숯"));
+    }
+
+    @Test
+    void 술을_얼마나_살지는_방장이_아니어도_정한다() throws Exception {
+        claudeCalls("set_shopping_plan", "{ \"drinkLevel\": \"LIGHT\" }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"술은 조금만 사자\" }")
+                .andExpect(jsonPath("$.actions[0].detail").value("술 양 가볍게"))
+                .andExpect(jsonPath("$.actions[0].path").value("/shopping/plan"));
     }
 }

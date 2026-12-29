@@ -32,6 +32,9 @@ public class ShoppingExtra {
 
     private Integer amount;
 
+    // 담았어요·챙겼어요. 예전 줄은 null 이라 안 챙긴 것으로 본다
+    private Boolean checked;
+
     // 둘이 같은 줄을 거의 동시에 "내가 살게" 하면 늦은 쪽이 OptimisticLockException 으로 막혀 409
     @Version
     private Long version;
@@ -55,7 +58,10 @@ public class ShoppingExtra {
     public void release() {
         this.buyer = null;
         this.amount = null;
+        this.checked = null;
     }
+
+    public void check(boolean checked) { this.checked = checked; }
 
     public Long getId() { return id; }
     public String getLabel() { return label; }
@@ -64,4 +70,5 @@ public class ShoppingExtra {
     public Member getAddedBy() { return addedBy; }
     public Member getBuyer() { return buyer; }
     public Integer getAmount() { return amount; }
+    public boolean isChecked() { return Boolean.TRUE.equals(checked); }
 }

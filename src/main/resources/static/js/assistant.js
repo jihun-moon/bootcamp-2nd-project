@@ -14,7 +14,7 @@ var ASSISTANT_TAB_SUGGESTIONS = {
   overview: [{ text: '설문 안 한 사람 콕 찔러 줘' }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
   roles: [{ text: '내 역할은 뭘 하면 돼?' }, { text: '이 역할 할래요', start: '내가 맡을 역할: ' }],
   stays: [{ text: '우리한테 맞는 숙소는?' }, { text: '투표 안 한 사람 콕 찔러 줘' }],
-  shopping: [{ text: '아직 아무도 안 맡은 건 뭐야?' }, { text: '살 것 더하기', start: '살 것 더해 줘: ' }],
+  shopping: [{ text: '메모랑 목록 보고 우리 뭐 빠졌는지 알려 줘' }, { text: '메모에 적기', start: '메모에 적어 줘: ' }],
   receipt: [{ text: '나 얼마 보내면 돼?' }, { text: '돈 보냈어요', start: '돈 보냈어: ' }]
 };
 
@@ -114,6 +114,7 @@ function openAssistant() {
   $('#assistant, #assistant-scrim').removeClass('closing').prop('hidden', false);
   $('#assistant').css('transform', '');
   $('#btn-assistant').attr('aria-expanded', true);
+  watchBackButton();
   if (!REDUCE_MOTION) {
     // 다 열리면 오려 둔 모양을 푼다
     morphAssistant(buttonShape(), PANEL_SHAPE, PANEL_OPEN_MS).onfinish = function () { this.cancel(); };
@@ -133,6 +134,7 @@ function openAssistant() {
 
 function closeAssistant() {
   if (!isAssistantOpen()) return;
+  stopWatchingBack();
   $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
   leave($('#assistant-scrim'), function () { $('#assistant-scrim').prop('hidden', true); });
   if (REDUCE_MOTION) {
@@ -150,6 +152,7 @@ function hideAssistant() {
 
 // 손으로 끌어 내린 시트는 단추로 줄지 않고 끌던 방향 그대로 내려간다
 function dropAssistant() {
+  stopWatchingBack();
   $('#btn-assistant').attr('aria-expanded', false).trigger('focus');
   leave($('#assistant-scrim'), function () { $('#assistant-scrim').prop('hidden', true); });
   if (REDUCE_MOTION) {
@@ -160,45 +163,17 @@ function dropAssistant() {
     { duration: PANEL_CLOSE_MS, easing: MOVE_EASE, fill: 'forwards' }).onfinish = hideAssistant;
 }
 
-// 휴대폰 시트를 연 동안 뒤 화면이 따라 움직이지 않게. 밀 것이 있는 곳(긴 대화·긴 글)만 움직인다.
-// CSS 의 overflow: hidden 만으로는 아이폰 사파리에서 뒤 화면이 새어 움직일 때가 있다
-var PHONE_SHEET = window.matchMedia('(max-width: 599px)');
-function holdPageBehind(e) {
-  if (!PHONE_SHEET.matches) return;
-  var area = $(e.target).closest('.assistant-log, #assistant-input')[0];
-  var canScroll = area && area.scrollHeight > area.clientHeight;
-  if (!canScroll && e.cancelable) e.preventDefault();
+// 안드로이드의 뒤로 가기로도 창이 닫힌다. 안 받으면 창이 아니라 방 화면이 통째로 앞 쪽으로 넘어간다
+var backWatcher = null;
+function watchBackButton() {
+  if (!window.CloseWatcher || !PHONE_SHEET.matches) return;
+  backWatcher = new CloseWatcher();
+  backWatcher.onclose = closeAssistant;
 }
 
-// 휴대폰 시트: 손잡이·머리를 잡고 아래로 90px 넘게 끌면 닫고, 덜 끌면 제자리로 돌아간다
-var SHEET_CLOSE_PX = 90;
-function bindSheetDrag() {
-  var sheet = $('#assistant');
-  var startY = null;
-  sheet.add('#assistant-scrim').on('touchmove', holdPageBehind);
-  sheet.on('touchstart', '.assistant-grab, .assistant-head', function (e) {
-    if ($(e.target).closest('button').length) return;
-    startY = e.originalEvent.touches[0].clientY;
-    sheet.addClass('dragging');
-  });
-  sheet.on('touchmove', function (e) {
-    if (startY === null) return;
-    var down = Math.max(0, e.originalEvent.touches[0].clientY - startY);
-    sheet.css('transform', 'translateY(' + down + 'px)');
-  });
-  sheet.on('touchend touchcancel', function (e) {
-    if (startY === null) return;
-    var down = e.originalEvent.changedTouches[0].clientY - startY;
-    startY = null;
-    sheet.removeClass('dragging');
-    if (down > SHEET_CLOSE_PX) {
-      dropAssistant();
-      return;
-    }
-    // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(바로 옮기면 끊겨 보인다)
-    sheet.css({ transition: 'transform 200ms cubic-bezier(0.2, 0.8, 0.2, 1)', transform: '' });
-    setTimeout(function () { sheet.css('transition', ''); }, 200);
-  });
+function stopWatchingBack() {
+  if (backWatcher) backWatcher.destroy();
+  backWatcher = null;
 }
 
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
@@ -485,8 +460,11 @@ async function readAssistantPhotos(files) {
 
   var trip = await api('GET', '/api/trips/' + assistantTripId()).catch(function () { return {}; });
   var reads = await Promise.all(photos.map(readAssistantPhoto));
-  var actions = reads.filter(function (read) { return read.amount; })
-    .map(function (read) { return photoAction(read, trip); });
+  var actions = [];
+  reads.filter(function (read) { return read.amount; }).forEach(function (read) {
+    actions = actions.concat(photoActions(read, trip));
+  });
+  var readCount = reads.filter(function (read) { return read.amount; }).length;
   if (words && actions.length) {
     var lines = actions.map(function (action) { return action.title + '(' + action.detail + ')'; });
     sendAssistantQuestion(('내 영수증에서 읽은 돈: ' + lines.join(', ') + '. ' + words).slice(0, 1000), waiting);
@@ -494,12 +472,12 @@ async function readAssistantPhotos(files) {
   }
   waiting.remove();
   var limited = reads.some(function (read) { return read.limited; });
-  showAssistantAnswer(label, photoAnswer(actions.length, photos.length, limited), actions);
+  showAssistantAnswer(label, photoAnswer(readCount, photos.length, limited), actions);
   endAssistantTurn();
 }
 
 // 한 장을 못 읽어도 나머지는 살린다
-// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." } -> { "amount": 64000, "kind": "FUEL", "memo": "GS칼텍스" }
+// POST: /api/trips/1/expenses/photo  { "image": "/9j/4AAQ..." } -> { "amount": 64000, "kind": "FUEL", ... }
 function readAssistantPhoto(file) {
   return shrinkPhoto(file).then(function (image) {
     return api('POST', '/api/trips/' + assistantTripId() + '/expenses/photo', { image: image });
@@ -514,15 +492,25 @@ function photoAnswer(readCount, photoCount, limited) {
     + '몇 명만 나눌 돈이면 "민지랑 둘이"처럼 말해 주세요.';
 }
 
+// 술값은 마신 사람끼리 나누는 방이면 술을 떼어 단추 둘로 만든다
+function photoActions(read, trip) {
+  var drink = trip.rules && trip.rules.drinksSeparate && read.kind !== 'DRINK' ? read.drinkAmount : 0;
+  if (!drink || drink >= read.amount) return [photoAction(read, trip)];
+  return [photoAction($.extend({}, read, { amount: read.amount - drink }), trip),
+    photoAction($.extend({}, read, { kind: 'DRINK', amount: drink, detail: '' }), trip)];
+}
+
 // 여행 중이면 오늘 쓴 돈으로 적는다(AssistantActions.spentToday 와 같은 규칙)
 function photoAction(read, trip) {
   var now = isoDate(today());
   var onTrip = trip.startDate && trip.startDate <= now && now <= trip.endDate;
   var spentOn = onTrip && read.kind !== 'STAY' ? now : null;
   var kind = SETTLE_KINDS.find(function (each) { return each[0] === read.kind; })[1];
-  return { title: '쓴 돈 ' + won(read.amount), detail: [kind, read.memo, '내가 냄'].filter(Boolean).join(' · '),
+  var detail = [kind, read.memo, '내가 냄'].filter(Boolean).join(' · ') + (read.detail ? '\n' + read.detail : '');
+  return { title: '쓴 돈 ' + won(read.amount), detail: detail,
     button: '적기', method: 'POST', path: '/expenses',
-    body: { kind: read.kind, memo: read.memo, amount: read.amount, sharerIds: null, spentOn: spentOn } };
+    body: { kind: read.kind, memo: read.memo, amount: read.amount, sharerIds: null, spentOn: spentOn,
+      detail: read.detail || null } };
 }
 
 // 입력칸은 쓰는 만큼 4줄(120px)까지 늘고, 빈 칸이면 묻기 단추를 잠근다
@@ -563,7 +551,9 @@ $(function () {
     if (!inside && isAssistantOpen()) closeAssistant();
   });
   bindAiButtons();
-  bindSheetDrag();
+  bindSwipeDown($('#assistant'), dropAssistant);
+  // 뒤의 어두운 바탕을 밀어도 뒤 화면이 따라 움직이지 않게
+  $('#assistant-scrim').on('touchmove', function (e) { e.preventDefault(); });
   // 아래로 읽는 동안 "물어보기"를 접는다(PC 는 동그라미, 휴대폰은 아예 치움)
   onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); });
   $('#assistant-new').click(startNewAssistantChat);

@@ -2,7 +2,7 @@
 // 안내 차례. target 은 그 일을 하는 단추, did 는 demo-room.js 가 알려 주는 이름
 var MISSIONS = [
   { did: 'vote', tab: 'stays', target: '[data-vote]', ask: '마음에 드는 숙소에 한 표 던져 보세요', go: '숙소 보기' },
-  { did: 'claim', tab: 'shopping', target: '[data-claim]', ask: '고기든 술이든 하나만 맡아 보세요', go: '장보기 보기' },
+  { did: 'claim', tab: 'shopping', list: 'bring', target: '[data-claim]', ask: '같이 쓸 것 하나만 챙겨 보세요', go: '챙겨 갈 것 보기' },
   { did: 'poke', tab: 'overview', target: '[data-poke]', ask: '회비 안 낸 시우를 콕 찔러 보세요', go: '시우 찌르기' },
   { did: 'eve', tab: 'overview', target: '.ov-cars', ask: '출발 전날 저녁이에요. 카톡이 왔네요', go: '카톡 보기' },
   { did: 'received', tab: 'receipt', target: '[data-received]', ask: '다녀왔어요. 도윤이한테 돈 받았으면 눌러요', go: '정산 보기' }
@@ -87,6 +87,7 @@ function renderGuide() {
 function goToMission() {
   var mission = nextMission();
   showTab(mission.tab);
+  if (mission.list) showDemoList($('.demo-room'), mission.list);
   var target = $('.demo-room').find(mission.target).filter(':visible').first();
   if (!target.length) return;
   target[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
@@ -108,8 +109,8 @@ $(function () {
   var room = $('.demo-room');
   bindDemoRoom(room);
   whenSeen(document.getElementById('cars-card'), drawDemoCars);
-  room.on('demo:did', function (e, what, message) {
-    showToast(message);
+  room.on('demo:did', function (e, what, message, undo) {
+    showToast(message, undo);
     finishMission(what);
   });
   // 카톡이 온 휴대폰을 화면 위에 띄운다. Esc 로 닫아도 연 것으로 친다
@@ -127,7 +128,11 @@ $(function () {
   $('.tab, [data-goto]').on('click', function (e) {
     e.preventDefault();
     var name = this.dataset.tab || this.dataset.goto;
-    smoothly(function () { showTab(name); });
+    var list = this.dataset.list;
+    smoothly(function () {
+      showTab(name);
+      if (list) showDemoList(room, list);
+    });
   });
   $('#guide-go').on('click', goToMission);
   onReading(function (reading) { $('#demo-guide').toggleClass('tucked', reading); });

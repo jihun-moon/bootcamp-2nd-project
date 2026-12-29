@@ -24,7 +24,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,9 +37,9 @@ public class RoleService {
 
     // 필수 역할의 첫 칸에만 얹는다. 설문 점수(한 자리)보다 훨씬 커서 사람이 모자라도 필수 역할이 먼저 찬다
     private static final int REQUIRED_BONUS = 100;
-    // 기본 6개 + 방장이 더한 것. 추천은 (사람 + 정원 칸)^3 이라 끝없이 늘지 않게 막는다
+    // 기본 둘(예전 방은 여섯) + 방장이 더한 것. 추천은 (사람 + 정원 칸)^3 이라 끝없이 늘지 않게 막는다
+    private static final int PEOPLE_PER_CAR = 5;
     private static final int MAX_ROLES = 12;
-    private static final int MAX_CAPACITY = 8;
     // 혼자 답했을 때는 나눌 것이 없다. 두 번째 답부터 저절로 나눈다
     private static final int AUTO_MIN_ANSWERS = 2;
     // 점수가 같을 때만 지금 역할을 지키게, 점수를 100배로 키우고 지금 역할에 1을 얹는다.
@@ -53,7 +52,6 @@ public class RoleService {
     // 차가 있고 걸리는 사정이 없는 사람의 운전 점수. 이보다 낮으면(피하고 싶음, 따로 출발) 더 맞는 사람이 올 때 놓아 준다
     private static final int GLAD_TO_DRIVE = 4;
     private static final List<String> EVEN_SHARE = List.of("한 사람에 하나씩");
-    private static final List<String> SPARE_ROLES = List.of("설거지", "방 정리");
 
     // 배정표의 칸 하나. 운전 2명이면 운전 칸이 둘이다. keepDriver 는 지금 운전하는 사람을 지킬 칸인지
     private record Seat(Role role, int bonus, boolean keepDriver) {
@@ -90,8 +88,12 @@ public class RoleService {
 
     @Transactional(readOnly = true)
     public RoleDto.Board board(Long tripId) {
+        var surveys = surveyAnswerRepository.findByMemberTripId(tripId).stream()
+                .filter(survey -> !survey.getMember().isDeparted()).toList();
+        var wishes = surveys.stream().filter(survey -> survey.getWish() != null)
+                .map(survey -> new RoleDto.WishView(survey.getMember().getId(), survey.getWish())).toList();
         return RoleDto.Board.of(roleRepository.findByTripIdOrderById(tripId),
-                assignmentRepository.findByRoleTripIdOrderById(tripId), noCar(tripId));
+                assignmentRepository.findByRoleTripIdOrderById(tripId), wishes, noCar(tripId, surveys));
     }
 
     @Transactional
@@ -139,19 +141,53 @@ public class RoleService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "총무는 방장만 바꿀 수 있어요");
         }
 
-        if (!Objects.equals(current.map(Assignment::getVersion).orElse(null), req.version())) {
+        if (!Objects.equals(versionOf(current.orElse(null)), req.version())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        if (target == null) {
-            current.ifPresent(assignmentRepository::delete);
-        } else {
-            current.ifPresentOrElse(assignment -> assignment.moveTo(target),
-                    () -> assignmentRepository.save(Assignment.placedByHand(member, target)));
-        }
+        seat(member, current.orElse(null), target);
         // version 이 올라간 값을 응답에 담으려면 먼저 DB 에 내보내야 한다
         assignmentRepository.flush();
         events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
         return board(tripId);
+    }
+
+    // 나와 그 사람의 역할을 맞바꾼다. 한쪽이 역할이 없으면 넘겨주거나 대신 맡는 것이 된다.
+    // 총무는 지금 총무인 사람이나 방장이 눌렀을 때만 바뀐다(move 와 같은 까닭)
+    @Transactional
+    public RoleDto.Board swap(Long tripId, Member me, Long memberId, RoleDto.SwapRequest req) {
+        lockTrip(tripId);
+        var other = memberRepository.findByIdAndTripId(memberId, tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        var mine = assignmentRepository.findByMemberId(me.getId()).orElse(null);
+        var theirs = assignmentRepository.findByMemberId(memberId).orElse(null);
+        if (theirs != null && isTreasurer(theirs) && !me.isHost()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "총무는 지금 총무나 방장만 바꿀 수 있어요");
+        }
+        if (!Objects.equals(versionOf(mine), req.myVersion()) || !Objects.equals(versionOf(theirs), req.version())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        var myRole = mine == null ? null : mine.getRole();
+        var theirRole = theirs == null ? null : theirs.getRole();
+        seat(me, mine, theirRole);
+        seat(other, theirs, myRole);
+        assignmentRepository.flush();
+        events.publishEvent(new TripChanged(tripId, TripChanged.ROLES));
+        return board(tripId);
+    }
+
+    // 카드를 그 역할로 옮긴다. 역할이 null 이면 카드를 치운다
+    private void seat(Member member, Assignment card, Role role) {
+        if (role == null) {
+            if (card != null) assignmentRepository.delete(card);
+        } else if (card == null) {
+            assignmentRepository.save(Assignment.placedByHand(member, role));
+        } else {
+            card.moveTo(role);
+        }
+    }
+
+    private static Long versionOf(Assignment card) {
+        return card == null ? null : card.getVersion();
     }
 
     // 이동·회비 근거에 쓸 값만 꺼낸다. 길찾기는 몇 초 걸리니 그동안 DB 연결을 붙잡지 않게 여기서 트랜잭션을 끝낸다.
@@ -215,7 +251,7 @@ public class RoleService {
         place(tripId, members, cards, new Keep(fixed.toList(), true));
     }
 
-    // 답을 고친 뒤. "차 못 가져가요"로 바꾼 사람이 운전에 남지 않게 다시 맞추되, 방장이 빼 둔(카드 없는) 사람은 그대로 둔다.
+    // 답을 고친 뒤. "차 못 가져가요"로 바꾼 사람이 운전에 남지 않게 다시 맞춘다. 방장이 모두 빼 둔 방은 그대로 둔다.
     // 총무는 남의 이름으로 쓴 돈을 적을 수 있어, 남이 답을 고쳐서 그 자리를 가져가지 못한다
     @Transactional
     public void arrangeAfterEdit(Long tripId, Long memberId) {
@@ -223,10 +259,10 @@ public class RoleService {
         var trip = findTrip(tripId);
         if (isOver(trip)) return;
         var cards = assignmentRepository.findByRoleTripIdOrderById(tripId);
+        if (cards.isEmpty()) return;
         var hasCard = memberIds(cards);
         var members = trip.getAppMembers().stream()
-                .filter(member -> hasCard.contains(member.getId())).toList();
-        if (members.isEmpty()) return;
+                .filter(member -> member.isSurveyDone() || hasCard.contains(member.getId())).toList();
 
         var moneyStarted = isMoneyStarted(tripId);
         var fixed = cards.stream().filter(card -> card.isByHand()
@@ -261,18 +297,16 @@ public class RoleService {
     private void place(Long tripId, List<Member> members, List<Assignment> cards, Keep keep) {
         var fixedIds = memberIds(keep.fixed());
         var free = members.stream().filter(member -> !fixedIds.contains(member.getId())).toList();
-        var roles = new ArrayList<>(roleRepository.findByTripIdOrderById(tripId));
+        var roles = roleRepository.findByTripIdOrderById(tripId);
         var surveys = surveysByMember(tripId);
         var cardByMember = cards.stream()
                 .collect(Collectors.toMap(card -> card.getMember().getId(), Function.identity()));
 
-        var picked = pickRoles(free, openSeats(roles, keep), surveys, cardByMember);
-        var leftOut = free.size() - picked.size();
-        // 설문 전인 사람은 차가 있는지 몰라 빠졌을 수 있으니, 다 답한 사람끼리 나눌 때만 자리를 더한다
-        if (leftOut > 0 && free.stream().allMatch(Member::isSurveyDone)) {
-            addSpareSeats(free.get(0).getTrip(), roles, leftOut);
-            picked = pickRoles(free, openSeats(roles, keep), surveys, cardByMember);
-        }
+        // 셋이 가는데 차 있는 둘을 다 운전에 앉히면 기름값이 두 배가 된다. 필요한 차만큼만 앉히고 이미 운전하는 사람은 둔다
+        var carsNeeded = (findTrip(tripId).getMembers().size() + PEOPLE_PER_CAR - 1) / PEOPLE_PER_CAR;
+        var driving = cards.stream().filter(card -> card.getRole().getKind() == RoleKind.DRIVER).count();
+        var maxDrivers = keep.drivers() ? Math.max(carsNeeded, (int) driving) : carsNeeded;
+        var picked = pickRoles(free, openSeats(roles, keep, maxDrivers), surveys, cardByMember);
 
         for (var member : free) {
             var role = picked.get(member.getId());
@@ -315,36 +349,18 @@ public class RoleService {
     }
 
     // 역할마다 남은 정원만큼 칸을 펼친다. 필수 역할은 첫 칸에만 보너스를 얹어 한 명은 먼저 차게 한다
-    private static List<Seat> openSeats(List<Role> roles, Keep keep) {
+    private static List<Seat> openSeats(List<Role> roles, Keep keep, int maxDrivers) {
         var seats = new ArrayList<Seat>();
         for (var role : roles) {
             var taken = (int) keep.fixed().stream().filter(card -> card.getRole() == role).count();
-            var keepDriver = keep.drivers() && role.getKind() == RoleKind.DRIVER;
-            for (var number = taken; number < role.getCapacity(); number++) {
-                seats.add(new Seat(role, (role.isRequired() && number == 0) ? REQUIRED_BONUS : 0, keepDriver));
+            var isDriver = role.getKind() == RoleKind.DRIVER;
+            var capacity = isDriver ? Math.min(role.getCapacity(), maxDrivers) : role.getCapacity();
+            for (var number = taken; number < capacity; number++) {
+                var bonus = (role.isRequired() && number == 0) ? REQUIRED_BONUS : 0;
+                seats.add(new Seat(role, bonus, keep.drivers() && isDriver));
             }
         }
         return seats;
-    }
-
-    // 사람이 자리보다 많으면(15명 방, 차 없는 8명 방) 설거지·방 정리 자리를 번갈아 늘려 빈손인 사람이 없게 한다
-    private void addSpareSeats(Trip trip, List<Role> roles, int count) {
-        for (var i = 0; i < count; i++) {
-            var smallest = SPARE_ROLES.stream()
-                    .min(Comparator.comparingInt((String title) -> seatsOf(roles, title))).orElseThrow();
-            var role = roles.stream().filter(r -> r.getTitle().equals(smallest)).findFirst();
-            if (role.isEmpty() && roles.size() < MAX_ROLES) {
-                roles.add(roleRepository.save(new Role(trip, smallest, false, 1, List.of())));
-            } else if (role.isPresent() && role.get().getCapacity() < MAX_CAPACITY) {
-                role.get().addSeat();
-            } else {
-                return;
-            }
-        }
-    }
-
-    private static int seatsOf(List<Role> roles, String title) {
-        return roles.stream().filter(role -> role.getTitle().equals(title)).mapToInt(Role::getCapacity).sum();
     }
 
     private static Set<Long> memberIds(List<Assignment> cards) {
@@ -371,9 +387,7 @@ public class RoleService {
     }
 
     // 지금 있는 사람이 다 답했고 아무도 차가 없다
-    private boolean noCar(Long tripId) {
-        var surveys = surveyAnswerRepository.findByMemberTripId(tripId).stream()
-                .filter(survey -> !survey.getMember().isDeparted()).toList();
+    private boolean noCar(Long tripId, List<SurveyAnswer> surveys) {
         var memberCount = findTrip(tripId).getAppMembers().size();
         return surveys.size() >= memberCount && surveys.stream().noneMatch(SurveyAnswer::isHasCar);
     }

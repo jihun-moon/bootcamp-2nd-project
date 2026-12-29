@@ -3,7 +3,6 @@ package com.tripmate.entity;
 import jakarta.persistence.*;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 
 @Entity
@@ -58,12 +57,9 @@ public class Role {
         this.tasks.addAll(tasks);
     }
 
-    public void addSeat() {
-        this.capacity++;
-    }
-
+    // 셈에 꼭 필요한 둘만. 기름값·차 자리는 운전을, 회비·대신 적기는 총무를 보고 정해진다
     public static List<Role> defaultsFor(Trip trip) {
-        return Arrays.stream(RoleKind.values()).map(k -> new Role(trip, k)).toList();
+        return List.of(new Role(trip, RoleKind.TREASURER), new Role(trip, RoleKind.DRIVER));
     }
 
     public Long getId() { return id; }

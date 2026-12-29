@@ -31,7 +31,7 @@ class PageTest {
     @Test
     void 로그인_전_화면은_오류_없이_열린다() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"))
-                .andExpect(content().string(containsString("/img/og.jpg")))
+                .andExpect(content().string(containsString("/img/share/home.jpg")))
                 // 로그인 전이면 내 여행방을 부르지 않는다(home.js). 부르면 손님마다 401 이 쌓인다
                 .andExpect(content().string(containsString("data-logged-in=\"false\"")));
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));

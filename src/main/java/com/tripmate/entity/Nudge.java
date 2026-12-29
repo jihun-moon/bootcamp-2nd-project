@@ -20,6 +20,7 @@ public class Nudge {
         SETTLE("정산 보내기", "/receipt"),
         DATES_SET("날짜가 정해졌어요", ""),
         STAY_SET("숙소가 정해졌어요", "/stays"),
+        COURSE_SET("여행 코스가 나왔어요", ""),
         ROLES_SET("역할이 나왔어요", "/roles"),
         SHOPPING_SET("장보기 목록이 나왔어요", "/shopping"),
         SETTLE_SET("정산이 나왔어요", "/receipt"),

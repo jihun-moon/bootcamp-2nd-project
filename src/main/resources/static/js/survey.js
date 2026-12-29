@@ -1,6 +1,6 @@
-// 설문: 질문을 한 장씩 고르고, 마지막 장에서 숙소 조건을 고르고 저장한다.
+// 설문: 질문을 한 장씩 고르고, 마지막 장에서 숙소에 없으면 아쉬운 것을 고르고 저장한다.
 // 귀찮으면 안 한다. 점수에 쓰는 것만 묻고(RoleScorer), 한 번 누르면 다음 장으로 넘어가고, 차 없는 사람에게는 차 질문을 건너뛴다.
-// 질문은 차 없음 4장, 차 있음 5장(날짜가 없는 방은 1장 더), 그 뒤 숙소 조건 1장
+// 질문은 차 없음 5장, 차 있음 6장(날짜가 없는 방은 1장 더, 당일치기는 1장 덜), 그 뒤 마지막 1장
 var tripId = $('body').data('trip-id');
 
 // key 와 value 는 Spring SurveyDto.Request 의 칸 이름·enum 값과 같아야 한다
@@ -21,7 +21,13 @@ var QUESTIONS = [
     when: function () { return answers.hasCar === true; } },
   // 하고 싶은 일·피하고 싶은 일·이동 제약을 한 장에. 성향만으로 정하면 계획형이 늘 총무가 되니 본인 뜻을 같이 받는다
   { key: 'avoid', title: '하고 싶은 일 있어요?', type: 'avoid',
-    note: '두 개까지 골라요. 없으면 그냥 넘어가요.' }
+    note: '두 개까지 골라요. 없으면 그냥 넘어가요.' },
+  // 숙소 추천은 이 답으로 한다(StaySearchService.recommend). 당일치기는 숙소가 없어 묻지 않는다
+  { key: 'stayType', title: '어떤 숙소가 끌려요?', options: [
+    { label: '우리끼리 쓰는 독채', value: 'PRIVATE_HOUSE' }, { label: '물놀이 되는 풀빌라', value: 'POOL_VILLA' },
+    { label: '캠핑 느낌 글램핑', value: 'GLAMPING' }, { label: '편한 호텔·리조트', value: 'HOTEL' },
+    { label: '아무 데나 좋아요', value: 'ANY' }],
+    when: function () { return !isDayTrip(trip); } }
 ];
 
 // Spring Chore enum 과 같은 목록. 역할마다 하나씩 이어져 있다(RoleKind)
@@ -31,15 +37,15 @@ var CHORES = [
 ];
 var MAX_WANT = 2;
 
-// Spring Amenity enum 과 같은 목록
+// Spring Amenity enum 과 같은 키. 시설 이름("화장실 2개") 대신 가서 하는 일로 물어 따져 보지 않고 바로 누르게 했다.
+// 독채(DETACHED)는 "어떤 숙소가 끌려요?" 답을 보고 서버가 채운다
 var AMENITIES = [
-  { key: 'DETACHED', label: '독채' }, { key: 'PRIVATE_BBQ', label: '개별 바베큐' },
-  { key: 'HEATED_POOL', label: '온수풀' }, { key: 'KARAOKE', label: '노래방' },
-  { key: 'ROOMS_3_PLUS', label: '방 3개 이상' }, { key: 'BATHS_2_PLUS', label: '화장실 2개 이상' },
-  { key: 'BARRIER_FREE', label: '1층·엘리베이터' }
+  { key: 'PRIVATE_BBQ', label: '고기 구워 먹기' }, { key: 'HEATED_POOL', label: '따뜻한 물놀이' },
+  { key: 'KARAOKE', label: '노래 부르기' }, { key: 'ROOMS_3_PLUS', label: '방 넉넉하게' },
+  { key: 'BATHS_2_PLUS', label: '화장실 안 기다리기' }, { key: 'BARRIER_FREE', label: '계단 없이 다니기' }
 ];
 
-// 서버 점수는 1~5. 세 단계로 물으면 단추가 21개라 "꼭 있어야 하는 것"만 누르게 했다. 안 누르면 3점(상관없음)
+// 서버 점수는 1~5. 세 단계로 물으면 단추가 21개라 "없으면 아쉬운 것"만 누르게 했다. 안 누르면 3점(상관없음)
 var LEVEL_DEFAULT = 3;
 var LEVEL_MUST = 5;
 var MUST_FROM = 4; // 예전에 4점으로 답한 것도 눌린 것으로 보인다
@@ -54,7 +60,7 @@ var dateBoard = null;   // GET /api/trips/1/dates 응답(날짜 맞추기 판)
 var myDates = new Set();
 var hadDates = false; // 저장해 둔 되는 날이 있나
 var step = 0;
-var answers = { separateDeparture: false, mobilityLimited: false, avoid: [], want: [] };
+var answers = { separateDeparture: false, mobilityLimited: false, avoid: [], want: [], stayType: null };
 var preferences = {};
 
 // 지금 사람에게 보이는 장(차 없으면 출발 장이 빠진다)
@@ -62,7 +68,7 @@ function visibleQuestions() {
   return QUESTIONS.filter(function (q) { return !q.when || q.when(); });
 }
 
-// 지금 몇째 장인지와 모두 몇 장인지. 마지막 숙소 조건 장까지 센다
+// 지금 몇째 장인지와 모두 몇 장인지. 마지막 장까지 센다
 function position() {
   var shown = visibleQuestions();
   var total = shown.length + 1;
@@ -258,7 +264,7 @@ function slideIn(selector, forward) {
 
 function renderPreferences() {
   var dayTrip = isDayTrip(trip);
-  $('#pref-title').text(dayTrip ? '마지막! 한 가지만 더' : '마지막! 숙소에 꼭 있어야 하는 것만');
+  $('#pref-title').text(dayTrip ? '마지막! 한 가지만 더' : '마지막! 이건 없으면 아쉬워요');
   $('#pref-hint').prop('hidden', dayTrip);
   var list = $('#preferences').empty().prop('hidden', dayTrip);
   if (dayTrip) return;
@@ -275,7 +281,7 @@ function renderPreferences() {
 // PUT: /api/trips/1/members/2/survey
 // { "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
 //   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"],
-//   "preferences": { "DETACHED": 5, ... } }
+//   "stayType": "PRIVATE_HOUSE", "preferences": { "PRIVATE_BBQ": 5, ... } }
 function saveSurvey() {
   $('#btn-save').prop('disabled', true).text('저장 중…');
   var body = $.extend({}, answers, { preferences: preferences, wish: $('#wish').val().trim() || null });
@@ -305,9 +311,12 @@ function fillAnswers(survey) {
   answers = {
     activity: survey.activity, planning: survey.planning, hasCar: survey.hasCar,
     separateDeparture: !!survey.separateDeparture, departure: survey.departure || null,
-    mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || []
+    mobilityLimited: !!survey.mobilityLimited, avoid: survey.avoid || [], want: survey.want || [],
+    stayType: survey.stayType || null
   };
   $.extend(preferences, survey.preferences);
+  // 종류를 묻기 전에 낸 답이면 "독채 꼭"을 독채로 옮겨 준다
+  if (!survey.stayType && preferences.DETACHED >= MUST_FROM) answers.stayType = 'PRIVATE_HOUSE';
   $('#wish').val(survey.wish || '');
 }
 

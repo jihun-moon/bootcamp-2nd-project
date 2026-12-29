@@ -3,6 +3,7 @@ package com.tripmate.controller;
 import com.tripmate.component.TripAccess;
 import com.tripmate.dto.CarDto;
 import com.tripmate.service.CarService;
+import com.tripmate.service.MartService;
 import com.tripmate.service.TravelService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,11 +16,14 @@ public class CarController {
     private final TripAccess tripAccess;
     private final CarService carService;
     private final TravelService travelService;
+    private final MartService martService;
 
-    public CarController(TripAccess tripAccess, CarService carService, TravelService travelService) {
+    public CarController(TripAccess tripAccess, CarService carService, TravelService travelService,
+                         MartService martService) {
         this.tripAccess = tripAccess;
         this.carService = carService;
         this.travelService = travelService;
+        this.martService = martService;
     }
 
     // GET: /api/trips/1/cars
@@ -35,6 +39,13 @@ public class CarController {
     public ResponseEntity<CarDto.TripMap> map(@PathVariable Long tripId) {
         tripAccess.requireMember(tripId);
         return ResponseEntity.ok(travelService.map(carService.mapPlan(tripId)));
+    }
+
+    // GET: /api/trips/1/cars/marts   가는 길에 들르기 좋은 마트. 덜 돌아가는 순
+    @GetMapping("/marts")
+    public ResponseEntity<CarDto.Marts> marts(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(martService.marts(carService.martSource(tripId)));
     }
 
     // PUT: /api/trips/1/cars/mart  { "name": "가평 하나로마트", "x": 127.51, "y": 37.83 }   가는 길에 들르기. 누구나

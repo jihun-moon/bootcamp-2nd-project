@@ -63,6 +63,17 @@
           </ol>
           <button type="button" class="btn small" data-in-room="진짜 방에서는 AI가 준비 현황을 단톡에 보낼 글로 써 줘요.">AI로 단톡 글 쓰기</button>
         </div>
+        <!-- 여행 코스: 방장이 추천받아 정한 뒤의 꼴(course.js). 여기서는 첫날만 보인다 -->
+        <div class="box stack">
+          <h2>여행 코스</h2>
+          <h3>첫날 15일(금)</h3>
+          <ol class="place-list">
+            <li><span class="place-no" aria-hidden="true">1</span><div><span class="strong">OO막국수</span><p class="muted small">점심</p></div></li>
+            <li><span class="place-no" aria-hidden="true">2</span><div><span class="strong">OO수목원</span><p class="muted small">구경</p></div></li>
+            <li><span class="place-no" aria-hidden="true">3</span><div><span class="strong">가평 OO마트</span><p class="muted small">장보기</p></div></li>
+          </ol>
+          <button type="button" class="link small" data-in-room="진짜 방에서는 날마다 갈 곳이 지도에 번호로 나와요. 이름을 누르면 카카오맵이 열려요.">다른 날도 보기</button>
+        </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
           <p class="strong">1인 100,000원 · 도윤에게</p>
@@ -213,49 +224,50 @@
     <section class="stack" data-panel="stays" hidden>
       <div class="box stack">
         <h2>우리가 숙소에서 중요하게 보는 것</h2>
-        <p class="muted small">설문한 8명이 "꼭 있어야 해요"라고 고른 거예요.</p>
+        <p class="row wrap"><span class="muted small">끌리는 숙소</span><span class="strong">독채 6명</span><span class="strong">풀빌라 2명</span></p>
+        <p class="muted small">설문한 8명이 없으면 아쉽다고 고른 거예요.</p>
         <div id="pref-view" class="row wrap">
           <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
             style="flex:1 1 260px; width:100%; max-width:360px; height:auto; display:block; margin:0 auto">
-            <g fill="none" stroke="var(--line)"><polygon points="180.0,116.4 192.2,122.3 195.2,135.5 186.8,146.1 173.2,146.1 164.8,135.5 167.8,122.3"/><polygon points="180.0,100.8 204.4,112.5 210.4,138.9 193.5,160.1 166.5,160.1 149.6,138.9 155.6,112.5"/><polygon points="180.0,85.2 216.6,102.8 225.6,142.4 200.3,174.2 159.7,174.2 134.4,142.4 143.4,102.8"/><polygon points="180.0,69.6 228.8,93.1 240.8,145.9 207.1,188.2 152.9,188.2 119.2,145.9 131.2,93.1"/><polygon points="180.0,54.0 241.0,83.4 256.0,149.4 213.8,202.3 146.2,202.3 104.0,149.4 119.0,83.4"/></g>
-            <g fill="var(--ink)" font-size="11.5"><text x="180.0" y="44.7" text-anchor="middle">독채</text><text x="251.3" y="79.1" text-anchor="start">개별 바베큐</text><text x="269.0" y="156.3" text-anchor="start" fill="var(--error)" font-weight="600">온수풀</text><text x="219.6" y="218.2" text-anchor="start">노래방</text><text x="140.4" y="218.2" text-anchor="end">방 3개 이상</text><text x="91.0" y="156.3" text-anchor="end">화장실 2개</text><text x="108.7" y="79.1" text-anchor="end">1층·엘리베이터</text></g>
-            <polygon points="180.0,73.5 210.5,107.7 208.5,138.5 180.0,132.0 167.3,158.4 180.0,132.0 180.0,132.0" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>
+            <g fill="none" stroke="var(--line)"><polygon points="180.0,116.4 193.5,124.2 193.5,139.8 180.0,147.6 166.5,139.8 166.5,124.2"/><polygon points="180.0,100.8 207.0,116.4 207.0,147.6 180.0,163.2 153.0,147.6 153.0,116.4"/><polygon points="180.0,85.2 220.5,108.6 220.5,155.4 180.0,178.8 139.5,155.4 139.5,108.6"/><polygon points="180.0,69.6 234.0,100.8 234.0,163.2 180.0,194.4 126.0,163.2 126.0,100.8"/><polygon points="180.0,54.0 247.5,93.0 247.5,171.0 180.0,210.0 112.5,171.0 112.5,93.0"/></g>
+            <g fill="var(--ink)" font-size="11.5"><text x="180.0" y="44.7" text-anchor="middle">개별 바베큐</text><text x="259.0" y="90.4" text-anchor="start">온수풀</text><text x="259.0" y="181.6" text-anchor="start">노래방</text><text x="180.0" y="227.3" text-anchor="middle">방 3개 이상</text><text x="101.0" y="181.6" text-anchor="end">화장실 2개</text><text x="101.0" y="90.4" text-anchor="end">1층·엘리베이터</text></g>
+            <polygon points="180.0,93.0 205.3,117.4 180.0,132.0 180.0,161.2 180.0,132.0 180.0,132.0" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>
           </svg>
         <ul id="pref-bars" class="stack" style="flex: 1 1 260px; min-width: 0;">
-          <li class="pref-row"><span>독채</span><div class="bar"><div class="fill" style="width:75%"></div></div><span class="small">6명이 꼭</span></li>
-          <li class="pref-row"><span>개별 바베큐</span><div class="bar"><div class="fill" style="width:50%"></div></div><span class="small">4명이 꼭</span></li>
-          <li class="pref-row"><span>온수풀</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small warn-text">의견 갈림</span></li>
-          <li class="pref-row"><span>방 3개 이상</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명이 꼭</span></li>
+          <li class="pref-row"><span>개별 바베큐</span><div class="bar"><div class="fill" style="width:50%"></div></div><span class="small">4명</span></li>
+          <li class="pref-row"><span>온수풀</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명</span></li>
+          <li class="pref-row"><span>방 3개 이상</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명</span></li>
         </ul></div>
       </div>
       <div class="between"><div class="row"><h2>숙소 후보</h2><span class="muted small my-vote">3곳 · 내 표 0/1</span></div>
-        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요.">하나 더 찾기</button></div>
+        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">하나 더 찾기</button></div>
+      <p class="muted small">1월 15일(금) ~ 17일(일) · 2박 3일 · 8명으로 셈했어요</p>
       <!-- 지도는 체험 방에서만 그린다(demo.js). 이름표를 누르면 아래 그 숙소 카드로 간다 -->
       <div id="stay-map" class="car-map" hidden></div>
       <ul class="stay-list">
         <li id="stay-forest" class="box stay best">
           <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">숲속 독채 펜션</span><span class="rank">우리 취향 1위</span></div>
-          <p class="price">1박 32만원 <small>2박 8명이면 1인 약 8만원</small></p>
+          <p class="rank">우리 취향 1위</p><span class="strong">숲속 독채 펜션</span>
+          <p class="price">1박 32만원 <small>2박 64만원 · 1인 약 8만원</small></p>
           <p class="small">우리 차로 평균 2시간 1분<span class="tag">제일 가까워요</span></p>
           <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span></div>
-          <div class="between"><span class="muted small voters">재현, 도윤, 서연, 예린</span><button type="button" class="btn" data-vote aria-pressed="false">투표 4</button></div>
+          <div class="between"><span class="muted small voters">4표 · 재현, 도윤, 서연, 예린</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
         </li>
         <li id="stay-river" class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-sea.jpg}" alt="야외 수영장이 있는 빌라" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">강변 온수풀 풀빌라</span><span class="rank">우리 취향 2위</span></div>
-          <p class="price">1박 41만원 <small>2박 8명이면 1인 약 10.3만원</small></p>
+          <p class="rank">우리 취향 2위</p><span class="strong">강변 온수풀 풀빌라</span>
+          <p class="price">1박 41만원 <small>2박 82만원 · 1인 약 10.3만원</small><small>기준 6명에 2명 추가 요금까지 더했어요</small></p>
           <p class="small">우리 차로 평균 2시간 25분</p>
-          <div class="row wrap"><span class="chip on">온수풀</span><span class="chip on">방 3개 이상</span><span class="chip warn">독채 없음</span></div>
-          <div class="between"><span class="muted small voters">민지, 지우</span><button type="button" class="btn" data-vote aria-pressed="false">투표 2</button></div>
+          <div class="row wrap"><span class="chip on">온수풀</span><span class="chip on">방 3개 이상</span></div>
+          <div class="between"><span class="muted small voters">2표 · 민지, 지우</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
         </li>
         <li id="stay-valley" class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-valley.jpg}" alt="계곡 개울가의 작은 집" width="960" height="540" loading="lazy">
-          <div class="between"><span class="strong">계곡 앞 민박</span><span class="rank">우리 취향 3위</span></div>
-          <p class="price">1박 18만원 <span class="tag">제일 싸요</span> <small>2박 8명이면 1인 약 4.5만원</small></p>
+          <p class="rank">우리 취향 3위</p><span class="strong">계곡 앞 민박</span>
+          <p class="price">1박 18만원 <span class="tag">제일 싸요</span> <small>2박 36만원 · 1인 약 4.5만원</small></p>
           <p class="small">우리 차로 평균 2시간 14분</p>
-          <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">독채 없음</span></div>
-          <div class="between"><span class="muted small voters">시우</span><button type="button" class="btn" data-vote aria-pressed="false">투표 1</button></div>
+          <div class="row wrap"><span class="chip on">개별 바베큐</span></div>
+          <div class="between"><span class="muted small voters">1표 · 시우</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
         </li>
       </ul>
     </section>
@@ -311,6 +323,16 @@
       <div class="row wrap action-row">
         <button type="button" class="btn" data-in-room="진짜 방에서는 빠진 걸 적으면 친구들 목록에도 바로 떠요.">+ 직접 더하기</button>
         <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;쌈무 두 개랑 김치&quot;처럼 말하면 목록에 들어가요.">AI로 더하기</button>
+        <button type="button" class="btn" data-in-room="진짜 방에서는 쌈장이나 집게처럼 집에 있는 걸 누르면 내 이름으로 챙겨 갈 것에 붙어요.">집에서 가져올 것</button>
+      </div>
+      <div class="box stack">
+        <h2>어느 마트에서 살까요?</h2>
+        <p class="muted small">가평까지 가는 길에 덜 돌아가는 순이에요.</p>
+        <ul class="place-list">
+          <li><span class="place-no" aria-hidden="true">1</span><div><span class="strong">가평 OO마트</span><p class="muted small">들르면 6분 더 걸려요</p></div>
+            <div class="mart-on"><span class="chip on">민지 차가 들러요</span></div></li>
+          <li><span class="place-no" aria-hidden="true">2</span><div><span class="strong">청평 OO마트</span><p class="muted small">들르면 9분 더 걸려요</p></div></li>
+        </ul>
       </div>
       <div class="box stack">
         <div class="between"><h2>쓴 돈</h2><span class="strong">135,000원 · 1인 평균 16,900원</span></div>

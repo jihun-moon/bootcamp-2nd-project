@@ -1,6 +1,7 @@
 // 모든 화면이 같이 쓰는 것: API 부르기, 방 머리 채우기, 실시간 알림 받기
 
 var DAY_MS = 24 * 60 * 60 * 1000;
+var PAGE_ARROW = '\u00a0↗';  // 새 창으로 열리는 이름 뒤에. 줄이 바뀔 때 화살표만 혼자 떨어지지 않게 붙임 빈칸
 var RETURN_KEY = 'tripmate.next';    // 카카오 로그인 뒤 돌아올 곳(sessionStorage)
 var TOAST_KEY = 'tripmate.toast';  // 화면을 옮긴 뒤 띄울 알림 한 줄(sessionStorage)
 
@@ -149,6 +150,15 @@ function copyAndTell(text, copiedMessage) {
   return copyText(text).then(
     function () { showToast(copiedMessage || '복사했어요. 단톡방에 붙여 넣어 주세요.'); },
     function () { showToast('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
+}
+
+// 우리 인원이 묵을 때 1박 값. 기준 인원을 넘는 사람마다 추가 요금을 더한다. 추가 요금을 모르면 1박 가격 그대로
+function stayNightPrice(stay, people) {
+  return stay.price + extraPeople(stay, people) * (stay.extraPrice || 0);
+}
+
+function extraPeople(stay, people) {
+  return stay.basePeople && stay.extraPrice ? Math.max(0, people - stay.basePeople) : 0;
 }
 
 // 오늘 0시. 지금 시각이 섞이면 날 수가 하루 밀린다
@@ -381,11 +391,11 @@ function offerTalk(nudge) {
   $('<a class="btn small" href="/oauth2/authorization/kakao-talk">').text('카톡으로 바로 보내기').click(function () {
     rememberReturnPath(location.pathname);
     try { sessionStorage.setItem(TALK_KEY, JSON.stringify(nudge)); } catch (e) { /* 돌아와서 한 번 더 누르면 된다 */ }
-  }).appendTo('#share-offer');
+  }).appendTo('#share-offer .nudge-actions');
 }
 
 // 카카오 동의 화면은 "친구 목록·메시지"만 물어 왜 묻는지 모른다. 넘어가기 전에 무엇이 좋은지 먼저 말한다
-var TALK_GUIDE = '콕과 날짜·숙소 소식이 내 카톡으로도 와요.\n'
+var TALK_GUIDE = '콕과 날짜·숙소·코스 소식이 내 카톡으로도 와요.\n'
   + '내가 콕 찌르면 친구 카톡에 내 이름으로 가요.\n\n'
   + '서로 카톡 친구이고 둘 다 켜 둬야 해요.\n'
   + '다음 화면에서 친구 목록·메시지에 동의해 주세요.';
@@ -398,6 +408,18 @@ function connectTalk() {
 
 function askTalk() {
   return askConfirm(TALK_GUIDE, '카카오에서 켜기').done(connectTalk);
+}
+
+// DELETE: /api/me/kakao-talk   켤 때처럼 무엇이 달라지는지 먼저 말한다. 앱 안의 콕은 그대로 뜬다
+function turnOffTalk() {
+  askConfirm('콕과 날짜·숙소·코스 소식이 내 카톡으로 오지 않아요. 앱에는 그대로 떠요.\n\n'
+    + '내가 보내던 카톡과 자동 카톡도 같이 멈춰요. 언제든 다시 켤 수 있어요.', '끄기').done(function () {
+    api('DELETE', '/api/me/kakao-talk').done(function () {
+      goWithToast(location.pathname, '카톡 알림을 껐어요.');
+    }).fail(function (xhr) {
+      if (xhr.status !== 401) showToast('지금은 끄지 못했어요. 잠시 뒤에 다시 눌러 주세요.');
+    });
+  });
 }
 
 // 콕을 받은 자리에서 "다음엔 카톡으로 받기". 아직 안 켠 사람에게만, 취소하면 이 기기에서는 다시 권하지 않는다(이름 메뉴에는 남는다)
@@ -451,13 +473,17 @@ function loadNudges(tripId) {
         }).appendTo(actions);
     });
     actions.append(talkInvite());
-    var close = $('<button type="button" class="icon-btn" aria-label="닫기" title="닫기">');
-    close.append($('#assistant-close svg').clone()).click(function () {
+    var close = closeIcon().click(function () {
       // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
       $.when.apply($, nudges.map(dismiss)).always(function () { loadNudges(tripId); });
     });
     bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges), close, actions));
   });
+}
+
+function closeIcon() {
+  return $('<button type="button" class="icon-btn" aria-label="닫기" title="닫기">')
+    .append($('#assistant-close svg').clone());
 }
 
 // 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 할 일 3개 남았어요"(무엇인지는 단추에)
@@ -744,7 +770,7 @@ function showToast(message, undo) {
   }, undo ? UNDO_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
 }
 
-// 날짜·숙소를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
+// 날짜·숙소·코스를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
 // 예) offerNews(trip, 'DATES_SET', '날짜를 정했어요.', '[겨울 펜션] 날짜 정했어요: 1월 15일(금) ~ 17일(일)')
 function offerNews(trip, kind, message, text) {
   offerShare(message, text);
@@ -768,7 +794,8 @@ function offerShare(message, text) {
       shareText(text, '복사했어요. 단톡방에 붙여 넣어 주세요.');
       hide();
     });
-  bar.removeClass('closing').empty().append($('<span>').text(message), share).prop('hidden', false);
+  bar.removeClass('closing').empty().append($('<span>').text(message), closeIcon().click(hide),
+    $('<span class="nudge-actions">').append(share)).prop('hidden', false);
   clearTimeout(shareOfferTimer);
   shareOfferTimer = setTimeout(hide, SHARE_OFFER_MS);
 }
@@ -1168,6 +1195,7 @@ $(function () {
     e.preventDefault();
     askTalk();
   });
+  $('#talk-off').click(turnOffTalk);
   showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();

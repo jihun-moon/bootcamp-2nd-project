@@ -100,6 +100,7 @@ function render(res) {
   $('.ov-rules').prop('hidden', !me.host && !anyRule && $('#meet').prop('hidden'));
   drawCars(me, carBoard);
   loadDates(me);
+  loadCourse(me);
   renderMembers(me);
 }
 
@@ -428,7 +429,7 @@ function renderDayBefore(me, actions) {
   $('#next-title').text(joinsLater(me) ? '친구들은 내일 먼저 떠나요' : '내일 출발이에요');
   if (joinsLater(me)) lead = '나는 ' + dayLabel(me.arriveOn) + '에 가요.';
   $('#next-text').text(lead + ' 챙길 것을 한 번 더 봐 주세요.');
-  // 카톡 자동 보내기을 켠 방은 저녁에 저절로 간다. 지금 손으로 보내면 저녁 것은 안 가서 두 번 받는 사람은 없다
+  // 카톡 자동 보내기를 켠 방은 저녁에 저절로 간다. 지금 손으로 보내면 저녁 것은 안 가서 두 번 받는 사람은 없다
   var auto = me.host && trip.autoTalk && talkState() === 'on' && new Date().getHours() < DAY_BEFORE_TALK_HOUR;
   if (auto) $('#next-text').append(document.createTextNode(' 저녁 7시에 모두에게 카톡이 가요.'));
   // 어디서 만날지도 없이 알리면 친구들이 되묻는다. 정하는 것부터
@@ -865,7 +866,7 @@ function savePeriod(candidate) {
 // 방장 이름으로 가는 카톡이라 무엇이 언제 가는지 먼저 다 보이고 켠다
 var AUTO_TALK_GUIDE = '내 이름으로 카톡을 보내요. 할 말이 있는 사람에게만 가요.\n\n'
   + '사흘 전 저녁 7시: 할 일이 남은 사람에게\n'
-  + '전날 저녁 7시: 모이는 곳, 탈 차, 챙길 것\n'
+  + '전날 저녁 7시: 모이는 곳, 탈 차, 숙소, 챙길 것, 첫날 코스\n'
   + '당일 아침 8시: 오늘 출발 알림\n'
   + '다녀온 다음 날 11시: 보낼 돈이 남은 사람에게\n\n';
 function renderAutoTalk(me) {
@@ -880,7 +881,8 @@ function renderAutoTalk(me) {
       if (on) {
         return askConfirm(AUTO_TALK_GUIDE + '이제 그만 보낼까요?', '그만 보내기').done(function () { saveAutoTalk(me, false); });
       }
-      askConfirm(AUTO_TALK_GUIDE + '이름 메뉴에서 "카톡으로 알림 받기"를 켠 친구에게만 가요.', '켜기').done(function () { saveAutoTalk(me, true); });
+      askConfirm(AUTO_TALK_GUIDE + '이름 메뉴에서 "카톡으로 알림 받기"를 켠 친구에게만 가요.', '켜기')
+        .done(function () { saveAutoTalk(me, true); });
     });
 }
 
@@ -950,7 +952,7 @@ function meetLine(meet) {
 
 // 장소 이름이 곧 지도 링크다. "지도" 단추를 따로 두면 고치기와 섞여 어느 것을 눌러야 할지 헷갈린다
 function placeLink(place) {
-  return $('<a class="place-link" target="_blank" rel="noopener">').text(place + ' ↗')
+  return $('<a class="place-link" target="_blank" rel="noopener">').text(place + PAGE_ARROW)
     .attr({ href: mapUrl(place), 'aria-label': place + ' 지도 보기' });
 }
 
@@ -1737,7 +1739,8 @@ function spinDuty(duty, started) {
 function renderGuestBand(me) {
   var closed = false;
   try { closed = localStorage.getItem(GUEST_BAND_KEY) === '1'; } catch (e) { /* 막혀 있으면 매번 보인다 */ }
-  $('#guest-band').prop('hidden', !me.guest || closed);
+  // 들어오자마자 로그인부터 권하면 설문을 미룬다. 설문을 끝낸 뒤에 보인다
+  $('#guest-band').prop('hidden', !me.guest || !me.surveyDone || closed);
 }
 
 function closeGuestBand() {

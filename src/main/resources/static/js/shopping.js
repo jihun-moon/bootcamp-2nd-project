@@ -12,6 +12,17 @@ var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 �
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
 var MAX_EXTRAS = 30; // ShoppingService.MAX_EXTRAS 와 같다
+// 집에 거의 다 있는 것. instead 는 가져오면 안 사도 되는 줄이다. 이름은 20자 안(서버 ExtraRequest)
+var HOME_ITEMS = [
+  { label: '쌈장·고추장', instead: 'SSAMJANG' },
+  { label: '소금·후추' },
+  { label: '참기름·간장' },
+  { label: '식용유' },
+  { label: '젓가락·그릇·컵', instead: 'DISPOSABLES' },
+  { label: '집게·가위' },
+  { label: '쿠킹호일·키친타월' },
+  { label: '위생장갑·지퍼백' }
+];
 var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 
 // 장보기 API 는 모두 바뀐 장보기 목록을 돌려준다
@@ -39,10 +50,25 @@ function render() {
   drawLater = false;
   var lines = allLines();
   $('#shop-basis').text(basisText() + ' 기준');
+  $('#shop-early').prop('hidden', board.people > 1 && !!trip.startDate);
   renderPlan();
+  renderHomeItems();
   renderClaimAll(lines);
   renderLines(lines);
   renderSpent(lines);
+}
+
+// 집에서 가져올 것. 누르면 "챙겨 갈 것"에 내 이름으로 붙는다. 벌써 목록에 있는 것은 뺀다
+function renderHomeItems() {
+  var left = HOME_ITEMS.filter(function (item) {
+    return !board.extras.some(function (extra) { return extra.label === item.label; });
+  });
+  $('#btn-home').prop('hidden', isTripOver() || !left.length);
+  if (isTripOver() || !left.length) $('#home-items').prop('hidden', true);
+  $('#home-list').empty().append(left.map(function (item) {
+    return $('<button type="button" class="toggle">').text(item.label)
+      .attr('aria-label', item.label + ' 내가 챙길게').click(function () { bringFromHome(item, $(this)); });
+  }));
 }
 
 // 묶음마다 이름을 달고 그 안은 줄로만. 묶음끼리는 한 상자처럼 붙는다(style.css .shop-list)
@@ -312,6 +338,31 @@ function addExtra(e) {
   }).always(function () { button.prop('disabled', false); });
 }
 
+// POST: /api/trips/1/shopping/extras  { "label": "쌈장·고추장", "quantity": null, "bring": true, "mine": true }
+// 살 것에 같은 게 있고 아직 아무도 안 맡았으면 거기서 뺀다("뺀 것"에서 다시 넣을 수 있다)
+function bringFromHome(item, button) {
+  button.prop('disabled', true);
+  var body = { label: item.label, quantity: null, bring: true, mine: true };
+  api('POST', '/api/trips/' + tripId + '/shopping/extras', body).done(function (res) {
+    applyBoard(res);
+    var buying = board.items.find(function (line) { return line.key === item.instead && !line.buyerId; });
+    if (!buying) {
+      showToast('"' + item.label + '" 내가 챙기는 걸로 적었어요.');
+      return;
+    }
+    api('PUT', removedUrl(buying)).done(function (changed) {
+      applyBoard(changed);
+      showToast('내가 챙겨요. 살 것에서 "' + buying.label + '" 뺐어요.');
+    });
+  }).fail(function (xhr) {
+    button.prop('disabled', false);
+    if (xhr.status !== 409) return;
+    showToast(board.extras.length >= MAX_EXTRAS ? '직접 더하는 건 ' + MAX_EXTRAS + '개까지예요.'
+      : '방금 다른 사람이 챙기기로 했어요.');
+    loadBoard();
+  });
+}
+
 // DELETE: /api/trips/1/shopping/extras/3   직접 더한 줄은 지운다. 누가 맡은 줄이면 409
 // PUT: /api/trips/1/shopping/removed/SOJU   기본 줄은 "뺀 것"으로 옮긴다
 function removeLine(item) {
@@ -374,6 +425,11 @@ $(function () {
   $('#btn-extra-close').click(function () {
     fold($('#extra-form'), $('#btn-extra'));
   });
+  $('#btn-home').click(function () {
+    var open = $('#home-items').prop('hidden');
+    $('#home-items').prop('hidden', !open);
+    $(this).attr('aria-expanded', open).text(open ? '다 골랐어요' : '집에서 가져올 것');
+  });
   $('#extra-kind button').click(function () {
     $('#extra-kind button').attr('aria-pressed', false);
     $(this).attr('aria-pressed', true);
@@ -388,7 +444,7 @@ $(function () {
   loadTrip(tripId).done(function (res) {
     trip = res;
     loadBoard();
-    whenSeen($('#btn-extra')[0], function () { loadNearby(trip, 'MART'); }); // 바로 아래가 지도 자리
+    whenSeen($('#btn-extra')[0], function () { loadMarts(trip); }); // 바로 아래가 지도 자리
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'all' || changed === 'trip') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });

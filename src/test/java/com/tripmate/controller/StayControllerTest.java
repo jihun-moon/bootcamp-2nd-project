@@ -362,6 +362,121 @@ class StayControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"wish\": \"" + wish + "\" }"));
     }
 
+    private ResultActions recommend(String body) throws Exception {
+        return mvc.perform(post("/api/trips/1/stays/recommend").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    // 도윤은 서울 마포구에서 차로 온다
+    private void answer(MockHttpSession who, int memberId, String stayType) throws Exception {
+        mvc.perform(put("/api/trips/1/members/" + memberId + "/survey").session(who)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        { "activity": "OUTDOOR", "planning": "OUTLINE", "hasCar": true, "separateDeparture": false,
+                          "departure": "서울 마포구", "mobilityLimited": false,
+                          "stayType": "%s", "preferences": { "KARAOKE": 3 } }""".formatted(stayType)))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void 추천은_끌리는_종류마다_돌아가며_고르고_다른_곳은_본_곳과_후보를_뺀다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        answer(doyun, 3, "GLAMPING");
+        answer(minji, 2, "POOL_VILLA");
+        addStay("{ \"url\": \"https://place.map.kakao.com/5\", \"title\": \"이미 올린 풀빌라\" }");
+        when(kakaoMapClient.searchStays("가평 풀빌라")).thenReturn(List.of(
+                place("5", "이미 올린 풀빌라"), place("1", "강변 풀빌라"), place("2", "달빛 풀빌라")));
+        when(kakaoMapClient.searchStays("가평 글램핑")).thenReturn(List.of(
+                place("3", "숲속 글램핑"), place("1", "강변 풀빌라"), place("4", "별빛 글램핑")));
+
+        recommend("{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.picks[*].place.name", contains("숲속 글램핑", "강변 풀빌라", "달빛 풀빌라")))
+                .andExpect(jsonPath("$.picks[*].type", contains("글램핑", "풀빌라", "풀빌라")))
+                .andExpect(jsonPath("$.picks[0].likes").value(1))
+                .andExpect(jsonPath("$.more").value(true))
+                .andExpect(content().string(not(containsString("마포"))));
+
+        recommend("""
+                { "seen": ["https://place.map.kakao.com/3", "https://place.map.kakao.com/1",
+                  "https://place.map.kakao.com/2"] }""")
+                .andExpect(jsonPath("$.picks[*].place.name", contains("별빛 글램핑")))
+                .andExpect(jsonPath("$.more").value(false));
+        verify(claude, never()).send(any(), any());
+    }
+
+    @Test
+    void 끌리는_종류는_많은_것부터_세고_아무_데나는_빼며_없으면_여덟_명은_단체펜션이다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        when(kakaoMapClient.searchStays("가평 단체펜션")).thenReturn(List.of(place("1", "강변 펜션")));
+        answer(doyun, 3, "ANY");
+        mvc.perform(get("/api/trips/1/stays").session(minji)).andExpect(jsonPath("$.stayTypes", empty()));
+        recommend("{}")
+                .andExpect(jsonPath("$.picks[0].place.name").value("강변 펜션"))
+                .andExpect(jsonPath("$.picks[0].type").doesNotExist());
+
+        answer(doyun, 3, "HOTEL");
+        answer(minji, 2, "HOTEL");
+        mvc.perform(get("/api/trips/1/stays").session(minji))
+                .andExpect(jsonPath("$.stayTypes[*].label", contains("호텔·리조트")))
+                .andExpect(jsonPath("$.stayTypes[0].count").value(2));
+    }
+
+    @Test
+    void 종류를_묻기_전에_독채를_꼭이라고_한_설문은_독채로_센다() throws Exception {
+        mvc.perform(put("/api/trips/1/members/3/survey").session(doyun).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        { "activity": "OUTDOOR", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
+                          "mobilityLimited": false, "preferences": { "DETACHED": 5 } }"""))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/trips/1/stays").session(minji))
+                .andExpect(jsonPath("$.stayTypes[*].label", contains("독채")));
+    }
+
+    @Test
+    void 종류를_고르면_그_종류만_추천한다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        answer(doyun, 3, "GLAMPING");
+        when(kakaoMapClient.searchStays("가평 풀빌라")).thenReturn(List.of(place("1", "강변 풀빌라")));
+        when(kakaoMapClient.searchStays("가평 글램핑")).thenReturn(List.of(place("2", "숲속 글램핑")));
+
+        recommend("{ \"type\": \"POOL_VILLA\" }")
+                .andExpect(jsonPath("$.picks[*].place.name", contains("강변 풀빌라")));
+        recommend("{ \"type\": \"CASTLE\" }").andExpect(status().isBadRequest());
+    }
+
+    private ResultActions patchStay(long stayId, String body) throws Exception {
+        return mvc.perform(patch("/api/trips/1/stays/" + stayId).session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 추가_요금은_올릴_때와_나중에_적고_조건과_서로_지우지_않는다() throws Exception {
+        var stayId = addStay("""
+                { "url": "https://stay.example.com/1", "price": 370000, "basePeople": 6, "extraPrice": 20000,
+                  "amenities": ["DETACHED"] }""");
+        mvc.perform(get("/api/trips/1/stays").session(doyun))
+                .andExpect(jsonPath("$.stays[0].basePeople").value(6))
+                .andExpect(jsonPath("$.stays[0].extraPrice").value(20000));
+
+        patchStay(stayId, "{ \"fee\": { \"price\": 300000, \"basePeople\": 4, \"extraPrice\": 15000 } }")
+                .andExpect(status().is2xxSuccessful());
+        patchStay(stayId, "{ \"amenities\": [\"KARAOKE\"] }").andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/trips/1/stays").session(doyun))
+                .andExpect(jsonPath("$.stays[0].price").value(300000))
+                .andExpect(jsonPath("$.stays[0].basePeople").value(4))
+                .andExpect(jsonPath("$.stays[0].amenities", contains("KARAOKE")));
+
+        patchStay(stayId, "{ \"fee\": { \"price\": -1 } }").andExpect(status().isBadRequest());
+        patchStay(stayId, "{ \"fee\": { \"price\": 1, \"basePeople\": 0 } }").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 추천은_방_사람만_받는다() throws Exception {
+        mvc.perform(post("/api/trips/1/stays/recommend").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().is4xxClientError());
+        recommend("{ \"seen\": [\" \"] }").andExpect(status().isBadRequest());
+    }
+
     private static KakaoMapClient.Place place(String id, String name) {
         return new KakaoMapClient.Place(id, name, "경기 가평군", 127.5, 37.8, null);
     }

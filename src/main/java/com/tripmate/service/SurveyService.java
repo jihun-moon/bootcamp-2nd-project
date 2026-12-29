@@ -5,6 +5,7 @@ import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Chore;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Nudge;
+import com.tripmate.entity.StayType;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.SurveyAnswerRepository;
@@ -16,6 +17,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,9 @@ import java.util.Set;
 
 @Service
 public class SurveyService {
+
+    private static final int MUST_SCORE = 5;
+    private static final int SO_SO_SCORE = 3;   // 상관없음
 
     private final MemberRepository memberRepository;
     private final SurveyAnswerRepository surveyAnswerRepository;
@@ -53,19 +58,29 @@ public class SurveyService {
         var want = EnumSet.noneOf(Chore.class);
         if (req.want() != null) want.addAll(req.want());
         want.removeAll(avoid);
-        var preferences = (req.preferences() == null) ? Map.<Amenity, Integer>of() : req.preferences();
+        var preferences = preferences(req);
         // 차가 없으면 출발 동네는 길찾기에 안 쓰니 남기지 않는다
         var departure = (req.hasCar() && req.departure() != null && !req.departure().isBlank())
                 ? req.departure().strip() : null;
         var wish = (req.wish() == null || req.wish().isBlank()) ? null : req.wish().strip();
         survey.update(req.activity(), req.planning(), req.hasCar(), req.separateDeparture(),
-                departure, req.mobilityLimited(), avoid, want, preferences, wish);
+                departure, req.mobilityLimited(), avoid, want, req.stayType(), preferences, wish);
         // 방 개요의 "설문 완료"가 바뀌니 같은 방 화면들에 알린다
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         events.publishEvent(new TodoDone(tripId, memberId, Nudge.Kind.SURVEY));
         if (firstTime) roleService.arrange(tripId);
         else roleService.arrangeAfterEdit(tripId, memberId);
         return SurveyDto.Response.of(survey, true);
+    }
+
+    // 독채는 숙소 조건에서 따로 묻지 않고 끌리는 숙소 답을 따른다. 후보 순위와 "독채 없음"이 이 점수를 쓴다
+    private static Map<Amenity, Integer> preferences(SurveyDto.Request req) {
+        var preferences = new EnumMap<Amenity, Integer>(Amenity.class);
+        if (req.preferences() != null) preferences.putAll(req.preferences());
+        if (req.stayType() != null) {
+            preferences.put(Amenity.DETACHED, req.stayType() == StayType.PRIVATE_HOUSE ? MUST_SCORE : SO_SO_SCORE);
+        }
+        return preferences;
     }
 
     // 이동 제약과 출발 동네는 본인과 방장에게만 보인다

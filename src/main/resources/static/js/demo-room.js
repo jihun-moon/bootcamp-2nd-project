@@ -69,11 +69,11 @@ function demoVote(room, button) {
   room.find('[data-vote]').each(function () {
     var mine = this === button[0] && !wasMine;
     var voters = $(this).siblings('.voters');
-    var names = voters.text().split(', ').filter(function (name) { return name !== DEMO_ME; });
+    // "4표 · 재현, 도윤, 서연, 예린" 에서 이름만
+    var names = voters.text().split(' · ').pop().split(', ').filter(function (name) { return name !== DEMO_ME; });
     if (mine) names.push(DEMO_ME);
-    voters.text(names.join(', '));
-    $(this).toggleClass('primary', mine).attr('aria-pressed', mine)
-      .text((mine ? '내 표 ✓ ' : '투표 ') + names.length);
+    voters.text(names.length + '표 · ' + names.join(', '));
+    $(this).toggleClass('primary', mine).attr('aria-pressed', mine).text(mine ? '내 표 ✓' : '투표하기');
   });
   room.find('.vote-count').text('3곳 · 표 ' + (wasMine ? 7 : 8) + '/8');
   room.find('.my-vote').text('3곳 · 내 표 ' + (wasMine ? 0 : 1) + '/1');
@@ -198,16 +198,16 @@ function demoMoveRole(room, pick) {
 var DUES_TALK = { owner: '시우 휴대폰', date: '12월 25일 금요일', time: '9:12',
   text: '[겨울 펜션 2박 3일] 하준 님이 콕! 회비 보내기 남았어요.' };
 var EVE_TALK = { owner: '내 휴대폰', date: '1월 14일 목요일', time: '7:00',
-  text: '[겨울 펜션 2박 3일] 내일 출발이에요.\n민지 차 · 오전 8시 · 수원역 4번 출구\n살 것: 숯' };
+  text: '[겨울 펜션 2박 3일] 내일 출발이에요.\n민지 차 · 오전 8시 · 수원역 4번 출구\n숙소: 숲속 독채 펜션\n살 것: 숯'
+    + '\n첫날 코스: OO막국수 → OO수목원 → 가평 OO마트' };
 
 // 잠금 화면에 카톡이 온 모습. 알림을 누르면(잠금 화면 어디든) opened 를 부르고 닫힌다
 function showTalk(holder, talk, opened) {
   var push = $('<button type="button" class="push">').append(
-    $('<span class="push-icon" aria-hidden="true">'),
-    $('<span class="push-body">').append(
-      $('<span class="push-top">').append($('<b>').text('TripMate'), $('<span>').text('지금')),
-      $('<span class="push-text">').text(talk.text),
-      $('<span class="push-open">').text('열어 보기')));
+    $('<span class="push-top">').append($('<span class="push-icon" aria-hidden="true">'), $('<b>').text('TripMate'),
+      $('<span class="push-when">').text('지금')),
+    $('<span class="push-text">').text(talk.text),
+    $('<span class="push-open">').text('열어 보기'));
   var lock = $('<div class="lock-screen">').append($('<span class="lock-owner">').text(talk.owner),
     $('<p class="lock-date">').text(talk.date), $('<p class="lock-time">').text(talk.time), push);
   holder.find('.lock-screen').remove();

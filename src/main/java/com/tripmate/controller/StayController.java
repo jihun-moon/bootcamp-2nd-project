@@ -57,6 +57,14 @@ public class StayController {
         return ResponseEntity.ok(staySearchService.search(tripId, me, req.wish()));
     }
 
+    // POST: /api/trips/1/stays/recommend  { "type": null, "seen": [] }   설문이나 고른 종류에 맞는 세 곳
+    @PostMapping("/stays/recommend")
+    public ResponseEntity<StayDto.Recommendation> recommend(@PathVariable Long tripId,
+            @Valid @RequestBody StayDto.RecommendRequest req) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(staySearchService.recommend(tripId, req));
+    }
+
     // GET: /api/trips/1/stays/map   후보들의 지도 자리와 우리 차로 걸리는 시간
     @GetMapping("/stays/map")
     public ResponseEntity<List<StayDto.MapSpot>> map(@PathVariable Long tripId) {
@@ -71,10 +79,11 @@ public class StayController {
         return ResponseEntity.ok(staySearchService.nearby(tripId, kind));
     }
 
-    // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED", "HEATED_POOL"] }
+    // PATCH: /api/trips/1/stays/3  { "amenities": ["DETACHED"] } 또는
+    // { "fee": { "price": 240000, "basePeople": 4, "extraPrice": 20000 } }
     @PatchMapping("/stays/{stayId}")
     public ResponseEntity<StayDto.StayView> updateStay(@PathVariable Long tripId, @PathVariable Long stayId,
-            @RequestBody StayDto.UpdateRequest req) {
+            @Valid @RequestBody StayDto.UpdateRequest req) {
         var me = tripAccess.requireMember(tripId);
         return ResponseEntity.ok(stayService.update(tripId, me, stayId, req));
     }

@@ -168,11 +168,13 @@ public class SurveyTypeService {
                 차: %s
                 하고 싶은 일: %s
                 피하고 싶은 일: %s
+                끌리는 숙소: %s
                 숙소 조건(1~5점, 높을수록 중요): %s
                 꼭 하고 싶은 것: %s
                 """.formatted(base.name(), base.line(), activityLabel(survey.getActivity()),
                 planningLabel(survey.getPlanning()), survey.isHasCar() ? "있음" : "없음",
                 want.isEmpty() ? "없음" : want, avoid.isEmpty() ? "없음" : avoid,
+                survey.getStayType() == null ? "안 고름" : survey.getStayType().getLabel(),
                 preferences.isEmpty() ? "상관없음" : preferences,
                 survey.getWish() == null ? "안 적음" : survey.getWish());
     }

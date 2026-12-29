@@ -4,6 +4,7 @@ import com.tripmate.entity.ActivityStyle;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Chore;
 import com.tripmate.entity.PlanningStyle;
+import com.tripmate.entity.StayType;
 import com.tripmate.entity.SurveyAnswer;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.constraints.Max;
@@ -23,25 +24,27 @@ public final class SurveyDto {
     // {
     //   "activity": "INDOOR", "planning": "PLANNER", "hasCar": true, "separateDeparture": false,
     //   "departure": "서울 마포구", "mobilityLimited": false, "avoid": ["DRIVING"], "want": ["PHOTO"],
-    //   "preferences": { "DETACHED": 5, "PRIVATE_BBQ": 4, "HEATED_POOL": 2 }, "wish": "새벽 별 보기"
+    //   "stayType": "PRIVATE_HOUSE", "preferences": { "PRIVATE_BBQ": 5, "HEATED_POOL": 3 }, "wish": "새벽 별 보기"
     // }
     public record Request(@NotNull ActivityStyle activity, @NotNull PlanningStyle planning,
             boolean hasCar, boolean separateDeparture, @Size(max = 30) String departure,
             boolean mobilityLimited, Set<Chore> avoid, @Size(max = 2) Set<Chore> want,
-            Map<Amenity, @NotNull @Min(1) @Max(5) Integer> preferences, @Size(max = 60) String wish) {
+            StayType stayType, Map<Amenity, @NotNull @Min(1) @Max(5) Integer> preferences,
+            @Size(max = 60) String wish) {
     }
 
     // mobilityLimited·departure 가 null 이면 칸째로 빠진다. 본인·방장이 아닌 사람에게는 있는지조차 안 보이게
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Response(Long memberId, ActivityStyle activity, PlanningStyle planning,
             boolean hasCar, boolean separateDeparture, String departure, Boolean mobilityLimited,
-            Set<Chore> avoid, Set<Chore> want, Map<Amenity, Integer> preferences, String wish) {
+            Set<Chore> avoid, Set<Chore> want, StayType stayType, Map<Amenity, Integer> preferences,
+            String wish) {
 
         public static Response of(SurveyAnswer answer, boolean showPrivate) {
             return new Response(answer.getMember().getId(), answer.getActivity(), answer.getPlanning(),
                     answer.isHasCar(), answer.isSeparateDeparture(), showPrivate ? answer.getDeparture() : null,
                     showPrivate ? answer.isMobilityLimited() : null,
-                    Set.copyOf(answer.getAvoid()), Set.copyOf(answer.getWant()),
+                    Set.copyOf(answer.getAvoid()), Set.copyOf(answer.getWant()), answer.getStayType(),
                     Map.copyOf(answer.getPreferences()), answer.getWish());
         }
     }

@@ -5,7 +5,9 @@ import com.tripmate.dto.SettleDto;
 import com.tripmate.dto.ShoppingDto;
 import com.tripmate.entity.AppUser;
 import com.tripmate.entity.Assignment;
+import com.tripmate.entity.CourseStop;
 import com.tripmate.entity.Member;
+import com.tripmate.entity.Stay;
 import com.tripmate.entity.Nudge;
 import com.tripmate.entity.Role;
 import com.tripmate.entity.RoleKind;
@@ -13,7 +15,9 @@ import com.tripmate.entity.Trip;
 import com.tripmate.repository.AppUserRepository;
 import com.tripmate.repository.AssignmentRepository;
 import com.tripmate.repository.MemberRepository;
+import com.tripmate.repository.CourseStopRepository;
 import com.tripmate.repository.NudgeRepository;
+import com.tripmate.repository.StayRepository;
 import com.tripmate.repository.RoleRepository;
 import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -44,6 +48,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
@@ -81,6 +86,10 @@ class ReminderServiceTest {
     AssignmentRepository assignments;
     @Autowired
     NudgeRepository nudges;
+    @Autowired
+    StayRepository stays;
+    @Autowired
+    CourseStopRepository courses;
     @Autowired
     RestTemplate restTemplate;
     @Autowired
@@ -145,6 +154,11 @@ class ReminderServiceTest {
     private void keep(ClientHttpRequest request) {
         var body = ((MockClientHttpRequest) request).getBodyAsString();
         sent.add(URLDecoder.decode(body, StandardCharsets.UTF_8));
+    }
+
+    private CourseStop stop(int day, String name) {
+        return new CourseStop(trip, day, CourseStop.Kind.PLAY, name, null,
+                "https://place.map.kakao.com/1", 127.5, 37.8);
     }
 
     // 방장 것에는 친구 uuid 가 없다(나에게 보내기)
@@ -231,6 +245,29 @@ class ReminderServiceTest {
 
         assertThat(sent).hasSize(1);
         assertThat(textTo("uuid-doyun")).contains("이것만 남았어요.", "설문 1분, 회비 50,000원");
+    }
+
+    @Test
+    void 사흘_전_카톡의_단추는_맨_앞_할_일_화면을_연다() {
+        minji.finishSurvey();
+        host.finishSurvey();
+        stays.save(new Stay(trip, minji, "강변 펜션", "https://stay.example.com/1", null, null, Set.of()));
+
+        reminderService.sendBeforeDeparture(trip.getId(), START.minusDays(3));
+
+        assertThat(textTo("uuid-minji")).contains("숙소 한 표", "/trips/" + trip.getId() + "/stays");
+        assertThat(textTo("uuid-doyun")).contains("설문 1분, 숙소 한 표", "/trips/" + trip.getId() + "/survey");
+    }
+
+    @Test
+    void 전날_저녁_카톡에_숙소와_첫날_코스가_든다() {
+        doyun.changeDays(START.plusDays(1), null);
+        courses.saveAll(List.of(stop(1, "서쪽 밥집"), stop(1, "하나로마트"), stop(2, "전망대")));
+
+        reminderService.sendBeforeDeparture(trip.getId(), START.minusDays(1));
+
+        assertThat(textTo("uuid-minji")).contains("첫날 코스: 서쪽 밥집 → 하나로마트").doesNotContain("전망대");
+        assertThat(textTo("uuid-doyun")).isEmpty();
     }
 
     @Test

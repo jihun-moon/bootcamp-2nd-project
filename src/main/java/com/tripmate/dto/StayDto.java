@@ -3,7 +3,10 @@ package com.tripmate.dto;
 import com.tripmate.component.KakaoMapClient;
 import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Stay;
+import com.tripmate.entity.StayType;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -23,11 +26,14 @@ public final class StayDto {
     // url 에는 앱 공유 글을 통째로 넣어도 된다(ShareText 가 링크와 이름을 뽑는다). 그래서 링크가 들어 있기만 보면 된다
     private static final String SHARED = "(?s).*https?://\\S+.*";
 
-    // { "url": "https://example.com/stay/1", "title": "숲속 독채", "amenities": ["DETACHED", "PRIVATE_BBQ"] }
+    // { "url": "https://example.com/stay/1", "title": "숲속 독채", "price": 240000, "basePeople": 4,
+    //   "extraPrice": 20000, "amenities": ["DETACHED", "PRIVATE_BBQ"] }
     // title 을 비우면 링크의 og:title, 그것도 없으면 공유 글의 이름을 쓴다. 올린 사람은 로그인한 본인
     public record CreateRequest(@NotBlank @Size(max = Stay.MAX_URL) @Pattern(regexp = SHARED) String url,
             @Size(max = 200) String title,
             @PositiveOrZero @Max(100_000_000) Integer price,
+            @Min(1) @Max(50) Integer basePeople,
+            @PositiveOrZero @Max(1_000_000) Integer extraPrice,
             Set<Amenity> amenities) {
     }
 
@@ -56,16 +62,18 @@ public final class StayDto {
     public record SearchResult(List<String> words, List<PlaceView> places) {
     }
 
-    // POST /api/trips/1/stays/recommend  { "seen": ["https://place.map.kakao.com/1"] }   seen 은 이미 본 곳
-    public record RecommendRequest(@Size(max = 100) List<@NotBlank @Size(max = 200) String> seen) {
+    // POST /api/trips/1/stays/recommend  { "type": "POOL_VILLA", "seen": ["https://place.map.kakao.com/1"] }
+    // type 은 그 종류만 볼 때(비우면 설문대로), seen 은 이미 본 곳
+    public record RecommendRequest(StayType type,
+            @Size(max = 100) List<@NotBlank @Size(max = 200) String> seen) {
     }
 
-    // -> { "picks": [ { "place": { "name": "숲속 독채", ... }, "fits": ["독채"] } ], "more": true }
-    // fits 는 우리가 꼭 원하는 조건 가운데 숙소 이름에 적힌 것. 지도에는 시설 정보가 없어 이름 말고는 알 수 없다
+    // -> { "picks": [ { "place": { "name": "숲속 독채", ... }, "type": "독채", "likes": 5 } ], "more": true }
+    // 그 종류가 끌린다고 한 사람이 likes 명. 아무도 종류를 안 골랐으면 type 은 null, likes 는 0
     public record Recommendation(List<Pick> picks, boolean more) {
     }
 
-    public record Pick(PlaceView place, List<String> fits) {
+    public record Pick(PlaceView place, String type, long likes) {
     }
 
     // GET /api/trips/1/stays/map
@@ -99,8 +107,14 @@ public final class StayDto {
         }
     }
 
-    // { "amenities": ["DETACHED", "HEATED_POOL"] }
-    public record UpdateRequest(Set<Amenity> amenities) {
+    // { "amenities": ["DETACHED", "HEATED_POOL"] } 또는 { "fee": { "price": 240000, ... } }   보낸 것만 고친다
+    public record UpdateRequest(Set<Amenity> amenities, @Valid Fee fee) {
+    }
+
+    // 요금 세 칸은 한 번에 고친다. 비운 칸은 "모름"이 된다
+    public record Fee(@PositiveOrZero @Max(100_000_000) Integer price,
+            @Min(1) @Max(50) Integer basePeople,
+            @PositiveOrZero @Max(1_000_000) Integer extraPrice) {
     }
 
     // { "memo": "체크인 3시, 문 비밀번호는 전날 문자로" }   append 가 true 면 지금 메모 뒤에 한 줄 붙인다
@@ -116,16 +130,21 @@ public final class StayDto {
     }
 
     // amenities 는 칸 순서와 한글 이름. 화면(stays.js)이 이름을 따로 들고 있지 않게 여기서 준다
-    public record Board(List<AmenityView> amenities, Map<Amenity, Preference> preferences, int surveyed,
-            List<StayView> stays) {
+    // stayTypes 는 끌린다고 한 사람이 있는 숙소 종류만, 많은 것부터("아무 데나"는 뺀다)
+    public record Board(List<AmenityView> amenities, List<StayTypeView> stayTypes,
+            Map<Amenity, Preference> preferences, int surveyed, List<StayView> stays) {
 
         // 문 비밀번호가 적혀 있을 수 있어 AI 에게 줄 때는 메모를 뺀다
         public Board withoutMemo() {
-            return new Board(amenities, preferences, surveyed, stays.stream().map(StayView::withoutMemo).toList());
+            return new Board(amenities, stayTypes, preferences, surveyed,
+                    stays.stream().map(StayView::withoutMemo).toList());
         }
     }
 
     public record AmenityView(Amenity key, String label) {
+    }
+
+    public record StayTypeView(StayType key, String label, long count) {
     }
 
     // 평균만 보면 4:4 로 갈린 조건이 무난해 보여서 가장 낮게 준 점수를 같이 준다. mustCount 는 "꼭"이라고 한 사람 수
@@ -133,16 +152,19 @@ public final class StayDto {
     }
 
     public record StayView(Long id, Long addedById, String title, String url, String imageUrl, Integer price,
-            boolean chosen, Set<Amenity> amenities, List<Long> voterIds, String memo) {
+            Integer basePeople, Integer extraPrice, boolean chosen, Set<Amenity> amenities, List<Long> voterIds,
+            String memo) {
 
         public static StayView of(Stay stay, List<Long> voterIds) {
             var addedById = (stay.getAddedBy() == null) ? null : stay.getAddedBy().getId();
             return new StayView(stay.getId(), addedById, stay.getTitle(), stay.getUrl(), stay.getImageUrl(),
-                    stay.getPrice(), stay.isChosen(), Set.copyOf(stay.getAmenities()), voterIds, stay.getMemo());
+                    stay.getPrice(), stay.getBasePeople(), stay.getExtraPrice(), stay.isChosen(),
+                    Set.copyOf(stay.getAmenities()), voterIds, stay.getMemo());
         }
 
         StayView withoutMemo() {
-            return new StayView(id, addedById, title, url, imageUrl, price, chosen, amenities, voterIds, null);
+            return new StayView(id, addedById, title, url, imageUrl, price, basePeople, extraPrice, chosen, amenities,
+                    voterIds, null);
         }
     }
 }

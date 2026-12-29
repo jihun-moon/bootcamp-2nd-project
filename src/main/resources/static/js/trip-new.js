@@ -213,7 +213,7 @@ function resumeDraft(draft) {
 
 $(function () {
   defaultCover = { src: $('.cover').attr('src'), alt: $('.cover').attr('alt') };
-  shown = new Date(today().getFullYear(), today().getMonth(), 1);
+  shown = firstOpenMonth();
   renderRegions();
   $('#destination').on('input', refreshTitleAndCover);
   $('#btn-title').click(function () {

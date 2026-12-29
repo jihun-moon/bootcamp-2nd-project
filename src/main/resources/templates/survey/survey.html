@@ -18,17 +18,17 @@
         <button type="button" id="btn-same" class="btn primary block">지난번이랑 똑같아요</button>
       </div>
       <h2 id="q-title"></h2>
-      <p id="q-note" class="hint" hidden></p>
+      <p id="q-note" class="muted small" hidden></p>
       <div id="q-options" class="grid2"></div>
       <button type="button" class="link btn-back">← 이전</button>
     </section>
 
-    <!-- 마지막 장: 숙소 조건. 꼭 있어야 하는 것만 누른다 -->
+    <!-- 마지막 장: 숙소에 없으면 아쉬운 것만 누른다 -->
     <section id="step-preferences" class="box stack" hidden>
       <p id="p-count" class="muted small"></p>
-      <h2 id="pref-title">마지막! 숙소에 꼭 있어야 하는 것만</h2>
+      <h2 id="pref-title">마지막! 이건 없으면 아쉬워요</h2>
       <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
-      <p id="pref-hint" class="muted small">없으면 안 눌러도 돼요. 우리한테 맞는 숙소를 고를 때 써요.</p>
+      <p id="pref-hint" class="muted small">숙소에서 하고 싶은 것만 눌러요. 없으면 그냥 넘어가요.</p>
       <div id="preferences" class="toggle-grid two"></div>
       <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">

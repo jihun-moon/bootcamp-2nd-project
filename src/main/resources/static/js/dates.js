@@ -89,8 +89,14 @@ function firstPickedMonth(opts) {
   var todayKey = isoDate(today());
   var picked = opts.mine.size ? Array.from(opts.mine) : Object.keys(opts.available);
   var first = picked.filter(function (key) { return key >= todayKey; }).sort()[0];
-  var date = first ? new Date(first + 'T00:00:00') : today();
-  return new Date(date.getFullYear(), date.getMonth(), 1);
+  return first ? new Date(Number(first.slice(0, 4)), Number(first.slice(5, 7)) - 1, 1) : firstOpenMonth();
+}
+
+// 고른 날이 없을 때 여는 달. 월말이면 누를 날이 며칠뿐이라 다음 달부터 보인다
+function firstOpenMonth() {
+  var now = today();
+  var weekLater = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
+  return new Date(weekLater.getFullYear(), weekLater.getMonth(), 1);
 }
 
 // 보이는 달의 금·토·일을 한 번에. 이미 다 골랐으면 한 번에 뺀다

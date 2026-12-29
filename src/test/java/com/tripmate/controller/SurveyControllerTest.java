@@ -46,6 +46,17 @@ class SurveyControllerTest {
     }
 
     @Test
+    void 끌리는_숙소를_저장하고_독채_점수는_그_답을_따른다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        save(minji, 2, BODY.replace("\"avoid\"", "\"stayType\": \"PRIVATE_HOUSE\", \"avoid\"")
+                .replace("\"DETACHED\": 5, ", ""))
+                .andExpect(jsonPath("$.stayType").value("PRIVATE_HOUSE"))
+                .andExpect(jsonPath("$.preferences.DETACHED").value(5));
+        save(minji, 2, BODY.replace("\"avoid\"", "\"stayType\": \"GLAMPING\", \"avoid\""))
+                .andExpect(jsonPath("$.preferences.DETACHED").value(3));
+    }
+
+    @Test
     void 이동제약은_본인과_방장만_본다() throws Exception {
         save(TestLogin.as(mvc, "민지"), 2, BODY);
 

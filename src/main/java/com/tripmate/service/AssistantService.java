@@ -117,7 +117,8 @@ public class AssistantService {
                 + "기름값은 그 차에 탄 사람끼리 나누고 따로 가면 안 낸다");
         TOOLS.put("dates", "날짜 맞추기 판: 누가 어느 날 되는지, 몇 명이 답했는지");
         TOOLS.put("role_board", "역할 보드: 역할(운전·총무·장보기 등)마다 맡은 사람과 추천 근거, 할 일");
-        TOOLS.put("stays", "숙소 후보: 이름·링크·가격·조건·표, 방장이 최종 결정한 숙소(chosen), 그룹 취향(조건마다 꼭 필요한 사람 수 mustCount)");
+        TOOLS.put("stays", "숙소 후보: 이름·링크·1박 가격(price)·기준 인원(basePeople)·1명 추가 요금(extraPrice)·조건·표, "
+                + "방장이 최종 결정한 숙소(chosen), 끌리는 숙소 종류(stayTypes), 그룹 취향(조건마다 꼭 필요한 사람 수 mustCount)");
         TOOLS.put("shopping", "장보기: 사야 할 것과 양, 누가 사기로 했는지, 쓴 돈과 1인 몫, 목록에서 뺀 것(removed)");
         TOOLS.put("settlement", "정산: 먼저 낸 돈과 그 돈을 나눈 사람(sharerIds), 누가 누구에게 얼마 보낼지, 회비(얼마·누구에게·낸 사람)");
         TOOLS.put("travel", "가는 길: 차마다 편도 시간·거리·통행료·기름값과 1인 교통비. 정한 숙소까지, 아직이면 방 지역까지");

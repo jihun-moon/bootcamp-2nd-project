@@ -43,6 +43,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -241,6 +242,32 @@ class KakaoTalkTest {
 
         nudge(hyunsu, "\"kind\": \"VOTE\"").andExpect(jsonPath("$.talk.sent").value(1));
         kakao.verify();
+    }
+
+    @Test
+    void 알림을_끄면_카카오_동의까지_거두고_켜기_단추가_돌아온다() throws Exception {
+        var hyunsu = agreeToTalk();
+        kakao.expect(requestTo("https://kapi.kakao.com/v2/user/revoke/scopes"))
+                .andExpect(header("Authorization", "Bearer talk-token"))
+                .andExpect(request -> assertThat(
+                        URLDecoder.decode(request.getBody().toString(), StandardCharsets.UTF_8))
+                        .isEqualTo("scopes=[\"friends\",\"talk_message\"]"))
+                .andRespond(withSuccess("{ \"id\": 1, \"scopes\": [] }", MediaType.APPLICATION_JSON));
+
+        mvc.perform(delete("/api/me/kakao-talk").session(hyunsu)).andExpect(status().isNoContent());
+        mvc.perform(get("/trips/1").session(hyunsu))
+                .andExpect(content().string(containsString("name=\"kakao-talk\" content=\"ask\"")));
+        kakao.verify();
+    }
+
+    @Test
+    void 카카오가_동의_철회를_거절하면_켜진_채로_503() throws Exception {
+        var hyunsu = agreeToTalk();
+        kakao.expect(requestTo("https://kapi.kakao.com/v2/user/revoke/scopes"))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN));
+
+        mvc.perform(delete("/api/me/kakao-talk").session(hyunsu)).andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/trips/1").session(hyunsu)).andExpect(content().string(containsString("talk-off")));
     }
 
     @Test

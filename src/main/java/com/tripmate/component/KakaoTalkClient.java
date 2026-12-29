@@ -50,6 +50,9 @@ public class KakaoTalkClient {
     private static final String SEND_URL = "https://kapi.kakao.com/v1/api/talk/friends/message/default/send";
     // 나에게 보내기. 친구 목록에는 내가 없어서 내 것은 이 길로 간다
     private static final String SEND_ME_URL = "https://kapi.kakao.com/v2/api/talk/memo/default/send";
+    // 동의 철회. 받는 사람이 "친구 목록" 동의를 거두면 카카오가 친구 목록에서 빼 줘서 카톡이 더 안 온다
+    private static final String REVOKE_URL = "https://kapi.kakao.com/v2/user/revoke/scopes";
+    private static final String TALK_SCOPES = "[\"friends\",\"talk_message\"]";
     // 카카오 텍스트 메시지 글자 한도
     private static final int MAX_TEXT = 200;
     // 카카오가 한 번에 받는 사람 수
@@ -111,6 +114,25 @@ public class KakaoTalkClient {
     // 탈퇴하면 메모리에 둔 토큰도 지운다. 토큰은 DB 에 적지 않아 서버를 다시 켜도 사라진다
     public void disconnect(String loginId) {
         authorizedClients.removeAuthorizedClient(REGISTRATION, loginId);
+    }
+
+    // 지금 로그인한 사람의 카톡 알림을 끈다. 우리 쪽 토큰만 지우면 친구가 보낸 카톡은 계속 와서 카카오 동의까지 거둔다.
+    // 카카오가 거절하면 false 이고 켜진 채로 둔다
+    public boolean turnOff() {
+        var token = freshToken(myLoginId());
+        if (token == null) return false;
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("scopes", TALK_SCOPES);
+        var headers = headers(token);
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        try {
+            restTemplate.postForObject(REVOKE_URL, new HttpEntity<>(form, headers), String.class);
+        } catch (RestClientException e) {
+            log.warn("카카오톡 동의 철회 실패: {}", e.getMessage());
+            return false;
+        }
+        disconnect(myLoginId());
+        return true;
     }
 
     // 지금 로그인한 사람이 여럿에게 같은 글을 보낸다

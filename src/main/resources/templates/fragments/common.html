@@ -113,8 +113,9 @@
         <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
         <hr>
         <button type="button" id="btn-big-text">글씨 크게 보기</button>
-        <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 사라진다 -->
+        <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 같은 자리가 "끄기"가 된다 -->
         <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 알림 받기</a>
+        <button type="button" id="talk-off" th:if="${kakaoTalk == 'on'}">카톡 알림 끄기</button>
         <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
         <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
         <hr>

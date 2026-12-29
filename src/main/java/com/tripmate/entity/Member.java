@@ -51,6 +51,10 @@ public class Member {
     // null = 안 켬(기존 행에 NOT NULL 칸을 더하지 않게)
     private Boolean autoTalk;
 
+    // 차 없는 사람이 적은 출발 동네. 한곳에 모일지 태우러 갈지 견줄 때만 쓴다. 본인과 방장만 본다(설문의 출발 동네와 같다)
+    @Column(length = 30)
+    private String rideFrom;
+
     // 날짜 맞추기: 이 사람이 되는 날. 방에 날짜가 아직 없을 때 모아서 겹치는 날을 찾는다
     @ElementCollection
     @CollectionTable(name = "member_available_date")
@@ -101,6 +105,7 @@ public class Member {
         host = false;
         autoTalk = null;
         surveyDone = false;
+        rideFrom = null;
     }
 
     public void rejoin() {
@@ -131,6 +136,12 @@ public class Member {
     public void changeDays(LocalDate arriveOn, LocalDate leaveOn) {
         this.arriveOn = arriveOn;
         this.leaveOn = leaveOn;
+    }
+
+    public String getRideFrom() { return rideFrom; }
+
+    public void changeRideFrom(String place) {
+        this.rideFrom = place;
     }
 
     public LocalDate getArriveOn() { return arriveOn; }

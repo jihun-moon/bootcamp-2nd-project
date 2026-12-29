@@ -61,6 +61,25 @@ public final class CarDto {
     public record Spot(String label, double x, double y) {
     }
 
+    // 마트에 들를 차가 떠나는 곳(from). 출발 동네일 수 있어 서버 안에서만 쓴다
+    public record MartSource(String region, String stayTitle, String from) {
+    }
+
+    // GET /api/trips/1/cars/marts
+    // { "goal": "숲속 독채", "marts": [ { "name": "하나로마트", "meters": 820, "moreMinutes": 4, ... } ] }
+    // meters 는 숙소에서 잰 거리(길가에서 찾은 곳은 null), moreMinutes 는 들르면 더 걸리는 시간(떠나는 곳을 모르면 null)
+    public record Marts(String goal, List<MartOnWay> marts) {
+    }
+
+    public record MartOnWay(String name, String address, String url, double x, double y, Integer meters,
+            Integer moreMinutes) {
+
+        public static MartOnWay of(KakaoMapClient.Place place, Integer meters, Integer moreMinutes) {
+            return new MartOnWay(place.name(), place.address(), place.pageUrl(), place.x(), place.y(), meters,
+                    moreMinutes);
+        }
+    }
+
     // PUT /api/trips/1/cars/rides/3  { "driverId": 1 }   null 이면 따로 가요
     public record RideRequest(Long driverId) {
     }

@@ -86,12 +86,12 @@ function addRoleLines(out, trip, roleBoard) {
   if (!roleBoard.assignments.length) out.push({ kind: 'note', left: '역할은 두 명이 설문하면 정해져요' });
 }
 
-// 숙소 줄을 더하고 1인 숙소비를 돌려준다. 1박 × 박 수와 정산에 적힌 숙소값(paid) 가운데 큰 쪽을 나눈다
+// 숙소 줄을 더하고 1인 숙소비를 돌려준다. 1박(추가 인원 요금까지) × 박 수와 정산에 적힌 숙소값(paid) 가운데 큰 쪽을 나눈다
 // (예약금만 적었으면 1박 가격이, 다 냈으면 실제로 낸 돈이 맞다). 날짜도 낸 돈도 없으면 1박 가격만 적고 0
 function addStayLine(out, trip, stays, paid) {
   var stay = pickStay(stays);
   if (!stay && !paid) return 0;
-  var price = stay ? stay.price || 0 : 0;
+  var price = stay && stay.price ? stayNightPrice(stay, trip.members.length) : 0;
   var nights = nightsOf(trip);
   var booked = nights === null ? 0 : price * Math.max(1, nights);
   var part = Math.ceil(Math.max(booked, paid) / trip.members.length / WON_UNIT) * WON_UNIT;

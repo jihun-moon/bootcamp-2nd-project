@@ -49,6 +49,11 @@ public class SurveyAnswer {
     @Column(name = "chore")
     private Set<Chore> want = EnumSet.noneOf(Chore.class);
 
+    // 끌리는 숙소 종류. 당일치기 방이나 이 질문이 생기기 전에 낸 답은 비어 있다
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private StayType stayType;
+
     // 숙소 조건마다 1~5점. 그룹 차트의 평균·최솟값과 숙소 점수가 여기서 나온다
     @ElementCollection
     @CollectionTable(name = "survey_preference")
@@ -79,7 +84,7 @@ public class SurveyAnswer {
 
     public void update(ActivityStyle activity, PlanningStyle planning, boolean hasCar, boolean separateDeparture,
                        String departure, boolean mobilityLimited, Set<Chore> avoid, Set<Chore> want,
-                       Map<Amenity, Integer> preferences, String wish) {
+                       StayType stayType, Map<Amenity, Integer> preferences, String wish) {
         this.activity = activity;
         this.planning = planning;
         this.hasCar = hasCar;
@@ -90,6 +95,7 @@ public class SurveyAnswer {
         this.avoid.addAll(avoid);
         this.want.clear();
         this.want.addAll(want);
+        this.stayType = stayType;
         this.preferences.clear();
         this.preferences.putAll(preferences);
         this.wish = wish;
@@ -113,6 +119,7 @@ public class SurveyAnswer {
     public boolean isMobilityLimited() { return mobilityLimited; }
     public Set<Chore> getAvoid() { return avoid; }
     public Set<Chore> getWant() { return want; }
+    public StayType getStayType() { return stayType; }
     public Map<Amenity, Integer> getPreferences() { return preferences; }
     public String getWish() { return wish; }
     public String getTypeName() { return typeName; }

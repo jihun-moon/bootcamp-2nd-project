@@ -43,7 +43,7 @@ function render() {
   var isHost = findMe(trip).host;
   renderWait(isHost);
   renderMine();
-  $('#btn-card, #btn-copy').prop('hidden', !board.assignments.length);
+  $('#btn-card, #btn-copy, #travel-box').prop('hidden', !board.assignments.length);
   var sections = columns().map(function (col) { return columnSection(col, isHost); });
   var unassigned = sections.pop().addClass('unassigned'); // 역할 칸들 아래에 한 줄로 넓게
   box.append(sections);
@@ -121,8 +121,8 @@ function columnSection(col, isHost) {
   if (!col.cards.length && role.id !== UNASSIGNED) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
     if (role.required && everyoneBusy()) emptyText = '사람이 모자라요. 다 같이 해요';
-    if (!board.assignments.length) emptyText = '설문하면 정해져요';
-    list.append($('<li class="muted small">').text(emptyText));
+    // 배정 전에는 맨 위 안내 한 줄로 충분하다. 칸마다 같은 말을 되풀이하지 않는다
+    if (board.assignments.length) list.append($('<li class="muted small">').text(emptyText));
   }
 
   // 모두 역할이 있으면 빈 칸이다. 끌어다 뺄 수 있는 PC 에서만 남긴다(style.css)

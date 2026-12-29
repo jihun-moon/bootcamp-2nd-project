@@ -110,6 +110,31 @@ function loadNearby(trip, kind) {
   }).fail(function () { $('#nearby').prop('hidden', true); });
 }
 
+// GET: /api/trips/1/cars/marts
+// -> { "goal": "숲속 독채", "marts": [{ "name", "address", "url", "x", "y", "meters": 820, "moreMinutes": 4 }] }
+// 장보기 화면. 숙소를 정하기 전이라도 방 지역이 있으면 나온다. 덜 돌아가는 순
+function loadMarts(trip) {
+  $('#nearby-note').text('가는 길에 있는 마트를 찾고 있어요.');
+  var marts = api('GET', '/api/trips/' + trip.id + '/cars/marts');
+  $.when(marts, api('GET', '/api/trips/' + trip.id + '/cars')).done(function (martsRes, carsRes) {
+    var found = martsRes[0];
+    $('#nearby').prop('hidden', !found.goal || !found.marts.length);
+    if (!found.goal || !found.marts.length) return;
+    var timed = found.marts[0].moreMinutes !== null;
+    $('#nearby-note').text(found.goal + (timed ? '까지 가는 길에 덜 돌아가는 순이에요.'
+      : '에서 가까운 순이에요. 모이는 곳이나 운전하는 사람이 정해지면 가는 길에 맞춰 골라요.'));
+    nearbyMarts = found.marts.map(function (mart) { return $.extend({ why: martWhy(mart.moreMinutes) }, mart); });
+    showPlaces('#nearby', nearbyMarts, null);
+    paintMarts(trip, carsRes[0]);
+  }).fail(function () { $('#nearby').prop('hidden', true); });
+}
+
+// 4 -> "들르면 4분 더 걸려요"(장 보는 시간은 빼고 길만)
+function martWhy(minutes) {
+  if (minutes === null) return '';
+  return minutes < 3 ? '지나는 길이에요' : '들르면 ' + minutes + '분 더 걸려요';
+}
+
 // 누가 마트를 골랐거나 차가 바뀌었을 때 지도는 두고 단추만 다시
 function refreshMarts(trip) {
   if (!nearbyMarts) return;
@@ -151,8 +176,9 @@ function showPlaces(box, places, center, action) {
 function showPlaceRows(box, places, action) {
   var list = $(box + '-list').empty();
   places.forEach(function (place, i) {
-    var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', place.url).text(place.name + ' ↗');
-    var facts = [place.why, placeFar(place), place.address].filter(Boolean).join(' · ');
+    var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', place.url)
+      .text(place.name + PAGE_ARROW);
+    var facts = [place.why || placeFar(place), place.address].filter(Boolean).join(' · ');
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
     var number = $('<span class="place-no" aria-hidden="true">').text(i + 1);
     list.append($('<li>').append(number, words, action ? action(place) : null));

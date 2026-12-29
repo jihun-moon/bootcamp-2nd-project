@@ -8,6 +8,7 @@
     <!-- 설문이 하나도 없으면 빈 상자가 맨 위를 차지해서 통째로 숨긴다(stays.js) -->
     <section id="pref-box" class="box" hidden>
       <h2>우리가 숙소에서 중요하게 보는 것</h2>
+      <p id="pref-types" class="row wrap" hidden></p>
       <p id="pref-note" class="muted small"></p>
       <div id="pref-view" class="row wrap" hidden>
         <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
@@ -54,6 +55,7 @@
       </div>
       <p id="vote-nudge" class="nudge" hidden></p>
       <p id="stay-empty" class="hint" hidden>아직 없어요. 후보를 올리면 여기에서 다 같이 투표해요.</p>
+      <p id="price-basis" class="muted small" hidden></p>
       <!-- 후보가 어디쯤인지 한 지도에. 이름표를 누르면 그 카드로(stays.js renderStayMap) -->
       <div id="stay-map" class="car-map" hidden></div>
       <ul id="stay-list" class="stay-list"></ul>
@@ -84,6 +86,14 @@
       <label>1박 가격 (원, 몰라도 돼요)
         <input type="number" id="stay-price" min="0" max="100000000" step="1" inputmode="numeric" placeholder="예: 240000">
       </label>
+      <div class="pair">
+        <label>기준 인원 (명)
+          <input type="number" id="stay-base" min="1" max="50" step="1" inputmode="numeric" placeholder="예: 4">
+        </label>
+        <label>1명 추가 (1박, 원)
+          <input type="number" id="stay-extra" min="0" max="1000000" step="1" inputmode="numeric" placeholder="예: 20000">
+        </label>
+      </div>
       <fieldset>
         <legend class="muted small">이 숙소에 있는 것 (눌러서 고치기)</legend>
         <div id="stay-amenities" class="toggles"></div>
@@ -92,6 +102,14 @@
       <button type="submit" id="btn-add" class="btn primary">우리에게 맞는 곳 추천받기</button>
       <!-- 말로 찾은 결과(stays.js searchStays). 지도 번호와 목록 번호가 같다 -->
       <div id="found" class="stack" hidden>
+        <!-- 추천받았을 때만. 한 번 눌러 그 종류만 본다 -->
+        <div id="found-types" class="chips" role="group" aria-label="숙소 종류" hidden>
+          <button type="button" id="type-all" class="chip"></button>
+          <button type="button" class="chip" data-type="PRIVATE_HOUSE">독채</button>
+          <button type="button" class="chip" data-type="POOL_VILLA">풀빌라</button>
+          <button type="button" class="chip" data-type="GLAMPING">글램핑</button>
+          <button type="button" class="chip" data-type="HOTEL">호텔·리조트</button>
+        </div>
         <p id="found-note" class="muted small" aria-live="polite"></p>
         <div id="found-map" class="car-map" hidden></div>
         <ol id="found-list" class="place-list"></ol>

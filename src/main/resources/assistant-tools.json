@@ -221,7 +221,9 @@
     "input_schema": { "type": "object", "required": ["url"], "properties": {
       "url": {"type": "string", "description": "묻는 사람이 준 주소 그대로"},
       "title": {"type": "string"},
-      "price": {"type": "integer", "description": "말했을 때만"}
+      "price": {"type": "integer", "description": "1박 가격(원). 말했을 때만"},
+      "basePeople": {"type": "integer", "description": "1박 가격에 들어 있는 사람 수. 말했을 때만"},
+      "extraPrice": {"type": "integer", "description": "넘는 한 사람마다 1박에 더 내는 값(원). 말했을 때만"}
     } }
   },
   {
@@ -268,7 +270,8 @@
       "hasCar": {"type": "boolean", "description": "이번에 차를 가져올 수 있는지"},
       "avoid": {"type": "array", "items": {"enum": ["DRIVING", "COOKING", "MONEY", "SHOPPING", "PHOTO", "MUSIC"]}, "description": "피하고 싶은 일"},
       "want": {"type": "array", "maxItems": 2, "items": {"enum": ["DRIVING", "COOKING", "MONEY", "SHOPPING", "PHOTO", "MUSIC"]}, "description": "하고 싶은 일 둘까지"},
-      "preferences": {"type": "object", "description": "숙소 조건마다 1(없어도 됨)~5(꼭). 키: DETACHED PRIVATE_BBQ HEATED_POOL KARAOKE ROOMS_3_PLUS BATHS_2_PLUS BARRIER_FREE"},
+      "stayType": {"enum": ["PRIVATE_HOUSE", "POOL_VILLA", "GLAMPING", "HOTEL", "ANY"], "description": "끌리는 숙소: 독채, 풀빌라, 글램핑, 호텔·리조트, 아무 데나"},
+      "preferences": {"type": "object", "description": "숙소 조건마다 3(상관없음) 또는 5(없으면 아쉬움). 키: PRIVATE_BBQ HEATED_POOL KARAOKE ROOMS_3_PLUS BATHS_2_PLUS BARRIER_FREE"},
       "wish": {"type": "string", "description": "이번 여행에서 꼭 하고 싶은 것 60자 안"}
     } }
   },

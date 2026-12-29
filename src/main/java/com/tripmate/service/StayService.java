@@ -9,6 +9,7 @@ import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Nudge;
 import com.tripmate.entity.Stay;
+import com.tripmate.entity.StayType;
 import com.tripmate.entity.SurveyAnswer;
 import com.tripmate.entity.Trip;
 import com.tripmate.entity.Vote;
@@ -32,6 +33,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -47,7 +49,7 @@ import java.util.stream.Collectors;
 public class StayService {
 
     // 숙소마다 서버가 바깥 페이지를 한 번 읽고 보드는 숙소를 전부 읽는다. 끝없이 늘지 않게 막는다
-    private static final int MUST_SCORE = 4;   // 이 점수부터 "꼭 있어야 해요"로 센다(화면 stays.js MUST_MIN_SCORE 와 같다)
+    private static final int MUST_SCORE = 4;   // 이 점수부터 "없으면 아쉬워요"로 센다(화면 stays.js MUST_MIN_SCORE 와 같다)
     private static final int MAX_STAYS = 30;
     // 링크 읽기는 우리 서버가 바깥 사이트에 대신 접속하는 일이다. 한 방에서 한 시간에 이만큼까지만(붙여 넣기 몇 번이면 넉넉하다)
     private static final int LINK_READS_PER_HOUR = 60;
@@ -100,7 +102,7 @@ public class StayService {
                 .map(s -> StayDto.StayView.of(s, voterIdsByStay.getOrDefault(s.getId(), List.of())))
                 .toList();
         var amenities = Arrays.stream(Amenity.values()).map(a -> new StayDto.AmenityView(a, a.getLabel())).toList();
-        return new StayDto.Board(amenities, preferences(surveys), surveys.size(), stays);
+        return new StayDto.Board(amenities, stayTypes(surveys), preferences(surveys), surveys.size(), stays);
     }
 
     // 링크 미리보기(최대 5초)를 DB 트랜잭션 밖에서 먼저 한다. 안에서 하면 그동안 커넥션을 붙잡는다
@@ -121,8 +123,9 @@ public class StayService {
             if (stayRepository.existsByTripIdAndUrl(tripId, link.url())) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 올린 숙소예요");
             }
-            var stay = stayRepository.save(
-                    new Stay(trip, member, title, link.url(), link.imageUrl(), price, amenities));
+            var stay = new Stay(trip, member, title, link.url(), link.imageUrl(), price, amenities);
+            stay.updateFee(price, req.basePeople(), req.extraPrice());
+            stayRepository.save(stay);
             events.publishEvent(new TripChanged(tripId, TripChanged.STAYS));
             return StayDto.StayView.of(stay, List.of());
         });
@@ -240,11 +243,13 @@ public class StayService {
             boolean photoFromMap, String hints) {
     }
 
-    // 숙소를 올린 본인과 방장만 조건을 고칠 수 있다
+    // 숙소를 올린 본인과 방장만 조건과 요금을 고칠 수 있다
     @Transactional
     public StayDto.StayView update(Long tripId, Member me, Long stayId, StayDto.UpdateRequest req) {
         var stay = requireOwnStay(tripId, me, stayId);
-        stay.updateAmenities(req.amenities());
+        if (req.amenities() != null) stay.updateAmenities(req.amenities());
+        var fee = req.fee();
+        if (fee != null) stay.updateFee(fee.price(), fee.basePeople(), fee.extraPrice());
         var voterIds = voteRepository.findByStayId(stayId).stream()
                 .map(v -> v.getMember().getId())
                 .toList();
@@ -336,6 +341,24 @@ public class StayService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return stay;
+    }
+
+    // [{ "key": "PRIVATE_HOUSE", "label": "독채", "count": 5 }, ...]  많은 것부터, 같으면 설문에 나온 차례
+    private static List<StayDto.StayTypeView> stayTypes(List<SurveyAnswer> surveys) {
+        return Arrays.stream(StayType.values())
+                .filter(type -> type != StayType.ANY)
+                .map(type -> new StayDto.StayTypeView(type, type.getLabel(),
+                        surveys.stream().filter(survey -> stayType(survey) == type).count()))
+                .filter(type -> type.count() > 0)
+                .sorted(Comparator.comparingLong(StayDto.StayTypeView::count).reversed())
+                .toList();
+    }
+
+    // 종류를 묻기 전에 낸 설문은 "독채"를 꼭이라고 한 사람만 독채로 센다. 다시 설문하지 않아도 추천에 들어가게
+    private static StayType stayType(SurveyAnswer survey) {
+        if (survey.getStayType() != null) return survey.getStayType();
+        var detached = survey.getPreferences().getOrDefault(Amenity.DETACHED, 0);
+        return detached >= MUST_SCORE ? StayType.PRIVATE_HOUSE : null;
     }
 
     // 조건마다 설문 점수의 평균, 가장 낮은 점수, 꼭 원하는 사람 수. 아무도 답하지 않은 조건은 뺀다

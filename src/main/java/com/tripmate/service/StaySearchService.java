@@ -4,9 +4,9 @@ import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
 import com.tripmate.dto.StayDto;
 import com.tripmate.dto.TravelDto;
-import com.tripmate.entity.Amenity;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Stay;
+import com.tripmate.entity.StayType;
 import com.tripmate.entity.Trip;
 import com.tripmate.repository.StayRepository;
 import com.tripmate.repository.TripRepository;
@@ -19,14 +19,11 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
-import java.util.stream.Collectors;
 
 // 링크가 없어도 숙소 후보를 찾는다. AI 는 적은 말을 지도 검색어로 바꾸기만 하고, 장소는 카카오맵에서만 온다
 // (AI 가 없는 숙소를 지어내지 않게). 이동 시간은 서버가 세고 출발 동네는 AI 에 보내지 않는다
@@ -36,14 +33,9 @@ public class StaySearchService {
     private static final int MAX_PLACES = 6;
     private static final int MAX_MAP_STAYS = 10;
     private static final int MAX_PICKS = 3;
-    private static final int GROUP_SIZE = 8;   // 이 인원부터는 단체 숙소도 찾는다
+    private static final int GROUP_SIZE = 8;   // 끌리는 종류가 없을 때 이 인원부터는 단체펜션을 찾는다
     private static final int MAX_WORDS = 3;
     private static final int MAX_WORD_LENGTH = 20;
-    // 추천할 때 조건마다 쓰는 검색어. 지도는 이름과 종류로만 찾아 "화장실 2개" 같은 말은 안 통한다
-    private static final Map<Amenity, String> WORD_BY_AMENITY = Map.of(
-            Amenity.DETACHED, "독채펜션", Amenity.PRIVATE_BBQ, "바베큐펜션", Amenity.HEATED_POOL, "풀빌라",
-            Amenity.KARAOKE, "단체펜션", Amenity.ROOMS_3_PLUS, "단체펜션", Amenity.BATHS_2_PLUS, "단체펜션",
-            Amenity.BARRIER_FREE, "호텔");
     private static final String AI_SYSTEM = """
             친구들이 원하는 숙소를 적은 말을 지도 앱의 숙소 검색어로 바꾼다.
             words: 숙소 종류를 나타내는 짧은 검색어 1~3개. 원하는 것에 가장 가까운 것부터.
@@ -87,59 +79,60 @@ public class StaySearchService {
         return findPlaces(tripId, words);
     }
 
-    // 아무것도 안 적어도 설문에 맞는 세 곳을 고른다. 꼭 원하는 사람이 많은 조건이 이름에 있는 곳, 그다음 가까운 곳부터.
-    // 이미 보여 준 곳과 후보에 올린 곳은 빼서 "다른 곳 보기"가 늘 새 곳을 준다. 조건마다 검색어가 정해져 있어 AI 는 안 쓴다
+    // 추천할 때 지도에 묻는 것 하나. 검색어, 화면에 보일 종류 이름, 그 종류가 끌린다고 한 사람 수
+    private record TypeSearch(String word, String type, long likes) {
+    }
+
+    private record Found(KakaoMapClient.Place place, TypeSearch search) {
+    }
+
+    // 아무것도 안 적어도 설문에서 끌린다고 한 숙소 종류로 세 곳을 고른다. 종류마다 검색어가 정해져 있어 AI 는 안 쓴다.
+    // 이미 보여 준 곳과 후보에 올린 곳은 빼서 "다른 곳 보기"가 늘 새 곳을 준다
     public StayDto.Recommendation recommend(Long tripId, StayDto.RecommendRequest req) {
         checkCanSearch(tripId);
         var board = stayService.board(tripId);
         var plan = roleService.travelPlan(tripId);
-        var musts = musts(board);
-
         var skip = new HashSet<String>(req.seen() == null ? List.of() : req.seen());
         board.stays().forEach(stay -> skip.add(stay.url()));
-        var left = placesFor(region(tripId), wordsFor(musts, plan.memberCount())).stream()
-                .filter(place -> !skip.contains(place.pageUrl()))
-                .sorted(Comparator.comparingLong(place -> -wantedCount(place.name(), board, musts)))
-                .toList();
 
-        // 길찾기가 느려 앞의 몇 곳만 시간을 잰 뒤 가까운 곳을 앞에 둔다. 시간을 못 잰 곳은 뒤로
-        var picks = withMinutes(left.stream().limit(MAX_PLACES).toList(), plan).stream()
-                .sorted(Comparator.comparingLong(
-                                (StayDto.PlaceView place) -> -wantedCount(place.name(), board, musts))
-                        .thenComparing(StayDto.PlaceView::minutes, Comparator.nullsLast(Comparator.naturalOrder())))
-                .limit(MAX_PICKS)
-                .map(place -> new StayDto.Pick(place,
-                        fits(place.name(), musts).stream().map(Amenity::getLabel).toList()))
+        var found = findInTurn(region(tripId), searchesFor(req.type(), board, plan.memberCount())).stream()
+                .filter(one -> !skip.contains(one.place().pageUrl()))
                 .toList();
-        return new StayDto.Recommendation(picks, left.size() > picks.size());
+        var chosen = found.stream().limit(MAX_PICKS).toList();
+        var places = withMinutes(chosen.stream().map(Found::place).toList(), plan);
+        var picks = new ArrayList<StayDto.Pick>();
+        for (int i = 0; i < chosen.size(); i++) {
+            var search = chosen.get(i).search();
+            picks.add(new StayDto.Pick(places.get(i), search.type(), search.likes()));
+        }
+        return new StayDto.Recommendation(picks, found.size() > picks.size());
     }
 
-    // 한 명이라도 꼭 원하는 조건. 원하는 사람이 많은 것부터
-    private static List<Amenity> musts(StayDto.Board board) {
-        return board.preferences().entrySet().stream()
-                .filter(entry -> entry.getValue().mustCount() > 0)
-                .sorted(Comparator.comparingLong(
-                        (Map.Entry<Amenity, StayDto.Preference> entry) -> entry.getValue().mustCount()).reversed())
-                .map(Map.Entry::getKey)
+    private static List<TypeSearch> searchesFor(StayType picked, StayDto.Board board, int people) {
+        if (picked != null) return List.of(new TypeSearch(picked.getSearchWord(), null, 0));
+        if (board.stayTypes().isEmpty()) {
+            return List.of(new TypeSearch(people >= GROUP_SIZE ? "단체펜션" : "펜션", null, 0));
+        }
+        return board.stayTypes().stream().limit(MAX_PICKS)
+                .map(type -> new TypeSearch(type.key().getSearchWord(), type.label(), type.count()))
                 .toList();
     }
 
-    private static List<Amenity> fits(String placeName, List<Amenity> musts) {
-        var inName = Amenity.guess(placeName);
-        return musts.stream().filter(inName::contains).toList();
-    }
-
-    private static long wantedCount(String placeName, StayDto.Board board, List<Amenity> musts) {
-        return fits(placeName, musts).stream()
-                .mapToLong(amenity -> board.preferences().get(amenity).mustCount())
-                .sum();
-    }
-
-    private static List<String> wordsFor(List<Amenity> musts, int people) {
-        var words = musts.stream().map(WORD_BY_AMENITY::get).collect(Collectors.toCollection(ArrayList::new));
-        if (people >= GROUP_SIZE) words.add("단체펜션");
-        if (words.isEmpty()) words.add("펜션");
-        return words.stream().distinct().limit(MAX_WORDS).toList();
+    // 종류마다 한 곳씩 돌아가며 담는다. 이어 붙이면 첫 종류가 앞자리를 다 차지해 나머지 종류는 안 보인다
+    private List<Found> findInTurn(String region, List<TypeSearch> searches) {
+        var placesBySearch = searches.stream()
+                .map(search -> kakaoMapClient.searchStays(region + " " + search.word()))
+                .toList();
+        var longest = placesBySearch.stream().mapToInt(List::size).max().orElse(0);
+        var foundById = new LinkedHashMap<String, Found>();
+        for (int turn = 0; turn < longest; turn++) {
+            for (int i = 0; i < searches.size(); i++) {
+                var places = placesBySearch.get(i);
+                if (turn >= places.size()) continue;
+                foundById.putIfAbsent(places.get(turn).id(), new Found(places.get(turn), searches.get(i)));
+            }
+        }
+        return List.copyOf(foundById.values());
     }
 
     private void checkCanSearch(Long tripId) {

@@ -5,10 +5,15 @@
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 닫으면 이 휴대폰에서는 다시 안 뜬다 -->
-  <div id="guest-band" class="guest-band" hidden>
+  <div id="guest-band" class="nudge-row guest-band" hidden>
     <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
-    <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오로 로그인</a>
-    <button type="button" id="guest-band-close" class="link small" aria-label="닫기">닫기</button>
+    <button type="button" id="guest-band-close" class="icon-btn" aria-label="닫기" title="닫기">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <span class="nudge-actions">
+      <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small primary">카카오로 로그인</a>
+    </span>
   </div>
   <main class="stack ov-grid" aria-busy="true">
     <!-- 휴대폰은 위아래 한 줄(지금 할 일이 맨 위). 넓은 화면은 왼쪽 할 일 / 오른쪽 사람·규칙 두 기둥.
@@ -66,6 +71,14 @@
       <div id="dates-length" class="toggles dates-length" role="group" aria-label="몇 박으로"></div>
       <ul id="dates-best" class="stack"></ul>
     </section>
+    <!-- 여행 코스: 방장이 추천받아 정하면 모두에게 보인다(course.js). 정하기 전에는 "필요할 때만"의 단추로만 있다 -->
+    <section id="course-card" class="box stack" hidden>
+      <h2>여행 코스</h2>
+      <p id="course-note" class="muted small" aria-live="polite"></p>
+      <div id="course-map" class="car-map" hidden></div>
+      <div id="course-days" class="stack"></div>
+      <div id="course-actions" class="row wrap action-row"></div>
+    </section>
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
          정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js drawDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
@@ -74,6 +87,7 @@
       <h2>필요할 때만</h2>
       <div class="row wrap action-row">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
+        <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
         <button type="button" id="later-talk" class="btn small" hidden>카톡 자동으로 보내기</button>
       </div>
@@ -114,10 +128,10 @@
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
         <button type="button" id="btn-invite" class="btn">보내기</button>
       </div>
-      <!-- 방장만(trip.js). 이름만 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
+      <!-- 방장만(trip.js). 링크 없이 친구 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
            새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
       <div class="row wrap people-acts">
-        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 이름만 넣기</button>
+        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 링크 없이 친구 넣기</button>
         <button type="button" id="my-days" class="link small" aria-expanded="false" hidden>오는 날·가는 날</button>
         <button type="button" id="renew-invite" class="link small" hidden>초대 링크 새로 만들기</button>
         <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
@@ -160,6 +174,7 @@
 </div>
 <script th:src="@{/js/dates.js}"></script>
 <script th:src="@{/js/places.js}"></script>
+<script th:src="@{/js/course.js}"></script>
 <script th:src="@{/js/trip.js}"></script>
 </body>
 </html>

@@ -1674,7 +1674,8 @@ function drawMyDues(me, dues, paid, box) {
 function drawDuesForm(dues, box) {
   var amount = dues ? dues.amount : DUES_DEFAULT;
   var quick = $('<div class="toggle-grid four" role="group" aria-label="1인 회비">');
-  var input = $('<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" class="money" aria-label="1인 회비(원)">')
+  var input = $('<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" class="money">')
+    .attr('aria-label', '1인 회비(원)')
     .val(commaNumber(amount));
   var paint = function () {
     var typed = numberIn(input);

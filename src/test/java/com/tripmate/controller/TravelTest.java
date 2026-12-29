@@ -117,6 +117,17 @@ class TravelTest {
                 .andExpect(jsonPath("$.tips[0]", containsString("운전할 사람")));
     }
 
+    @Test
+    void 운전자가_출발_동네를_안_적었으면_동네를_알려_달라고_한다() throws Exception {
+        survey(1, host, true, "");
+        survey(2, minji, false, "");
+        mvc.perform(post("/api/trips/1/roles/recommend").session(host)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/trips/1/roles/travel").session(host))
+                .andExpect(jsonPath("$.legs[0].driver").value(true))
+                .andExpect(jsonPath("$.tips[0]", containsString("출발 동네")));
+    }
+
     // 오피넷이 느려도 길 찾기가 그 뒤에 줄 서지 않는다
     @Test
     void 기름값을_기다리는_동안_길을_찾는다() throws Exception {

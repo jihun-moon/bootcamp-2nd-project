@@ -17,13 +17,9 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // select count(*) from payment where trip_id = ?   한 방에 쌓이는 줄 수 상한(SettleService)
     long countByTripId(Long tripId);
 
-    // 회비를 이미 냈는지. 줄을 다 꺼내 보지 않고 있는지만 묻는다
-    // select exists(select 1 from payment where trip_id = ? and sender_id = ? and receiver_id = ? and dues = true)
-    boolean existsByTripIdAndSenderIdAndReceiverIdAndDuesTrue(Long tripId, Long senderId, Long receiverId);
-
-    // 잘못 누른 회비 되돌리기
-    // delete from payment where trip_id = ? and sender_id = ? and receiver_id = ? and dues = true
-    void deleteByTripIdAndSenderIdAndReceiverIdAndDuesTrue(Long tripId, Long senderId, Long receiverId);
+    // 잘못 누른 회비 되돌리기. 더 걷어서 두 번 냈으면 마지막 것 하나만
+    // select ... from payment where trip_id = ? and sender_id = ? and dues = true order by id desc limit 1
+    Optional<Payment> findFirstByTripIdAndSenderIdAndDuesTrueOrderByIdDesc(Long tripId, Long senderId);
 
     // select ... from payment where id = ? and trip_id = ?
     Optional<Payment> findByIdAndTripId(Long id, Long tripId);

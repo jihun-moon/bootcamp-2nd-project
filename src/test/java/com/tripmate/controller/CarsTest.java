@@ -120,4 +120,30 @@ class CarsTest {
         assertThat(cars.get(0).get("riderIds").size()).isEqualTo(4);
         assertThat(cars.get(1).get("riderIds").toString()).isEqualTo("[7,8]");
     }
+
+    @Test
+    void 기차로_따로_간다고_답하면_처음부터_차값에서_빠진다() throws Exception {
+        mvc.perform(put("/api/trips/1/members/8/survey").session(TestLogin.as(mvc, "시우"))
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": true,
+                          "departure": null, "mobilityLimited": false, "avoid": [] }"""))
+                .andExpect(status().isOk());
+        assertThat(read("/api/trips/1/cars").get("separateIds").toString()).isEqualTo("[8]");
+
+        // 마음이 바뀌어 차를 고르면 그 차에 탄다
+        ride("시우", 8, 2L).andExpect(jsonPath("$.separateIds").isEmpty());
+    }
+
+    @Test
+    void 렌트비는_운전자까지_차에_탄_사람끼리_나눈다() throws Exception {
+        ride("시우", 8, null);
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{ \"kind\": \"RENT\", \"memo\": \"카니발 이틀\", \"amount\": 140000 }"))
+                .andExpect(status().isCreated());
+
+        var line = read("/api/trips/1/settlement").get("lines").get(0);
+        assertThat(line.get("sharerIds").size()).isEqualTo(7);
+        assertThat(line.get("sharerIds").toString()).doesNotContain("8");
+    }
 }

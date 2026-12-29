@@ -1,6 +1,6 @@
 package com.tripmate.entity;
 
-// 펜션 단체 여행 장보기 기본 목록. 양은 사람·술 마시는 사람·박 수·1인 고기 양으로 센다.
+// 펜션 단체 여행 장보기 기본 목록. 양은 사람·술 마시는 사람·박 수·1인 고기 양·술 양으로 센다.
 // 기준은 커뮤니티에서 가장 많이 쓰는 값이다(1인 고기 300g: 에펨 24명 MT 글, 82cook). 끼니는 바베큐 저녁 = 박 수,
 // 아침(햇반·라면) = 박 수.
 public enum ShoppingItem {
@@ -14,18 +14,36 @@ public enum ShoppingItem {
     RICE("햇반", Group.BREAKFAST),
     RAMEN("라면", Group.BREAKFAST),
     WATER("생수 2L", "물"),
-    DISPOSABLES("일회용 접시·컵·수저", "기타"),
+    PLATES("일회용 접시", Group.TABLEWARE),
+    PAPER_CUPS("종이컵", Group.TABLEWARE),
+    CHOPSTICKS("나무젓가락", Group.TABLEWARE),
+    WET_WIPES("물티슈", Group.TABLEWARE),
     // 사는 게 아니라 집에서 챙겨 가는 것. 공용 준비물은 겹치거나 아무도 안 챙기기 쉬워서
-    // 장보기의 "내가 살게"를 그대로 써 "내가 챙길게" 한 번으로 정한다. 돈은 안 든다
+    // "내가 챙길게" 한 번으로 정한다. 돈은 안 든다. 한 줄에 물건 하나씩만 둔다
+    // ("멀티탭·충전기 1개"는 하나씩인지 둘 가운데 하나인지 모른다). 충전기는 각자 챙긴다(PackingService)
     SPEAKER("블루투스 스피커", Group.BRING),
+    MULTI_TAP("멀티탭", Group.BRING),
+    PARTY_GAME("보드게임", Group.BRING),
+    CARDS("트럼프 카드", Group.BRING),
+    DIGESTIVE("소화제", Group.BRING),
+    PAINKILLER("진통제", Group.BRING),
+    BANDAGE("밴드", Group.BRING),
+    // 여러 물건을 한 줄에 묶었던 예전 줄. 이미 맡았거나 돈을 적은 방에만 그 이름 그대로 보인다(ShoppingService.board)
+    DISPOSABLES("일회용 접시·컵·수저", Group.TABLEWARE),
     POWER_STRIP("멀티탭·충전기", Group.BRING),
     BOARD_GAME("보드게임·카드", Group.BRING),
     MEDICINE("상비약(소화제·밴드)", Group.BRING);
+
+    // 양을 세는 기준. bellyOnly 는 목살을 빼고 삼겹살만 사는 방
+    public record Basis(int people, int drinkers, int nights, int meatGrams, DrinkLevel drinkLevel,
+            boolean bellyOnly) {
+    }
 
     // 셈이 갈리는 묶음 이름. enum 값이 자기 enum 의 상수를 먼저 읽을 수 없어 안쪽 클래스에 둔다
     private static final class Group {
         static final String DRINK = "술";
         static final String BREAKFAST = "아침";
+        static final String TABLEWARE = "일회용품";
         static final String BRING = "챙겨 갈 것";
     }
 
@@ -35,7 +53,11 @@ public enum ShoppingItem {
     private static final double PEOPLE_PER_BAG = 4.0;     // 쌈채소 한 봉, 숯 3kg 한 봉이 4명 한 끼
     private static final double PEOPLE_PER_SSAMJANG = 8.0;
     private static final double PEOPLE_PER_WATER = 2.0;   // 생수 2L 한 병이 2명 하루
-    private static final double PEOPLE_PER_DISPOSABLES = 10.0;
+    private static final int PLATES_PER_MEAL = 2;         // 고기 접시와 앞접시
+    private static final int CUPS_PER_DAY = 3;
+    private static final double PEOPLE_PER_WIPES = 4.0;
+    private static final double PEOPLE_PER_MULTI_TAP = 4.0;
+    private static final double PEOPLE_PER_GAME = 6.0;
     // 소수 셈 오차(0.7 × 10 = 7.000000001)로 한 병 더 사라고 나오지 않게 올리기 전에 아주 작은 값을 뺀다
     private static final double ROUNDING_SLACK = 1e-9;
     private static final int GRAM_UNIT = 100;
@@ -61,27 +83,46 @@ public enum ShoppingItem {
     public boolean isBreakfast() { return Group.BREAKFAST.equals(group); }
 
     // 사는 양을 사람이 읽는 글로. 고기는 모두 합쳐 100g 단위로 올려 kg, 나머지는 개수
-    public String quantity(int people, int drinkers, int nights, int meatGrams) {
+    public String quantity(Basis basis) {
+        var people = basis.people();
+        var nights = basis.nights();
         // 바베큐 저녁·술은 박 수만큼, 당일치기(0박)면 한 번. 아침(햇반·라면)은 당일이면 needed() 가 뺀다
         var bbq = Math.max(1, nights);
+        var meatGrams = people * basis.meatGrams() * bbq;
+        var drinks = basis.drinkers() * bbq * basis.drinkLevel().getRate();
         return switch (this) {
-            case PORK_BELLY -> kg(bellyGrams(people * meatGrams * bbq));
-            case PORK_NECK -> kg(roundUpGrams(people * meatGrams * bbq) - bellyGrams(people * meatGrams * bbq));
+            case PORK_BELLY -> kg(basis.bellyOnly() ? roundUpGrams(meatGrams) : bellyGrams(meatGrams));
+            case PORK_NECK -> kg(roundUpGrams(meatGrams) - bellyGrams(meatGrams));
             case LETTUCE, CHARCOAL -> ceil(people / PEOPLE_PER_BAG) * bbq + "봉";
             case SSAMJANG -> ceil(people / PEOPLE_PER_SSAMJANG) + "통";
-            case SOJU -> ceil(drinkers * SOJU_PER_DRINKER * bbq) + "병";
-            case BEER -> drinkers * BEER_PER_DRINKER * bbq + "캔";
+            case SOJU -> ceil(drinks * SOJU_PER_DRINKER) + "병";
+            case BEER -> ceil(drinks * BEER_PER_DRINKER) + "캔";
             case RICE, RAMEN -> people * nights + "개";
             case WATER -> ceil(people / PEOPLE_PER_WATER) * (nights + 1) + "병";
-            case DISPOSABLES -> ceil(people / PEOPLE_PER_DISPOSABLES) + "세트";
+            case PLATES -> people * PLATES_PER_MEAL * bbq + "장";
+            case PAPER_CUPS -> people * CUPS_PER_DAY * (nights + 1) + "개";
+            case CHOPSTICKS -> people * (bbq + nights) + "벌";
+            case WET_WIPES -> ceil(people / PEOPLE_PER_WIPES) + "팩";
+            case MULTI_TAP -> ceil(people / PEOPLE_PER_MULTI_TAP) + "개";
+            case PARTY_GAME -> ceil(people / PEOPLE_PER_GAME) + "개";
+            case CARDS -> "1벌";
+            case DIGESTIVE, PAINKILLER, BANDAGE -> "1통";
+            case DISPOSABLES -> "1세트";
             case SPEAKER, POWER_STRIP, BOARD_GAME, MEDICINE -> "1개";
         };
     }
 
-    // 술 마시는 사람이 없으면 술 줄을, 당일치기면 아침(햇반·라면) 줄을 뺀다
-    public boolean needed(int drinkers, int nights) {
+    // 술 마시는 사람이 없으면 술 줄을, 당일치기면 아침(햇반·라면)과 멀티탭을, 혼자면 여럿이 하는 놀이를 뺀다
+    public boolean needed(int people, int drinkers, int nights) {
+        if (isBundled()) return false;
+        if (people == 1 && (this == PARTY_GAME || this == CARDS)) return false;
+        if (nights == 0 && this == MULTI_TAP) return false;
         if (isDrink() && drinkers == 0) return false;
         return !(isBreakfast() && nights == 0);
+    }
+
+    private boolean isBundled() {
+        return this == DISPOSABLES || this == POWER_STRIP || this == BOARD_GAME || this == MEDICINE;
     }
 
     private static int ceil(double value) {

@@ -1,6 +1,7 @@
 package com.tripmate.service;
 
 import com.tripmate.entity.ActivityStyle;
+import com.tripmate.entity.Chore;
 import com.tripmate.entity.PlanningStyle;
 import com.tripmate.entity.RoleKind;
 import com.tripmate.entity.SurveyAnswer;
@@ -11,7 +12,7 @@ import java.util.List;
 // 이동이 불편한 사정은 본인과 방장만 보기로 해서 점수에만 넣고 근거에는 적지 않는다(근거는 방 비서 AI 도 읽는다)
 final class RoleScorer {
 
-    // 차 없는 사람을 운전에 넣지 않으려고 아주 큰 감점을 준다. 0 칸(빈자리)보다 늘 나쁘다
+    // 차 없는 사람과 운전은 쉬겠다는 사람을 운전에 넣지 않으려고 아주 큰 감점을 준다. 0 칸(빈자리)보다 늘 나쁘다
     static final int FORBIDDEN = -100_000;
 
     record Score(int value, List<String> reasons) {
@@ -35,6 +36,8 @@ final class RoleScorer {
             }
             case DRIVER -> {
                 if (!survey.isHasCar()) return new Score(FORBIDDEN, List.of("차 없음"));
+                // 쉬겠다고 답한 사람을 앉히면 설문을 왜 했나 싶다. 자리를 비워 두면 친구가 "내가 할게"를 누른다
+                if (survey.getAvoid().contains(Chore.DRIVING)) return new Score(FORBIDDEN, List.of("운전은 쉬기로 함"));
                 total += add(reasons, "차가 있어서", 4);
                 if (survey.isSeparateDeparture()) total -= 2;
                 if (survey.isMobilityLimited()) total -= 3;

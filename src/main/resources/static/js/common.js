@@ -301,7 +301,7 @@ function shareImage(blob, fileName, text, savedMessage) {
 
 // 영수증 사진 읽기(정산 settle.js, 물어보기 assistant.js)가 같이 쓴다
 var PHOTO_MAX_SIDE = 1600;
-var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
+var SETTLE_KINDS = [['STAY', '숙소'], ['FUEL', '교통'], ['RENT', '렌트비'], ['FOOD', '식비'], ['DRINK', '술'], ['OTHER', '기타']];
 // 휴대폰 사진은 4000px 이 넘어 몇 MB 다. 긴 변 1600px 로 줄이면 글자는 읽히고 300KB 안팎이 된다
 function shrinkPhoto(file) {
   return $.when(createImageBitmap(file)).then(function (bitmap) {
@@ -569,6 +569,76 @@ function closeDialog(dialog) {
   leave($(dialog), function () { dialog.close(); });
 }
 
+// 휴대폰에서 아래에 붙어 뜨는 창(물어보기, 확인창, 역할 고르기)을 끌어 내려 닫는다. 손잡이만이 아니라 창 어디를 잡아도 된다.
+// 창 안에 위로 더 볼 것이 있으면 그것부터 움직이고, 맨 위에 닿아 있을 때만 창이 손가락을 따라온다.
+// 짧게 휙 넘겨도 닫히고, 천천히 조금만 끌면 제자리로 돌아간다
+var PHONE_SHEET = window.matchMedia('(max-width: 599px)');
+var SWIPE_START_PX = 4;      // 이만큼 움직이기 전에는 누르는 것으로 본다
+var SWIPE_CLOSE_PX = 90;
+var SWIPE_FLICK_PX = 16;     // 휙 넘길 때는 이만큼만 내려도 된다
+var SWIPE_FLICK_SPEED = 0.4; // 1ms 에 움직인 px
+
+// 예) bindSwipeDown($('#assistant'), dropAssistant)
+function bindSwipeDown(sheet, close) {
+  var touch = null;  // 지금 닿은 손가락 { x, y, area, down, speed, lastY, lastTime }
+
+  sheet.on('touchstart', function (e) {
+    var fingers = e.originalEvent.touches;
+    if (!PHONE_SHEET.matches || fingers.length > 1) { touch = null; return; }
+    touch = { x: fingers[0].clientX, y: fingers[0].clientY, area: scrollAreaOf(e.target, sheet), down: null, speed: 0,
+      lastY: fingers[0].clientY, lastTime: e.timeStamp };
+  });
+
+  sheet.on('touchmove', function (e) {
+    if (!touch) return;
+    var finger = e.originalEvent.touches[0];
+    var moved = finger.clientY - touch.y;
+    if (touch.down === null) {
+      var side = Math.abs(finger.clientX - touch.x);
+      if (Math.max(side, Math.abs(moved)) < SWIPE_START_PX) return;
+      var atTop = !touch.area || touch.area.scrollTop <= 0;
+      if (moved <= side || !atTop) {
+        // 창을 끄는 손짓이 아니다. 밀 것이 없는 자리면 뒤 화면이 대신 움직이지 않게만 막는다
+        if (!touch.area && e.cancelable) e.preventDefault();
+        return;
+      }
+      sheet.addClass('dragging');
+    }
+    if (e.cancelable) e.preventDefault();
+    touch.speed = (finger.clientY - touch.lastY) / Math.max(1, e.timeStamp - touch.lastTime);
+    touch.lastY = finger.clientY;
+    touch.lastTime = e.timeStamp;
+    touch.down = Math.max(0, moved);
+    sheet.css('transform', 'translateY(' + touch.down + 'px)');
+  });
+
+  sheet.on('touchend touchcancel', function (e) {
+    if (!touch || touch.down === null) return;
+    var flicked = touch.speed > SWIPE_FLICK_SPEED && touch.down > SWIPE_FLICK_PX && e.timeStamp - touch.lastTime < 100;
+    var closing = e.type === 'touchend' && (flicked || touch.down > SWIPE_CLOSE_PX);
+    touch = null;
+    sheet.removeClass('dragging');
+    if (closing) { close(); return; }
+    // 덜 끌었으면 손을 뗀 자리에서 제자리로 미끄러져 돌아간다(바로 옮기면 끊겨 보인다)
+    sheet.css({ transition: 'transform 200ms ' + MOVE_EASE, transform: '' });
+    setTimeout(function () { sheet.css('transition', ''); }, 200);
+  });
+}
+
+// 닿은 자리를 품은 칸 가운데 위아래로 밀리는 것. 없으면 undefined
+function scrollAreaOf(target, sheet) {
+  return $(target).parents().addBack().filter(function () {
+    return sheet[0].contains(this) && this.scrollHeight > this.clientHeight + 1
+      && /auto|scroll/.test(getComputedStyle(this).overflowY);
+  }).last()[0];
+}
+
+// <dialog> 는 닫힌 뒤 끌던 자리를 지워 둔다. 다시 열 때 내려간 채로 뜨지 않게
+function bindDialogSwipe(dialog) {
+  bindSwipeDown(dialog, function () { closeDialog(dialog[0]); });
+  dialog.on('close', function () { dialog.css('transform', ''); });
+}
+
 function isFolded(box) {
   return box.prop('hidden') || box.hasClass('folding');
 }
@@ -641,7 +711,7 @@ function keepPressedPlace() {
 if (!CSS.supports('overflow-anchor', 'auto')) $(keepPressedPlace);
 
 // 접은 상자를 편 뒤 맨 앞 상자가 화면 위로 숨어 있으면 보이는 데까지만 옮긴다
-// 예) showFirst($('.ov-progress'))
+// 예) showFirst($('.ov-rules'))
 function showFirst(box) {
   if (box.is(':visible')) box[0].scrollIntoView({ block: 'nearest', behavior: 'instant' });
 }
@@ -836,6 +906,7 @@ function askConfirm(message, okLabel, danger) {
     if (agreed) answer.resolve();
     else answer.reject();
   });
+  bindDialogSwipe(dialog);
   // 어두운 바깥을 누르면 취소
   dialog.on('click', function (e) { if (e.target === this) closeDialog(this); });
   dialog.appendTo('body')[0].showModal();
@@ -890,6 +961,32 @@ function duesPot(dues) {
   return dues.collected + dues.amount;
 }
 
+// 총무가 낸 돈은 회비에서 나간 것으로 본다. "회비 얼마 남았어?"를 총무에게 묻지 않게. 방 개요와 정산이 같이 쓴다
+function duesLeftText(dues, members) {
+  var pot = duesPot(dues);
+  if (dues.spent > pot) return '모인 회비 ' + won(pot) + '보다 ' + won(dues.spent - pot) + ' 더 썼어요';
+  if (dues.spent) return '모인 회비 ' + won(pot) + ' 중 ' + won(pot - dues.spent) + ' 남았어요';
+  return '회비 ' + won(pot) + (duesAllPaid(dues, members) ? '이 다 모였어요' : ' 모이는 중');
+}
+
+// 다 냈는데도 모자랄 때 총무·방장에게만 나오는 단추. 1인 얼마면 되는지는 여기서 센다(1천 원 단위로 올림)
+// 덜 낸 사람이 있으면 그 돈부터 받으면 되니 안 나온다
+var DUES_STEP = 1000;
+function moreDuesButton(trip, dues, done) {
+  var over = dues.spent - duesPot(dues);
+  var me = findMe(trip);
+  if (over <= 0 || !dues.pending || !duesAllPaid(dues, trip.members)) return null;
+  if (!me.host && me.id !== dues.collectorId) return null;
+  var more = Math.ceil(over / trip.members.length / DUES_STEP) * DUES_STEP;
+  return $('<button type="button" class="btn">').text('1인 ' + won(more) + '씩 더 걷기').click(function () {
+    var ask = '1인 ' + won(more) + '씩 더 걷을까요? 이미 낸 친구에게는 ' + won(more) + '만 더 내라고 떠요.';
+    askConfirm(ask, '더 걷기').done(function () {
+      api('PUT', '/api/trips/' + trip.id + '/dues', { amount: dues.amount + more, collectorId: dues.collectorId })
+        .done(done);
+    });
+  });
+}
+
 // 당일치기는 숙소 탭을 숨긴다. 숙소 화면에 와 있거나 당일로 바꾸기 전에 올린 숙소가 있으면 남긴다
 // GET: /api/trips/1/stays   당일치기 방에서만 한 번 더 읽는다
 function showStaysTab(trip) {
@@ -911,7 +1008,7 @@ var TRIP_HEAD_KEY = 'trip-head-';
 function rememberTripHead(trip) {
   var me = findMe(trip);
   var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text(), name: me.name, imageUrl: me.imageUrl,
-    staysHidden: $('#tab-stays').prop('hidden') };
+    staysHidden: $('#tab-stays').prop('hidden'), solo: trip.solo };
   try { sessionStorage.setItem(TRIP_HEAD_KEY + trip.id, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
 }
 
@@ -925,6 +1022,7 @@ function showTripHead() {
     $('#trip-title').text(head.title);
     $('#trip-meta').text(head.meta);
     $('#tab-stays').prop('hidden', head.staysHidden);
+    $('#tab-survey, #tab-roles').prop('hidden', !!head.solo);
     showMyName(head);
   } catch (e) { /* 저장소가 막힌 창이면 그냥 불러온다 */ }
 }
@@ -992,15 +1090,61 @@ function loadTrip(tripId) {
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     showMyName(me);
     bindLeave(trip, me);
-    $('#btn-share-invite').off('click').click(function () { sendInvite(trip); });
+    loadKakaoShare();
+    $('#btn-share-invite').text(inviteLabel()).off('click').click(function () { sendInvite(trip); });
     var sendWaiting = function () { sendWaitingExpenses(tripId, me.id); };
     sendWaiting();
     $(window).off('online.waiting').on('online.waiting', sendWaiting);
     showStaysTab(trip);
+    $('#tab-survey, #tab-roles').prop('hidden', trip.solo); // 혼자 가는 여행은 나눌 일이 없다
     rememberTripHead(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) showNoRoom();
   });
+}
+
+// 카톡 공유. 누르면 친구·단톡방을 고르는 카톡 창이 바로 뜬다(휴대폰은 앱, PC 는 작은 창).
+// 누른 뒤에 파일을 받기 시작하면 브라우저가 새 창을 막아서 방에 들어오면 미리 받아 둔다. 못 받으면 공유 창·복사로 간다
+var KAKAO_SHARE = {
+  src: 'https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js',
+  integrity: 'sha384-v6JKY3z4FUkWq21oZDHZe74YvuPk/WUrVLrDHTBojHXClOSa3iXy7sCXPY1jkFbj'
+};
+function loadKakaoShare() {
+  var key = $('meta[name="kakao-key"]').attr('content');
+  if (!key || window.Kakao) return;
+  var script = document.createElement('script');
+  script.src = KAKAO_SHARE.src;
+  script.integrity = KAKAO_SHARE.integrity;
+  script.crossOrigin = 'anonymous';
+  script.onload = function () { Kakao.init(key); };
+  document.head.appendChild(script);
+}
+
+// 초대 단추에 쓸 이름. 카톡 창이 열리는 서버면 PC 에서도 "복사하기"가 아니다
+function inviteLabel() {
+  return $('meta[name="kakao-key"]').length ? '카톡으로 초대 보내기' : shareLabel('카톡으로 초대 보내기', '초대 글 복사하기');
+}
+
+// 카톡에 뜨는 초대 카드: 여행지 사진, 방 이름, 할 일 한 줄, "초대 받기" 단추
+function sendInviteCard(trip, words) {
+  var url = location.origin + '/join/' + trip.inviteCode;
+  var link = { mobileWebUrl: url, webUrl: url };
+  Kakao.Share.sendDefault({
+    objectType: 'feed',
+    content: { title: words.title, description: words.ask, imageUrl: location.origin + inviteImage(trip), link: link },
+    buttons: [{ title: '초대 받기', link: link }]
+  });
+}
+
+// 링크 미리보기(TripService.inviteImage)와 같은 그림
+function inviteImage(trip) {
+  var region = REGION_PHOTO[trip.destination];
+  var name = region ? region[0] : trip.startDate && seasonOf(Number(trip.startDate.slice(5, 7)));
+  return '/img/og/invite' + (name ? '-' + name : '') + '.jpg';
+}
+
+function copyInviteLink(trip) {
+  return copyAndTell(location.origin + '/join/' + trip.inviteCode, '초대 링크를 복사했어요.');
 }
 
 // 링크만 던지면 무슨 링크인지 몰라 안 누른다. 할 일(1분 설문)과 까닭을 한 줄 붙인다
@@ -1011,6 +1155,10 @@ function sendInvite(trip) {
   // 단톡에서는 어디·언제가 먼저 눈에 들어와야 누른다. 정하지 않은 것은 적지 않는다
   var where = [trip.destination, trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : null]
     .filter(Boolean).join(' · ');
+  if (window.Kakao && Kakao.isInitialized()) {
+    sendInviteCard(trip, { title: trip.title + (where ? ' · ' + where : ''), ask: ask + '. ' + together });
+    return;
+  }
   shareText('[' + trip.title + ']' + (where ? ' ' + where : '') + '\n여행방 만들었어! 링크 누르고 ' + ask + '. '
     + together + '\n' + (rules ? '규칙: ' + rules + '\n' : '') + location.origin + '/join/' + trip.inviteCode,
     '초대 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
@@ -1041,7 +1189,7 @@ function leaveWarning(rooms) {
   var alone = rooms.filter(function (room) { return room.alone; });
   var lines = [];
   if (shared.length) {
-    lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·장보기 맡은 것이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.');
+    lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.');
   }
   if (shared.some(function (room) { return room.host; })) lines.push('방장은 남은 사람에게 넘어가요.');
   if (alone.length) lines.push('혼자 있는 방(' + titles(alone).replace(/^방 /, '') + ')은 방째 지워지고 되돌릴 수 없어요.');
@@ -1253,6 +1401,7 @@ function showShortcuts() {
   var close = $('<button type="button" class="btn block">').text('닫기').click(function () { closeDialog(dialog[0]); });
   dialog.append($('<h2>').text('단축키'), list, close);
   dialog.on('close', function () { dialog.remove(); });
+  bindDialogSwipe(dialog);
   dialog.on('click', function (e) { if (e.target === this) closeDialog(this); });
   dialog.appendTo('body')[0].showModal();
 }

@@ -65,10 +65,13 @@ public class SecurityConfig {
             // 호스트 전체를 열면 같은 곳의 옛 AngularJS 로 CSP 를 우회할 수 있어 쓰는 jQuery 파일 하나만 연다
             + "script-src 'self' https://ajax.googleapis.com/ajax/libs/jquery/3.7.1/jquery.min.js "
             // 카카오 지도: 부르는 파일 하나와 그 파일이 받아 오는 폴더만
-            + "https://dapi.kakao.com/v2/maps/sdk.js https://t1.kakaocdn.net/mapjsapi/; "
+            + "https://dapi.kakao.com/v2/maps/sdk.js https://t1.kakaocdn.net/mapjsapi/ "
+            // 카톡 공유(초대 보내기): 판을 고정한 파일 하나. 휴대폰은 kapi 에 물어 카톡 앱을, PC 는 sharer 창을 연다
+            + "https://t1.kakaocdn.net/kakao_js_sdk/2.8.5/kakao.min.js; "
             + "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; font-src https://cdnjs.cloudflare.com; "
-            + "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; "
-            + "form-action 'self'";
+            + "img-src 'self' data: https:; connect-src 'self' https://kapi.kakao.com/v2/api/kakaolink/; "
+            + "frame-ancestors 'none'; base-uri 'self'; "
+            + "form-action 'self' https://sharer.kakao.com/picker/link";
 
     // "로그인 기억하기": 손님은 다음 날 같은 휴대폰으로 다시 오면 나로 들어와야 하고, 카카오도 세션이 끝나도 이어진다.
     // 토큰은 persistent_logins 표에(해시가 아니라 무작위 값을 쿠키·표에 두고 쓸 때마다 바꾼다, 옛 값이 다시 오면 도둑맞은 것으로 보고 지움)

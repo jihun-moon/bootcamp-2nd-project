@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -157,5 +158,60 @@ class DuesTest {
             if (transfer.get("fromName").asString().startsWith("도윤")) fromDoyun += transfer.get("amount").asInt();
         }
         assertThat(fromDoyun).isEqualTo(100_000);
+    }
+
+    @Test
+    void 모자라서_더_걷으면_이미_낸_사람은_더_낼_돈만_남는다() throws Exception {
+        setDues("재현", 100_000, 3).andExpect(status().isOk());
+        paid("민지", 2).andExpect(status().isOk());
+        spend("도윤", "STAY", 840_000);
+        assertThat(board().get("dues").get("spent").asInt()).isEqualTo(840_000);
+
+        setDues("도윤", 105_000, 3).andExpect(jsonPath("$.dues.left.2").value(5_000))
+                .andExpect(jsonPath("$.dues.left.4").value(105_000))
+                .andExpect(jsonPath("$.dues.paidIds.length()").value(0));
+        paid("민지", 2).andExpect(jsonPath("$.dues.collected").value(105_000))
+                .andExpect(jsonPath("$.dues.paidIds[0]").value(2));
+
+        // 되돌리기는 방금 누른 5,000 만
+        mvc.perform(delete("/api/trips/1/dues/paid/2").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$.dues.collected").value(100_000))
+                .andExpect(jsonPath("$.dues.left.2").value(5_000));
+    }
+
+    @Test
+    void 도중에_총무를_바꿔도_낸_사람은_다시_안_낸다() throws Exception {
+        setDues("재현", 100_000, 1).andExpect(status().isOk());
+        paid("민지", 2).andExpect(status().isOk());
+        paid("도윤", 3).andExpect(status().isOk());
+
+        // 도윤이 새 총무가 되면 도윤이 낸 돈은 자기 몫이라 걷힌 돈에서 뺀다
+        setDues("재현", 100_000, 3).andExpect(jsonPath("$.dues.paidIds[0]").value(2))
+                .andExpect(jsonPath("$.dues.collected").value(100_000))
+                .andExpect(jsonPath("$.dues.left.1").value(100_000));
+    }
+
+    @Test
+    void 안_걷기로_하면_회비를_없애고_낸_사람이_있으면_막는다() throws Exception {
+        setDues("재현", 100_000, 3).andExpect(status().isOk());
+        paid("민지", 2).andExpect(status().isOk());
+        removeDues("재현").andExpect(status().isConflict());
+        mvc.perform(delete("/api/trips/1/dues/paid/2").session(TestLogin.as(mvc, "민지")));
+        removeDues("서연").andExpect(status().isForbidden());
+        removeDues("재현").andExpect(status().isOk()).andExpect(jsonPath("$.dues").isEmpty());
+    }
+
+    private ResultActions removeDues(String who) throws Exception {
+        return mvc.perform(delete("/api/trips/1/dues").session(TestLogin.as(mvc, who)));
+    }
+
+    @Test
+    void 총무_역할을_맡은_사람은_방장이_아니어도_회비를_정한다() throws Exception {
+        setDues("민지", 100_000, 2).andExpect(status().isForbidden());
+        // 역할 1 = 총무·일정. 방장이 민지를 앉힌다
+        mvc.perform(patch("/api/trips/1/roles/assignments/2").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"roleId\": 1, \"version\": null }"))
+                .andExpect(status().isOk());
+        setDues("민지", 100_000, 2).andExpect(status().isOk()).andExpect(jsonPath("$.dues.collectorName").value("민지"));
     }
 }

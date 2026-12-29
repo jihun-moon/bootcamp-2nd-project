@@ -70,7 +70,7 @@ function drawCourseDays(stops, action) {
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
     if (stop.kind === 'MART') {
       words.append($('<a class="link small">').attr('href', '/trips/' + tripId + '/shopping')
-        .text('장보기 목록 보기'));
+        .text('메모 보기'));
     }
     list.append($('<li>').append(
       $('<span class="place-no" aria-hidden="true">').text(i + 1),

@@ -194,9 +194,8 @@ public class ReminderService {
             var todo = new LinkedHashMap<Nudge.Kind, String>();
             if (!member.isSurveyDone()) todo.put(Nudge.Kind.SURVEY, "설문 1분");
             if (voting && !voterIds.contains(member.getId())) todo.put(Nudge.Kind.VOTE, "숙소 한 표");
-            if (dues != null && dues.pending() && !dues.collectorId().equals(member.getId())
-                    && !dues.paidIds().contains(member.getId())) {
-                todo.put(Nudge.Kind.DUES, "회비 %,d원".formatted(dues.amount()));
+            if (dues != null && dues.pending() && dues.left().containsKey(member.getId())) {
+                todo.put(Nudge.Kind.DUES, "회비 %,d원".formatted(dues.left().get(member.getId())));
             }
             if (todo.isEmpty()) continue;
             var firstPath = todo.keySet().iterator().next().getPath();

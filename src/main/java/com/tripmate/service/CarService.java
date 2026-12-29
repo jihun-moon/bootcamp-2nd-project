@@ -147,12 +147,13 @@ public class CarService {
         return new CarDto.Mart(trip.getMartName(), trip.getMartX(), trip.getMartY(), martDriver(trip.getId(), seating));
     }
 
-    // 들를 차를 사람에게 묻지 않는다. 장보기 맡은 사람이 탄 차, 그 사람이 없거나 따로 가면 첫 차
+    // 들를 차를 사람에게 묻지 않는다. 돈을 내는 총무(예전 방은 장보기 맡은 사람)가 탄 차, 없거나 따로 가면 첫 차
     private Long martDriver(Long tripId, Seating seating) {
-        var shoppers = assignmentRepository.findByRoleTripIdOrderById(tripId).stream()
-                .filter(assignment -> assignment.getRole().getKind() == RoleKind.GROCERY)
-                .map(assignment -> assignment.getMember().getId())
-                .collect(Collectors.toSet());
+        var cards = assignmentRepository.findByRoleTripIdOrderById(tripId);
+        var hasGrocery = cards.stream().anyMatch(card -> card.getRole().getKind() == RoleKind.GROCERY);
+        var shopperKind = hasGrocery ? RoleKind.GROCERY : RoleKind.TREASURER;
+        var shoppers = cards.stream().filter(card -> card.getRole().getKind() == shopperKind)
+                .map(card -> card.getMember().getId()).collect(Collectors.toSet());
         return seating.cars().entrySet().stream()
                 .filter(car -> !Collections.disjoint(car.getValue(), shoppers))
                 .map(Map.Entry::getKey).findFirst()
@@ -249,7 +250,11 @@ public class CarService {
         var cars = new LinkedHashMap<Long, Set<Long>>();
         for (var driver : drivers) cars.put(driver, new HashSet<>(Set.of(driver)));
         var separate = new HashSet<Long>();
-        if (drivers.isEmpty()) return new Seating(cars, separate);
+        var byTransit = byTransit(tripId);
+        if (drivers.isEmpty()) {
+            members.stream().map(Member::getId).filter(byTransit::contains).forEach(separate::add);
+            return new Seating(cars, separate);
+        }
 
         var pickByMember = new HashMap<Long, Ride>();
         for (var ride : rideRepository.findByMemberTripId(tripId)) {
@@ -259,7 +264,7 @@ public class CarService {
         for (var i = 0; i < riders.size(); i++) {
             var id = riders.get(i);
             var pick = pickByMember.get(id);
-            if (pick != null && pick.getDriver() == null) {
+            if (pick == null ? byTransit.contains(id) : pick.getDriver() == null) {
                 separate.add(id);
             } else if (pick != null && cars.containsKey(pick.getDriver().getId())) {
                 cars.get(pick.getDriver().getId()).add(id);
@@ -268,6 +273,13 @@ public class CarService {
             }
         }
         return new Seating(cars, separate);
+    }
+
+    // 설문에서 "기차·버스로 따로 가요"를 고른 사람. 나중에 탈 차를 고르면(Ride) 그쪽이 앞선다
+    private Set<Long> byTransit(Long tripId) {
+        return surveyAnswerRepository.findByMemberTripId(tripId).stream()
+                .filter(survey -> !survey.isHasCar() && survey.isSeparateDeparture())
+                .map(survey -> survey.getMember().getId()).collect(Collectors.toSet());
     }
 
     // 차례인 차가 꽉 찼으면 자리 남은 첫 차로. 다 찼으면 차례 그대로(화면이 "5인승이면 넘어요"로 알린다)

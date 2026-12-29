@@ -115,8 +115,8 @@
       <h2>링크 하나 보내면 <br>영수증까지 나와요</h2>
       <ol class="film-steps">
           <li><button type="button"><b>1</b><span>링크 열고 되는 날 고르기<small>앱 설치 없이 이름만 쓰면 돼요.</small></span></button></li>
-          <li><button type="button"><b>2</b><span>설문은 몇 번만 누르기<small>일곱 질문, 1분이면 끝나요.</small></span></button></li>
-          <li><button type="button"><b>3</b><span>누가 뭐 할지 바로 보기<small>왜 그 사람인지 까닭도 적혀 있어요.</small></span></button></li>
+          <li><button type="button"><b>2</b><span>설문은 몇 번만 누르기<small>운전할지, 총무 맡을지 골라요. 1분이면 끝나요.</small></span></button></li>
+          <li><button type="button"><b>3</b><span>운전·총무 바로 정하기<small>왜 그 사람인지 까닭도 적혀 있어요.</small></span></button></li>
           <li><button type="button"><b>4</b><span>숙소에 한 표 던지기<small>1박 값과 1인 얼마가 같이 보여요.</small></span></button></li>
           <li><button type="button"><b>5</b><span>얼마 보낼지 확인하기<small>계산은 끝나 있고, 영수증도 나와요.</small></span></button></li>
       </ol>
@@ -227,8 +227,8 @@
         <li class="tour-step" data-scene="shopping">
           <span class="tour-no">1</span>
           <p class="tour-when">3주 전</p>
-          <h3>장보기는 &quot;내가 살게&quot;</h3>
-          <p class="muted">8명이 2박이면 삼겹살 3.4kg. 누가 맡으면 바로 떠서 쌈장만 세 통 사 오는 일이 없어요.</p>
+          <h3>메모 하나를 다 같이 봐요</h3>
+          <p class="muted">8명이 2박이면 삼겹살 3.4kg. 양은 세어 주고, 멀티탭·보드게임은 &quot;내가 챙길게&quot;를 누르면 두 번 안 들고 와요.</p>
         </li>
         <li class="tour-step" data-scene="dues">
           <span class="tour-no">2</span>
@@ -240,7 +240,7 @@
           <span class="tour-no">3</span>
           <p class="tour-when">출발 전날</p>
           <h3>&quot;내일 몇 시?&quot; 안 물어봐도 돼요</h3>
-          <p class="muted">전날 저녁에 카톡이 와요. 내가 탈 차, 숙소, 사 갈 것, 첫날 코스까지 사람마다 다르게요.</p>
+          <p class="muted">전날 저녁에 카톡이 와요. 내가 탈 차, 숙소, 내가 챙길 것, 첫날 코스까지 사람마다 다르게요.</p>
         </li>
         <li class="tour-step" data-scene="duty">
           <span class="tour-no">4</span>
@@ -281,6 +281,7 @@
         <div class="chips" id="ai-asks">
           <button type="button" class="chip" data-talk="many" aria-pressed="true">여러 가지 한꺼번에 말하기</button>
           <button type="button" class="chip" data-talk="todo" aria-pressed="false">나 지금 뭐 하면 돼?</button>
+          <button type="button" class="chip" data-talk="memo" aria-pressed="false">우리 뭐 빠졌어?</button>
           <button type="button" class="chip" data-talk="stay" aria-pressed="false">숙소 못 고르겠어. 네가 골라 줘</button>
           <button type="button" class="chip" data-talk="paid" aria-pressed="false">숯 1만 8천 원 내가 냈어</button>
         </div>
@@ -288,7 +289,7 @@
       <div class="ai-talk-window night">
         <p class="ai-talk-head"><b>물어보기</b><span class="muted small">예시 대화</span></p>
         <div class="assistant-log" id="ai-talk-log">
-          <div class="bubble me">모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 과자는 내가 살게. 아 맞다 기름값 5만 2천 원 내가 냈어</div>
+          <div class="bubble me">모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 보드게임은 내가 챙길게. 아 맞다 기름값 5만 2천 원 내가 냈어</div>
           <div class="bubble ai"><span class="bubble-who">AI 답</span><div class="bubble-text">네 가지 챙겼어요. 맞는지 보고 저장해 주세요.</div></div>
         </div>
       </div>
@@ -300,7 +301,7 @@
              aria-label="식탁 위 영수증을 휴대폰으로 찍으면 금액이 칸에 채워지고, 적기를 누르면 받을 돈이 나오는 화면"
              th:poster="@{/video/photo.jpg}" th:attr="data-src=@{/video/photo.mp4},data-small=@{/video/small/photo.mp4}"></video>
       <h3>영수증은 찍기만 하세요</h3>
-      <p class="muted">금액이 맞는지 보고 누르면 누가 얼마 보낼지까지 나와요. 여러 장 올려도 한 번에 읽고, 사진은 저장하지 않아요.</p>
+      <p class="muted">금액이 맞는지 보고 누르면 누가 얼마 보낼지까지 나와요. 뭘 샀는지도 같이 적혀요. 사진은 저장하지 않아요.</p>
     </article>
   </section>
 
@@ -347,16 +348,19 @@
         <details><summary>친구들도 가입하거나 앱을 깔아야 하나요?</summary><p>아니요. 카톡으로 받은 링크를 누르고 이름만 쓰면 들어와요. 휴대폰·PC 브라우저 어디서나 같은 방이 열려요.</p></details>
         <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. AI에도 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
         <details><summary>친구들이 설문을 안 하면요?</summary><p>답한 사람끼리 먼저 정해지고, 늦게 답하면 그때 끼워 넣어요. 안 한 친구는 "콕 찌르기"로 부르면 돼요. 끝까지 링크를 안 누르는 친구는 방장이 이름만 넣어 두면 1인 금액이랑 정산에 같이 들어가요.</p></details>
-        <details><summary>정산도 되나요?</summary><p>다녀와서 먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
+        <details><summary>둘이나 혼자 가도 써요?</summary><p>돼요. 혼자면 설문·역할·투표가 빠지고 날짜, 숙소, 내 짐, 쓴 돈만 남아요. 둘이면 숙소 고르고 쓴 돈 반씩 나누는 데 쓰면 돼요. 나중에 친구를 부르면 그대로 같이 써요.</p></details>
+        <details><summary>정산도 되나요?</summary><p>먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
         <details><summary>알림이 안 오면 까먹지 않을까요?</summary><p>카톡 알림은 아직 준비 중이에요. 그때까지는 방장이 남은 일을 글로 만들어 단톡방에 한 번에 올리면 돼요. 글에 있는 링크를 누르면 그 화면이 바로 열려요.</p></details>
       </div>
       <div>
         <h3>여행 준비부터 다녀와서까지</h3>
-        <details><summary>하루만 오는 친구는요?</summary><p>오는 날·가는 날을 적어 두면 그 친구가 없던 날 쓴 밥값·장보기는 그 친구 몫에서 빠져요. 숙소비는 방을 같이 잡은 거라 같이 나눠요.</p></details>
-        <details><summary>당일치기도 돼요?</summary><p>돼요. 날짜를 하루로 정하면 숙소 탭이 빠지고 역할·교통비·장보기·정산만 남아요.</p></details>
+        <details><summary>하루만 오는 친구는요?</summary><p>오는 날·가는 날을 적어 두면 그 친구가 없던 날 쓴 밥값·술값은 그 친구 몫에서 빠져요. 숙소비는 방을 같이 잡은 거라 같이 나눠요.</p></details>
+        <details><summary>당일치기도 돼요?</summary><p>돼요. 날짜를 하루로 정하면 숙소 탭이 빠지고 역할·교통비·메모·정산만 남아요.</p></details>
         <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. 단추 한 번이면 설문에 맞는 숙소를 지도에서 골라 줘요. 투표하고 추가 요금까지 더한 1인 금액도 보여 줘요. 빈방이랑 예약은 원래 보던 사이트에서 확인하면 돼요.</p></details>
+        <details><summary>회비를 걷었는데 모자라면요?</summary><p>총무가 쓴 돈을 적으면 회비가 얼마 남았는지 떠요. 모자라면 "1인 얼마씩 더 걷기"를 눌러도 되고, 그냥 두면 다녀와서 모자란 만큼 나눠 줘요. 남은 돈도 똑같이 돌려받아요.</p></details>
+        <details><summary>차를 빌리면 렌트비는요?</summary><p>차를 돌려주고 나온 금액을 "렌트비"로 적으면 그 차에 탄 사람끼리 나눠요. 나중에 하이패스나 과태료가 더 나오면 한 줄 더 적으면 돼요.</p></details>
         <details><summary>영수증에 찍힌 예상 금액을 바로 보내나요?</summary><p>아니요. 떠나기 전에 얼마쯤 들지 미리 보는 금액이에요. 진짜 보낼 돈은 다녀와서 쓴 돈을 적으면 정산에 "나는 32,000원 보내면 돼요"처럼 나와요. 회비를 걷은 방은 총무하고만 주고받으면 돼요.</p></details>
-        <details><summary>여행 가서도 쓸 일이 있어요?</summary><p>방장이 추천받아 정한 날짜별 코스를 지도에서 보고, 가는 길에 들를 마트도 골라 둬요. 숙소 비밀번호는 메모해 두고 다 같이 봐요. 근처 식당·카페를 지도로 찾고, 설거지나 고기 구울 사람을 뽑고, 먼저 낸 돈을 그 자리에서 적어요. 장 볼 때는 담은 걸 하나씩 체크해요.</p></details>
+        <details><summary>여행 가서도 쓸 일이 있어요?</summary><p>방장이 추천받아 정한 날짜별 코스를 지도에서 보고, 가는 길에 들를 마트도 골라 둬요. 숙소 비밀번호는 메모해 두고 다 같이 봐요. 근처 식당·카페를 지도로 찾고, 설거지나 고기 구울 사람을 뽑고, 먼저 낸 돈을 그 자리에서 적어요. 장 볼 때는 담은 걸 하나씩 눌러 표시해요.</p></details>
         <details><summary>다음에 또 가면 처음부터 다시 해요?</summary><p>아니요. 다녀온 방에서 "2탄 방 열기"를 누르면 친구들과 규칙, 지난번 설문 답까지 그대로 와요. 3탄, 4탄도 돼요.</p></details>
       </div>
     </div>

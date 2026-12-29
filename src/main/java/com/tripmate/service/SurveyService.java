@@ -58,6 +58,8 @@ public class SurveyService {
         var want = EnumSet.noneOf(Chore.class);
         if (req.want() != null) want.addAll(req.want());
         want.removeAll(avoid);
+        // 차가 없다면서 운전을 맡고 싶다는 답은 앞뒤가 안 맞는다. 화면은 안 묻지만 물어보기로도 들어온다
+        if (!req.hasCar()) want.remove(Chore.DRIVING);
         var preferences = preferences(req);
         // 차가 없으면 출발 동네는 길찾기에 안 쓰니 남기지 않는다
         var departure = (req.hasCar() && req.departure() != null && !req.departure().isBlank())

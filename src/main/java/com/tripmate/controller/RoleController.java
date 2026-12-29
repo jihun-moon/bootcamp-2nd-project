@@ -41,6 +41,15 @@ public class RoleController {
         return ResponseEntity.ok(roleService.move(tripId, me, memberId, req));
     }
 
+    // POST: /api/trips/1/roles/assignments/2/swap  { "myVersion": 0, "version": 2 }
+    // 나와 그 사람의 역할을 맞바꾼다. 총무 자리는 지금 총무나 방장만(403), 그 사이 누가 옮겼으면 409
+    @PostMapping("/assignments/{memberId}/swap")
+    public ResponseEntity<RoleDto.Board> swap(@PathVariable Long tripId, @PathVariable Long memberId,
+            @RequestBody RoleDto.SwapRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(roleService.swap(tripId, me, memberId, req));
+    }
+
     // POST: /api/trips/1/roles  { "title": "설거지", "required": false, "capacity": 2, "tasks": ["저녁 설거지"] }
     // 역할을 더하고 고치고 지우는 건 모두의 보드를 바꾸니 방장만 한다
     @PostMapping

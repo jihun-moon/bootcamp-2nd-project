@@ -22,7 +22,7 @@ public class Nudge {
         STAY_SET("숙소가 정해졌어요", "/stays"),
         COURSE_SET("여행 코스가 나왔어요", ""),
         ROLES_SET("역할이 나왔어요", "/roles"),
-        SHOPPING_SET("장보기 목록이 나왔어요", "/shopping"),
+        SHOPPING_SET("살 것·챙길 것을 봐 주세요", "/shopping"),
         SETTLE_SET("정산이 나왔어요", "/receipt"),
         TRIP_SOON("내일 출발이에요", ""),
         CAR_LEFT("태우러 출발했어요", ""),

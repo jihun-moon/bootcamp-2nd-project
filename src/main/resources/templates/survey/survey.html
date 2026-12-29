@@ -30,10 +30,11 @@
       <!-- 당일치기 방은 숙소가 없어 이 셋을 숨기고 하고 싶은 것만 묻는다(survey.js) -->
       <p id="pref-hint" class="muted small">숙소에서 하고 싶은 것만 눌러요. 없으면 그냥 넘어가요.</p>
       <div id="preferences" class="toggle-grid two"></div>
-      <!-- 고르기만으로는 다 못 담는 것. 여행 유형과 방 비서가 읽는다 -->
+      <!-- 고르기만으로는 다 못 담는 것. 역할 카드에 보이고 여행 유형과 방 비서가 읽는다 -->
       <label class="stack tight">
-        <span class="small">이번 여행에서 꼭 하고 싶은 것 <span class="muted">(안 적어도 돼요)</span></span>
-        <input type="text" id="wish" maxlength="60" placeholder="예: 새벽에 별 보기, 고기 굽기 담당">
+        <span class="small">하고 싶은 것이나 맡고 싶은 일 <span class="muted">(안 적어도 돼요)</span></span>
+        <input type="text" id="wish" maxlength="60" placeholder="예: 새벽에 별 보기, 고기는 내가 굽기">
+        <span class="muted small">적으면 역할 화면의 내 이름 아래에 보여요.</span>
       </label>
       <div class="between">
         <button type="button" class="link btn-back">← 이전</button>

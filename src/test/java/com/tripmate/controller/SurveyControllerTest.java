@@ -91,6 +91,26 @@ class SurveyControllerTest {
     }
 
     @Test
+    void 차가_없으면_운전을_맡고_싶다는_답은_뺀다() throws Exception {
+        var noCar = BODY.replace("\"avoid\": [\"DRIVING\"]", "\"want\": [\"DRIVING\", \"MONEY\"]");
+        save(TestLogin.as(mvc, "민지"), 2, noCar)
+                .andExpect(jsonPath("$.want.length()").value(1))
+                .andExpect(jsonPath("$.want[0]").value("MONEY"));
+        save(TestLogin.as(mvc, "민지"), 2, noCar.replace("\"hasCar\": false", "\"hasCar\": true"))
+                .andExpect(jsonPath("$.want.length()").value(2));
+    }
+
+    @Test
+    void 설문에_적은_하고_싶은_것은_역할_보드에_이름과_같이_나온다() throws Exception {
+        var minji = TestLogin.as(mvc, "민지");
+        save(minji, 2, BODY.replace("\"avoid\"", "\"wish\": \"고기는 내가 굽기\", \"avoid\""));
+        mvc.perform(get("/api/trips/1/roles").session(minji))
+                .andExpect(jsonPath("$.wishes.length()").value(1))
+                .andExpect(jsonPath("$.wishes[0].memberId").value(2))
+                .andExpect(jsonPath("$.wishes[0].wish").value("고기는 내가 굽기"));
+    }
+
+    @Test
     void 방에_없는_참여자_설문은_404() throws Exception {
         save(TestLogin.as(mvc, "민지"), 2, BODY);
         mvc.perform(get("/api/trips/1/members/999/survey").session(TestLogin.as(mvc, "민지")))

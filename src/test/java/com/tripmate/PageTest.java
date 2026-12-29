@@ -6,6 +6,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -69,9 +75,43 @@ class PageTest {
             assertThat(html).contains("data-scene=\"" + scene + "\"");
         }
         // 이야기 장면이 누르는 단추(home.js SCENES)
-        for (var button : new String[]{"data-claim", "data-poke", "data-ride"}) {
+        // "내가 챙길게" 단추는 demo-room.js 가 그려서 여기 없다
+        for (var button : new String[]{"data-view=\"bring\"", "data-poke", "data-ride"}) {
             assertThat(html).contains(button);
         }
+    }
+
+    // 체험 방에서 눌러 본 단추가 실제 방에 다른 이름으로 있으면 다시 찾아야 한다. 한쪽만 고치면 여기서 걸린다
+    @Test
+    void 체험_방의_단추는_실제_방에도_같은_이름으로_있다() throws Exception {
+        var demo = Files.readString(Path.of("src/main/resources/templates/trip/demo.html"));
+        var room = demo.substring(0, demo.indexOf("class=\"demo-guide")); // 아래 안내 띠는 체험 방에만 있다
+        var realRoom = readRealRoom();
+        var names = Pattern.compile("<button[^>]*>([^<]*[가-힣][^<]*)</button>").matcher(room).results()
+                .map(button -> button.group(1).trim().replace("&quot;", "\"")).collect(Collectors.toSet());
+        assertThat(names).hasSizeGreaterThan(30).allSatisfy(name -> assertThat(realRoom).contains(name));
+
+        // demo-room.js 가 그리는 단추
+        var demoScript = Files.readString(Path.of("src/main/resources/static/js/demo-room.js"));
+        for (var name : new String[]{"내가 챙길게", "내가 챙겨요 ✓", "다시 넣기", "내가 할게", "내려놓기",
+                "나와 역할 바꾸기", "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
+            assertThat(demoScript + demo).contains(name);
+            assertThat(realRoom).contains(name);
+        }
+    }
+
+    // 체험 방과 소개 페이지를 뺀 화면과 스크립트 글 전부
+    private String readRealRoom() throws IOException {
+        var text = new StringBuilder();
+        try (var files = Files.walk(Path.of("src/main/resources"))) {
+            for (var file : files.filter(Files::isRegularFile).toList()) {
+                var name = file.getFileName().toString();
+                if (!name.endsWith(".html") && !name.endsWith(".js")) continue;
+                if (name.startsWith("demo") || name.startsWith("home") || name.startsWith("index")) continue;
+                text.append(Files.readString(file));
+            }
+        }
+        return text.toString();
     }
 
     @Test

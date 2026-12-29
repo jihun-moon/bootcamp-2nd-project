@@ -35,7 +35,7 @@ class SevenFriendsStoryTest {
     }
 
     @Test
-    void 먼저_끝낸_둘만_역할을_받고_나중에_온_다섯은_빈손이면_안_된다() throws Exception {
+    void 늦게_온_다섯이_답해도_먼저_정한_총무와_운전은_그대로다() throws Exception {
         var haneul = TestLogin.as(mvc, "하늘");
         var trip = api.call(post("/api/trips").session(haneul),
                 "{ \"title\": \"강릉 2박 3일\", \"destination\": \"강릉\" }", 201);
@@ -53,6 +53,9 @@ class SevenFriendsStoryTest {
         for (var i = 0; i < late.size(); i++) api.survey(tripId, late.get(i), i == 0, "SPONTANEOUS");
 
         var board = api.call(get("/api/trips/" + tripId + "/roles").session(haneul), null, 200);
-        assertThat(board.get("assignments").size()).as("7명 모두 설문을 끝냈으면 7명 모두 역할이 있어야 한다").isEqualTo(7);
+        // 총무 하늘, 운전 준호. 일곱이면 차가 두 대 필요해 차 있는 소연이 하나 더 맡는다
+        var assigned = new ArrayList<Long>();
+        board.get("assignments").forEach(card -> assigned.add(card.get("memberId").asLong()));
+        assertThat(assigned).containsExactlyInAnyOrder(host.memberId(), junho.memberId(), late.get(0).memberId());
     }
 }

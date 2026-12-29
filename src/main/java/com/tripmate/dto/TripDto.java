@@ -31,6 +31,10 @@ public final class TripDto {
     public record AutoTalk(boolean on) {
     }
 
+    // { "on": true }   혼자 가는 여행. 친구 부르기·설문·역할을 묻지 않는다
+    public record Solo(boolean on) {
+    }
+
     // PUT /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
     // 칸마다 null 이면 "아직 안 정함". 세 칸을 한 번에 보내 덮어쓴다
     public record Rules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
@@ -45,7 +49,7 @@ public final class TripDto {
     // nextTripId 는 이 방에서 이어 만든 다음 여행 방(없으면 null). 개요가 "2탄 방이 열렸어요"를 띄운다
     public record Response(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
             String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
-            Meet meet, RoomDraw roomDraw, DutyDraw dutyDraw, boolean autoTalk) {
+            Meet meet, RoomDraw roomDraw, DutyDraw dutyDraw, boolean autoTalk, boolean solo) {
 
         public static Response of(Trip trip, Member me) {
             return of(trip, me, null);
@@ -56,7 +60,7 @@ public final class TripDto {
             var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
             return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
                     trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.from(trip), nextTripId,
-                    meet, RoomDraw.from(trip), DutyDraw.from(trip), me.isAutoTalk());
+                    meet, RoomDraw.from(trip), DutyDraw.from(trip), me.isAutoTalk(), trip.isSolo());
         }
     }
 
@@ -77,8 +81,8 @@ public final class TripDto {
             var todo = new ArrayList<String>();
             var over = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
             if (me != null && !over) {
-                if (host && members.size() == 1) todo.add("invite");
-                if (!me.isSurveyDone()) todo.add("survey");
+                if (host && members.size() == 1 && !trip.isSolo()) todo.add("invite");
+                if (!me.isSurveyDone() && !trip.isSolo()) todo.add("survey");
                 else if (trip.getStartDate() == null && me.getAvailableDates().isEmpty()) todo.add("dates");
             }
             var appMembers = trip.getAppMembers();

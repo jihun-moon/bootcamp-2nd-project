@@ -28,12 +28,20 @@ public class ShoppingController {
         return ResponseEntity.ok(shoppingService.board(tripId));
     }
 
-    // PUT: /api/trips/1/shopping/plan  { "meatGrams": 300 }   바꿀 칸만. 방장만
+    // PUT: /api/trips/1/shopping/plan  { "meatGrams": 300 }   바꿀 칸만. 방 사람 누구나
     @PutMapping("/plan")
     public ResponseEntity<ShoppingDto.Board> plan(@PathVariable Long tripId,
             @Valid @RequestBody ShoppingDto.PlanRequest req) {
-        tripAccess.requireHost(tripId);
+        tripAccess.requireMember(tripId);
         return ResponseEntity.ok(shoppingService.savePlan(tripId, req));
+    }
+
+    // PUT: /api/trips/1/shopping/memo  { "memo": "숯은 펜션에 있대", "before": "" }   방 사람 누구나. 그사이 남이 고쳤으면 409
+    @PutMapping("/memo")
+    public ResponseEntity<ShoppingDto.Board> memo(@PathVariable Long tripId,
+            @Valid @RequestBody ShoppingDto.MemoRequest req) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.saveMemo(tripId, req));
     }
 
     // PUT: /api/trips/1/shopping/items/PORK_BELLY  { "amount": null }   "내가 살게"(산 뒤엔 amount 를 적어 다시)
@@ -64,6 +72,34 @@ public class ShoppingController {
     public ResponseEntity<ShoppingDto.Board> restoreItem(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
         tripAccess.requireMember(tripId);
         return ResponseEntity.ok(shoppingService.restoreItem(tripId, item));
+    }
+
+    // PUT: /api/trips/1/shopping/checked/SPEAKER   담았어요·챙겼어요. 방 사람 누구나
+    @PutMapping("/checked/{item}")
+    public ResponseEntity<ShoppingDto.Board> checkItem(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.checkItem(tripId, me, item, true));
+    }
+
+    // DELETE: /api/trips/1/shopping/checked/SPEAKER   표시 지우기
+    @DeleteMapping("/checked/{item}")
+    public ResponseEntity<ShoppingDto.Board> uncheckItem(@PathVariable Long tripId, @PathVariable ShoppingItem item) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.checkItem(tripId, me, item, false));
+    }
+
+    // PUT: /api/trips/1/shopping/extras/3/checked   직접 더한 줄도 같다
+    @PutMapping("/extras/{extraId}/checked")
+    public ResponseEntity<ShoppingDto.Board> checkExtra(@PathVariable Long tripId, @PathVariable Long extraId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.checkExtra(tripId, me, extraId, true));
+    }
+
+    // DELETE: /api/trips/1/shopping/extras/3/checked
+    @DeleteMapping("/extras/{extraId}/checked")
+    public ResponseEntity<ShoppingDto.Board> uncheckExtra(@PathVariable Long tripId, @PathVariable Long extraId) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.checkExtra(tripId, me, extraId, false));
     }
 
     // POST: /api/trips/1/shopping/extras  { "label": "마시멜로", "quantity": "2봉", "bring": false }   방 사람 누구나

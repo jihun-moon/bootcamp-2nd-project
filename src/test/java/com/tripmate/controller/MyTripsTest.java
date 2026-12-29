@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.Test;
@@ -12,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -100,5 +102,25 @@ class MyTripsTest {
                 // 가평 방이라 미리보기 그림도 가평 사진
                 .andExpect(content().string(containsString("/img/og/invite-gapyeong.jpg")))
                 .andExpect(content().string(containsString("data-invite-found=\"true\"")));
+    }
+
+    @Test
+    void 혼자_가는_여행이면_친구_부르기와_설문을_할_일에_안_넣는다() throws Exception {
+        var api = new TestApi(mvc);
+        var alone = TestLogin.as(mvc, "혼자");
+        var newTrip = "{ \"title\": \"나 홀로 경주\", \"destination\": \"경주\" }";
+        var trip = api.call(post("/api/trips").session(alone), newTrip, 201);
+        var url = "/api/trips/" + trip.get("id").asLong();
+        var before = api.call(get("/api/me/trips").session(alone), null, 200).toString();
+        assertThat(before).contains("\"invite\"", "\"survey\"");
+
+        var solo = api.call(put(url + "/solo").session(alone), "{ \"on\": true }", 200);
+        assertThat(solo.get("solo").asBoolean()).isTrue();
+        var after = api.call(get("/api/me/trips").session(alone), null, 200).toString();
+        assertThat(after).doesNotContain("\"invite\"", "\"survey\"");
+
+        // 친구가 들어오면 여럿이 쓰는 방으로 돌아간다
+        api.join("따라온 친구", trip);
+        assertThat(api.call(get(url).session(alone), null, 200).get("solo").asBoolean()).isFalse();
     }
 }

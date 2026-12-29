@@ -239,6 +239,14 @@ public class TripService {
 
     // 방장이 방 규칙을 바꾸면 모두의 화면(개요·역할 보드의 교통비·결과 글)이 다시 읽는다
     @Transactional
+    public TripDto.Response updateSolo(Long tripId, Member host, boolean on) {
+        var trip = findTrip(tripId);
+        trip.changeSolo(on);
+        events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
+        return TripDto.Response.of(trip, host);
+    }
+
+    @Transactional
     public TripDto.Response updateRules(Long tripId, Member host, TripDto.Rules rules) {
         var trip = findTrip(tripId);
         trip.updateRules(rules.driverPaysFuel(), rules.refundNoShow(), rules.drinksSeparate());

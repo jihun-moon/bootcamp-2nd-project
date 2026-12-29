@@ -107,7 +107,8 @@ public class AssistantActions {
                 case "release_shopping" -> releaseShopping(input, tripId, me);
                 case "remove_shopping" -> removeShopping(input, tripId, me);
                 case "restore_shopping" -> restoreShopping(input, tripId);
-                case "set_shopping_plan" -> shoppingPlan(input, me);
+                case "set_shopping_plan" -> shoppingPlan(input);
+                case "write_memo" -> writeMemo(input.path("memo").asString(""), tripId);
                 case "add_shopping" -> addShopping(read(input, ShoppingDto.ExtraRequest.class));
                 case "set_my_dates" -> myDates(read(input, TripDto.DatesRequest.class), me);
                 case "vote_stay" -> vote(read(input, StayDto.VoteRequest.class), tripId, me);
@@ -177,9 +178,10 @@ public class AssistantActions {
         }
         var spentOn = request.spentOn() == null ? spentToday(request.kind(), tripId, me) : request.spentOn();
         if (spentOn != null) detail += " · " + KOREAN_DAY.format(spentOn);
+        if (request.detail() != null) detail += "\n" + request.detail();
         return new Action("쓴 돈 " + won(request.amount()), detail, "적기", "POST", "/expenses",
                 new SettleDto.ExpenseRequest(request.kind(), request.memo(), request.amount(), request.sharerIds(),
-                        request.payerId(), spentOn, null));
+                        request.payerId(), spentOn, null, request.detail()));
     }
 
     // 여행 중에 적는 돈은 오늘 쓴 돈이다. 날짜를 비우면 아직 안 온 사람에게도 나뉜다. 숙소비는 늘 모두 나눈다
@@ -193,7 +195,7 @@ public class AssistantActions {
     private Action removeExpense(Long expenseId, Long tripId, Member me) {
         var board = settleService.board(tripId);
         var line = board.lines().stream().filter(each -> !each.shopping() && expenseId.equals(each.id())).findFirst()
-                .orElseThrow(() -> new NotPossible("정산에 없는 줄이다. 장보기에서 온 돈은 장보기에서 고친다"));
+                .orElseThrow(() -> new NotPossible("정산에 없는 줄이다. 장보기에서 온 돈은 메모 화면에서 고친다"));
         if (!line.payerId().equals(me.getId()) && !board.recorderIds().contains(me.getId())) {
             throw new NotPossible("낸 사람이나 방장·총무만 지운다");
         }
@@ -226,9 +228,8 @@ public class AssistantActions {
     }
 
     private Action dues(SettleDto.DuesRequest request, Long tripId, Member me) {
-        var now = settleService.board(tripId).dues();
-        if (!me.isHost() && (now == null || !now.collectorId().equals(me.getId()))) {
-            throw new NotPossible("회비는 방장이나 지금 총무만 정한다");
+        if (!settleService.board(tripId).recorderIds().contains(me.getId())) {
+            throw new NotPossible("회비는 방장이나 총무만 정한다");
         }
         var collector = names(tripId, me, List.of(request.collectorId()));
         return new Action("회비 1인 " + won(request.amount()), collector + " 님에게 모아요", "정하기", "PUT", "/dues", request);
@@ -238,9 +239,12 @@ public class AssistantActions {
         var request = read(input, ShoppingDto.ClaimRequest.class);
         var line = shoppingLine(input, tripId);
         if (line.buyerId() != null && !line.buyerId().equals(me.getId())) {
-            throw new NotPossible(line.buyerName() + " 님이 이미 맡았다");
+            throw new NotPossible(line.buyerName() + " 님이 이미 챙기기로 했다");
         }
-        if (request.amount() == null) return new Action(line.what(), "내가 맡아요", "맡기", "PUT", line.path(), request);
+        if (!line.bring() && line.buyerId() == null) {
+            throw new NotPossible("장은 다 같이 봐서 살 것은 맡는 사람이 없다. 이미 샀으면 add_expense 로 쓴 돈을 적는다");
+        }
+        if (request.amount() == null) return new Action(line.what(), "내가 챙겨요", "챙기기", "PUT", line.path(), request);
         return new Action(line.what(), "쓴 돈 " + won(request.amount()), "적기", "PUT", line.path(), request);
     }
 
@@ -256,10 +260,10 @@ public class AssistantActions {
         var line = shoppingLine(input, tripId);
         if (line.buyerId() != null) throw new NotPossible("누가 맡은 건 못 뺀다. 먼저 내려놓아야 한다");
         if (line.addedById() == null) {
-            return new Action(line.what(), "장보기 목록에서 빼요", "빼기", "PUT", "/shopping/removed/" + line.key(), null);
+            return new Action(line.what(), "목록에서 빼요", "빼기", "PUT", "/shopping/removed/" + line.key(), null);
         }
         if (!line.addedById().equals(me.getId()) && !me.isHost()) throw new NotPossible("더한 사람이나 방장만 뺀다");
-        return new Action(line.what(), "장보기 목록에서 빼요", "빼기", "DELETE", line.path(), null);
+        return new Action(line.what(), "목록에서 빼요", "빼기", "DELETE", line.path(), null);
     }
 
     private Action restoreShopping(JsonNode input, Long tripId) {
@@ -270,8 +274,8 @@ public class AssistantActions {
     }
 
     // 정해진 줄(items)과 직접 더한 줄(extras)을 같은 꼴로. 정해진 줄은 더한 사람(addedById)이 없다
-    private record ShoppingLine(String key, String path, String label, String quantity, Long buyerId,
-            String buyerName, Long addedById) {
+    private record ShoppingLine(String key, String path, String label, String quantity, boolean bring,
+            Long buyerId, String buyerName, Long addedById) {
 
         String what() {
             return quantity == null ? label : label + " " + quantity;
@@ -282,29 +286,41 @@ public class AssistantActions {
         var key = input.path("item").asString();
         var board = shoppingService.board(tripId);
         var items = board.items().stream().map(item -> new ShoppingLine(item.key().name(),
-                "/shopping/items/" + item.key(), item.label(), item.quantity(), item.buyerId(),
-                item.buyerName(), null));
+                "/shopping/items/" + item.key(), item.label(), item.quantity(), item.bring(),
+                item.buyerId(), item.buyerName(), null));
         var extras = board.extras().stream().map(extra -> new ShoppingLine(extra.id().toString(),
-                "/shopping/extras/" + extra.id(), extra.label(), extra.quantity(), extra.buyerId(),
-                extra.buyerName(), extra.addedById()));
+                "/shopping/extras/" + extra.id(), extra.label(), extra.quantity(), extra.bring(),
+                extra.buyerId(), extra.buyerName(), extra.addedById()));
         return Stream.concat(items, extras).filter(line -> line.key().equals(key)).findFirst()
-                .orElseThrow(() -> new NotPossible("장보기 목록에 없는 줄이다"));
+                .orElseThrow(() -> new NotPossible("살 것·챙겨 갈 것에 없는 줄이다"));
     }
 
-    private Action shoppingPlan(JsonNode input, Member me) {
-        if (!me.isHost()) throw new NotPossible("고기 양과 술 마시는 사람 수는 방장만 정한다");
+    // 지금 적힌 글을 before 로 같이 보낸다. 단추를 누르기 전에 친구가 메모를 고쳤으면 덮어쓰지 않고 409 가 난다
+    private Action writeMemo(String memo, Long tripId) {
+        var before = shoppingService.board(tripId).memo();
+        var request = new ShoppingDto.MemoRequest(memo.strip(), before);
+        if (request.memo().isEmpty()) throw new NotPossible("메모에 적을 글이 없다");
+        if (!validator.validate(request).isEmpty()) throw new NotPossible("메모는 2000자까지다");
+        return new Action("우리 메모", request.memo(), "이렇게 적기", "PUT", "/shopping/memo", request);
+    }
+
+    private Action shoppingPlan(JsonNode input) {
         var request = read(input, ShoppingDto.PlanRequest.class);
         var parts = new ArrayList<String>();
         if (request.meatGrams() != null) parts.add("1인 고기 " + request.meatGrams() + "g");
         if (request.drinkers() != null) parts.add("술 마시는 사람 " + request.drinkers() + "명");
-        if (parts.isEmpty()) throw new NotPossible("고기 양이나 술 마시는 사람 수를 말해야 한다");
-        return new Action("장보기 양", String.join(" · ", parts), "정하기", "PUT", "/shopping/plan", request);
+        if (request.drinkLevel() != null) parts.add("술 양 " + request.drinkLevel().getLabel());
+        if (parts.isEmpty()) throw new NotPossible("고기 양이나 술 양을 말해야 한다");
+        return new Action("살 양", String.join(" · ", parts), "정하기", "PUT", "/shopping/plan", request);
     }
 
     private Action addShopping(ShoppingDto.ExtraRequest request) {
         var what = request.quantity() == null ? request.label() : request.label() + " " + request.quantity();
-        var detail = request.bring() ? "챙겨 갈 것에 더해요" : "살 것에 더해요";
-        if (Boolean.TRUE.equals(request.mine())) detail += " · 내가 맡아요";
+        if (!request.bring()) {
+            var toBuy = new ShoppingDto.ExtraRequest(request.label(), request.quantity(), false, false);
+            return new Action(what, "살 것에 더해요", "더하기", "POST", "/shopping/extras", toBuy);
+        }
+        var detail = "챙겨 갈 것에 더해요" + (Boolean.TRUE.equals(request.mine()) ? " · 내가 챙겨요" : "");
         return new Action(what, detail, "더하기", "POST", "/shopping/extras", request);
     }
 
@@ -388,19 +404,24 @@ public class AssistantActions {
     }
 
     // 이미 낸 설문을 이걸로 덮으면 출발 동네와 이동 제약이 지워진다. 처음 내는 사람에게만 띄운다
-    // 이동 제약과 따로 출발은 AI 가 다루지 않는다. 있으면 설문 화면에서 본인이 고친다
+    // 이동 제약과 출발 동네는 AI 가 다루지 않는다. 있으면 설문 화면에서 본인이 고친다
     private Action fillSurvey(JsonNode input, Long tripId, Member me) {
         var done = tripService.find(tripId, me).members().stream()
                 .anyMatch(member -> member.id().equals(me.getId()) && member.surveyDone());
         if (done) throw new NotPossible("이미 설문을 했다. 고치려면 open_screen SURVEY");
         var answer = jsonMapper.createObjectNode().setAll((ObjectNode) input);
-        var request = read(answer.put("separateDeparture", false).put("mobilityLimited", false).putNull("departure"),
-                SurveyDto.Request.class);
+        var request = read(answer.put("separateDeparture", input.path("separateDeparture").asBoolean(false))
+                .put("mobilityLimited", false).putNull("departure"), SurveyDto.Request.class);
         var detail = Stream.of(SURVEY_WORDS.get(request.activity().name()), SURVEY_WORDS.get(request.planning().name()),
-                        request.hasCar() ? "차 있어요" : "차 없어요", choreText(request.want(), " 하고 싶어요"),
+                        rideText(request), choreText(request.want(), " 하고 싶어요"),
                         choreText(request.avoid(), "만 빼 줘요"), request.wish())
                 .filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return new Action("내 설문", detail, "내기", "PUT", "/members/" + me.getId() + "/survey", request);
+    }
+
+    private static String rideText(SurveyDto.Request request) {
+        if (request.hasCar()) return "차 있어요";
+        return request.separateDeparture() ? "기차·버스로 따로 가요" : "차 없어요";
     }
 
     private static String choreText(Set<Chore> chores, String ending) {
@@ -576,7 +597,7 @@ public class AssistantActions {
             throw new NotPossible("남의 회비는 방장이나 총무만 적는다");
         }
         var detail = nameOrMe(memberId, tripId, me) + " → " + dues.collectorName() + " 님";
-        return new Action("회비 " + won(dues.amount()), detail, "냈어요", "PUT", "/dues/paid/" + memberId, null);
+        return new Action("회비 " + won(dues.left().get(memberId)), detail, "냈어요", "PUT", "/dues/paid/" + memberId, null);
     }
 
     // 금액을 AI 에게 묻지 않는다. 정산 표의 줄을 그대로 쓴다
@@ -596,7 +617,7 @@ public class AssistantActions {
 
     private enum Screen {
         OVERVIEW("개요", ""), SURVEY("설문", "/survey"), ROLES("역할", "/roles"), STAYS("숙소", "/stays"),
-        SHOPPING("장보기", "/shopping"), RECEIPT("정산", "/receipt");
+        SHOPPING("메모", "/shopping"), RECEIPT("정산", "/receipt");
 
         private final String label;
         private final String path;

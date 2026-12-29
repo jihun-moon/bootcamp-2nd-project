@@ -10,6 +10,8 @@ import java.util.Set;
 @Entity
 public class Expense {
 
+    public static final int MAX_DETAIL = 500;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -26,6 +28,10 @@ public class Expense {
 
     private String memo;
     private int amount;
+
+    // 무엇을 샀는지("삼겹살 32,000 · 상추 3,000"). 총무가 나중에 떠올리라고 영수증 사진에서 읽어 둔다
+    @Column(length = MAX_DETAIL)
+    private String detail;
 
     // 쓴 날(여행 중 며칠째). 비면 날짜 모름이라 늦게 온 사람도 같이 나눈다
     private LocalDate spentOn;
@@ -53,6 +59,11 @@ public class Expense {
         this.spentOn = spentOn;
     }
 
+    public void writeDetail(String detail) {
+        this.detail = detail;
+    }
+
+    public String getDetail() { return detail; }
     public LocalDate getSpentOn() { return spentOn; }
     public Long getId() { return id; }
     public Member getPayer() { return payer; }

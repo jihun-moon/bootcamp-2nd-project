@@ -2,7 +2,8 @@ package com.tripmate.entity;
 
 import java.util.List;
 
-// 방을 만들면 이 목록대로 역할이 생긴다. 점수 규칙도 제목 문자열이 아니라 이 값으로 고른다
+// 새 방에는 총무와 운전만 생긴다(Role.defaultsFor). 장은 다 같이 보고 고기는 그 자리에서 굽게 되어 나머지는 정해도 안 지켜진다.
+// 아래 넷은 예전에 만든 방이 아직 쓴다. 점수 규칙도 제목 문자열이 아니라 이 값으로 고른다
 public enum RoleKind {
     TREASURER("총무·일정", true, 1, Chore.MONEY, List.of("회비 걷기", "일정표 공유")),
     DRIVER("운전", true, 2, Chore.DRIVING, List.of("차량 픽업", "주유")),

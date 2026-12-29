@@ -12,6 +12,17 @@ var drawLater = false; // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 �
 
 // 1인 고기 범위는 서버 검사(ShoppingDto.PlanRequest @Min(100) @Max(600))와 같다
 var MAX_EXTRAS = 30; // ShoppingService.MAX_EXTRAS 와 같다
+// 집에 있을 만하고 사면 남는 것. instead 는 이걸 챙기면 안 사도 되는 기본 줄(ShoppingItem)
+var HOME_ITEMS = [
+  { label: '쌈장·고추장', instead: 'SSAMJANG' },
+  { label: '소금·후추' },
+  { label: '참기름·간장' },
+  { label: '식용유' },
+  { label: '젓가락·그릇·컵', instead: 'DISPOSABLES' },
+  { label: '집게·가위' },
+  { label: '쿠킹호일·키친타월' },
+  { label: '위생장갑·지퍼백' }
+];
 var MEAT_MIN = 100, MEAT_MAX = 600, MEAT_STEP = 50;
 
 // 장보기 API 는 모두 바뀐 장보기 목록을 돌려준다
@@ -40,9 +51,47 @@ function render() {
   var lines = allLines();
   $('#shop-basis').text(basisText() + ' 기준');
   renderPlan();
+  renderHomeItems();
   renderClaimAll(lines);
   renderLines(lines);
   renderSpent(lines);
+}
+
+// 이미 누가 챙기기로 한 것은 빠진다. 다 챙겼거나 다녀왔으면 상자째 숨긴다
+function renderHomeItems() {
+  var left = HOME_ITEMS.filter(function (item) {
+    return !board.extras.some(function (extra) { return extra.label === item.label; });
+  });
+  $('#home-items').prop('hidden', !left.length || isTripOver());
+  $('#home-list').empty().append(left.map(function (item) {
+    return $('<button type="button" class="toggle">').text(item.label)
+      .attr('aria-label', item.label + ' 내가 챙길게').click(function () { bringFromHome(item, $(this)); });
+  }));
+}
+
+// POST: /api/trips/1/shopping/extras  { "label": "쌈장·고추장", "quantity": null, "bring": true, "mine": true }
+// 살 것에 같은 게 있고 아직 아무도 안 맡았으면 거기서 뺀다("뺀 것"에서 다시 넣을 수 있다)
+function bringFromHome(item, button) {
+  button.prop('disabled', true);
+  var body = { label: item.label, quantity: null, bring: true, mine: true };
+  api('POST', '/api/trips/' + tripId + '/shopping/extras', body).done(function (res) {
+    applyBoard(res);
+    var buying = board.items.find(function (line) { return line.key === item.instead && !line.buyerId; });
+    if (!buying) {
+      showToast('내가 챙기는 걸로 적었어요.');
+      return;
+    }
+    api('PUT', removedUrl(buying)).done(function (changed) {
+      applyBoard(changed);
+      showToast('내가 챙겨요. 살 것에서 "' + buying.label + '" 뺐어요.');
+    });
+  }).fail(function (xhr) {
+    button.prop('disabled', false);
+    if (xhr.status !== 409) return;
+    showToast(board.extras.length >= MAX_EXTRAS ? '직접 더하는 건 ' + MAX_EXTRAS + '개까지예요.'
+      : '방금 다른 사람이 챙기기로 했어요.');
+    loadBoard();
+  });
 }
 
 // 묶음마다 이름을 달고 그 안은 줄로만. 묶음끼리는 한 상자처럼 붙는다(style.css .shop-list)

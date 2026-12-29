@@ -38,6 +38,9 @@ public class KakaoMapClient {
     // 반경 10km 안을 가까운 순으로
     private static final String NEARBY_URL = "https://dapi.kakao.com/v2/local/search/category.json"
             + "?category_group_code={code}&x={x}&y={y}&radius=10000&sort=distance&size=5";
+    // 여행 코스. 한 점 둘레 20km(카카오가 받는 최대) 안에서 낱말로 찾는다
+    private static final String AROUND_URL =
+            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&x={x}&y={y}&radius=20000&size=15";
     private static final Pattern STAY_WORDS = Pattern.compile(
             "펜션|풀빌라|독채|민박|호텔|모텔|리조트|콘도|게스트하우스|글램핑|캠핑장|카라반|한옥|스테이|하우스|빌라");
     private static final String DIRECTIONS_URL =
@@ -95,6 +98,26 @@ public class KakaoMapClient {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record PlaceList(List<Place> documents) {
+    }
+
+    // { "documents": [ { "id": "8", "place_name": "가평 수목원", "address_name": "경기 가평군 ...", "x": "127.51", "y": "37.83",
+    //     "category_name": "여행 > 관광,명소 > 수목원,식물원", "category_group_code": "AT4" } ] }
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Spot(String id, @JsonProperty("place_name") String name,
+            @JsonProperty("address_name") String address, double x, double y,
+            @JsonProperty("category_name") String category, @JsonProperty("category_group_code") String groupCode) {
+        public String pageUrl() { return "https://place.map.kakao.com/" + id; }
+
+        // AT4 관광명소, CT1 문화시설. 공원·레일바이크·스키장은 묶음 코드가 없을 수 있어 분류 이름으로도 본다(AD5 는 숙박)
+        public boolean isPlay() {
+            if ("AT4".equals(groupCode) || "CT1".equals(groupCode)) return true;
+            if (category == null || "AD5".equals(groupCode)) return false;
+            return category.startsWith("여행") || category.startsWith("스포츠,레저");
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record SpotList(List<Spot> documents) {
     }
 
     // { "routes": [ { "result_code": 0,
@@ -196,6 +219,11 @@ public class KakaoMapClient {
     // 가까운 곳 다섯. code 는 카카오 장소 분류(MT1 마트, OL7 주유소, FD6 음식점)
     public List<Place> nearby(String code, Point center) {
         return places(get(NEARBY_URL, PlaceList.class, code, center.x(), center.y()));
+    }
+
+    // 한 점 둘레에서 "수목원"·"맛집" 같은 낱말로 열다섯 곳까지
+    public List<Spot> searchAround(String query, Point center) {
+        return get(AROUND_URL, SpotList.class, query, center.x(), center.y()).map(SpotList::documents).orElse(List.of());
     }
 
     private static List<Place> places(Optional<PlaceList> found) {

@@ -100,6 +100,7 @@ function render(res) {
   $('.ov-rules').prop('hidden', !me.host && !anyRule && $('#meet').prop('hidden'));
   drawCars(me, carBoard);
   loadDates(me);
+  loadCourse(me);
   renderMembers(me);
 }
 

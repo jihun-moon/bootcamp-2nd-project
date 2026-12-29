@@ -66,6 +66,14 @@
       <div id="dates-length" class="toggles dates-length" role="group" aria-label="몇 박으로"></div>
       <ul id="dates-best" class="stack"></ul>
     </section>
+    <!-- 여행 코스: 방장이 추천받아 정하면 모두에게 보인다(course.js). 정하기 전에는 "필요할 때만"의 단추로만 있다 -->
+    <section id="course-card" class="box stack" hidden>
+      <h2>여행 코스</h2>
+      <p id="course-note" class="muted small" aria-live="polite"></p>
+      <div id="course-map" class="car-map" hidden></div>
+      <div id="course-days" class="stack"></div>
+      <div id="course-actions" class="row wrap action-row"></div>
+    </section>
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
          정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js drawDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
@@ -74,6 +82,7 @@
       <h2>필요할 때만</h2>
       <div class="row wrap action-row">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
+        <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
         <button type="button" id="later-talk" class="btn small" hidden>카톡 자동으로 보내기</button>
       </div>
@@ -160,6 +169,7 @@
 </div>
 <script th:src="@{/js/dates.js}"></script>
 <script th:src="@{/js/places.js}"></script>
+<script th:src="@{/js/course.js}"></script>
 <script th:src="@{/js/trip.js}"></script>
 </body>
 </html>

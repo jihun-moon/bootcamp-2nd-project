@@ -71,7 +71,7 @@ function saveExpense(tripId, body) {
     var same = xhr.status === 409 && xhr.responseJSON;
     if (!same) return $.Deferred().reject(xhr);
     var ask = same.payerName + ' 님이 낸 ' + won(same.amount) + '이 이미 적혀 있어요(' + same.label + '). 그래도 또 적을까요?';
-    return askConfirm(ask, '또 적기').then(function () {
+    return askConfirm(ask, '그래도 저장').then(function () {
       return api('POST', url, $.extend({}, body, { sameOk: true }));
     });
   });
@@ -89,7 +89,7 @@ function sendWaitingExpenses(tripId, memberId) {
     });
   });
   $.when.apply($, sent).done(function () {
-    showToast('인터넷이 이어져서 적어 둔 돈 ' + waiting.length + '건을 올렸어요.');
+    showToast('인터넷이 이어져서 적어 둔 돈 ' + waiting.length + '건을 저장했어요.');
   });
 }
 
@@ -572,7 +572,7 @@ function delight(el) {
 // ---- 메모 화면. 실제 방(shopping.js)과 체험 방(demo-room.js)이 같이 쓴다 ----
 
 // 메모는 그냥 글이다. "- 삼겹살 2kg" 은 누르면 "✓ 삼겹살 2kg"(담았어요)이 되고, 그 위 한 줄과 "알아 둘 것"은 묶음 이름, 나머지는 알아 둘 글.
-// 글 안에 표시까지 들어 있어 고치기와 누르기가 어긋나지 않는다(ShoppingService.checkMemoLine)
+// 글 안에 표시까지 들어 있어 수정과 누르기가 어긋나지 않는다(ShoppingService.checkMemoLine)
 var MEMO_ITEM = /^([-✓]) (.+)$/;
 var MEMO_TITLE = /^(살|알아 둘|챙겨 갈|주의할) 것$/;
 function drawMemo(box, memo) {
@@ -636,7 +636,7 @@ function memoWithAmounts(memo, items) {
 // ---- 누르면 뜨고 사라지는 것. 자리에 따라 셋으로 나눠 어느 화면에서나 같게 움직인다 ----
 // 1. 위에 뜨는 것(메뉴·창·띠): 들어오는 움직임은 CSS, 나갈 때는 leave() 가 반대로 빼고 숨긴다
 // 2. 글 사이에서 펴지는 칸(적는 칸): unfold()·fold() 로 높이가 자라서 아래 내용이 밀려 내려간다
-// 3. 그 자리에서 바뀌는 것(투표·역할 옮기기·줄 지우기): smoothly() 가 앞뒤 화면을 이어 준다
+// 3. 그 자리에서 바뀌는 것(투표·역할 옮기기·줄 삭제): smoothly() 가 앞뒤 화면을 이어 준다
 // 나갈 때는 들어올 때보다 짧다. 이미 다 본 것이라 기다리게 하지 않는다
 var CLOSE_MS = 160;    // style.css 의 .closing 과 같은 값
 var UNFOLD_MS = 240;
@@ -925,6 +925,32 @@ function minutesText(minutes) {
   return (hours ? hours + '시간 ' : '') + (minutes % 60) + '분';
 }
 
+// 금액 칸은 은행 앱처럼 치는 동안 쉼표가 붙는다(class="money"). 스크립트로 채울 때도 commaNumber 로 넣는다
+// 예) commaNumber('240000') -> '240,000'   비었으면 ''
+function commaNumber(value) {
+  var digits = String(value === null || value === undefined ? '' : value).replace(/\D/g, '');
+  return digits ? Number(digits).toLocaleString('ko-KR') : '';
+}
+
+// 빈 칸은 0 이 아니라 모름
+// 예) numberIn($('#stay-price')) -> 240000   비었으면 null
+function numberIn(input) {
+  var digits = $(input).val().replace(/\D/g, '');
+  return digits ? Number(digits) : null;
+}
+
+// 가운데 숫자를 고칠 때 커서가 끝으로 튀지 않게, 커서 뒤에 있던 숫자 수를 지킨다
+function paintMoney() {
+  var after = this.value.slice(this.selectionStart).replace(/\D/g, '').length;
+  this.value = commaNumber(this.value);
+  var caret = this.value.length;
+  while (after > 0 && caret > 0) {
+    caret -= 1;
+    if (this.value[caret] !== ',') after -= 1;
+  }
+  this.setSelectionRange(caret, caret);
+}
+
 // 결과만 짧게 알리고 사라진다. 누를 것은 많아야 하나이고 글자로만 붙는다(보통 되돌리기). 붙으면 더 오래 떠 있다
 // 예) showToast('따로 가는 걸로 바꿨어요.', function () { chooseCar(me, before); })
 function showToast(message, action, actionLabel) {
@@ -962,21 +988,21 @@ function offerShare(message, text) {
   showToast(message, function () { shareText(text); }, '공유하기');
 }
 
-// 상자마다 있는 "고치기"는 편집 아이콘 하나로. 연 동안에는 같은 자리에 닫는 글(closeText)이 보인다
-// 예) editButton($('#edit-rules'), '방 규칙', rulesEditing && '다 했어요')
+// 상자마다 있는 "수정"은 편집 아이콘 하나로. 연 동안에는 같은 자리에 닫는 글(closeText)이 보인다
+// 예) editButton($('#edit-rules'), '방 규칙', rulesEditing && '완료')
 function editButton(button, what, closeText) {
   var open = !!closeText;
   return button.text(closeText || '').toggleClass('link small', open).toggleClass('icon-btn edit-btn', !open)
-    .attr({ title: open ? null : '고치기', 'aria-label': open ? null : what + ' 고치기' });
+    .attr({ title: open ? null : '수정', 'aria-label': open ? null : what + ' 수정' });
 }
 
-// 지우기·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
+// 삭제·나가기처럼 되돌리기 어려운 일을 한 번 더 묻는 창. 브라우저 confirm() 은 휴대폰에서 사이트 주소가 찍힌
 // 회색 창이라 앱과 같은 모양으로 띄운다. 확인을 누를 때만 done 이 불린다(취소·Esc·바깥 누르기는 fail)
-// 예) askConfirm('숙소를 지울까요?', '지우기', true).done(function () { ... })
+// 예) askConfirm('숙소를 삭제할까요?', '삭제', true).done(function () { ... })
 function askConfirm(message, okLabel, danger) {
   var answer = $.Deferred();
   var agreed = false;
-  var dialog = $('<dialog class="confirm-dialog">');
+  var dialog = $('<dialog class="confirm-dialog">').attr('aria-label', message);
   var cancel = $('<button type="button" class="btn">').text('취소').on('click', function () { closeDialog(dialog[0]); });
   var ok = $('<button type="button" class="btn">').addClass(danger ? 'danger' : 'primary').text(okLabel)
     .on('click', function () { agreed = true; closeDialog(dialog[0]); });
@@ -1223,7 +1249,7 @@ var INVITE_IMAGE = { width: 1200, height: 630 };
 function inviteImage(trip) {
   var region = REGION_PHOTO[trip.destination];
   var name = region ? region[0] : trip.startDate && seasonOf(Number(trip.startDate.slice(5, 7)));
-  return '/img/og/invite' + (name ? '-' + name : '') + '.jpg';
+  return '/img/share/invite' + (name ? '-' + name : '') + '.jpg';
 }
 
 function copyInviteLink(trip) {
@@ -1252,14 +1278,14 @@ function sendInvite(trip) {
     '초대 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
 }
 
-// 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 지우기로 바뀐다
+// 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 삭제로 바뀐다
 function bindLeave(trip, me) {
   var room = { id: trip.id, title: trip.title, memberId: me.id, host: me.host, alone: appMembersOf(trip).length < 2 };
-  $('#btn-leave').prop('hidden', false).text(room.alone ? '방 지우기' : '방 나가기').off('click')
+  $('#btn-leave').prop('hidden', false).text(room.alone ? '방 삭제' : '방 나가기').off('click')
     .click(function () {
-      askConfirm(leaveWarning([room]), room.alone ? '방 지우기' : '방 나가기', true).done(function () {
+      askConfirm(leaveWarning([room]), room.alone ? '방 삭제' : '방 나가기', true).done(function () {
         leaveRoom(room)
-          .done(function () { goWithToast('/', room.alone ? '방을 지웠어요.' : '방에서 나왔어요.'); })
+          .done(function () { goWithToast('/', room.alone ? '방을 삭제했어요.' : '방에서 나왔어요.'); })
           .fail(function (xhr) { if (xhr.status === 409) showToast('보낼 돈을 다 보낸 뒤에 나갈 수 있어요.'); });
       });
     });
@@ -1285,7 +1311,7 @@ function leaveWarning(rooms) {
 }
 
 // DELETE: /api/trips/1/members/7   혼자 있는 방이면 DELETE: /api/trips/1
-// 목록을 본 뒤에 친구가 들어왔을 수 있다. 남의 기록까지 지우지 않게 지우기 직전에 아직 혼자인지 다시 본다
+// 목록을 본 뒤에 친구가 들어왔을 수 있다. 남의 기록까지 지우지 않게 삭제 직전에 아직 혼자인지 다시 본다
 function leaveRoom(room) {
   var url = '/api/trips/' + room.id;
   if (!room.alone) return api('DELETE', url + '/members/' + room.memberId);
@@ -1459,6 +1485,7 @@ $(function () {
     showShortcuts();
   });
   $(document).on('keydown', onShortcut);
+  $(document).on('input', 'input.money', paintMoney);
 });
 
 // 단축키. Esc 는 열린 것 닫기, / 는 물어보기, 1~6 은 위쪽 탭(보이는 차례대로), ? 는 이 목록.

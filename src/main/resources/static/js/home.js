@@ -270,17 +270,17 @@ function onceSeen(el, part, run) {
 // 물어보기 예시 대화. 말풍선과 저장 칸은 실제 물어보기 창(assistant.js)과 같은 모양·같은 말이다
 var AI_TALKS = {
   todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
-    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
+    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표하기' },
   stay: { question: '숙소 못 고르겠어. 네가 골라 줘',
     answer: '숲속 독채 펜션을 권해요. 다들 원한 독채에 바베큐장이 있고 1인 8만 원이에요.\n물놀이가 먼저면 강변 온수풀 풀빌라예요.',
-    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표' },
+    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표하기' },
   paid: { question: '숯 1만 8천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
-    title: '쓴 돈 18,000원', detail: '식비 · 숯 · 하준 님이 냄', button: '적기' },
+    title: '쓴 돈 18,000원', detail: '식비 · 숯 · 하준 님이 냄', button: '저장' },
   many: { question: '모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 보드게임은 내가 챙길게. 아 맞다 기름값 5만 2천 원 내가 냈어',
     answer: '네 가지 챙겼어요. 맞는지 보고 저장해 주세요.', title: '8시 30분에 모이기 외 3개',
     detail: '어머니 · 보드게임 · 기름값 52,000원', button: '모두 저장' },
   memo: { question: '우리 뭐 빠졌어?', answer: '메모랑 목록을 봤어요. 고기는 있는데 집게와 가위가 없어요.\n예린 님 새우 알레르기도 적혀 있으니 해산물은 따로 구워요.',
-    title: '챙겨 갈 것에 더하기', detail: '집게 1개 · 가위 1개', button: '더하기' }
+    title: '챙겨 갈 것에 추가', detail: '집게 1개 · 가위 1개', button: '추가' }
 };
 var aiTalkRound = 0;  // 도중에 다른 말을 누르면 앞 대화는 이 번호가 달라져 멈춘다
 async function playAiTalk(key) {

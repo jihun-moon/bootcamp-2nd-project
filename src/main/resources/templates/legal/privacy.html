@@ -50,7 +50,7 @@
   </section>
 
   <section class="stack">
-    <h2>내 정보 보기·고치기·지우기</h2>
+    <h2>내 정보 보기·수정·삭제</h2>
     <p>방에서 설문·되는 날은 언제든 고칠 수 있고, 방에서 나가면 그 방의 내 설문·표·맡은 것이 지워져요. 정산에 이름이 걸린 경우 다른 사람 셈이 깨지지 않게 이름만 남아요.</p>
     <p>카카오계정 설정의 "연결된 서비스 관리"에서 TripMate 연결을 끊거나 카카오계정을 탈퇴해도, 카카오가 알려 주는 대로 아래 "탈퇴하기"와 똑같이 지워요.</p>
   </section>
@@ -60,7 +60,7 @@
     <h2>탈퇴하기</h2>
     <p class="muted">혼자 있던 방은 지워지고, 같이 있던 방에서는 나가요(방장이면 다른 사람에게 넘어가요). 되돌릴 수 없어요. 따로 이유를 묻거나 본인 확인을 더 하지 않아요.</p>
     <p th:unless="${loggedIn}" class="muted small">탈퇴는 들어와 있는 계정만 할 수 있어요. <a th:href="@{/login}" class="link">로그인</a>하면 이 자리에 탈퇴 단추가 떠요.</p>
-    <button th:if="${loggedIn}" type="button" id="btn-withdraw" class="btn danger">탈퇴하고 내 정보 지우기</button>
+    <button th:if="${loggedIn}" type="button" id="btn-withdraw" class="btn danger">탈퇴하고 내 정보 삭제</button>
   </section>
 
   <section class="stack">

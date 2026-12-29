@@ -236,7 +236,7 @@ class AssistantTest {
     }
 
     @Test
-    void 낸_돈을_말하면_적기_단추만_만들고_저장은_하지_않는다() throws Exception {
+    void 낸_돈을_말하면_저장_단추만_만들고_저장은_하지_않는다() throws Exception {
         claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 96000 }", "맞으면 눌러 주세요.");
 
         ask("{ \"question\": \"고기 9만 6천원 내가 냈어\" }").andExpect(status().isOk())
@@ -452,7 +452,7 @@ class AssistantTest {
         minji = TestLogin.as(mvc, "하준");
         ask("{ \"question\": \"고기값 잘못 적었어\" }")
                 .andExpect(jsonPath("$.actions[0].method").value("DELETE"))
-                .andExpect(jsonPath("$.actions[0].title").value("쓴 돈 96,000원 지우기"));
+                .andExpect(jsonPath("$.actions[0].title").value("쓴 돈 96,000원 삭제"));
     }
 
     @Test
@@ -543,7 +543,7 @@ class AssistantTest {
     }
 
     @Test
-    void 메모를_정리하면_적기_단추에_지금_메모도_같이_담는다() throws Exception {
+    void 메모를_정리하면_저장_단추에_지금_메모도_같이_담는다() throws Exception {
         mvc.perform(put("/api/trips/1/shopping/memo").session(minji).contentType(MediaType.APPLICATION_JSON)
                 .content("{ \"memo\": \"고기 숯\", \"before\": \"\" }")).andExpect(status().isOk());
         claudeCalls("write_memo", "{ \"memo\": \"살 것: 고기, 숯\" }", "맞으면 눌러 주세요.");

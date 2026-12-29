@@ -24,7 +24,7 @@ var memoSaving = false;
 
 var memoEditing = false;
 
-// 평소에는 눌러서 담는 글로 보이고, 고치기를 누르거나 아직 빈 메모면 적는 칸이 나온다.
+// 평소에는 눌러서 담는 글로 보이고, 수정을 누르거나 아직 빈 메모면 적는 칸이 나온다.
 // 적는 중이면 남이 고친 글로 덮지 않는다. 저장할 때 합쳐진다
 function renderMemo() {
   var typing = memoTimer || memoSaving || $('#memo').is(':focus') && $('#memo').val() !== board.memo;
@@ -33,7 +33,7 @@ function renderMemo() {
   $('#memo').prop('hidden', !writing);
   $('#memo-view, #memo-add').prop('hidden', writing);
   drawMemo($('#memo-view'), board.memo);
-  editButton($('#btn-memo-edit').prop('hidden', !board.memo), '우리 메모', memoEditing ? '다 적었어요' : null);
+  editButton($('#btn-memo-edit').prop('hidden', !board.memo), '우리 메모', memoEditing ? '완료' : null);
   $('#btn-memo-ai').text(board.memo ? 'AI로 메모 정리' : 'AI로 메모 쓰기');
   $('#btn-shop-share').prop('hidden', !board.memo || trip.solo);
   $('#memo-help').text((writing ? '"- "로 시작한 줄은 마트에서 눌러 담을 수 있어요. ' : '')
@@ -73,9 +73,9 @@ function addMemoLine(label) {
   var text = label + (trip.solo ? '' : ' (' + findMe(trip).name + ')');
   return api('POST', SHOPPING_URL + '/memo/lines', { text: text }).done(function (res) {
     applyBoard(res);
-    showToast('"' + label + '" 메모에 적었어요.');
+    showToast('"' + label + '" 메모에 추가했어요.');
   }).fail(function (xhr) {
-    if (xhr.status === 409) showToast('메모가 가득 찼어요. 고치기에서 줄여 주세요.');
+    if (xhr.status === 409) showToast('메모가 가득 찼어요. 수정에서 줄여 주세요.');
   });
 }
 
@@ -84,10 +84,10 @@ function putAmountsInMemo() {
   api('PUT', SHOPPING_URL + '/memo', { memo: memo, before: board.memo }).done(function (res) {
     applyBoard(res);
     $('#memo-view')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
-    showToast('메모에 넣었어요. 필요 없는 건 고치기에서 빼세요.');
+    showToast('메모에 추가했어요. 필요 없는 건 수정에서 지우세요.');
   }).fail(function (xhr) {
     if (xhr.status === 409) return loadBoard();
-    if (xhr.status === 400) showToast('메모가 가득 찼어요. 고치기에서 줄여 주세요.');
+    if (xhr.status === 400) showToast('메모가 가득 찼어요. 수정에서 줄여 주세요.');
   });
 }
 
@@ -269,14 +269,14 @@ function openPart(item) {
     removeLine(item);
   }));
   if (item.bring && !trip.solo) {
-    part.append($('<button type="button" class="btn take">').text('내가 챙길게').click(function () { claim(item); }));
+    part.append($('<button type="button" class="btn take">').text('내가 할게').click(function () { claim(item); }));
   }
   return part;
 }
 
 function removeButton(label, remove) {
-  return $('<button type="button" class="icon-btn remove-btn" title="빼기">')
-    .attr('aria-label', label + ' 목록에서 빼기').click(remove);
+  return $('<button type="button" class="icon-btn remove-btn" title="삭제">')
+    .attr('aria-label', label + ' 삭제').click(remove);
 }
 
 // 누가 맡은 줄. 살 것에 이름이 붙은 줄은 "내가 살게"가 있던 때의 것이라 쓴 돈을 고칠 수 있게 남긴다
@@ -297,10 +297,10 @@ function releaseButton(item, text) {
 
 // 산 뒤 금액을 적으면 칸을 벗어날 때 저장(엔터도)
 function amountInput(item) {
-  var input = $('<input type="number" min="0" max="10000000" step="1" inputmode="numeric" class="shop-amount">')
-    .attr('placeholder', '쓴 돈').attr('aria-label', item.label + ' 쓴 돈').val(item.amount || '');
+  var input = $('<input type="text" inputmode="numeric" autocomplete="off" maxlength="10" class="shop-amount money">')
+    .attr('placeholder', '쓴 돈').attr('aria-label', item.label + ' 쓴 돈').val(commaNumber(item.amount || ''));
   input.on('change', function () {
-    var amount = input.val() === '' ? null : Number(input.val());
+    var amount = numberIn(input);
     if (amount !== item.amount) saveAmount(item, amount);
   }).on('keydown', function (e) { if (e.key === 'Enter') this.blur(); })
     // 바로 그리면 막 누르려던 단추가 사라져 안 눌린다
@@ -311,12 +311,12 @@ function amountInput(item) {
 // 우리한테 필요 없다고 뺀 기본 줄. 누구나 다시 넣는다
 function removedBox() {
   var rows = removedBring().map(function (item) {
-    var restore = $('<button type="button" class="btn small">').text('다시 넣기').click(function () { restoreItem(item); });
+    var restore = $('<button type="button" class="btn small">').text('다시 추가').click(function () { restoreItem(item); });
     var name = $('<div class="shop-name">').append($('<span>').text(item.label));
     return $('<li class="shop-row">').append(name, restore);
   });
   var box = $('<details class="box shop-box shop-others">').prop('open', removedOpen)
-    .append($('<summary>').text('뺀 것 ' + removedBring().length + '개'), $('<ul>').append(rows));
+    .append($('<summary>').text('삭제한 것 ' + removedBring().length + '개'), $('<ul>').append(rows));
   box.on('toggle', function () { removedOpen = this.open; });
   return $('<li>').append(box);
 }
@@ -328,7 +328,7 @@ function renderHomeItems() {
   var isOver = !!trip.endDate && trip.endDate < isoDate(new Date());
   $('#home-items').prop('hidden', isOver || !left.length);
   $('#home-list').empty().append(left.map(function (label) {
-    return $('<button type="button" class="toggle">').text(label).attr('aria-label', label + ' 내가 챙길게')
+    return $('<button type="button" class="toggle">').text(label).attr('aria-label', label + ' 내가 할게')
       .click(function () { addExtra({ label: label, quantity: null, bring: true, mine: true }); });
   }));
 }
@@ -393,7 +393,7 @@ function itemUrl(item) {
 function claim(item) {
   api('PUT', itemUrl(item), { amount: null }).done(function (res) {
     smoothly(function () { applyBoard(res); });
-    showToast('"' + item.label + '" 내가 챙길 것에 넣었어요.');
+    showToast('"' + item.label + '" 내가 챙길 것에 추가했어요.');
   }).fail(function (xhr) {
     if (xhr.status !== 409) return;
     showToast('방금 다른 사람이 챙기기로 했어요.');
@@ -405,11 +405,11 @@ function claim(item) {
 function saveAmount(item, amount) {
   api('PUT', itemUrl(item), { amount: amount }).done(function (res) {
     applyBoard(res);
-    showToast('적었어요.');
+    showToast('저장했어요.');
   });
 }
 
-// DELETE: /api/trips/1/shopping/items/SPEAKER   내려놓기(맡은 사람이나 방장)
+// DELETE: /api/trips/1/shopping/items/SPEAKER   맡은 것 취소(맡은 사람이나 방장)
 // DELETE: /api/trips/1/shopping/extras/3/claim   직접 더한 줄은 맡은 것만 내려놓는 주소가 따로다
 function release(item) {
   api('DELETE', item.id ? itemUrl(item) + '/claim' : itemUrl(item)).done(function (res) {
@@ -421,7 +421,7 @@ function release(item) {
 function addExtra(body) {
   return api('POST', SHOPPING_URL + '/extras', body).done(function (res) {
     applyBoard(res);
-    showToast('"' + body.label + '" 더했어요.');
+    showToast('"' + body.label + '" 추가했어요.');
   }).fail(function (xhr) {
     if (xhr.status !== 409) return;
     showToast(board.extras.length >= MAX_EXTRAS ? '직접 더하는 건 ' + MAX_EXTRAS + '개까지예요.'
@@ -430,7 +430,7 @@ function addExtra(body) {
   });
 }
 
-// 메모·챙겨 갈 것·내 짐의 더하기 칸. 더한 뒤 칸을 비우고 커서를 남겨 이어서 적는다
+// 메모·챙겨 갈 것·내 짐의 추가 칸. 더한 뒤 칸을 비우고 커서를 남겨 이어서 적는다
 function onAdd(form, add) {
   form.on('submit', function (e) {
     e.preventDefault();
@@ -449,10 +449,10 @@ function removeLine(item) {
   var removing = item.id ? api('DELETE', itemUrl(item)) : api('PUT', removedUrl(item));
   removing.done(function (res) {
     smoothly(function () { applyBoard(res); });
-    showToast('"' + item.label + '" 뺐어요.', function () { putBack(item); });
+    showToast('"' + item.label + '" 삭제했어요.', function () { putBack(item); });
   }).fail(function (xhr) {
     if (xhr.status !== 409) return;
-    showToast('맡은 사람이 있어요. 그 사람이 취소해야 뺄 수 있어요.');
+    showToast('맡은 사람이 있어요. 그 사람이 취소해야 삭제할 수 있어요.');
     loadBoard();
   });
 }
@@ -464,11 +464,11 @@ function putBack(item) {
   api('POST', SHOPPING_URL + '/extras', body).done(applyBoard);
 }
 
-// DELETE: /api/trips/1/shopping/removed/SOJU   뺀 기본 줄 다시 넣기
+// DELETE: /api/trips/1/shopping/removed/SOJU   삭제한 기본 줄 다시 추가
 function restoreItem(item) {
   api('DELETE', removedUrl(item)).done(function (res) {
     smoothly(function () { applyBoard(res); });
-    showToast('"' + item.label + '" 다시 넣었어요.');
+    showToast('"' + item.label + '" 다시 추가했어요.');
   });
 }
 
@@ -507,7 +507,7 @@ function pack(item) {
 function unpack(item) {
   api('DELETE', PACKING_URL + '/' + item.id).done(function () {
     drawPacking(packing.filter(function (each) { return each !== item; }));
-    showToast('"' + item.label + '" 뺐어요.', function () { addPacking(item.label); });
+    showToast('"' + item.label + '" 삭제했어요.', function () { addPacking(item.label); });
   });
 }
 

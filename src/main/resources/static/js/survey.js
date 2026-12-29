@@ -95,7 +95,7 @@ function counterText() {
 
 // when 이 거짓인 장(차 없는 사람의 출발 동네)은 답을 비우고 가던 쪽으로 건너뛴다
 function goToStep(next) {
-  // 날짜를 정한 방은 0번 장(되는 날)이 빠진다. "답 고치기"로 처음에 갈 때도 뒤가 아니라 다음 장을 찾는다
+  // 날짜를 정한 방은 0번 장(되는 날)이 빠진다. "답 수정"로 처음에 갈 때도 뒤가 아니라 다음 장을 찾는다
   var forward = next >= step || next === 0;
   var moved = next !== step;
   step = next;
@@ -174,7 +174,10 @@ function renderDeparture(box) {
     next.text(answered ? '다음' : '출발 동네 건너뛰기');
   };
   field.on('input', refresh);
-  field.on('keydown', function (e) { if (e.key === 'Enter') next.click(); });
+  field.on('keydown', function (e) {
+    // 한글을 치던 중의 엔터는 글자를 맺는 것이라 넘기지 않는다
+    if (e.key === 'Enter' && !e.originalEvent.isComposing) next.click();
+  });
   refresh();
   box.append(field, $('<div class="toggles">').append(separate), next);
   if (!answers.departure) field.trigger('focus');
@@ -309,7 +312,7 @@ function saveSurvey() {
   api('PUT', '/api/trips/' + tripId + '/members/' + me.id + '/survey', body)
     .done(showSaved)
     .fail(function (xhr) { if (xhr.status !== 401) showToast('저장하지 못했어요. 다시 눌러 주세요.'); })
-    .always(function () { $('#btn-save').prop('disabled', false).text('다 했어요'); });
+    .always(function () { $('#btn-save').prop('disabled', false).text('완료'); });
 }
 
 // GET: /api/trips/1/members/2/survey  -> SurveyDto.Response (처음이면 404)
@@ -459,7 +462,7 @@ $(function () {
 
   $('.btn-back').click(function () { goToStep(step - 1); });
   $('#btn-save').click(saveSurvey);
-  // 마지막 장으로 옮긴 뒤 저장한다. 저장에 실패하면 그 장의 안내와 "다 했어요"로 다시 누를 수 있다
+  // 마지막 장으로 옮긴 뒤 저장한다. 저장에 실패하면 그 장의 안내와 "완료"로 다시 누를 수 있다
   $('#btn-same').click(function () {
     goToStep(QUESTIONS.length);
     saveSurvey();

@@ -283,7 +283,7 @@ function renderLines(board, me) {
     }
     var row = $('<li class="between">').append(label);
     if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
-      $('<button type="button" class="icon-btn remove-btn" title="지우기">').attr('aria-label', line.label + ' 지우기')
+      $('<button type="button" class="icon-btn remove-btn" title="삭제">').attr('aria-label', line.label + ' 삭제')
         .click(function () { deleteExpense(line); }).appendTo(row);
     }
     list.append(row.append($('<span>').text(won(line.amount))));
@@ -312,8 +312,8 @@ function renderPayerPicker(board) {
 
 // DELETE: /api/trips/1/expenses/3   지우면 모두의 보낼 돈이 바뀌고 되돌릴 수 없어 한 번 묻는다
 function deleteExpense(line) {
-  var ask = '"' + line.label + ' ' + won(line.amount) + '" 지울까요? 모두의 보낼 돈이 다시 계산돼요.';
-  askConfirm(ask, '지우기', true).done(function () {
+  var ask = '"' + line.label + ' ' + won(line.amount) + '" 삭제할까요? 모두의 보낼 돈이 다시 계산돼요.';
+  askConfirm(ask, '삭제', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/expenses/' + line.id).done(function (res) {
       smoothly(function () { renderSettle(res); });
     });
@@ -455,7 +455,7 @@ function clearExpenseForm() {
 // POST: /api/trips/1/expenses  { "kind": "STAY", "memo": "숙소 잔금", "amount": 476000, "sharerIds": null }
 function addExpense(e) {
   e.preventDefault();
-  var amount = Number($('#settle-amount').val());
+  var amount = numberIn('#settle-amount');
   if (!amount || amount < 1) {
     $('#settle-amount').focus();
     return;
@@ -489,7 +489,7 @@ function addExpense(e) {
       renderSettle(board);
       clearExpenseForm();
       delight($('#settle-transfers')[0]);
-      showToast(kind[1] + ' ' + won(amount) + ' 적었어요. 보낼 돈을 다시 계산했어요.');
+      showToast(kind[1] + ' ' + won(amount) + ' 저장했어요. 보낼 돈을 다시 계산했어요.');
     })
     .always(function () { button.prop('disabled', false); });
 }
@@ -533,7 +533,7 @@ function fillFromPhoto(read) {
   }
   settleKind = read.kind;
   drawSettleKinds();
-  $('#settle-amount').val(read.amount);
+  $('#settle-amount').val(commaNumber(read.amount));
   if (read.memo) $('#settle-memo').val(read.memo);
   $('#settle-detail').val(read.detail);
   $('#settle-detail-box').prop('hidden', !read.detail);
@@ -541,7 +541,7 @@ function fillFromPhoto(read) {
   $('#settle-drink').prop('hidden', !photoDrink).find('button').attr('aria-pressed', true)
     .text('술 ' + won(photoDrink) + '은 마신 사람끼리');
   $('#settle-amount').focus();
-  showToast(won(read.amount) + ' 읽었어요. 맞으면 "적기"를 눌러 주세요.');
+  showToast(won(read.amount) + ' 읽었어요. 맞으면 "저장"을 눌러 주세요.');
 }
 
 // 늦게 오거나 일찍 가는 사람이 있을 때만 "쓴 날"을 묻는다. 없으면 날짜가 상관없어 칸을 늘리지 않는다

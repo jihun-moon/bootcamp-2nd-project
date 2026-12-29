@@ -173,10 +173,10 @@ function demoRow(list, line) {
   }
   if (line[2]) return row.append($('<span class="muted small">').text(withSubject(line[2]) + ' 챙겨요'));
 
-  var remove = $('<button type="button" class="icon-btn remove-btn" data-remove title="빼기">')
-    .attr('aria-label', line[0] + ' 목록에서 빼기');
+  var remove = $('<button type="button" class="icon-btn remove-btn" data-remove title="삭제">')
+    .attr('aria-label', line[0] + ' 삭제');
   var part = $('<div class="row">').append(remove);
-  if (list === 'bring') part.append('<button type="button" class="btn take" data-claim>내가 챙길게</button>');
+  if (list === 'bring') part.append('<button type="button" class="btn take" data-claim>내가 할게</button>');
   return row.append(part);
 }
 
@@ -206,7 +206,7 @@ function demoAdd(room, form) {
 function addDemoLine(room, list, line) {
   appendDemoRow(room, list, line);
   hideEmptyGroups(room);
-  room.trigger('demo:did', ['add', '"' + line[0] + '" 더했어요.']);
+  room.trigger('demo:did', ['add', '"' + line[0] + '" 추가했어요.']);
 }
 
 // ---- 메모. 글은 적는 칸(.memo)에 있고, 평소에는 눌러서 담는 글로 보인다 ----
@@ -215,7 +215,7 @@ function drawDemoMemo(room) {
   var writing = !room.find('.memo').prop('hidden');
   drawMemo(room.find('.memo-view').prop('hidden', writing), room.find('.memo').val());
   room.find('[data-memo-add]').prop('hidden', writing);
-  editButton(room.find('.memo-edit'), '우리 메모', writing ? '다 적었어요' : null);
+  editButton(room.find('.memo-edit'), '우리 메모', writing ? '완료' : null);
 }
 
 function openDemoMemo(room, open) {
@@ -252,7 +252,7 @@ function demoAddLine(room, form) {
   room.find('.memo').val(lines.join('\n'));
   form[0].reset();
   drawDemoMemo(room);
-  room.trigger('demo:did', ['add', '"' + label + '" 메모에 적었어요.']);
+  room.trigger('demo:did', ['add', '"' + label + '" 메모에 추가했어요.']);
 }
 
 // 실제 방(shopping.js renderPlan)과 같은 범위
@@ -318,7 +318,7 @@ function rowName(row) {
 
 function demoClaim(room, row) {
   moveBringRow(room, row, DEMO_ME);
-  room.trigger('demo:did', ['claim', '내가 챙길 것에 넣었어요. 친구들에게는 "하준이 챙겨요"로 보여요.']);
+  room.trigger('demo:did', ['claim', '내가 챙길 것에 추가했어요. 친구들에게는 "하준이 챙겨요"로 보여요.']);
   if (room.data('friend-claimed')) return;
   room.data('friend-claimed', true);
   setTimeout(function () { friendClaims(room); }, FRIEND_MS);
@@ -358,11 +358,11 @@ function demoRemove(room, row) {
   };
   row.prop('hidden', true);
   if (!isPacking) {
-    restored.append($('<button type="button" class="btn small">').text('다시 넣기').on('click', restore));
+    restored.append($('<button type="button" class="btn small">').text('다시 추가').on('click', restore));
     removedBox(room).find('ul').append(restored);
   }
   updateRemoved(room);
-  room.trigger('demo:did', ['remove', '"' + name + '" 뺐어요.', restore]);
+  room.trigger('demo:did', ['remove', '"' + name + '" 삭제했어요.', restore]);
 }
 
 function removedBox(room) {
@@ -375,7 +375,7 @@ function removedBox(room) {
 
 function updateRemoved(room) {
   var removed = room.find('.removed-box .shop-row').length;
-  room.find('.removed-box').prop('hidden', !removed).find('summary').text('뺀 것 ' + removed + '개');
+  room.find('.removed-box').prop('hidden', !removed).find('summary').text('삭제한 것 ' + removed + '개');
   hideEmptyGroups(room);
 }
 
@@ -389,7 +389,7 @@ function hideEmptyGroups(room) {
 
 // ---- 역할 ----
 
-// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게(실제 방 roles.js takeButton)
+// 역할마다 단추 하나: 내 것이면 취소, 빈자리면 내가 할게(실제 방 roles.js takeButton)
 function drawTakeRoles(room) {
   room.find('.take-role').remove();
   room.find('.column[data-capacity]').each(function () {
@@ -397,12 +397,12 @@ function drawTakeRoles(room) {
     var mine = $(this).find('.tag.me').length > 0;
     $(this).find('.role-count').text(count + '/' + this.dataset.capacity);
     if (this.dataset.role === TREASURER || !mine && count >= Number(this.dataset.capacity)) return;
-    $('<button type="button" class="btn small take-role">').text(mine ? '내려놓기' : '내가 할게').appendTo(this);
+    $('<button type="button" class="btn small take-role">').text(mine ? '취소' : '내가 할게').appendTo(this);
   });
 }
 
 function demoTakeRole(room, button) {
-  var dropping = button.text() === '내려놓기';
+  var dropping = button.text() === '취소';
   var myCard = room.find('.board .tag.me').closest('.card');
   moveDemoCard(room, myCard, dropping ? NO_ROLE : button.closest('.column').data('role'));
 }

@@ -161,7 +161,7 @@ function renderChosenBanner(chosenStay) {
   $('#btn-reopen').prop('hidden', !findMe(trip).host);
   renderStayWay(chosenStay);
   $('#stay-memo').prop('hidden', !chosenStay.memo).text(chosenStay.memo || '');
-  $('#btn-memo').text(chosenStay.memo ? '메모 고치기' : '체크인 시간·비밀번호 적어 두기');
+  $('#btn-memo').text(chosenStay.memo ? '메모 수정' : '체크인 시간·비밀번호 적어 두기');
 }
 
 // 정한 숙소까지 카카오맵 길찾기. 지도에서 못 찾은 숙소면 숨긴다
@@ -431,8 +431,8 @@ function stayEditor(stay) {
       .click(function () { toggleAmenity(stay, amenity.key, !has); })
       .appendTo(box);
   });
-  // 지우기는 카드마다 늘 보일 까닭이 없어 고치기를 열었을 때만 둔다
-  var remove = $('<button type="button" class="link small error">').text('이 숙소 지우기')
+  // 삭제는 카드마다 늘 보일 까닭이 없어 수정을 열었을 때만 둔다
+  var remove = $('<button type="button" class="link small error">').text('이 숙소 삭제')
     .click(function () { deleteStay(stay); });
   var boxNote = $('<p class="muted small">').text('이 숙소에 있는 것을 눌러 주세요. 누르면 바로 저장돼요.');
   return $('<div class="stack">').append(feeForm(stay), boxNote, box, $('<div>').append(remove));
@@ -440,17 +440,17 @@ function stayEditor(stay) {
 
 // 적던 값은 feeDraft 에 둔다. 친구가 표를 내면 카드를 새로 그려서 칸에만 두면 지워진다
 function feeForm(stay) {
-  var field = function (key, label, max) {
-    var input = $('<input type="number" step="1" inputmode="numeric">')
-      .attr({ name: key, min: key === 'basePeople' ? 1 : 0, max: max }).val(feeDraft[key])
-      .on('input', function () { feeDraft[key] = this.value ? Number(this.value) : null; });
+  var field = function (key, label, length) {
+    var input = $('<input type="text" inputmode="numeric" autocomplete="off" class="money">')
+      .attr({ name: key, maxlength: length }).val(commaNumber(feeDraft[key]))
+      .on('input', function () { feeDraft[key] = numberIn(this); });
     return $('<label>').text(label).append(input);
   };
   return $('<form class="stack tight stay-fee">').append(
-    field('price', '1박 가격 (원)', 100000000),
+    field('price', '1박 가격 (원)', 11),
     $('<div class="pair">').append(
-      field('basePeople', '기준 인원 (명)', 50), field('extraPrice', '1명 추가 (1박, 원)', 1000000)),
-    $('<button type="submit" class="btn">').text('요금 저장')
+      field('basePeople', '기준 인원 (명)', 2), field('extraPrice', '1명 추가 (1박, 원)', 9)),
+    $('<button type="submit" class="btn">').text('저장')
   ).submit(function (e) {
     e.preventDefault();
     saveFee(stay);
@@ -461,7 +461,7 @@ function feeForm(stay) {
 function saveFee(stay) {
   api('PATCH', '/api/trips/' + tripId + '/stays/' + stay.id, { fee: feeDraft }).done(function () {
     editingStayId = null;
-    showToast('요금을 적었어요.');
+    showToast('요금을 저장했어요.');
     loadBoard();
   }).fail(function (xhr) {
     if (xhr.status !== 401) showToast('요금을 저장하지 못했어요. 숫자를 확인해 주세요.');
@@ -571,7 +571,7 @@ function previewLink() {
     previewHasPhoto = isHttps(preview.imageUrl);
     if (previewHasPhoto) $('#preview-photo').attr('src', preview.imageUrl).prop('hidden', false);
     if (preview.title && !$('#stay-title').val()) $('#stay-title').val(preview.title);
-    if (preview.price && !$('#stay-price').val()) $('#stay-price').val(preview.price);
+    if (preview.price && !$('#stay-price').val()) $('#stay-price').val(commaNumber(preview.price));
     preview.amenities.forEach(function (key) {
       $('#stay-amenities .toggle').filter(function () { return $(this).data('key') === key; })
         .attr('aria-pressed', true);
@@ -682,23 +682,23 @@ function toggleAmenity(stay, key, checked) {
   var next = stay.amenities.filter(function (existing) { return existing !== key; });
   if (checked) next.push(key);
   api('PATCH', '/api/trips/' + tripId + '/stays/' + stay.id, { amenities: next })
-    .fail(function (xhr) { if (xhr.status !== 401) showToast('조건을 고치지 못했어요. 다시 눌러 주세요.'); })
+    .fail(function (xhr) { if (xhr.status !== 401) showToast('조건을 수정하지 못했어요. 다시 눌러 주세요.'); })
     .always(loadBoard);
 }
 
 // DELETE: /api/trips/1/stays/3
 function deleteStay(stay) {
-  askConfirm('"' + stay.title + '" 숙소를 지울까요? 받은 표도 같이 지워져요.', '지우기', true).done(function () {
+  askConfirm('"' + stay.title + '" 숙소를 삭제할까요? 받은 표도 같이 지워져요.', '삭제', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/stays/' + stay.id).done(function () {
       if (editingStayId === stay.id) editingStayId = null;
-      showToast('숙소를 지웠어요.');
+      showToast('숙소를 삭제했어요.');
     }).fail(function (xhr) {
-      if (xhr.status !== 401) showToast('숙소를 지우지 못했어요. 다시 눌러 주세요.');
+      if (xhr.status !== 401) showToast('숙소를 삭제하지 못했어요. 다시 눌러 주세요.');
     }).always(reloadSmoothly);
   });
 }
 
-// 칸 하나로 두 가지를 받는다. 링크가 들어 있으면 올리기, 아니면 말로 찾기
+// 칸 하나로 두 가지를 받는다. 링크가 들어 있으면 추가, 아니면 말로 찾기
 function hasLink() {
   return /https?:\/\/\S+/.test($('#stay-url').val());
 }
@@ -707,7 +707,7 @@ function paintForm() {
   var link = hasLink();
   var empty = !$('#stay-url').val().trim();
   $('#btn-add').text(empty ? '우리에게 맞는 곳 추천받기' : '찾기');
-  if (link) $('#btn-add').text('올리기');
+  if (link) $('#btn-add').text('추가');
   $('#btn-stay-details').parent().prop('hidden', !link || !isFolded($('#stay-details')));
   if (link) $('#found').prop('hidden', true);
 }
@@ -729,9 +729,9 @@ function pickType(type) {
 // POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
 // -> { "words": ["독채펜션"], "places": [{ "name", "address", "url", "x", "y", "minutes": 70 }] }
 var ALREADY_ADDED = '이미 올라와 있는 숙소예요. 목록에서 찾아보세요.';
-var FOUND_FAILS = { 400: '숙소는 30곳까지 올릴 수 있어요.', 409: ALREADY_ADDED };
+var FOUND_FAILS = { 400: '숙소는 30곳까지 추가할 수 있어요.', 409: ALREADY_ADDED };
 var ADD_FAILS = {
-  400: '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 올릴 수 있어요)',
+  400: '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 추가할 수 있어요)',
   409: ALREADY_ADDED
 };
 var SEARCH_FAILS = {
@@ -813,34 +813,29 @@ function recommendNote() {
 // 이름·사진은 링크를 붙였을 때처럼 서버가 장소 소개에서 채운다
 function foundButton(place) {
   var added = board.stays.some(function (stay) { return stay.url === place.url; });
-  var button = $('<button type="button" class="btn small">').text(added ? '올렸어요' : '후보로').prop('disabled', added);
+  var button = $('<button type="button" class="btn small">').text(added ? '추가했어요' : '추가').prop('disabled', added);
   return button.click(function () {
-    button.prop('disabled', true).text('올리는 중…');
+    button.prop('disabled', true).text('추가하는 중…');
     api('POST', '/api/trips/' + tripId + '/stays', { url: place.url, title: place.name }).done(function () {
-      button.text('올렸어요');
-      showToast('후보에 올렸어요. 친구들 화면에도 바로 보여요.');
+      button.text('추가했어요');
+      showToast('후보에 추가했어요. 친구들 화면에도 바로 보여요.');
       loadBoard();
     }).fail(function (xhr) {
-      button.prop('disabled', false).text('후보로');
-      if (xhr.status !== 401) showToast(FOUND_FAILS[xhr.status] || '숙소를 올리지 못했어요. 다시 눌러 주세요.');
+      button.prop('disabled', false).text('추가');
+      if (xhr.status !== 401) showToast(FOUND_FAILS[xhr.status] || '숙소를 추가하지 못했어요. 다시 눌러 주세요.');
     });
   });
 }
 
-// 빈 칸은 0 이 아니라 모름
-function numberOf(input) {
-  return $(input).val() ? Number($(input).val()) : null;
-}
-
 // POST: /api/trips/1/stays  { "url": "https://...", "title": "숲속 독채", "price": 240000, "amenities": ["DETACHED"] }
 function addStay() {
-  $('#btn-add').prop('disabled', true).text('올리는 중…');
+  $('#btn-add').prop('disabled', true).text('추가하는 중…');
   api('POST', '/api/trips/' + tripId + '/stays', {
     url: $('#stay-url').val().trim(),
     title: $('#stay-title').val().trim() || null,
-    price: numberOf('#stay-price'),
-    basePeople: numberOf('#stay-base'),
-    extraPrice: numberOf('#stay-extra'),
+    price: numberIn('#stay-price'),
+    basePeople: numberIn('#stay-base'),
+    extraPrice: numberIn('#stay-extra'),
     amenities: pickedAmenities()
   }).done(function () {
     $('#stay-form')[0].reset();
@@ -849,10 +844,10 @@ function addStay() {
     showDetails(false);
     previewedKey = null;
     previewHasPhoto = false;
-    showToast('숙소를 올렸어요. 친구들 화면에도 바로 보여요.');
+    showToast('숙소를 추가했어요. 친구들 화면에도 바로 보여요.');
     loadBoard();
   }).fail(function (xhr) {
-    if (xhr.status !== 401) showToast(ADD_FAILS[xhr.status] || '숙소를 올리지 못했어요. 다시 눌러 주세요.');
+    if (xhr.status !== 401) showToast(ADD_FAILS[xhr.status] || '숙소를 추가하지 못했어요. 다시 눌러 주세요.');
   }).always(function () {
     $('#btn-add').prop('disabled', false);
     paintForm();

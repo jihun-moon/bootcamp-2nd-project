@@ -23,10 +23,10 @@
     <div class="ov-cover cover-wrap">
       <img class="cover thin" th:src="@{/img/photo/forest-hills.jpg}" alt="" width="1200" height="600">
       <span id="dday" class="dday" hidden></span>
-      <button type="button" id="btn-rename" class="rename" hidden>이름·지역 고치기</button>
+      <button type="button" id="btn-rename" class="rename" hidden>이름·지역 수정</button>
     </div>
     <div class="ov-main">
-    <!-- 방 이름·지역 고치기(방장): 사진 위 단추를 누르면 열린다 -->
+    <!-- 방 이름·지역 수정(방장): 사진 위 단추를 누르면 열린다 -->
     <form id="rename-form" class="ov-rename box stack" hidden>
       <h2>방 이름·지역</h2>
       <input type="text" id="rename-title" maxlength="100" aria-label="방 이름" required>
@@ -35,8 +35,8 @@
         <button type="button" id="rename-cancel" class="btn" data-esc>취소</button>
         <button type="submit" class="btn primary">저장</button>
       </div>
-      <!-- 방 지우기(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
-      <button type="button" id="btn-delete-trip" class="link small danger-link">방 지우기</button>
+      <!-- 방 삭제(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
+      <button type="button" id="btn-delete-trip" class="link small danger-link">방 삭제</button>
     </form>
     <!-- 지금 나에게 맞는 할 일 하나와, 그 아래 내가 할 일 전부. 방장·총무·운전·초대받은 친구가 서로 다르게 본다(trip.js mySteps).
          처음 들어온 사람이 "여기서 뭘 하지?"를 고민하지 않게 상자 하나로 끝낸다 -->
@@ -119,10 +119,10 @@
         <button type="button" id="btn-copy-invite" class="btn">복사</button>
       </div>
       <button type="button" id="btn-invite" class="btn block">친구 초대하기</button>
-      <!-- 방장만(trip.js). 링크 없이 친구 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
-           새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
+      <!-- 방장만(trip.js). 링크 없이 친구 추가: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
+           새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "수정"를 켠 동안만 보인다 -->
       <div class="row wrap people-acts">
-        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 링크 없이 친구 넣기</button>
+        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 링크 없이 친구 추가</button>
         <button type="button" id="my-days" class="link small" aria-expanded="false" hidden>오는 날·가는 날</button>
         <button type="button" id="renew-invite" class="link small" hidden>초대 링크 새로 만들기</button>
         <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
@@ -132,7 +132,7 @@
       <form id="name-only-form" class="stack tight" hidden>
         <div class="row">
           <input id="name-only-name" type="text" maxlength="20" placeholder="예: 엄마, 막내" aria-label="이름" required>
-          <button type="submit" class="btn">넣기</button>
+          <button type="submit" class="btn">추가</button>
         </div>
         <p class="muted small">링크를 안 누르는 부모님·아이도 1인 금액에 들어가요. 설문·역할에서는 빠져요.</p>
       </form>

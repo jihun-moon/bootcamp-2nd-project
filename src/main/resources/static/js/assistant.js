@@ -14,7 +14,7 @@ var ASSISTANT_TAB_SUGGESTIONS = {
   overview: [{ text: '설문 안 한 사람 콕 찔러 줘', survey: true }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
   roles: [{ text: '내 역할은 뭘 하면 돼?' }, { text: '이 역할 할래요', start: '내가 맡을 역할: ' }],
   stays: [{ text: '우리한테 맞는 숙소는?' }, { text: '투표 안 한 사람 콕 찔러 줘' }],
-  shopping: [{ text: '메모랑 목록 보고 우리 뭐 빠졌는지 알려 줘' }, { text: '메모에 적기', start: '메모에 적어 줘: ' }],
+  shopping: [{ text: '메모랑 목록 보고 우리 뭐 빠졌는지 알려 줘' }, { text: '메모에 추가', start: '메모에 적어 줘: ' }],
   receipt: [{ text: '나 얼마 보내면 돼?' }, { text: '돈 보냈어요', start: '돈 보냈어: ' }]
 };
 
@@ -217,7 +217,7 @@ function scrollToAnswer(bubble) {
   log.scrollTo({ top: bubble[0].offsetTop - log.offsetTop, behavior: SCROLL_BEHAVIOR });
 }
 
-// 칸을 다 채운 저장 단추: { title: '쓴 돈 96,000원', detail: '식비 · 고기 · 재현 님이 냄', button: '적기', ... }
+// 칸을 다 채운 저장 단추: { title: '쓴 돈 96,000원', detail: '식비 · 고기 · 재현 님이 냄', button: '저장', ... }
 function addAssistantAction(action) {
   var opens = action.method === 'GET';   // 채팅에서 끝낼 수 없는 일은 그 화면을 연다
   var button = opens ? actionLink(action.button, '/trips/' + assistantTripId() + action.path, true)
@@ -310,7 +310,7 @@ function offerSaveTurn(turn) {
 }
 
 function dropButton(title) {
-  return $('<button type="button" class="icon-btn" title="빼기">').attr('aria-label', title + ' 빼기').append(
+  return $('<button type="button" class="icon-btn" title="삭제">').attr('aria-label', title + ' 삭제').append(
     $('#assistant-close svg').clone());
 }
 
@@ -448,7 +448,7 @@ function isSameAction(old, action) {
   return old.method === action.method && old.path === action.path && old.title === action.title;
 }
 
-// 영수증 사진: 고르자마자 한꺼번에 읽어 "적기" 단추로 띄운다. 입력칸에 쓰던 말("민지랑 둘이 먹었어")이 있으면
+// 영수증 사진: 고르자마자 한꺼번에 읽어 "저장" 단추로 띄운다. 입력칸에 쓰던 말("민지랑 둘이 먹었어")이 있으면
 // 읽은 금액과 그 말을 같이 물어 나눌 사람까지 맞춘다. 사진은 서버도 저장하지 않는다(SettlePhotoService)
 async function readAssistantPhotos(files) {
   var photos = $.makeArray(files).filter(function (file) { return file.type.indexOf('image/') === 0; });
@@ -508,7 +508,7 @@ function photoAction(read, trip) {
   var kind = SETTLE_KINDS.find(function (each) { return each[0] === read.kind; })[1];
   var detail = [kind, read.memo, '내가 냄'].filter(Boolean).join(' · ') + (read.detail ? '\n' + read.detail : '');
   return { title: '쓴 돈 ' + won(read.amount), detail: detail,
-    button: '적기', method: 'POST', path: '/expenses',
+    button: '저장', method: 'POST', path: '/expenses',
     body: { kind: read.kind, memo: read.memo, amount: read.amount, sharerIds: null, spentOn: spentOn,
       detail: read.detail || null } };
 }

@@ -21,7 +21,7 @@ function tryLater() {
 function joinNow() {
   api('POST', '/api/invites/' + inviteCode).done(enterTrip).fail(function (xhr) {
     if (xhr.status === 404) wrongLink();
-    else if (xhr.status === 403) wrongLink('방장이 이 방에서 뺐어요. 다시 들어가려면 방장에게 물어봐 주세요.');
+    else if (xhr.status === 403) wrongLink('방장이 이 방에서 내보냈어요. 다시 들어가려면 방장에게 물어봐 주세요.');
     else tryLater();
   });
 }

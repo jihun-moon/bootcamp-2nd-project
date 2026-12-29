@@ -163,7 +163,7 @@ function paintMarts(trip, board) {
     if (board.mart.name !== place.name || board.mart.x !== place.x) return null;
     return $('<div class="mart-on">').append(
       $('<span class="chip on">').text(memberName(trip, board.mart.driverId) + ' 차가 들러요'),
-      $('<button type="button" class="link small">').text('안 들러요').click(function () { change('DELETE'); }));
+      $('<button type="button" class="link small">').text('취소').click(function () { change('DELETE'); }));
   });
 }
 

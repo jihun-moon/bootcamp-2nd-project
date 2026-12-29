@@ -157,7 +157,7 @@
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
         <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
-          <button type="button" class="btn plain" data-in-room="진짜 방에서는 1분짜리 설문이 다시 열려요.">답 고치기</button></div>
+          <button type="button" class="btn plain" data-in-room="진짜 방에서는 1분짜리 설문이 다시 열려요.">답 수정</button></div>
       </div>
     </section>
 
@@ -219,7 +219,7 @@
         </ul></div>
       </div>
       <div class="between"><div class="row"><h2>숙소 후보</h2><span class="muted small my-vote">3곳 · 내 표 0/1</span></div>
-        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">하나 더 찾기</button></div>
+        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">숙소 추가</button></div>
       <p class="muted small">1월 15일(금) ~ 17일(일) · 2박 3일 · 8명으로 셈했어요</p>
       <!-- 지도는 체험 방에서만 그린다(demo.js). 이름표를 누르면 아래 그 숙소 카드로 간다 -->
       <div id="stay-map" class="car-map" hidden></div>
@@ -258,8 +258,8 @@
           <div class="row"><span class="muted small memo-state" role="status"></span><button type="button" class="memo-edit"></button></div></div>
         <div class="memo-view"></div>
         <form class="row add-line" data-memo-add>
-          <input type="text" name="label" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 더할 살 것" required>
-          <button type="submit" class="btn">더하기</button>
+          <input type="text" name="label" autocomplete="off" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 추가할 살 것" required>
+          <button type="submit" class="btn">추가</button>
         </form>
         <textarea class="memo" maxlength="1000" rows="5" aria-label="우리 메모" hidden>살 것
 - 삼겹살 1.7kg
@@ -322,9 +322,9 @@
         <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
         <ul class="shop-list" data-list="bring"></ul>
         <form class="row add-line" data-add="bring">
-          <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
-          <input type="text" name="quantity" maxlength="10" placeholder="양" aria-label="양">
-          <button type="submit" class="btn">더하기</button>
+          <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
+          <input type="text" name="quantity" autocomplete="off" maxlength="10" placeholder="양" aria-label="양">
+          <button type="submit" class="btn">추가</button>
         </form>
         <div class="box stack tight">
           <h2>집에 있으면 안 사도 돼요</h2>
@@ -337,8 +337,8 @@
         <p class="muted small">나만 보는 목록이에요. 가방에 넣은 것을 눌러 표시해요.</p>
         <ul class="box shop-box" data-list="packing"></ul>
         <form class="row add-line" data-add="packing">
-          <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 안대)" aria-label="내 짐에 더할 것" required>
-          <button type="submit" class="btn">더하기</button>
+          <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 안대)" aria-label="내 짐에 추가할 것" required>
+          <button type="submit" class="btn">추가</button>
         </form>
       </div>
     </section>
@@ -393,7 +393,7 @@
 목살 700g 14,000원
 쌈채소·숯·라면 48,000원</p></details><span>96,000원</span></li>
           <li class="between"><span>도윤 · 술 · 맥주</span><span>21,000원</span></li>
-          <li class="between"><span>하준 · 식비 · 숯</span><button type="button" class="icon-btn remove-btn" title="지우기" aria-label="숯 지우기" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>18,000원</span></li>
+          <li class="between"><span>하준 · 식비 · 숯</span><button type="button" class="icon-btn remove-btn" title="삭제" aria-label="숯 삭제" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>18,000원</span></li>
         </ul>
         <p class="muted small">우리 규칙: 기름값·톨비는 운전한 사람 빼고, 술은 마신 사람끼리, 숙소값은 빠진 사람도 똑같이 나눠요. 보낼 돈은 100원 단위로 맞춰요.</p>
       </div>

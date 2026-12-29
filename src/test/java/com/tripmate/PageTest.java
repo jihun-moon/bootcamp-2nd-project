@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -30,7 +31,7 @@ class PageTest {
     @Test
     void 로그인_전_화면은_오류_없이_열린다() throws Exception {
         mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("index"))
-                .andExpect(content().string(containsString("/img/og.jpg")))
+                .andExpect(content().string(containsString("/img/share/home.jpg")))
                 // 로그인 전이면 내 여행방을 부르지 않는다(home.js). 부르면 손님마다 401 이 쌓인다
                 .andExpect(content().string(containsString("data-logged-in=\"false\"")));
         mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));
@@ -75,7 +76,7 @@ class PageTest {
             assertThat(html).contains("data-scene=\"" + scene + "\"");
         }
         // 이야기 장면이 누르는 단추(home.js SCENES)
-        // "내가 챙길게" 단추는 demo-room.js 가 그려서 여기 없다
+        // "내가 할게" 단추는 demo-room.js 가 그려서 여기 없다
         for (var button : new String[]{"data-view=\"bring\"", "data-poke", "data-ride"}) {
             assertThat(html).contains(button);
         }
@@ -93,11 +94,18 @@ class PageTest {
 
         // demo-room.js 가 그리는 단추
         var demoScript = Files.readString(Path.of("src/main/resources/static/js/demo-room.js"));
-        for (var name : new String[]{"내가 챙길게", "내가 챙길 것", "친구들에게 알리기", "다시 넣기", "내가 할게", "내려놓기",
+        for (var name : new String[]{"내가 챙길 것", "친구들에게 알리기", "다시 추가", "내가 할게",
                 "나와 역할 바꾸기", "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
             assertThat(demoScript + demo).contains(name);
             assertThat(realRoom).contains(name);
         }
+    }
+
+    // 같은 일을 하는 단추가 화면마다 다른 이름이면 헷갈린다. 추가·수정·삭제·저장·취소만 쓴다
+    @Test
+    void 단추에_같은_뜻의_다른_이름을_쓰지_않는다() throws Exception {
+        var oldNames = Pattern.compile("(?:>|')[^<'\\n]{0,20}(더하기|고치기|지우기|내려놓기|다 했어요)(?:<|')");
+        assertThat(oldNames.matcher(readRealRoom()).results().map(MatchResult::group)).isEmpty();
     }
 
     // 체험 방과 소개 페이지를 뺀 화면과 스크립트 글 전부

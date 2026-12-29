@@ -180,7 +180,7 @@ public class AssistantActions {
         var spentOn = request.spentOn() == null ? spentToday(request.kind(), tripId, me) : request.spentOn();
         if (spentOn != null) detail += " · " + KOREAN_DAY.format(spentOn);
         if (request.detail() != null) detail += "\n" + request.detail();
-        return new Action("쓴 돈 " + won(request.amount()), detail, "적기", "POST", "/expenses",
+        return new Action("쓴 돈 " + won(request.amount()), detail, "저장", "POST", "/expenses",
                 new SettleDto.ExpenseRequest(request.kind(), request.memo(), request.amount(), request.sharerIds(),
                         request.payerId(), spentOn, null, request.detail()));
     }
@@ -200,8 +200,8 @@ public class AssistantActions {
         if (!line.payerId().equals(me.getId()) && !board.recorderIds().contains(me.getId())) {
             throw new NotPossible("낸 사람이나 방장·총무만 지운다");
         }
-        return new Action("쓴 돈 " + won(line.amount()) + " 지우기", line.label() + " · " + line.payerName() + " 님이 냄",
-                "지우기", "DELETE", "/expenses/" + expenseId, null);
+        return new Action("쓴 돈 " + won(line.amount()) + " 삭제", line.label() + " · " + line.payerName() + " 님이 냄",
+                "삭제", "DELETE", "/expenses/" + expenseId, null);
     }
 
     // 회비 줄은 회비 화면의 "냈어요 취소"와 같은 길로 푼다
@@ -248,8 +248,8 @@ public class AssistantActions {
         if (!line.bring() && line.buyerId() == null) {
             throw new NotPossible("장은 다 같이 봐서 살 것은 맡는 사람이 없다. 이미 샀으면 add_expense 로 쓴 돈을 적는다");
         }
-        if (request.amount() == null) return new Action(line.what(), "내가 챙겨요", "챙기기", "PUT", line.path(), request);
-        return new Action(line.what(), "쓴 돈 " + won(request.amount()), "적기", "PUT", line.path(), request);
+        if (request.amount() == null) return new Action(line.what(), "내가 챙겨요", "내가 할게", "PUT", line.path(), request);
+        return new Action(line.what(), "쓴 돈 " + won(request.amount()), "저장", "PUT", line.path(), request);
     }
 
     private Action releaseShopping(JsonNode input, Long tripId, Member me) {
@@ -257,24 +257,24 @@ public class AssistantActions {
         if (line.buyerId() == null) throw new NotPossible("아무도 안 맡은 줄이다");
         if (!line.buyerId().equals(me.getId()) && !me.isHost()) throw new NotPossible("맡은 사람이나 방장만 내려놓는다");
         var path = line.addedById() == null ? line.path() : line.path() + "/claim";
-        return new Action(line.what(), line.buyerName() + " 님이 맡은 걸 풀어요", "내려놓기", "DELETE", path, null);
+        return new Action(line.what(), line.buyerName() + " 님이 맡은 걸 취소해요", "취소", "DELETE", path, null);
     }
 
     private Action removeShopping(JsonNode input, Long tripId, Member me) {
         var line = shoppingLine(input, tripId);
         if (line.buyerId() != null) throw new NotPossible("누가 맡은 건 못 뺀다. 먼저 내려놓아야 한다");
         if (line.addedById() == null) {
-            return new Action(line.what(), "목록에서 빼요", "빼기", "PUT", "/shopping/removed/" + line.key(), null);
+            return new Action(line.what(), "목록에서 삭제해요", "삭제", "PUT", "/shopping/removed/" + line.key(), null);
         }
         if (!line.addedById().equals(me.getId()) && !me.isHost()) throw new NotPossible("더한 사람이나 방장만 뺀다");
-        return new Action(line.what(), "목록에서 빼요", "빼기", "DELETE", line.path(), null);
+        return new Action(line.what(), "목록에서 삭제해요", "삭제", "DELETE", line.path(), null);
     }
 
     private Action restoreShopping(JsonNode input, Long tripId) {
         var key = input.path("item").asString();
         var item = shoppingService.board(tripId).removed().stream().filter(each -> each.key().name().equals(key))
                 .findFirst().orElseThrow(() -> new NotPossible("뺀 것에 없는 줄이다"));
-        return new Action(item.label(), "뺀 것을 목록에 다시 넣어요", "다시 넣기", "DELETE", "/shopping/removed/" + key, null);
+        return new Action(item.label(), "삭제한 것을 다시 목록에 추가해요", "다시 추가", "DELETE", "/shopping/removed/" + key, null);
     }
 
     // 정해진 줄(items)과 직접 더한 줄(extras)을 같은 꼴로. 정해진 줄은 더한 사람(addedById)이 없다
@@ -305,7 +305,7 @@ public class AssistantActions {
         var request = new ShoppingDto.MemoRequest(memo.strip(), before);
         if (request.memo().isEmpty()) throw new NotPossible("메모에 적을 글이 없다");
         if (!validator.validate(request).isEmpty()) throw new NotPossible("메모는 " + ShoppingPlan.MAX_MEMO + "자까지다");
-        return new Action("우리 메모", request.memo(), "이렇게 적기", "PUT", "/shopping/memo", request);
+        return new Action("우리 메모", request.memo(), "저장", "PUT", "/shopping/memo", request);
     }
 
     private Action shoppingPlan(JsonNode input) {
@@ -324,10 +324,10 @@ public class AssistantActions {
         var what = request.quantity() == null ? request.label() : request.label() + " " + request.quantity();
         if (!request.bring()) {
             var line = new ShoppingDto.MemoLineRequest(what);
-            return new Action(what, "우리 메모에 적어요", "적기", "POST", "/shopping/memo/lines", line);
+            return new Action(what, "우리 메모에 추가해요", "추가", "POST", "/shopping/memo/lines", line);
         }
-        var detail = "챙겨 갈 것에 더해요" + (Boolean.TRUE.equals(request.mine()) ? " · 내가 챙겨요" : "");
-        return new Action(what, detail, "더하기", "POST", "/shopping/extras", request);
+        var detail = "챙겨 갈 것에 추가해요" + (Boolean.TRUE.equals(request.mine()) ? " · 내가 챙겨요" : "");
+        return new Action(what, detail, "추가", "POST", "/shopping/extras", request);
     }
 
     private Action myDates(TripDto.DatesRequest request, Member me) {
@@ -339,16 +339,16 @@ public class AssistantActions {
 
     private Action vote(StayDto.VoteRequest request, Long tripId, Member me) {
         if (request.stayId() == null) {
-            return new Action("숙소 표", "넣은 표를 거둬요", "거두기", "PUT", "/votes/" + me.getId(), request);
+            return new Action("숙소 표", "내 표를 취소해요", "취소", "PUT", "/votes/" + me.getId(), request);
         }
         var title = stayTitle(tripId, request.stayId());
-        return new Action(title, "내 표를 여기에 넣어요", "투표", "PUT", "/votes/" + me.getId(), request);
+        return new Action(title, "내 표를 여기에 넣어요", "투표하기", "PUT", "/votes/" + me.getId(), request);
     }
 
     private Action decideStay(StayDto.ChooseRequest request, Long tripId, Member me) {
         if (!me.isHost()) throw new NotPossible("숙소를 마지막으로 정하는 건 방장만 한다");
         if (request.stayId() == null) {
-            return new Action("정한 숙소 풀기", "다시 투표할 수 있어요", "풀기", "PUT", "/stays/chosen", request);
+            return new Action("정한 숙소 풀기", "다시 투표할 수 있어요", "취소", "PUT", "/stays/chosen", request);
         }
         var title = stayTitle(tripId, request.stayId());
         return new Action(title, "우리 숙소로 정해요", "정하기", "PUT", "/stays/chosen", request);
@@ -365,14 +365,14 @@ public class AssistantActions {
 
     private Action addStay(StayDto.CreateRequest request) {
         var title = Objects.requireNonNullElse(request.title(), "숙소 링크");
-        var detail = request.price() == null ? "후보에 올려요" : won(request.price()) + " · 후보에 올려요";
-        return new Action(title, detail, "올리기", "POST", "/stays", request);
+        var detail = request.price() == null ? "후보에 추가해요" : won(request.price()) + " · 후보에 추가해요";
+        return new Action(title, detail, "추가", "POST", "/stays", request);
     }
 
     private Action removeStay(Long stayId, Long tripId, Member me) {
         var stay = findStay(tripId, stayId);
         if (!me.getId().equals(stay.addedById()) && !me.isHost()) throw new NotPossible("올린 사람이나 방장만 뺀다");
-        return new Action(stay.title(), "후보에서 빼요. 받은 표도 같이 지워져요", "빼기", "DELETE", "/stays/" + stayId, null);
+        return new Action(stay.title(), "후보에서 삭제해요. 받은 표도 같이 지워져요", "삭제", "DELETE", "/stays/" + stayId, null);
     }
 
     // 전에 적은 메모는 AI 에게 보이지 않으므로 덮지 않고 뒤에 붙인다
@@ -380,7 +380,7 @@ public class AssistantActions {
         var stay = stayService.board(tripId).stays().stream().filter(StayDto.StayView::chosen).findFirst()
                 .orElseThrow(() -> new NotPossible("숙소를 아직 안 정했다. 정한 숙소에만 적는다"));
         // 뒤에 붙이는 것은 저장할 때 서버가 한다. 단추를 띄운 뒤 친구가 적은 메모까지 남는다
-        return new Action("숙소 메모", request.memo(), "적기", "PUT", "/stays/" + stay.id() + "/memo",
+        return new Action("숙소 메모", request.memo(), "저장", "PUT", "/stays/" + stay.id() + "/memo",
                 new StayDto.MemoRequest(request.memo(), true));
     }
 
@@ -406,7 +406,7 @@ public class AssistantActions {
     private Action skipMart(Long tripId) {
         var mart = carService.cars(tripId).mart();
         if (mart == null) throw new NotPossible("들르기로 한 마트가 없다");
-        return new Action(mart.name(), "들르지 않고 바로 가요", "안 들르기", "DELETE", "/cars/mart", null);
+        return new Action(mart.name(), "들르지 않고 바로 가요", "취소", "DELETE", "/cars/mart", null);
     }
 
     // 이미 낸 설문을 이걸로 덮으면 출발 동네와 이동 제약이 지워진다. 처음 내는 사람에게만 띄운다
@@ -422,7 +422,7 @@ public class AssistantActions {
                         rideText(request), choreText(request.want(), " 하고 싶어요"),
                         choreText(request.avoid(), "만 빼 줘요"), request.wish())
                 .filter(Objects::nonNull).collect(Collectors.joining(" · "));
-        return new Action("내 설문", detail, "내기", "PUT", "/members/" + me.getId() + "/survey", request);
+        return new Action("내 설문", detail, "저장", "PUT", "/members/" + me.getId() + "/survey", request);
     }
 
     private static String rideText(SurveyDto.Request request) {
@@ -438,7 +438,7 @@ public class AssistantActions {
 
     private Action addPerson(TripDto.GuestRequest request, Member me) {
         if (!me.isHost()) throw new NotPossible("이름만 넣기는 방장만 한다");
-        return new Action(request.name(), "이름만 넣고 1인 금액에 같이 세요", "넣기", "POST", "/members", request);
+        return new Action(request.name(), "이름만 넣고 1인 금액에 같이 세요", "추가", "POST", "/members", request);
     }
 
     private Action renameTrip(JsonNode input, Long tripId, Member me) {
@@ -448,7 +448,7 @@ public class AssistantActions {
                 .put("destination", input.path("destination").asString(now.destination()));
         var request = read(trip, TripDto.RenameRequest.class);
         var detail = request.destination() == null ? "지역 없음" : request.destination();
-        return new Action(request.title(), detail, "고치기", "PUT", "", request);
+        return new Action(request.title(), detail, "수정", "PUT", "", request);
     }
 
     private Action drawRooms(TripDto.DrawRequest request) {
@@ -500,7 +500,7 @@ public class AssistantActions {
         var path = "/roles/assignments/" + memberId;
         if (!input.path("roleId").isNumber()) {
             if (version == null) throw new NotPossible("맡은 역할이 없다");
-            return new Action(name, "맡은 역할에서 빼요", "빼기", "PATCH", path, new RoleDto.MoveRequest(null, version));
+            return new Action(name, "맡은 역할에서 빼요", "삭제", "PATCH", path, new RoleDto.MoveRequest(null, version));
         }
         var role = roleOf(board, input.path("roleId").asLong());
         if (role.hostOnly() && !me.isHost()) throw new NotPossible(TREASURER_HOST_ONLY);
@@ -511,7 +511,7 @@ public class AssistantActions {
     private Action removeRole(Long roleId, Long tripId, Member me) {
         if (!me.isHost()) throw new NotPossible("역할 칸을 지우는 건 방장만 한다");
         var role = roleOf(roleService.board(tripId), roleId);
-        return new Action(role.title() + " 역할", "역할 칸을 지워요. 맡은 사람은 역할이 없어져요", "지우기", "DELETE",
+        return new Action(role.title() + " 역할", "역할 칸을 삭제해요. 맡은 사람은 역할이 없어져요", "삭제", "DELETE",
                 "/roles/" + role.id(), null);
     }
 
@@ -522,7 +522,7 @@ public class AssistantActions {
 
     private Action recommendRoles(Member me) {
         if (!me.isHost()) throw new NotPossible("역할을 한꺼번에 나누는 건 방장만 한다. 한 사람 자리는 역할 탭에서 누구나 옮긴다");
-        return new Action("역할 다시 나누기", "지금 자리를 지우고 설문 답대로 나눠요", "나누기", "POST", "/roles/recommend", null);
+        return new Action("역할 다시 나누기", "지금 자리를 지우고 설문 답대로 나눠요", "다시 추천받기", "POST", "/roles/recommend", null);
     }
 
     private Action period(TripDto.PeriodRequest request, Member me) {

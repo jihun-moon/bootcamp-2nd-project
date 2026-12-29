@@ -271,37 +271,23 @@
         </div>
       </div>
     </div>
-    <!-- 위 영상 절과 같은 어두운 무대. 유형은 실제 화면 영상, 영수증은 HTML 로 그린 예시 -->
-    <div class="ai-grid" data-reveal>
-      <article class="ai-card">
-        <video class="clip bg-video" muted loop playsinline preload="none" aria-label="설문을 마치고 여행 유형 이름이 나온 화면"
-               th:poster="@{/video/type.jpg}" th:attr="data-src=@{/video/type.mp4}"></video>
+    <!-- 맨 위 영상과 같은 어두운 무대, 다른 움직임. 식탁 위 영수증을 실제 방에서 찍어 올려 정산이 바뀌는 데까지다.
+         종이는 그린 예시(가게 이름은 OO 으로 가림)이고 금액을 읽는 것은 실제 앱이다 -->
+    <article class="photo-show">
+      <video class="clip bg-video" muted loop playsinline preload="none"
+             aria-label="식탁 위 영수증을 휴대폰으로 찍으면 금액이 칸에 채워지고, 적기를 누르면 받을 돈이 나오는 화면"
+             th:poster="@{/video/photo.jpg}" th:attr="data-src=@{/video/photo.mp4}"></video>
+      <h3>영수증은 찍기만 하세요</h3>
+      <p class="muted">금액이 맞는지 보고 누르면 누가 얼마 보낼지까지 나와요. 여러 장 올려도 한 번에 읽고, 사진은 저장하지 않아요.</p>
+    </article>
+    <article class="type-show" data-reveal>
+      <video class="clip bg-video" muted loop playsinline preload="none" aria-label="설문을 마치고 여행 유형 이름이 나온 화면"
+             th:poster="@{/video/type.jpg}" th:attr="data-src=@{/video/type.mp4}"></video>
+      <div>
         <h3>설문하면 여행 유형이 나와요</h3>
         <p class="muted">내 답과 꼭 하고 싶은 걸 읽고 지어 줘요. 단톡방에 자랑하면 설문 링크도 같이 가요.</p>
-      </article>
-      <article class="ai-card">
-        <!-- 영수증은 실제 가게 것을 찍지 않고 HTML 로 그린 예시(가게 이름은 OO 으로 가림) -->
-        <div class="receipt-scan night" role="img" aria-label="영수증 사진을 고르면 금액·종류·메모 칸이 채워지는 화면">
-          <div class="scan-photo">
-            <div class="scan-paper">
-              <b>OO주유소 가평점</b>
-              <span>01-17 14:32</span>
-              <hr>
-              <p><span>휘발유 38.21L</span></p>
-              <hr>
-              <p class="scan-total"><span>합계</span><span>64,000</span></p>
-            </div>
-          </div>
-          <dl class="scan-fields">
-            <div><dt>금액</dt><dd>64,000원</dd></div>
-            <div><dt>종류</dt><dd>기름값</dd></div>
-            <div><dt>메모</dt><dd>주유소 가평점</dd></div>
-          </dl>
-        </div>
-        <h3>영수증은 찍기만 하세요</h3>
-        <p class="muted">여러 장 올려도 한 번에 읽어요. 금액이 맞는지 보고 누르면 끝. 사진은 저장하지 않아요.</p>
-      </article>
-    </div>
+      </div>
+    </article>
   </section>
 
   <!-- 방 규칙 셋. 단체 여행 불만 글에서 가장 크게 터지는 것이 "운전한 사람·술 안 마신 사람도 N빵"이라 장면으로 보인다.

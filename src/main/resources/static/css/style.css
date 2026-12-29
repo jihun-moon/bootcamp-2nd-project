@@ -1627,13 +1627,12 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   .film-player { grid-area: 1 / 2 / span 2; align-self: center; justify-self: end; width: min(100%, (100svh - 120px) * 4 / 3); }
 }
 
-/* 같은 질문, 다른 결과: 카톡 투표(회색·표만) VS TripMate(청록·근거·1인 얼마) */
 /* 어두운 무대: 앱을 보여 주는 자리(영상·이야기 휴대폰·물어보기·영수증)가 페이지 끝까지 같은 바탕이다. 밝은 화면에서도 안쪽 글은 어두운 화면 색을 쓴다 */
 .night { --surface: #171b1f; --surface-2: #1e2328; --accent-soft: #0f2e2b; --accent-on-soft: #2dd4bf; --ink: #eef0f2; --muted: #9aa3ad; --line: #2a3a37; --accent: #2dd4bf; --accent-ink: #062b27;
   color-scheme: dark; background: var(--night); color: var(--ink); }
 .clip { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); background: var(--night); }
 
-/* AI 가 하는 일 셋: 대화는 넓게 한 줄(글 | 대화 창), 유형과 영수증 사진은 그 아래 둘을 나란히 */
+/* AI 가 하는 일 셋: 대화(글 | 대화 창), 영수증 찍는 넓은 영상, 여행 유형(영상 | 글). 자리와 움직임이 다 달라 지루하지 않다 */
 .ai-talk { display: grid; gap: 24px; margin-bottom: 32px; }
 .ai-talk-copy { display: grid; gap: 12px; align-content: center; }
 .ai-talk .chips { margin-top: 8px; }
@@ -1647,34 +1646,22 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 @media (min-width: 960px) {
   .ai-talk { grid-template-columns: 1fr 1.2fr; gap: 64px; }
 }
-.ai-grid { display: grid; gap: 16px; }
-.ai-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; padding: 20px; border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--surface); }
-.ai-card h3 { font-size: var(--fs-lg); font-weight: 700; }
-/* 영수증 칸: 왼쪽 사진에서 오른쪽 칸으로 값이 옮겨 온다 */
-.receipt-scan { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; align-self: start; aspect-ratio: 16 / 10; padding: 16px 20px;
-  border-radius: var(--radius); perspective: 900px; }
-/* 옆 영상처럼 비스듬히. 종이와 칸이 서로 마주 보게 기운다 */
-.scan-photo { display: grid; place-items: center; transform: rotateX(14deg) rotateY(16deg); }
-.scan-fields { transform: rotateX(8deg) rotateY(-14deg); }
-.scan-paper { display: grid; gap: 4px; width: min(160px, 100%); padding: 12px; transform: rotate(-3deg); background: #fffdf7;
-  box-shadow: 0 8px 16px rgb(0 0 0 / 0.35); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: var(--fs-xs); color: #333; }
-.scan-paper b { color: #111; }
-.scan-paper hr { width: 100%; margin: 4px 0; border: 0; border-top: 1px dashed #999; }
-.scan-paper p { display: flex; flex-wrap: wrap; justify-content: space-between; }
-.scan-paper p span { white-space: nowrap; }
-.scan-total { font-weight: 700; color: #111; }
-.scan-fields { display: grid; gap: 8px; margin: 0; align-content: center; }
-.scan-fields div { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
-.scan-fields dt { font-size: var(--fs-xs); color: var(--muted); }
-.scan-fields dd { margin: 0; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; }
-/* 사진에서 읽은 값이 한 칸씩 차오른다 */
-.await-fill dd { opacity: 0; }
-.filling dd { animation: msg-in var(--dur-slow) var(--ease) 0.4s both; }
-.filling div:nth-child(1) > dd { animation-delay: 0.7s; }
-.filling div:nth-child(2) > dd { animation-delay: 1s; }
-.filling div:nth-child(3) > dd { animation-delay: 1.3s; }
-@media (min-width: 720px) { .ai-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 영수증 찍는 영상: 넓은 무대 하나. 내려오면 조금 작던 것이 제자리로 커진다 */
+.photo-show { display: grid; gap: 8px; margin-top: 48px; }
+.photo-show .clip { margin-bottom: 8px; }
+.photo-show h3, .type-show h3 { font-size: var(--fs-xl); font-weight: 700; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .photo-show .clip { animation: grow-stage linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
+  }
+}
+@keyframes grow-stage { from { transform: scale(0.86); } }
+.type-show { display: grid; gap: 16px; margin-top: 48px; }
+.type-show h3 { margin-bottom: 8px; }
+@media (min-width: 960px) {
+  .photo-show .clip { aspect-ratio: 16 / 9; }
+  .type-show { grid-template-columns: 1.2fr 1fr; align-items: center; gap: 64px; margin-top: 64px; }
+}
 @media (max-width: 359.98px) { .ai-talk .ai-talk-window { height: 460px; } } /* 좁으면 줄이 늘어 저장 단추가 잘린다 */
 /* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */
 .rule-top { display: grid; gap: 24px; margin-bottom: 24px; }
@@ -1687,17 +1674,12 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 @media (min-width: 720px) { .rule-grid { grid-template-columns: repeat(3, 1fr); } }
 /* 휴대폰: 같은 꼴 카드를 세로로 쌓으면 두 화면 넘게 내려야 한다. 이야기 카드처럼 옆으로 넘긴다 */
 @media (max-width: 719.98px) {
-  .ai-grid, .rule-grid { display: flex; gap: 12px; margin-inline: -20px; padding: 4px 20px 8px; overflow-x: auto; overscroll-behavior-x: contain;
+  .rule-grid { display: flex; gap: 12px; margin-inline: -20px; padding: 4px 20px 8px; overflow-x: auto; overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory; scroll-padding-inline: 20px; scrollbar-width: none; }
-  .ai-grid::-webkit-scrollbar, .rule-grid::-webkit-scrollbar { display: none; }
+  .rule-grid::-webkit-scrollbar { display: none; }
   .ai-talk { margin-bottom: 16px; }
-  .ai-card, .rule-card { flex: 0 0 min(320px, 88%); scroll-snap-align: start; }
-  /* 영상과 영수증 높이를 맞춘다. 다르면 짧은 카드 아래가 빈다 */
-  .ai-card .clip, .receipt-scan { aspect-ratio: 4 / 3; }
-  .receipt-scan { gap: 12px; padding: 12px; }
-  .scan-paper { padding: 8px; }
-  .scan-fields { gap: 4px; }
-  .scan-fields div { padding: 4px 8px; }
+  .rule-card { flex: 0 0 min(320px, 88%); scroll-snap-align: start; }
+  .photo-show .clip, .type-show .clip { aspect-ratio: 4 / 3; }
   /* 물어볼 말이 세 줄로 꺾이면 답이 화면 아래로 밀린다. 한 줄로 두고 옆으로 넘긴다 */
   .ai-talk { gap: 16px; }
   .ai-talk .chips { flex-wrap: nowrap; margin: 0 -20px; padding: 4px 20px;
@@ -1711,6 +1693,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   .duel-vs { margin: -12px 0; z-index: 1; } /* 두 상자 사이에 걸쳐 한 덩어리로 보이게 */
   .tm-result li { padding: 8px 0; }
 }
+/* 같은 질문, 다른 결과: 카톡 투표(회색·표만) VS TripMate(청록·근거·1인 얼마) */
 .duel { display: grid; gap: 16px; align-items: stretch; }
 .duel-card { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); display: grid; gap: 16px; align-content: start; padding: 20px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--surface); }
 .duel-label { font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }

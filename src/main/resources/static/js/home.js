@@ -267,14 +267,6 @@ function onceSeen(el, part, run) {
   observer.observe(el);
 }
 
-// 영수증 사진 칸: 사진이 먼저 보이고 금액·종류·메모가 한 칸씩 채워진다
-function fillScanOnScroll() {
-  var scan = document.querySelector('.receipt-scan');
-  if (!scan) return;
-  scan.classList.add('await-fill');
-  onceSeen(scan, 0.6, function () { scan.classList.replace('await-fill', 'filling'); });
-}
-
 // 물어보기 예시 대화. 말풍선과 저장 칸은 실제 물어보기 창(assistant.js)과 같은 모양·같은 말이다
 var AI_TALKS = {
   todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
@@ -652,7 +644,7 @@ function backgroundVideos() {
       loadVideo(video);
       playQuietly(video);
     });
-  }, { rootMargin: '-20% 0px' }); // 화면 가운데 온 것만 돈다. 위아래 끝에 걸친 영상까지 돌면 눈이 갈 곳이 여럿이 된다
+  }, { rootMargin: '-45% 0px' }); // 화면 한가운데에 온 하나만 돈다. 둘이 같이 돌면 눈이 갈 곳을 잃는다
   document.querySelectorAll('.bg-video').forEach(function (video) {
     video.addEventListener('playing', function () { video.classList.add('is-playing'); });
     observer.observe(video);
@@ -916,5 +908,4 @@ $(function () {
   aiTalks();
   if (REDUCE_MOTION) return;
   if (phone) tiltPhone(phone);
-  fillScanOnScroll();
 });

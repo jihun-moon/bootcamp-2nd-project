@@ -386,14 +386,13 @@ class StayControllerTest {
                 place("5", "이미 올린 독채"), place("2", "숲속 독채"), place("3", "달빛 펜션"), place("4", "별빛 펜션")));
 
         recommend("{}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.words[0]").value("독채펜션"))
                 .andExpect(jsonPath("$.picks[*].place.name", contains("숲속 독채", "강변 펜션", "달빛 펜션")))
                 .andExpect(jsonPath("$.picks[0].fits", contains("독채")))
                 .andExpect(jsonPath("$.picks[1].fits", empty()))
                 .andExpect(jsonPath("$.more").value(true));
 
         recommend("""
-                { "words": ["독채펜션"], "seen": ["https://place.map.kakao.com/2", "https://place.map.kakao.com/1",
+                { "seen": ["https://place.map.kakao.com/2", "https://place.map.kakao.com/1",
                   "https://place.map.kakao.com/3"] }""")
                 .andExpect(jsonPath("$.picks[*].place.name", contains("별빛 펜션")))
                 .andExpect(jsonPath("$.more").value(false));
@@ -418,23 +417,10 @@ class StayControllerTest {
     }
 
     @Test
-    void 추천은_AI_가_고른_검색어로_찾고_다른_곳을_볼_때는_AI_를_다시_안_부른다() throws Exception {
-        when(kakaoMapClient.ready()).thenReturn(true);
-        aiAnswers("{ \"words\": [\"한옥스테이\"] }");
-        when(kakaoMapClient.searchStays("가평 한옥스테이")).thenReturn(List.of(place("1", "고요 한옥")));
-
-        recommend("{}").andExpect(jsonPath("$.words", contains("한옥스테이")))
-                .andExpect(jsonPath("$.picks[0].place.name").value("고요 한옥"));
-        recommend("{ \"words\": [\"한옥스테이\"], \"seen\": [\"https://place.map.kakao.com/1\"] }")
-                .andExpect(jsonPath("$.picks", empty()));
-        verify(claude).send(any(), any());
-    }
-
-    @Test
     void 추천은_방_사람만_받는다() throws Exception {
         mvc.perform(post("/api/trips/1/stays/recommend").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().is4xxClientError());
-        recommend("{ \"words\": [\" \"] }").andExpect(status().isBadRequest());
+        recommend("{ \"seen\": [\" \"] }").andExpect(status().isBadRequest());
     }
 
     private static KakaoMapClient.Place place(String id, String name) {

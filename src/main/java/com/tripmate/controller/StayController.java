@@ -57,12 +57,12 @@ public class StayController {
         return ResponseEntity.ok(staySearchService.search(tripId, me, req.wish()));
     }
 
-    // POST: /api/trips/1/stays/recommend  { "words": null, "seen": [] }   설문에 맞는 세 곳
+    // POST: /api/trips/1/stays/recommend  { "seen": [] }   설문에 맞는 세 곳
     @PostMapping("/stays/recommend")
     public ResponseEntity<StayDto.Recommendation> recommend(@PathVariable Long tripId,
             @Valid @RequestBody StayDto.RecommendRequest req) {
-        var me = tripAccess.requireMember(tripId);
-        return ResponseEntity.ok(staySearchService.recommend(tripId, me, req));
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(staySearchService.recommend(tripId, req));
     }
 
     // GET: /api/trips/1/stays/map   후보들의 지도 자리와 우리 차로 걸리는 시간

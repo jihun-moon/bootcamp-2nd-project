@@ -624,15 +624,20 @@ function hasLink() {
 
 function paintForm() {
   var link = hasLink();
-  $('#btn-add').text(link ? '올리기' : '찾기');
+  var empty = !$('#stay-url').val().trim();
+  $('#btn-add').text(empty ? '우리에게 맞는 곳 추천받기' : '찾기');
+  if (link) $('#btn-add').text('올리기');
   $('#btn-stay-details').parent().prop('hidden', !link || !isFolded($('#stay-details')));
   if (link) $('#found').prop('hidden', true);
 }
 
 function submitForm(e) {
   e.preventDefault();
-  if (hasLink()) addStay();
-  else searchStays($('#stay-url').val().trim());
+  var wish = $('#stay-url').val().trim();
+  if (hasLink()) return addStay();
+  if (wish) return searchStays(wish);
+  seenPlaces = [];
+  recommendStays();
 }
 
 // POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
@@ -650,23 +655,17 @@ var SEARCH_FAILS = {
 };
 
 function searchStays(wish) {
-  if (!wish) {
-    // 빈칸으로 "찾기"부터 누르는 사람이 많다. 아무 일도 안 일어나면 고장으로 보여서 펜션부터 찾아 준다
-    wish = '펜션';
-    $('#stay-url').val(wish);
-  }
-  $('#btn-add').text('찾는 중…');
   showFinding();
   api('POST', '/api/trips/' + tripId + '/stays/search', { wish: wish.slice(0, WISH_MAX) }).done(function (found) {
     $('#found-note').text(found.places.length
-      ? found.words.join(' · ') + '로 찾았어요. 가격과 빈방, 바베큐 같은 조건은 이름을 눌러 확인해 주세요.'
+      ? found.words.join(' · ') + ' 검색 결과예요. 가격과 빈방, 바베큐 같은 조건은 이름을 눌러 확인해 주세요.'
       : '맞는 곳을 못 찾았어요. "독채", "풀빌라"처럼 짧게 적어 보세요.');
     showPlaces('#found', found.places, null, foundButton);
   }).fail(findFailed).always(findEnded);
 }
 
 function showFinding() {
-  $('#btn-add, #btn-recommend').prop('disabled', true);
+  $('#btn-add').prop('disabled', true).text('찾는 중…');
   $('#btn-other').prop('hidden', true);
   $('#found').prop('hidden', false);
   $('#found-note').text('지도에서 찾고 있어요. 몇 초 걸려요.');
@@ -680,35 +679,31 @@ function findFailed(xhr) {
 }
 
 function findEnded() {
-  $('#btn-add, #btn-recommend').prop('disabled', false);
+  $('#btn-add').prop('disabled', false);
   paintForm();
 }
 
-// POST: /api/trips/1/stays/recommend  { "words": null, "seen": [] }
-// -> { "words": ["독채펜션"], "picks": [{ "place": { "name", "url", ... }, "fits": ["독채"] }], "more": true }
-// "다른 곳 보기"는 처음 받은 검색어와 이미 본 곳을 같이 보내 다음 세 곳을 받는다
-var recommended = { words: null, seen: [] };
+// POST: /api/trips/1/stays/recommend  { "seen": [] }
+// -> { "picks": [{ "place": { "name", "url", ... }, "fits": ["독채"] }], "more": true }
+var seenPlaces = []; // "다른 곳 보기"를 누르면 이미 본 곳을 같이 보내 다음 세 곳을 받는다
 
 function recommendStays() {
   showFinding();
-  api('POST', '/api/trips/' + tripId + '/stays/recommend', recommended).done(function (found) {
+  api('POST', '/api/trips/' + tripId + '/stays/recommend', { seen: seenPlaces }).done(function (found) {
     var places = found.picks.map(function (pick) {
       var why = pick.fits.length ? '이름에 적힌 조건: ' + pick.fits.join(', ') : '';
       return $.extend({ why: why }, pick.place);
     });
-    var none = recommended.seen.length ? '더 보여 드릴 곳이 없어요.' : '지금은 추천할 곳을 못 찾았어요.';
-    recommended = {
-      words: found.words,
-      seen: recommended.seen.concat(places.map(function (place) { return place.url; }))
-    };
-    $('#found-note').text(places.length ? recommendNote(places) : none + ' 원하는 숙소를 말로 적거나 링크를 붙여 주세요.');
+    var none = seenPlaces.length ? '더 보여 드릴 곳이 없어요.' : '지금은 추천할 곳을 못 찾았어요.';
+    seenPlaces = seenPlaces.concat(places.map(function (place) { return place.url; }));
+    $('#found-note').text(places.length ? recommendNote() : none + ' 원하는 숙소를 말로 적거나 링크를 붙여 주세요.');
     $('#btn-other').prop('hidden', !found.more);
     showPlaces('#found', places, null, foundButton);
   }).fail(findFailed).always(findEnded);
 }
 
-// "꼭 원하는 조건(독채 4명, 온수풀 2명)에 맞춰 골랐어요."
-function recommendNote(places) {
+// "꼭 원하는 조건(독채 4명, 온수풀 2명)으로 찾아 가까운 곳부터 골랐어요." 이름에 조건이 적힌 곳은 그 줄에 따로 보인다
+function recommendNote() {
   var wanted = board.amenities.filter(function (amenity) {
     return board.preferences[amenity.key] && board.preferences[amenity.key].mustCount > 0;
   }).sort(function (a, b) {
@@ -716,12 +711,8 @@ function recommendNote(places) {
   }).slice(0, 3).map(function (amenity) {
     return amenity.label + ' ' + board.preferences[amenity.key].mustCount + '명';
   });
-  var fits = places.some(function (place) { return place.why; });
-  var how = '설문에 꼭 원하는 조건이 아직 없어서 가까운 곳부터 골랐어요.';
-  if (wanted.length) {
-    how = '꼭 원하는 조건(' + wanted.join(', ') + ')'
-      + (fits ? '에 맞춰 골랐어요.' : '이 이름에 적힌 곳은 없어서 가까운 곳부터 골랐어요.');
-  }
+  var how = wanted.length ? '꼭 원하는 조건(' + wanted.join(', ') + ')으로 찾아 가까운 곳부터 골랐어요.'
+    : '설문에 꼭 원하는 조건이 아직 없어서 가까운 곳부터 골랐어요.';
   return how + ' 가격과 빈방, 실제 시설은 이름을 눌러 확인해 주세요.';
 }
 
@@ -773,10 +764,6 @@ $(function () {
   $('#btn-find').click(function () {
     $('#stay-form')[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
     $('#stay-url')[0].focus({ preventScroll: true });
-  });
-  $('#btn-recommend').click(function () {
-    recommended = { words: null, seen: [] };
-    recommendStays();
   });
   $('#btn-other').click(recommendStays);
   $('#btn-reopen').click(function () { chooseStay(null); });

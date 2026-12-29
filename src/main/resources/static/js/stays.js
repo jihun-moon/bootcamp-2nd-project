@@ -655,23 +655,74 @@ function searchStays(wish) {
     wish = '펜션';
     $('#stay-url').val(wish);
   }
-  var button = $('#btn-add').prop('disabled', true).text('찾는 중…');
-  $('#found').prop('hidden', false);
-  $('#found-note').text('지도에서 찾고 있어요. 몇 초 걸려요.');
-  $('#found-map').prop('hidden', true);
-  $('#found-list').html('<li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li>');
+  $('#btn-add').text('찾는 중…');
+  showFinding();
   api('POST', '/api/trips/' + tripId + '/stays/search', { wish: wish.slice(0, WISH_MAX) }).done(function (found) {
     $('#found-note').text(found.places.length
       ? found.words.join(' · ') + '로 찾았어요. 가격과 빈방, 바베큐 같은 조건은 이름을 눌러 확인해 주세요.'
       : '맞는 곳을 못 찾았어요. "독채", "풀빌라"처럼 짧게 적어 보세요.');
     showPlaces('#found', found.places, null, foundButton);
-  }).fail(function (xhr) {
-    $('#found').prop('hidden', true);
-    if (xhr.status !== 401) showToast(SEARCH_FAILS[xhr.status] || '숙소를 찾지 못했어요. 다시 눌러 주세요.');
-  }).always(function () {
-    button.prop('disabled', false);
-    paintForm();
+  }).fail(findFailed).always(findEnded);
+}
+
+function showFinding() {
+  $('#btn-add, #btn-recommend').prop('disabled', true);
+  $('#btn-other').prop('hidden', true);
+  $('#found').prop('hidden', false);
+  $('#found-note').text('지도에서 찾고 있어요. 몇 초 걸려요.');
+  $('#found-map').prop('hidden', true).next('.map-open').remove();
+  $('#found-list').html('<li class="skeleton"></li><li class="skeleton"></li><li class="skeleton"></li>');
+}
+
+function findFailed(xhr) {
+  $('#found').prop('hidden', true);
+  if (xhr.status !== 401) showToast(SEARCH_FAILS[xhr.status] || '숙소를 찾지 못했어요. 다시 눌러 주세요.');
+}
+
+function findEnded() {
+  $('#btn-add, #btn-recommend').prop('disabled', false);
+  paintForm();
+}
+
+// POST: /api/trips/1/stays/recommend  { "words": null, "seen": [] }
+// -> { "words": ["독채펜션"], "picks": [{ "place": { "name", "url", ... }, "fits": ["독채"] }], "more": true }
+// "다른 곳 보기"는 처음 받은 검색어와 이미 본 곳을 같이 보내 다음 세 곳을 받는다
+var recommended = { words: null, seen: [] };
+
+function recommendStays() {
+  showFinding();
+  api('POST', '/api/trips/' + tripId + '/stays/recommend', recommended).done(function (found) {
+    var places = found.picks.map(function (pick) {
+      var why = pick.fits.length ? '이름에 적힌 조건: ' + pick.fits.join(', ') : '';
+      return $.extend({ why: why }, pick.place);
+    });
+    var none = recommended.seen.length ? '더 보여 드릴 곳이 없어요.' : '지금은 추천할 곳을 못 찾았어요.';
+    recommended = {
+      words: found.words,
+      seen: recommended.seen.concat(places.map(function (place) { return place.url; }))
+    };
+    $('#found-note').text(places.length ? recommendNote(places) : none + ' 원하는 숙소를 말로 적거나 링크를 붙여 주세요.');
+    $('#btn-other').prop('hidden', !found.more);
+    showPlaces('#found', places, null, foundButton);
+  }).fail(findFailed).always(findEnded);
+}
+
+// "꼭 원하는 조건(독채 4명, 온수풀 2명)에 맞춰 골랐어요."
+function recommendNote(places) {
+  var wanted = board.amenities.filter(function (amenity) {
+    return board.preferences[amenity.key] && board.preferences[amenity.key].mustCount > 0;
+  }).sort(function (a, b) {
+    return board.preferences[b.key].mustCount - board.preferences[a.key].mustCount;
+  }).slice(0, 3).map(function (amenity) {
+    return amenity.label + ' ' + board.preferences[amenity.key].mustCount + '명';
   });
+  var fits = places.some(function (place) { return place.why; });
+  var how = '설문에 꼭 원하는 조건이 아직 없어서 가까운 곳부터 골랐어요.';
+  if (wanted.length) {
+    how = '꼭 원하는 조건(' + wanted.join(', ') + ')'
+      + (fits ? '에 맞춰 골랐어요.' : '이 이름에 적힌 곳은 없어서 가까운 곳부터 골랐어요.');
+  }
+  return how + ' 가격과 빈방, 실제 시설은 이름을 눌러 확인해 주세요.';
 }
 
 // 이름·사진은 링크를 붙였을 때처럼 서버가 장소 소개에서 채운다
@@ -723,6 +774,11 @@ $(function () {
     $('#stay-form')[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth' });
     $('#stay-url')[0].focus({ preventScroll: true });
   });
+  $('#btn-recommend').click(function () {
+    recommended = { words: null, seen: [] };
+    recommendStays();
+  });
+  $('#btn-other').click(recommendStays);
   $('#btn-reopen').click(function () { chooseStay(null); });
   $('#btn-memo').click(openMemo);
   $('#memo-form').submit(saveMemo);

@@ -90,11 +90,14 @@
       </fieldset>
       </div>
       <button type="submit" id="btn-add" class="btn primary">찾기</button>
+      <!-- 무엇을 적을지 모를 때. 설문에서 꼭 원한 조건으로 세 곳을 고른다(stays.js recommendStays) -->
+      <button type="button" id="btn-recommend" class="btn">우리에게 맞는 곳 추천받기</button>
       <!-- 말로 찾은 결과(stays.js searchStays). 지도 번호와 목록 번호가 같다 -->
       <div id="found" class="stack" hidden>
         <p id="found-note" class="muted small" aria-live="polite"></p>
         <div id="found-map" class="car-map" hidden></div>
         <ol id="found-list" class="place-list"></ol>
+        <button type="button" id="btn-other" class="btn" hidden>다른 곳 보기</button>
       </div>
     </form>
   </main>

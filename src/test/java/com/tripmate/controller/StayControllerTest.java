@@ -362,6 +362,81 @@ class StayControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"wish\": \"" + wish + "\" }"));
     }
 
+    private ResultActions recommend(String body) throws Exception {
+        return mvc.perform(post("/api/trips/1/stays/recommend").session(minji)
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    // 도윤이 독채만 꼭 원하고 서울 마포구에서 차로 온다
+    private void doyunWantsDetached() throws Exception {
+        mvc.perform(put("/api/trips/1/members/3/survey").session(doyun).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        { "activity": "OUTDOOR", "planning": "OUTLINE", "hasCar": true, "separateDeparture": false,
+                          "departure": "서울 마포구", "mobilityLimited": false, "avoid": [],
+                          "preferences": { "DETACHED": 5, "KARAOKE": 1 } }"""))
+                .andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void 추천은_꼭_원하는_조건이_이름에_있는_곳을_앞에_두고_다른_곳은_본_곳과_후보를_뺀다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        doyunWantsDetached();
+        addStay("{ \"url\": \"https://place.map.kakao.com/5\", \"title\": \"이미 올린 독채\" }");
+        when(kakaoMapClient.searchStays("가평 독채펜션")).thenReturn(List.of(place("1", "강변 펜션"),
+                place("5", "이미 올린 독채"), place("2", "숲속 독채"), place("3", "달빛 펜션"), place("4", "별빛 펜션")));
+
+        recommend("{}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.words[0]").value("독채펜션"))
+                .andExpect(jsonPath("$.picks[*].place.name", contains("숲속 독채", "강변 펜션", "달빛 펜션")))
+                .andExpect(jsonPath("$.picks[0].fits", contains("독채")))
+                .andExpect(jsonPath("$.picks[1].fits", empty()))
+                .andExpect(jsonPath("$.more").value(true));
+
+        recommend("""
+                { "words": ["독채펜션"], "seen": ["https://place.map.kakao.com/2", "https://place.map.kakao.com/1",
+                  "https://place.map.kakao.com/3"] }""")
+                .andExpect(jsonPath("$.picks[*].place.name", contains("별빛 펜션")))
+                .andExpect(jsonPath("$.more").value(false));
+        verify(claude, never()).send(any(), any());
+    }
+
+    @Test
+    void 추천은_조건이_같으면_차로_가까운_곳부터이고_출발_동네는_안_내보낸다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        doyunWantsDetached();
+        var home = new KakaoMapClient.Point(126.9, 37.5);
+        var far = new KakaoMapClient.Place("1", "먼 독채", "경기 가평군", 127.9, 37.9, null);
+        var near = new KakaoMapClient.Place("2", "가까운 독채", "경기 가평군", 127.3, 37.6, null);
+        when(kakaoMapClient.searchStays("가평 독채펜션")).thenReturn(List.of(place("3", "길 모르는 독채"), far, near));
+        when(kakaoMapClient.find("서울 마포구")).thenReturn(Optional.of(home));
+        when(kakaoMapClient.drive(home, far.point())).thenReturn(Optional.of(new KakaoMapClient.Drive(90000, 7200, 0)));
+        when(kakaoMapClient.drive(home, near.point())).thenReturn(Optional.of(new KakaoMapClient.Drive(50000, 3600, 0)));
+
+        recommend("{}")
+                .andExpect(jsonPath("$.picks[*].place.name", contains("가까운 독채", "먼 독채", "길 모르는 독채")))
+                .andExpect(content().string(not(containsString("마포"))));
+    }
+
+    @Test
+    void 추천은_AI_가_고른_검색어로_찾고_다른_곳을_볼_때는_AI_를_다시_안_부른다() throws Exception {
+        when(kakaoMapClient.ready()).thenReturn(true);
+        aiAnswers("{ \"words\": [\"한옥스테이\"] }");
+        when(kakaoMapClient.searchStays("가평 한옥스테이")).thenReturn(List.of(place("1", "고요 한옥")));
+
+        recommend("{}").andExpect(jsonPath("$.words", contains("한옥스테이")))
+                .andExpect(jsonPath("$.picks[0].place.name").value("고요 한옥"));
+        recommend("{ \"words\": [\"한옥스테이\"], \"seen\": [\"https://place.map.kakao.com/1\"] }")
+                .andExpect(jsonPath("$.picks", empty()));
+        verify(claude).send(any(), any());
+    }
+
+    @Test
+    void 추천은_방_사람만_받는다() throws Exception {
+        mvc.perform(post("/api/trips/1/stays/recommend").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().is4xxClientError());
+        recommend("{ \"words\": [\" \"] }").andExpect(status().isBadRequest());
+    }
+
     private static KakaoMapClient.Place place(String id, String name) {
         return new KakaoMapClient.Place(id, name, "경기 가평군", 127.5, 37.8, null);
     }

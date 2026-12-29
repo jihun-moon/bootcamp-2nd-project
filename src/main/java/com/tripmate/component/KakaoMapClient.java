@@ -34,7 +34,7 @@ public class KakaoMapClient {
     private static final String STAY_URL =
             "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=5";
     private static final String STAY_LIST_URL =
-            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=6";
+            "https://dapi.kakao.com/v2/local/search/keyword.json?query={query}&category_group_code=AD5&size=15";
     // 반경 10km 안을 가까운 순으로
     private static final String NEARBY_URL = "https://dapi.kakao.com/v2/local/search/category.json"
             + "?category_group_code={code}&x={x}&y={y}&radius=10000&sort=distance&size=5";
@@ -188,7 +188,7 @@ public class KakaoMapClient {
         return Optional.empty();
     }
 
-    // "가평 독채펜션" 처럼 지역을 붙인 말로 숙박 장소를 여섯까지
+    // "가평 독채펜션" 처럼 지역을 붙인 말로 숙박 장소를 열다섯까지(카카오가 한 번에 주는 최대)
     public List<Place> searchStays(String query) {
         return places(get(STAY_LIST_URL, PlaceList.class, query));
     }

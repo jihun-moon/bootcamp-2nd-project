@@ -152,7 +152,7 @@ function showPlaceRows(box, places, action) {
   var list = $(box + '-list').empty();
   places.forEach(function (place, i) {
     var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', place.url).text(place.name + ' ↗');
-    var facts = [placeFar(place), place.address].filter(Boolean).join(' · ');
+    var facts = [place.why, placeFar(place), place.address].filter(Boolean).join(' · ');
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
     var number = $('<span class="place-no" aria-hidden="true">').text(i + 1);
     list.append($('<li>').append(number, words, action ? action(place) : null));

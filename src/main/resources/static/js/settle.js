@@ -307,7 +307,7 @@ function renderPayerPicker(board) {
     select.append($('<option>').val(member.id).text(name));
   });
   select.val(picked);
-  box.closest('form').find('.strong').first().text('먼저 낸 돈 적기');
+  box.closest('form').find('.strong').first().text('쓴 돈 적기');
 }
 
 // DELETE: /api/trips/1/expenses/3   지우면 모두의 보낼 돈이 바뀌고 되돌릴 수 없어 한 번 묻는다
@@ -577,7 +577,7 @@ function initSettle(trip) {
     if (opening) $('#settle-amount').focus();
   });
   if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
-  // 메모의 "영수증 적기"(FOOD), 개요의 "렌트비 적기"(RENT)에서 왔으면 무엇에 냈나까지 골라 둔다
+  // 메모의 "쓴 돈 적기"(FOOD), 개요의 "렌트비 적기"(RENT)에서 왔으면 무엇에 냈나까지 골라 둔다
   var asked = new URLSearchParams(location.search).get('kind');
   if (SETTLE_KINDS.some(function (kind) { return kind[0] === asked; })) {
     settleKind = asked;
@@ -587,8 +587,8 @@ function initSettle(trip) {
   $('#settle-drink button').click(function () {
     $(this).attr('aria-pressed', $(this).attr('aria-pressed') !== 'true');
   });
-  $('#btn-settle-share').text(tellLabel('카톡으로 정산 보내기', '정산 글 복사하기')).click(function () {
-    tellFriends(settleTrip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  $('#btn-settle-share').click(function () {
+    tellFriends(settleTrip, 'SETTLE_SET', settleText());
   });
   var settlement = loadSettle();
   // 공유 단추를 누른 뒤 서버를 기다리면 휴대폰 공유 창이 "사용자가 누른 것"으로 안 쳐져 막힌다. 그래서 미리 받아 둔다

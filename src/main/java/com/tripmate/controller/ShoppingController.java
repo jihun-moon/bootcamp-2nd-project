@@ -44,6 +44,22 @@ public class ShoppingController {
         return ResponseEntity.ok(shoppingService.saveMemo(tripId, req));
     }
 
+    // POST: /api/trips/1/shopping/memo/lines  { "text": "마시멜로 2봉 (예린)" }   살 것 한 줄 보태기
+    @PostMapping("/memo/lines")
+    public ResponseEntity<ShoppingDto.Board> addMemoLine(@PathVariable Long tripId,
+            @Valid @RequestBody ShoppingDto.MemoLineRequest req) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(shoppingService.addMemoLine(tripId, req.text()));
+    }
+
+    // PUT: /api/trips/1/shopping/memo/lines  { "text": "삼겹살 2kg", "checked": true }   담았어요. 그새 지워진 줄이면 404
+    @PutMapping("/memo/lines")
+    public ResponseEntity<ShoppingDto.Board> checkMemoLine(@PathVariable Long tripId,
+            @Valid @RequestBody ShoppingDto.MemoCheckRequest req) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(shoppingService.checkMemoLine(tripId, req.text(), req.checked()));
+    }
+
     // PUT: /api/trips/1/shopping/items/PORK_BELLY  { "amount": null }   "내가 살게"(산 뒤엔 amount 를 적어 다시)
     // 둘이 같은 줄을 거의 동시에 누르면 (trip, item) 유일 제약에 걸려 늦은 쪽은 409(GlobalExceptionHandler)
     @PutMapping("/items/{item}")

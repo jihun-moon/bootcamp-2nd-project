@@ -83,7 +83,7 @@ function addRoleLines(out, trip, roleBoard) {
     var reason = (picked[0].reasons || [])[0];
     out.push({ kind: 'row', left: role.title + '  ' + names, right: reason || '' });
   });
-  if (!roleBoard.assignments.length && !trip.solo) out.push({ kind: 'note', left: '역할은 아직 안 정했어요' });
+  if (!roleBoard.assignments.length && isSurveyNeeded(trip)) out.push({ kind: 'note', left: '역할은 아직 안 정했어요' });
 }
 
 // 숙소 줄을 더하고 1인 숙소비를 돌려준다. 1박(추가 인원 요금까지) × 박 수와 정산에 적힌 숙소값(paid) 가운데 큰 쪽을 나눈다
@@ -320,7 +320,7 @@ var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 
 
 $(function () {
   $('#receipt .muted').text(PRINTING_LINES[Math.floor(Math.random() * PRINTING_LINES.length)]);
-  $('#btn-receipt-share').text(shareLabel('카톡으로 영수증 보내기', '영수증 그림 저장하기')).click(shareReceipt);
+  $('#btn-receipt-share').text(shareLabel('영수증 공유하기', '영수증 그림 저장하기')).click(shareReceipt);
   loadTrip(tripId).done(function (trip) {
     var settlement = initSettle(trip);
     showNextTrip(trip);

@@ -4,22 +4,28 @@
 <body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <!-- 총무가 적고 다 같이 보는 메모가 먼저. 장은 다 같이 보러 가서 누가 무엇을 살지는 나누지 않는다.
-       아래 목록 셋(살 것·챙겨 갈 것·내 짐)은 하나씩 보고, 담거나 챙긴 것을 눌러 표시한다 -->
+  <!-- 살 것은 메모 글 하나로. 총무는 AI 가 쓴 초안을 고르고, 친구는 한 줄만 보태고, 마트에서는 다 같이 줄을 눌러 담는다.
+       아래에는 장보기에 필요한 것(살 양 기준·마트·영수증)과 챙길 목록 둘(챙겨 갈 것·내 짐) -->
   <main class="stack" aria-busy="true">
     <section class="box stack tight">
-      <div class="between"><h2><label for="memo">우리 메모</label></h2><span id="memo-state" class="muted small" role="status"></span></div>
-      <textarea id="memo" class="memo" maxlength="2000" rows="5"
-                placeholder="예) 삼겹살 4kg, 목살은 빼기&#10;과자는 각자&#10;숯은 펜션에서 빌려준대"></textarea>
-      <p class="muted small"><span id="memo-together">모두가 같이 보고 고쳐요. </span><span class="ai-only" hidden>AI에게 물으면 이 메모도 읽어요. </span>계좌번호나 문 비밀번호는 적지 마세요.</p>
+      <div class="between"><h2 id="memo-title">우리 메모</h2>
+        <div class="row"><span id="memo-state" class="muted small" role="status"></span><button type="button" id="btn-memo-edit" hidden></button></div></div>
+      <div id="memo-view" class="memo-view" hidden></div>
+      <form id="memo-add" class="row add-line" hidden>
+        <input type="text" name="label" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 더할 살 것" required>
+        <button type="submit" class="btn">더하기</button>
+      </form>
+      <textarea id="memo" class="memo" aria-labelledby="memo-title" maxlength="1000" rows="5"
+                placeholder="살 것&#10;- 삼겹살 2kg&#10;- 과자&#10;&#10;알아 둘 것&#10;숯은 펜션에서 빌려준대"></textarea>
+      <p id="memo-help" class="muted small"></p>
       <div class="row wrap action-row">
-        <button type="button" class="btn ai-only" data-ask="우리 메모를 살 것, 챙겨 갈 것, 주의할 것으로 정리해 줘" hidden>AI로 메모 정리</button>
-        <button type="button" class="btn ai-only" data-ask="메모랑 목록 보고 우리 뭐 빠졌는지 알려 줘" hidden>빠진 것 있어?</button>
+        <button type="button" class="btn ai-only" id="btn-memo-ai" hidden>AI로 메모 쓰기</button>
+        <button type="button" id="btn-shop-share" class="btn" hidden>친구들에게 알리기</button>
       </div>
     </section>
 
     <div id="list-view" class="segmented" role="group" aria-label="볼 목록">
-      <button type="button" data-view="buy" aria-pressed="true">살 것</button>
+      <button type="button" data-view="buy" aria-pressed="true">장보기</button>
       <button type="button" data-view="bring" aria-pressed="false">챙겨 갈 것</button>
       <button type="button" data-view="packing" aria-pressed="false">내 짐</button>
     </div>
@@ -28,16 +34,14 @@
       <div class="box stack">
         <div class="between"><h2>우리 인원이면 이만큼</h2><span id="shop-basis" class="muted small"></span></div>
         <div id="shop-plan" class="shop-plan"></div>
+        <dl id="shop-amounts" class="amounts"></dl>
+        <button type="button" id="btn-amounts" class="btn" hidden>이 양을 메모에 넣기</button>
         <!-- 방을 막 만들면 한 사람 몫이라 왜 이렇게 적은지 알려 준다 -->
         <p id="shop-early" class="muted small" hidden>친구들이 들어오고 날짜가 정해지면 양도 저절로 바뀌어요.</p>
-        <p class="muted small">숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
+        <p class="muted small">나머지 끼니는 남은 걸 먹거나 사 먹는 걸로 셌어요. 숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
       </div>
+      <!-- 살 것을 줄마다 적던 때의 줄. 쓴 돈이 적혀 있을 수 있어 지우지 않고 있을 때만 보인다 -->
       <ul id="buy-list" class="shop-list"></ul>
-      <form id="buy-form" class="row add-line" data-bring="false">
-        <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 마시멜로)" aria-label="더 살 것" required>
-        <input type="text" name="quantity" maxlength="10" placeholder="양" aria-label="양">
-        <button type="submit" class="btn">더하기</button>
-      </form>
 
       <!-- 가는 길에 덜 돌아가는 차례로 마트를 지도와 목록에. 숙소를 안 정했으면 방 지역까지로 잰다(places.js loadMarts) -->
       <section id="nearby" class="box stack" hidden>
@@ -51,14 +55,13 @@
         <div class="between"><h2>장 보고 나면</h2><span id="shop-spent" class="strong"></span></div>
         <p class="muted small">영수증 사진 한 장이면 돼요. 산 물건도 같이 적혀서 나중에 뭐 샀는지 볼 수 있어요.</p>
         <div class="row wrap action-row">
-          <a id="btn-receipt" class="btn primary">영수증 적기</a>
-          <button type="button" id="btn-shop-share" class="btn">카톡으로 목록 보내기</button>
+          <a id="btn-receipt" class="btn primary">쓴 돈 적기</a>
         </div>
       </div>
     </section>
 
     <section id="bring-view" class="stack" hidden>
-      <p class="muted small">같이 쓸 것이에요. 한 명만 챙기면 되니 "내가 챙길게"를 눌러 두고, 가방에 넣으면 동그라미를 눌러요.</p>
+      <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
       <ul id="bring-list" class="shop-list"></ul>
       <form id="bring-form" class="row add-line" data-bring="true">
         <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>

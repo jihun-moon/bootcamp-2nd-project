@@ -203,19 +203,19 @@ class TravelTest {
         var station = new KakaoMapClient.Point(126.91, 37.54);
         when(kakaoMapClient.find("합정역 2번 출구")).thenReturn(Optional.of(station));
         var meet = "{ \"time\": \"08:30\", \"place\": \"합정역 2번 출구\" }";
-        mvc.perform(put("/api/trips/1/meet").session(host).contentType(MediaType.APPLICATION_JSON).content(meet))
-                .andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/meet").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"time\": \"07:00\", \"place\": \"서울역\" }")).andExpect(status().isOk());
         mvc.perform(put("/api/trips/1/cars/1/meet").session(host).contentType(MediaType.APPLICATION_JSON).content(meet))
                 .andExpect(status().isOk());
 
         var road = new KakaoMapClient.Road(62_310, 4_210, List.of("강변북로"), List.of(station));
         when(kakaoMapClient.road(any(), any())).thenReturn(Optional.of(road));
 
-        // 같은 곳이면 이름표 하나로 모은다
+        // 차가 있으면 방 전체가 모이는 곳은 지도에 따로 안 찍는다. 만나는 곳은 차마다 하나다
         mvc.perform(get("/api/trips/1/cars/map").session(minji))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.stops", hasSize(1)))
-                .andExpect(jsonPath("$.stops[0].label").value("모이는 곳 · 재현 차"))
+                .andExpect(jsonPath("$.stops[0].label").value("재현 차"))
                 .andExpect(jsonPath("$.stops[0].x").value(126.91))
                 .andExpect(jsonPath("$.stops[0].way.km").value(62))
                 .andExpect(jsonPath("$.stops[0].way.minutes").value(70))

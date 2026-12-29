@@ -71,6 +71,8 @@ public class CarService {
         this.events = events;
     }
 
+    // 만나는 곳은 차마다 하나다. 차에 아직 안 적었으면 차를 나누기 전에 방장이 정해 둔 곳을 쓴다.
+    // 차에 적은 것이 있으면 시간과 곳을 섞지 않는다. 차가 서는 곳에 다른 시간을 붙이면 틀린 안내가 된다
     @Transactional(readOnly = true)
     public CarDto.Cars cars(Long tripId) {
         var trip = findTrip(tripId);
@@ -83,8 +85,8 @@ public class CarService {
         var cars = new ArrayList<CarDto.Car>();
         for (var driverId : seating.cars().keySet()) {
             var meet = meetByDriver.get(driverId);
-            var meetTime = (meet == null) ? null : meet.getMeetTime();
-            var meetPlace = (meet == null) ? null : meet.getMeetPlace();
+            var meetTime = (meet == null) ? trip.getMeetTime() : meet.getMeetTime();
+            var meetPlace = (meet == null) ? trip.getMeetPlace() : meet.getMeetPlace();
             cars.add(new CarDto.Car(driverId, nameById.get(driverId), meetTime, meetPlace,
                     seating.riders(driverId)));
         }
@@ -97,27 +99,22 @@ public class CarService {
         return seat(tripId, members(tripId));
     }
 
-    // 지도에 찍을 곳: 모이는 곳, 차마다 태우는 곳, 정한 숙소(없으면 방 지역). 출발 동네는 본인과 방장만 보는 값이라 넣지 않는다
+    // 지도에 찍을 곳: 차마다 태우는 곳(차가 없으면 모이는 곳), 정한 숙소(없으면 방 지역). 출발 동네는 본인과 방장만 보는 값이라 넣지 않는다
     @Transactional(readOnly = true)
     public CarDto.MapPlan mapPlan(Long tripId) {
         var trip = findTrip(tripId);
-        var seating = seat(tripId, trip.getMembers());
-        var mart = mart(trip, seating);
-        var martDriver = (mart == null) ? null : mart.driverId();
+        var board = cars(tripId);
+        var mart = board.mart();
         var stops = new ArrayList<CarDto.Stop>();
-        var martCarPicksUp = false;
-        for (var meet : meetRepository.findByDriverTripId(tripId)) {
-            var driver = meet.getDriver();
-            if (meet.getMeetPlace() == null || !seating.cars().containsKey(driver.getId())) continue;
-            var viaMart = driver.getId().equals(martDriver);
-            martCarPicksUp |= viaMart;
-            stops.add(new CarDto.Stop(driver.getName() + " 차", meet.getMeetPlace(), viaMart));
+        if (board.cars().isEmpty() && trip.getMeetPlace() != null) {
+            stops.add(new CarDto.Stop("모이는 곳", trip.getMeetPlace(), false));
         }
-        // 마트에 들를 차가 태우는 곳을 따로 안 적었으면 방 전체가 모이는 곳에서 떠난다
-        if (trip.getMeetPlace() != null) {
-            stops.add(0, new CarDto.Stop("모이는 곳", trip.getMeetPlace(), martDriver != null && !martCarPicksUp));
+        for (var car : board.cars()) {
+            if (car.meetPlace() == null) continue;
+            var viaMart = mart != null && car.driverId().equals(mart.driverId());
+            stops.add(new CarDto.Stop(car.driverName() + " 차", car.meetPlace(), viaMart));
         }
-        return new CarDto.MapPlan(trip.getDestination(), chosenStayTitle(tripId), stops, mart);
+        return new CarDto.MapPlan(trip.getDestination(), board.stayTitle(), stops, mart);
     }
 
     // 차가 갈 곳. 숙소를 아직 안 정했으면 null

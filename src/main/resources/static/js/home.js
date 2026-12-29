@@ -105,7 +105,7 @@ function bindTidy(trips) {
   $('#tidy-form').on('submit', function (e) {
     e.preventDefault();
     var rooms = list.find(':checked').map(function () { return $(this).data('room'); }).get();
-    askConfirm(leaveWarning(rooms), '나가기', true).done(function () {
+    askConfirm(leaveWarning(rooms), '방 나가기', true).done(function () {
       leaveButton.prop('disabled', true).text('나가는 중…');
       leaveRooms(rooms);
     });
@@ -381,8 +381,8 @@ function shadeHeaderOnScroll() {
 // from 은 처음 보일 자리, tap 은 진짜로 누르고 point 는 가리키기만, next 는 끝나고 "직접 눌러 보세요"로 반짝일 단추.
 // 단추가 하는 일은 demo-room.js(체험 방과 같은 코드)
 var SCENES = {
-  shopping: { panel: 'shopping', from: '.memo', next: '[data-claim]', play: [
-    { point: '.memo' },
+  shopping: { panel: 'shopping', from: '.memo-view', next: '[data-claim]', play: [
+    { point: '.memo-view' },
     { tap: '.list-view [data-view="bring"]' },
     { tap: '[data-claim]' }] },
   dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
@@ -775,7 +775,7 @@ function stickyAfterHero() {
   // 눌러 보는 휴대폰이 보이는 동안도 숨는다. 글 카드·휴대폰·넘기기 단추가 한 화면에 다 들어오게(PC 는 자리가 넉넉하다)
   var tourPhone = document.querySelector('.tour-stage');
   if (tourPhone && !TOUR_WIDE.matches) observer.observe(tourPhone);
-  // 내 여행방 목록을 펼친 동안도 숨는다("+ 새 방"이 목록에 있고, 아래 붙은 단추가 카드 단추를 가린다)
+  // 내 여행방 목록을 펼친 동안도 숨는다("+ 방 만들기"이 목록에 있고, 아래 붙은 단추가 카드 단추를 가린다)
   observer.observe(document.getElementById('my-trips'));
 }
 
@@ -891,7 +891,7 @@ function shareQuizCard() {
 $(function () {
   $('.quiz input').on('change', showQuizResult);
   $('#quiz-card').text(shareLabel('결과 카드 공유하기', '결과 카드 저장하기')).on('click', shareQuizCard);
-  $('#quiz-share').text(shareLabel('친구한테도 해 보라고 보내기', '친구 부를 글 복사하기')).on('click', function () {
+  $('#quiz-share').text('친구에게 공유하기').on('click', function () {
     var text = '나 여행 가면 "' + $('#quiz-role').text() + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz';
     shareText(text, '복사했어요. 단톡방에 던져 보세요.');
   });

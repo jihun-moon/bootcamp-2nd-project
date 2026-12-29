@@ -77,15 +77,11 @@
             <button type="button" class="toggle">설거지</button><button type="button" class="toggle">고기 굽기</button><button type="button" class="toggle">커피 사기</button><button type="button" class="toggle">심부름</button>
           </div>
         </div>
-        <button type="button" id="show-all" class="link small muted" data-show-all>모이는 곳·규칙·사람 보기</button>
+        <button type="button" id="show-all" class="link small muted" data-show-all>규칙·사람 보기</button>
       </div>
       <div class="ov-side">
-        <!-- 방 규칙·모이는 곳: 실제 개요와 같은 칸. 참여자에게 보이는 꼴(방장이 정한 것을 읽기만) -->
+        <!-- 방 규칙: 실제 개요와 같은 칸. 참여자에게 보이는 꼴(방장이 정한 것을 읽기만) -->
         <div class="ov-rules box stack">
-          <!-- 내가 타는 차가 태우는 곳. 차를 바꾸면 같이 바뀐다(demo-room.js demoRide) -->
-          <div class="stack meet"><h2>모이는 곳</h2>
-            <p class="my-meet">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="수원역 4번 출구 지도 보기"
-              href="https://map.kakao.com/link/search/수원역 4번 출구">수원역 4번 출구 ↗</a></p></div>
           <h2>방 규칙</h2>
           <ul class="stack">
             <li class="between"><span class="strong">운전한 사람 기름값</span><span>빼 줘요</span></li>
@@ -94,11 +90,11 @@
           </ul>
         </div>
         <div id="cars-card" class="ov-cars box stack">
-          <h2>차</h2>
+          <h2>차·모이는 곳</h2>
           <div id="car-map" class="car-map" hidden></div>
           <p class="muted small">차마다 가까운 곳에서 태워요. 기름값은 그 차에 탄 사람끼리 나눠요.</p>
           <ul class="map-ways">
-            <li><div><b>모이는 곳 · 재현 차</b> 약 2시간 8분 · 77km</div><a class="btn small" target="_blank" rel="noopener"
+            <li><div><b>재현 차</b> 약 2시간 8분 · 77km</div><a class="btn small" target="_blank" rel="noopener"
               href="https://map.kakao.com/link/from/합정역,37.5496,126.9139/to/가평,37.8315,127.5096">길찾기 ↗</a></li>
             <li><div><b>민지 차</b> 약 1시간 53분 · 76km</div><a class="btn small" target="_blank" rel="noopener"
               href="https://map.kakao.com/link/from/수원역,37.2660,126.9999/to/가평,37.8315,127.5096">길찾기 ↗</a></li>
@@ -156,7 +152,7 @@
           <h3>온수풀 독채 지킴이</h3>
           <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
           <p class="type-tags">#온수풀 러버 #독채 집순이 #바베큐 대기</p>
-          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 이 글을 단톡방에 올릴 수 있어요." data-phone="카톡으로 자랑하기">자랑 글 복사하기</button>
+          <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 카톡에서 단톡방을 골라 바로 보내요.">유형 공유하기</button>
             <button type="button" class="link" data-in-room="진짜 방에서는 AI가 다른 이름을 지어 줘요.">다른 이름으로 다시 짓기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
@@ -170,8 +166,8 @@
       <div class="between wrap">
         <div class="with-help"><h2>누가 뭐 할까요?</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
           <p class="help-text" hidden>설문 답을 보고 어울리는 사람을 넣어 둔 거예요. 하고 싶은 역할은 &quot;내가 할게&quot;를 누르고, 이름 카드를 누르면 옮기거나 바꿀 수 있어요.</p></div>
-        <div class="row wrap action-row"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 나와요." data-phone="카톡으로 결과 카드 보내기">결과 카드 저장하기</button>
-          <button type="button" class="btn" data-in-room="진짜 방에서는 누가 뭘 맡았는지 글로 나와요." data-phone="카톡으로 글 보내기">글로 복사하기</button></div>
+        <div class="row wrap action-row"><button type="button" class="btn primary" data-in-room="진짜 방에서는 역할표가 그림 한 장으로 나와요." data-phone="결과 카드 공유하기">결과 카드 저장하기</button>
+          <button type="button" class="btn" data-in-room="진짜 방에서는 누가 뭘 맡았는지 방 친구들에게 가요.">친구들에게 알리기</button></div>
       </div>
       <div class="board">
         <section class="column" data-role="총무·일정" data-capacity="1"><h3>총무·일정<span class="tag">필수</span><span class="tag role-count">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
@@ -255,22 +251,37 @@
       </ul>
     </section>
 
-    <!-- 메모: 실제 메모 화면(shopping.html)과 같은 칸. 목록 셋은 demo-room.js 가 채우고, 양은 서버와 같은 셈으로 다시 센다 -->
+    <!-- 메모: 실제 메모 화면(shopping.html)과 같은 칸. 글과 목록은 demo-room.js 가 그리고, 양은 서버와 같은 셈으로 다시 센다 -->
     <section class="stack" data-panel="shopping" hidden>
       <div class="box stack tight">
-        <div class="between"><h2>우리 메모</h2><span class="muted small memo-state" role="status"></span></div>
-        <textarea class="memo" maxlength="2000" rows="5" aria-label="우리 메모">장은 가는 길에 마트에서 다 같이 봐요
-과자는 각자 먹고 싶은 거 하나씩
-숯은 펜션에서 빌려준대요. 4봉까지 안 사도 됨
+        <div class="between"><h2>우리 메모</h2>
+          <div class="row"><span class="muted small memo-state" role="status"></span><button type="button" class="memo-edit"></button></div></div>
+        <div class="memo-view"></div>
+        <form class="row add-line" data-memo-add>
+          <input type="text" name="label" maxlength="40" placeholder="더 살 것 (예: 마시멜로 2봉)" aria-label="메모에 더할 살 것" required>
+          <button type="submit" class="btn">더하기</button>
+        </form>
+        <textarea class="memo" maxlength="1000" rows="5" aria-label="우리 메모" hidden>살 것
+- 삼겹살 1.7kg
+- 목살 700g
+- 쌈채소 2봉
+- 소주 5병
+- 맥주 500ml 14캔
+- 라면 8개
+- 생수 2L 8병
+- 마시멜로 2봉 (예린)
+
+알아 둘 것
+숯은 펜션에서 빌려준대요
 예린 새우 알레르기</textarea>
-        <p class="muted small">모두가 같이 보고 고쳐요. AI에게 물으면 이 메모도 읽어요. 계좌번호나 문 비밀번호는 적지 마세요.</p>
+        <p class="muted small">계좌번호나 문 비밀번호는 적지 마세요.</p>
         <div class="row wrap action-row">
-          <button type="button" class="btn" data-in-room="진짜 방에서는 물어보기 창이 열리고, AI가 메모를 살 것·챙겨 갈 것·주의할 것으로 나눠 줘요.">AI로 메모 정리</button>
-          <button type="button" class="btn" data-in-room="진짜 방에서는 물어보기 창이 열리고, AI가 메모와 목록을 보고 빠진 걸 알려 줘요.">빠진 것 있어?</button>
+          <button type="button" class="btn" data-in-room="진짜 방에서는 물어보기 창이 열리고, AI가 메모를 살 것과 알아 둘 것으로 정리하고 빠진 것도 찾아 줘요.">AI로 메모 정리</button>
+          <button type="button" class="btn" data-in-room="진짜 방에서는 메모와 챙겨 갈 것이 방 친구들 카톡으로 가요.">친구들에게 알리기</button>
         </div>
       </div>
       <div class="segmented list-view" role="group" aria-label="볼 목록">
-        <button type="button" data-view="buy" aria-pressed="true">살 것</button>
+        <button type="button" data-view="buy" aria-pressed="true">장보기</button>
         <button type="button" data-view="bring" aria-pressed="false">챙겨 갈 것</button>
         <button type="button" data-view="packing" aria-pressed="false">내 짐</button>
       </div>
@@ -279,19 +290,16 @@
         <div class="box stack">
           <div class="between"><h2>우리 인원이면 이만큼</h2><span class="muted small">8명 · 2박 기준</span></div>
           <div class="shop-plan">
+            <div class="between"><span>고기 굽기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="고기 굽기 줄이기">−</button><b class="plan-bbq">1번</b><button type="button" class="btn" data-step="1" aria-label="고기 굽기 늘리기">+</button></div></div>
+            <div class="between"><span>아침 해 먹기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="아침 해 먹기 줄이기">−</button><b class="plan-breakfast">1번</b><button type="button" class="btn" data-step="1" aria-label="아침 해 먹기 늘리기">+</button></div></div>
             <div class="between"><span>1인 고기</span><div class="stepper"><button type="button" class="btn" data-step="-50" aria-label="1인 고기 줄이기">−</button><b class="plan-meat">300g</b><button type="button" class="btn" data-step="50" aria-label="1인 고기 늘리기">+</button></div></div>
             <div class="between"><span>고기 종류</span><div class="segmented plan-choice plan-kind" role="group" aria-label="고기 종류"><button type="button" aria-pressed="true">삼겹살·목살</button><button type="button" aria-pressed="false">삼겹살만</button></div></div>
             <div class="between"><span>술 마시는 사람</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="술 마시는 사람 줄이기">−</button><b class="plan-drinkers">7명</b><button type="button" class="btn" data-step="1" aria-label="술 마시는 사람 늘리기">+</button></div></div>
             <div class="between"><span>술 양</span><div class="segmented plan-choice plan-drink" role="group" aria-label="술 양"><button type="button" aria-pressed="false">가볍게</button><button type="button" aria-pressed="true">보통</button><button type="button" aria-pressed="false">많이</button></div></div>
           </div>
-          <p class="muted small">숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
+          <dl class="amounts"></dl>
+          <p class="muted small">나머지 끼니는 남은 걸 먹거나 사 먹는 걸로 셌어요. 숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
         </div>
-        <ul class="shop-list" data-list="buy"></ul>
-        <form class="row add-line" data-add="buy">
-          <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 마시멜로)" aria-label="더 살 것" required>
-          <input type="text" name="quantity" maxlength="10" placeholder="양" aria-label="양">
-          <button type="submit" class="btn">더하기</button>
-        </form>
         <div class="box stack">
           <h2>어느 마트에서 살까요?</h2>
           <p class="muted small">가평까지 가는 길에 덜 돌아가는 순이에요.</p>
@@ -305,14 +313,13 @@
           <h2>장 보고 나면</h2>
           <p class="muted small">영수증 사진 한 장이면 돼요. 산 물건도 같이 적혀서 나중에 뭐 샀는지 볼 수 있어요.</p>
           <div class="row wrap action-row">
-            <button type="button" class="btn primary" data-goto="receipt">영수증 적기</button>
-            <button type="button" class="btn" data-in-room="진짜 방에서는 메모와 목록이 단톡방에 올릴 글로 나와요." data-phone="카톡으로 목록 보내기">목록 복사하기</button>
+            <button type="button" class="btn primary" data-goto="receipt">쓴 돈 적기</button>
           </div>
         </div>
       </div>
 
       <div class="stack" data-list-view="bring" hidden>
-        <p class="muted small">같이 쓸 것이에요. 한 명만 챙기면 되니 "내가 챙길게"를 눌러 두고, 가방에 넣으면 동그라미를 눌러요.</p>
+        <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
         <ul class="shop-list" data-list="bring"></ul>
         <form class="row add-line" data-add="bring">
           <input type="text" name="label" maxlength="20" placeholder="더할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
@@ -338,7 +345,7 @@
 
     <!-- 영수증: 실제 방의 receipt.js 가 그리는 것과 같은 꼴. 값은 위 예시(역할·숲속 독채 1박 32만원·운전자 빼고 교통비)에서 셈 -->
     <section class="stack loose" data-panel="receipt" hidden>
-      <!-- 다녀와서 정산(settle.js 와 같은 꼴). 도윤이 회비로 숙소 640,000원과 소주 21,000원, 재현·민지가 기름값, 서연이 고기 96,000원,
+      <!-- 다녀와서 정산(settle.js 와 같은 꼴). 도윤이 회비로 숙소 640,000원과 맥주 21,000원, 재현·민지가 기름값, 서연이 고기 96,000원,
            하준이 18,000원을 냈을 때 실제 방이 낸 값. 나는 하준 -->
       <div class="settle box stack">
         <div class="between wrap"><div class="with-help"><h2>누가 누구에게 얼마</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
@@ -369,9 +376,9 @@
           <li class="settle-row"><span><b>예린</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">4,600원</b></li>
           <li class="settle-row"><span><b>시우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">1,600원</b></li>
         </ol>
-        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 얼마 보낼지 글로 나와요." data-phone="카톡으로 정산 보내기">정산 글 복사하기</button>
+        <button type="button" class="btn primary block" data-in-room="진짜 방에서는 누가 얼마 보낼지 방 친구들에게 가요.">친구들에게 알리기</button>
         <div class="stack settle-form">
-          <p class="strong">내가 먼저 낸 돈 적기</p>
+          <p class="strong">쓴 돈 적기</p>
           <div class="settle-ways">
             <button type="button" class="btn" data-in-room="진짜 방에서는 영수증을 찍으면 금액을 읽어서 채워 줘요.">영수증 사진</button>
             <button type="button" class="btn" data-in-room="진짜 방에서는 &quot;마트에서 3만2천원 냈어&quot;라고만 하면 돼요.">AI로 적기</button>
@@ -382,9 +389,10 @@
           <li class="between"><span>도윤 · 숙소 · 숲속 독채 펜션</span><span>640,000원</span></li>
           <li class="between"><span>재현 · 교통 · 왕복 기름</span><span>22,000원</span></li>
           <li class="between"><span>민지 · 교통 · 왕복 기름·톨비</span><span>30,200원</span></li>
-          <li class="between"><details class="line-detail"><summary>서연 · 식비 · 고기</summary><p class="muted keep-lines">삼겹살 3.4kg 68,000원
-목살 1.4kg 28,000원</p></details><span>96,000원</span></li>
-          <li class="between"><span>도윤 · 술 · 소주</span><span>21,000원</span></li>
+          <li class="between"><details class="line-detail"><summary>서연 · 식비 · 장본 것</summary><p class="muted keep-lines">삼겹살 1.7kg 34,000원
+목살 700g 14,000원
+쌈채소·숯·라면 48,000원</p></details><span>96,000원</span></li>
+          <li class="between"><span>도윤 · 술 · 맥주</span><span>21,000원</span></li>
           <li class="between"><span>하준 · 식비 · 숯</span><button type="button" class="icon-btn remove-btn" title="지우기" aria-label="숯 지우기" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>18,000원</span></li>
         </ul>
         <p class="muted small">우리 규칙: 기름값·톨비는 운전한 사람 빼고, 술은 마신 사람끼리, 숙소값은 빠진 사람도 똑같이 나눠요. 보낼 돈은 100원 단위로 맞춰요.</p>
@@ -409,7 +417,7 @@
         <hr class="receipt-cut">
         <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
       </article></div></div>
-      <button type="button" class="btn primary big block" data-in-room="진짜 방에서는 이 영수증이 그림 한 장으로 나와요." data-phone="카톡으로 영수증 보내기">영수증 그림 저장하기</button>
+      <button type="button" class="btn primary big block" data-in-room="진짜 방에서는 이 영수증이 그림 한 장으로 나와요." data-phone="영수증 공유하기">영수증 그림 저장하기</button>
       </div>
     </section>
 

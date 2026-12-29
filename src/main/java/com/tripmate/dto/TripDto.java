@@ -35,6 +35,10 @@ public final class TripDto {
     public record Solo(boolean on) {
     }
 
+    // { "on": true }   둘이 가는 여행. 설문·역할·돈 규칙·회비를 묻지 않는다
+    public record Duo(boolean on) {
+    }
+
     // PUT /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
     // 칸마다 null 이면 "아직 안 정함". 세 칸을 한 번에 보내 덮어쓴다
     public record Rules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
@@ -49,7 +53,7 @@ public final class TripDto {
     // nextTripId 는 이 방에서 이어 만든 다음 여행 방(없으면 null). 개요가 "2탄 방이 열렸어요"를 띄운다
     public record Response(Long id, String title, String destination, LocalDate startDate, LocalDate endDate,
             String inviteCode, Long meId, List<MemberResponse> members, Rules rules, Long nextTripId,
-            Meet meet, RoomDraw roomDraw, DutyDraw dutyDraw, boolean autoTalk, boolean solo) {
+            Meet meet, RoomDraw roomDraw, DutyDraw dutyDraw, boolean autoTalk, boolean solo, boolean duo) {
 
         public static Response of(Trip trip, Member me) {
             return of(trip, me, null);
@@ -60,7 +64,8 @@ public final class TripDto {
             var meet = new Meet(trip.getMeetTime(), trip.getMeetPlace());
             return new Response(trip.getId(), trip.getTitle(), trip.getDestination(), trip.getStartDate(),
                     trip.getEndDate(), trip.getInviteCode(), me.getId(), members, Rules.from(trip), nextTripId,
-                    meet, RoomDraw.from(trip), DutyDraw.from(trip), me.isAutoTalk(), trip.isSolo());
+                    meet, RoomDraw.from(trip), DutyDraw.from(trip), me.isAutoTalk(), trip.isSolo(),
+                    trip.isDuo());
         }
     }
 
@@ -82,7 +87,7 @@ public final class TripDto {
             var over = trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
             if (me != null && !over) {
                 if (host && members.size() == 1 && !trip.isSolo()) todo.add("invite");
-                if (!me.isSurveyDone() && !trip.isSolo()) todo.add("survey");
+                if (!me.isSurveyDone() && trip.isSurveyNeeded()) todo.add("survey");
                 else if (trip.getStartDate() == null && me.getAvailableDates().isEmpty()) todo.add("dates");
             }
             var appMembers = trip.getAppMembers();
@@ -113,12 +118,13 @@ public final class TripDto {
     public record Invite(String inviteCode) {
     }
 
-    // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다
-    public record Joined(Long tripId) {
+    // POST /api/invites/{inviteCode} 의 응답. 화면이 이 방으로 옮겨 간다. surveyNeeded 가 false 면 설문 말고 개요로
+    public record Joined(Long tripId, boolean surveyNeeded) {
     }
 
-    // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/og/...)이 뜬다
-    public record InvitePreview(String title, String description, String image) {
+    // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/og/...)이 뜬다.
+    // surveyNeeded 가 false 면 둘이 가는 방이라 "설문 1분" 안내를 그리지 않는다
+    public record InvitePreview(String title, String description, String image, boolean surveyNeeded) {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,

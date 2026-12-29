@@ -10,6 +10,7 @@ import com.tripmate.dto.StayDto;
 import com.tripmate.dto.SurveyDto;
 import com.tripmate.dto.TripDto;
 import com.tripmate.entity.Chore;
+import com.tripmate.entity.ShoppingPlan;
 import com.tripmate.entity.ExpenseKind;
 import com.tripmate.entity.Member;
 import jakarta.validation.Validator;
@@ -218,6 +219,9 @@ public class AssistantActions {
     // 저장은 두 칸을 통째로 바꾸므로, 말하지 않은 칸은 지금 값을 그대로 넣는다
     private Action meet(TripDto.Meet request, Long tripId, Member me) {
         if (!me.isHost()) throw new NotPossible("모이는 시간·장소는 방장만 정한다");
+        if (!carService.cars(tripId).cars().isEmpty()) {
+            throw new NotPossible("차가 있는 방은 만나는 곳이 차마다 있다. set_car_meet 로 그 차에 정하라");
+        }
         var now = tripService.find(tripId, me).meet();
         var time = request.time() == null ? now.time() : request.time();
         var place = request.place() == null ? now.place() : request.place();
@@ -300,25 +304,27 @@ public class AssistantActions {
         var before = shoppingService.board(tripId).memo();
         var request = new ShoppingDto.MemoRequest(memo.strip(), before);
         if (request.memo().isEmpty()) throw new NotPossible("메모에 적을 글이 없다");
-        if (!validator.validate(request).isEmpty()) throw new NotPossible("메모는 2000자까지다");
+        if (!validator.validate(request).isEmpty()) throw new NotPossible("메모는 " + ShoppingPlan.MAX_MEMO + "자까지다");
         return new Action("우리 메모", request.memo(), "이렇게 적기", "PUT", "/shopping/memo", request);
     }
 
     private Action shoppingPlan(JsonNode input) {
         var request = read(input, ShoppingDto.PlanRequest.class);
         var parts = new ArrayList<String>();
+        if (request.bbqMeals() != null) parts.add("고기 굽기 " + request.bbqMeals() + "번");
+        if (request.breakfasts() != null) parts.add("아침 해 먹기 " + request.breakfasts() + "번");
         if (request.meatGrams() != null) parts.add("1인 고기 " + request.meatGrams() + "g");
         if (request.drinkers() != null) parts.add("술 마시는 사람 " + request.drinkers() + "명");
         if (request.drinkLevel() != null) parts.add("술 양 " + request.drinkLevel().getLabel());
-        if (parts.isEmpty()) throw new NotPossible("고기 양이나 술 양을 말해야 한다");
+        if (parts.isEmpty()) throw new NotPossible("고기를 몇 번 구울지나 고기 양, 술 양을 말해야 한다");
         return new Action("살 양", String.join(" · ", parts), "정하기", "PUT", "/shopping/plan", request);
     }
 
     private Action addShopping(ShoppingDto.ExtraRequest request) {
         var what = request.quantity() == null ? request.label() : request.label() + " " + request.quantity();
         if (!request.bring()) {
-            var toBuy = new ShoppingDto.ExtraRequest(request.label(), request.quantity(), false, false);
-            return new Action(what, "살 것에 더해요", "더하기", "POST", "/shopping/extras", toBuy);
+            var line = new ShoppingDto.MemoLineRequest(what);
+            return new Action(what, "우리 메모에 적어요", "적기", "POST", "/shopping/memo/lines", line);
         }
         var detail = "챙겨 갈 것에 더해요" + (Boolean.TRUE.equals(request.mine()) ? " · 내가 챙겨요" : "");
         return new Action(what, detail, "더하기", "POST", "/shopping/extras", request);
@@ -641,7 +647,7 @@ public class AssistantActions {
     private enum Menu {
         INVITE("친구 초대하기", "초대 링크를 카톡으로 보내요", "초대", "#btn-share-invite"),
         BIG_TEXT("글씨 크기 바꾸기", "이 기기에서만 바뀌어요", "바꾸기", "#btn-big-text"),
-        LEAVE("이 방 나가기", "누르면 한 번 더 물어봐요", "나가기", "#btn-leave"),
+        LEAVE("방 나가기", "누르면 한 번 더 물어봐요", "나가기", "#btn-leave"),
         LOGOUT("로그아웃", "이 기기에서 나가요", "로그아웃", "#btn-logout");
 
         private final Action action;

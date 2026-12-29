@@ -11,7 +11,7 @@ var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
 var ASSISTANT_HOWTO = '이거 어떻게 쓰는 거야?';
 var ASSISTANT_SUGGESTIONS = [{ text: '단톡에 보낼 준비 현황 공지 써 줘' }];
 var ASSISTANT_TAB_SUGGESTIONS = {
-  overview: [{ text: '설문 안 한 사람 콕 찔러 줘' }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
+  overview: [{ text: '설문 안 한 사람 콕 찔러 줘', survey: true }, { text: '낸 돈 적기', start: '내가 낸 돈: ' }],
   roles: [{ text: '내 역할은 뭘 하면 돼?' }, { text: '이 역할 할래요', start: '내가 맡을 역할: ' }],
   stays: [{ text: '우리한테 맞는 숙소는?' }, { text: '투표 안 한 사람 콕 찔러 줘' }],
   shopping: [{ text: '메모랑 목록 보고 우리 뭐 빠졌는지 알려 줘' }, { text: '메모에 적기', start: '메모에 적어 줘: ' }],
@@ -200,7 +200,7 @@ function addAssistantBubble(who, text) {
     $('<button type="button" class="link small">').text('복사').click(function () {
       copyAndTell(text, '답을 복사했어요.');
     }).appendTo(actions);
-    $('<button type="button" class="link small">').text('단톡에 보내기').click(function () {
+    $('<button type="button" class="link small">').text('공유').click(function () {
       shareText(text, '답을 복사했어요. 단톡방에 붙여 넣어 주세요.');
     }).appendTo(actions);
   }
@@ -526,10 +526,12 @@ $(function () {
   var tabChips = ASSISTANT_TAB_SUGGESTIONS[assistantTab()] || [];
   var always = [{ text: ASSISTANT_TODO }, { text: ASSISTANT_HOWTO }];
   always.concat(tabChips, ASSISTANT_SUGGESTIONS).forEach(function (chip) {
-    $('<button type="button" class="chip">').text(chip.text).click(function () {
-      if (chip.start) startAssistantSentence(chip.start);
-      else askAssistant(chip.text);
-    }).appendTo('#assistant-chips');
+    // 혼자나 둘이 가는 방이면 loadTrip 이 설문 이야기를 숨긴다
+    $('<button type="button" class="chip">').text(chip.text).toggleClass('for-survey', !!chip.survey)
+      .click(function () {
+        if (chip.start) startAssistantSentence(chip.start);
+        else askAssistant(chip.text);
+      }).appendTo('#assistant-chips');
   });
   assistantTurns = loadAssistantTurns();
   assistantTurns.forEach(function (turn) {

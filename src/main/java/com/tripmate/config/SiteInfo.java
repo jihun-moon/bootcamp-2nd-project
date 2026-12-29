@@ -35,7 +35,7 @@ public class SiteInfo {
         return UNSET.equals(kakaoJsKey) ? null : kakaoJsKey;
     }
 
-    // 카톡으로 바로 보내기: "off" 서버에서 꺼 뒀거나 손님, "ask" 아직 동의 안 함, "on" 바로 보낼 수 있음
+    // 카톡으로 바로 알리기: "off" 서버에서 꺼 뒀거나 손님, "ask" 아직 동의 안 함, "on" 바로 보낼 수 있음
     @ModelAttribute("kakaoTalk")
     public String kakaoTalk() {
         if (!kakaoTalk.isAvailable()) return "off";

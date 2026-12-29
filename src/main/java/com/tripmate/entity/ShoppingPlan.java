@@ -11,6 +11,7 @@ import java.util.Set;
 public class ShoppingPlan {
 
     public static final int DEFAULT_MEAT_GRAMS = 300;
+    public static final int DEFAULT_MEALS = 1;
     public static final int MAX_MEMO = 1000;
 
     @Id
@@ -22,6 +23,10 @@ public class ShoppingPlan {
 
     private Integer drinkers;   // null = 각자 고른 "술 마셔요"로 센다
     private int meatGrams = DEFAULT_MEAT_GRAMS;
+
+    // 고기 굽는 횟수와 아침 해 먹는 횟수. null = 한 번. 며칠을 가도 끼니마다 해 먹지는 않는다
+    private Integer bbqMeals;
+    private Integer breakfasts;
 
     // null = 보통
     @Enumerated(EnumType.STRING)
@@ -60,6 +65,11 @@ public class ShoppingPlan {
         if (drinkLevel != null) this.drinkLevel = drinkLevel;
     }
 
+    public void changeMeals(Integer bbqMeals, Integer breakfasts) {
+        if (bbqMeals != null) this.bbqMeals = bbqMeals;
+        if (breakfasts != null) this.breakfasts = breakfasts;
+    }
+
     public void writeMemo(String memo) { this.memo = memo; }
     public void remove(ShoppingItem item) { removedItems.add(item); }
     public void restore(ShoppingItem item) { removedItems.remove(item); }
@@ -68,6 +78,8 @@ public class ShoppingPlan {
 
     public Integer getDrinkers() { return drinkers; }
     public int getMeatGrams() { return meatGrams; }
+    public Integer getBbqMeals() { return bbqMeals; }
+    public Integer getBreakfasts() { return breakfasts; }
     public DrinkLevel getDrinkLevel() { return drinkLevel == null ? DrinkLevel.NORMAL : drinkLevel; }
     public String getMemo() { return memo == null ? "" : memo; }
     public Set<ShoppingItem> getRemovedItems() { return removedItems; }

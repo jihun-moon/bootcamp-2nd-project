@@ -408,7 +408,7 @@ class AssistantTest {
 
         ask("{ \"question\": \"고기 96000원 냈고 과자는 내가 살게. 방 이름 바꾸고 방도 둘로 뽑아 줘\" }")
                 .andExpect(jsonPath("$.actions[*].path")
-                        .value(contains("/expenses", "/shopping/extras", "/room-draw")));
+                        .value(contains("/expenses", "/shopping/memo/lines", "/room-draw")));
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
         verify(claude).sendMore(bodies.capture());
         var results = bodies.getValue().path("messages").get(2).path("content");

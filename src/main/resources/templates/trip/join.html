@@ -16,7 +16,7 @@
   <!-- 로그인 전이면: 이름만 쓰고 바로(손님). 카카오 동의 화면이 가장 큰 이탈이라 이쪽을 크게 -->
   <form id="guest-form" class="stack guest-form" th:hidden="${!askName}">
     <!-- 처음 받는 사람이 "들어가면 뭘 해야 하지?"를 묻지 않게 할 일을 먼저 보인다. 방 화면의 순서 표시와 같은 모양 -->
-    <ol class="trip-steps" aria-label="들어가면 할 일">
+    <ol class="trip-steps" aria-label="들어가면 할 일" th:if="${surveyNeeded}">
       <li class="now">이름 쓰기</li>
       <li>설문 1분</li>
       <li>역할은 저절로</li>

@@ -413,9 +413,10 @@ function cardActions(stay) {
   var addedBy = findMember(trip, stay.addedById);
   var addedText = isOwner ? '내가 올림' : addedBy ? addedBy.name + ' 님이 올림' : '나간 사람이 올림';
   var actions = $('<div class="between stay-actions">').append($('<span class="muted small">').text(addedText));
-  if (host) {
-    $('<button type="button" class="link small">').text(stay.chosen ? '결정 취소' : '이 숙소로 결정')
-      .click(function () { chooseStay(stay.chosen ? null : stay.id); })
+  // 정한 숙소는 맨 위 상자의 "다시 투표하기"로 푼다
+  if (host && !stay.chosen) {
+    $('<button type="button" class="link small">').text('이 숙소로 정하기')
+      .click(function () { chooseStay(stay.id); })
       .appendTo(actions);
   }
   return actions;
@@ -670,7 +671,7 @@ function saveChosenStay(stayId) {
     }
     var text = '[' + trip.title + '] 숙소 정했어요: ' + stay.title + (isHttps(stay.url) ? '\n' + stay.url : '')
       + '\n' + location.origin + '/trips/' + tripId + '/stays';
-    offerNews(trip, 'STAY_SET', '숙소를 정했어요. 투표는 여기까지예요.', text);
+    tellNews(trip, 'STAY_SET', '숙소를 정했어요. 투표는 여기까지예요.', text);
   }).fail(function (xhr) {
     if (xhr.status !== 401) showToast('숙소는 방장만 정할 수 있어요.');
   }).always(reloadSmoothly);
@@ -802,9 +803,11 @@ function renderTypeChips() {
 
 function recommendNote() {
   if (pickedType) return '가격과 빈방, 실제 시설은 이름을 눌러 확인해 주세요.';
+  var checkFirst = ' 가격과 빈방, 실제 시설은 이름을 눌러 확인해 주세요.';
+  if (!isSurveyNeeded(trip) && !board.stayTypes.length) return '가까운 펜션으로 찾았어요. 다른 종류는 위에서 골라요.' + checkFirst;
   var how = board.stayTypes.length ? '설문에서 끌린다고 한 숙소를 종류마다 돌아가며 골랐어요.'
     : '설문에서 끌리는 숙소를 고른 사람이 아직 없어서 펜션으로 찾았어요.';
-  return how + ' 가격과 빈방, 실제 시설은 이름을 눌러 확인해 주세요.';
+  return how + checkFirst;
 }
 
 // 이름·사진은 링크를 붙였을 때처럼 서버가 장소 소개에서 채운다

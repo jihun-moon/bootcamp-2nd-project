@@ -18,7 +18,7 @@
       <div class="hero-actions">
         <a th:href="@{/trips/new}" class="btn primary big">우리 방 만들기 (30초)</a>
         <!-- 방장이 아닌 사람도 가입 전에 안을 볼 수 있게. 로그인 없이 읽기 전용. 단추는 하나만 채우고 이건 글 링크로 -->
-        <a th:href="@{/demo}" class="hero-link">체험 방 먼저 둘러보기<span class="arrow" aria-hidden="true">→</span></a>
+        <a th:href="@{/demo}" class="hero-link">체험 방 둘러보기<span class="arrow" aria-hidden="true">→</span></a>
       </div>
       <p class="hero-trust">친구들은 앱 설치도 가입도 안 해도 돼요</p>
     </div>
@@ -228,7 +228,7 @@
           <span class="tour-no">1</span>
           <p class="tour-when">3주 전</p>
           <h3>메모 하나를 다 같이 봐요</h3>
-          <p class="muted">8명이 2박이면 삼겹살 3.4kg. 양은 세어 주고, 멀티탭·보드게임은 &quot;내가 챙길게&quot;를 누르면 두 번 안 들고 와요.</p>
+          <p class="muted">8명이 고기 한 번 구우면 삼겹살 1.7kg. 양은 세어 주고 글은 AI가 써 줘요. 마트에서는 줄을 눌러 담고, 멀티탭은 &quot;내가 챙길게&quot; 한 번이면 두 번 안 들고 와요.</p>
         </li>
         <li class="tour-step" data-scene="dues">
           <span class="tour-no">2</span>
@@ -267,7 +267,7 @@
     </div>
     <!-- 카카오 심사 전이라 카톡은 앱 멤버끼리만 간다. 심사가 끝나면 이 줄을 지운다 -->
     <p class="tour-note muted small">카톡 알림은 준비 중이에요. 열리기 전에는 방에 들어오면 맨 위에 떠요.</p>
-    <p class="tour-cta"><a th:href="@{/demo}" class="btn">체험 방에서 하준이 되어 보기</a></p>
+    <p class="tour-cta"><a th:href="@{/demo}" class="btn">체험 방 둘러보기</a></p>
   </section>
 
   <!-- AI 가 하는 일 둘. 정하는 건 사람이 하고, AI 는 이 방 정보를 읽고 묻는 말에 답하거나 칸을 채워 주기만 한다.
@@ -332,7 +332,7 @@
         <p class="hint">방에 들어가서 설문까지 하면 AI가 내 답을 보고 유형 이름을 새로 지어 줘요.</p>
         <!-- 이 절이 보이는 동안 아래에 "우리 방 만들기" 채운 단추가 떠 있어 결과 카드는 테두리 단추 -->
         <button type="button" id="quiz-card" class="btn big block">결과 카드 저장하기</button>
-        <button type="button" id="quiz-share" class="btn big block">친구 부를 글 복사하기</button>
+        <button type="button" id="quiz-share" class="btn big block">친구에게 공유하기</button>
       </div>
     </div>
   </section>
@@ -348,9 +348,9 @@
         <details><summary>친구들도 가입하거나 앱을 깔아야 하나요?</summary><p>아니요. 카톡으로 받은 링크를 누르고 이름만 쓰면 들어와요. 휴대폰·PC 브라우저 어디서나 같은 방이 열려요.</p></details>
         <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. AI에도 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
         <details><summary>친구들이 설문을 안 하면요?</summary><p>답한 사람끼리 먼저 정해지고, 늦게 답하면 그때 끼워 넣어요. 안 한 친구는 "콕 찌르기"로 부르면 돼요. 끝까지 링크를 안 누르는 친구는 방장이 이름만 넣어 두면 1인 금액이랑 정산에 같이 들어가요.</p></details>
-        <details><summary>둘이나 혼자 가도 써요?</summary><p>돼요. 혼자면 설문·역할·투표가 빠지고 날짜, 숙소, 내 짐, 쓴 돈만 남아요. 둘이면 숙소 고르고 쓴 돈 반씩 나누는 데 쓰면 돼요. 나중에 친구를 부르면 그대로 같이 써요.</p></details>
+        <details><summary>둘이나 혼자 가도 써요?</summary><p>돼요. 혼자면 설문·역할·투표가 빠지고 날짜, 숙소, 내 짐, 쓴 돈만 남아요. 둘이면 설문 없이 날짜랑 숙소만 같이 고르고 쓴 돈은 반씩 나눠요. 나중에 친구를 부르면 그대로 같이 써요.</p></details>
         <details><summary>정산도 되나요?</summary><p>먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
-        <details><summary>알림이 안 오면 까먹지 않을까요?</summary><p>카톡 알림은 아직 준비 중이에요. 그때까지는 방장이 남은 일을 글로 만들어 단톡방에 한 번에 올리면 돼요. 글에 있는 링크를 누르면 그 화면이 바로 열려요.</p></details>
+        <details><summary>알림이 안 오면 까먹지 않을까요?</summary><p>날짜나 숙소를 정하면 친구 방 화면에 저절로 떠요. 같은 소식이 카톡으로도 가는 건 아직 준비 중이에요. 그때까지는 "공유하기"를 눌러 단톡방에 올리면 돼요.</p></details>
       </div>
       <div>
         <h3>여행 준비부터 다녀와서까지</h3>

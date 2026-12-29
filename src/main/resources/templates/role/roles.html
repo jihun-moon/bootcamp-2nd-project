@@ -13,7 +13,7 @@
       <div class="row wrap action-row">
         <!-- 결과 카드(그림): 역할마다 사진·이름·근거. 단톡방에 그림째 올린다. 배정이 하나라도 있을 때만 -->
         <button type="button" id="btn-card" class="btn primary" hidden>결과 카드</button>
-        <button type="button" id="btn-copy" class="btn" hidden>카톡용 글 복사</button>
+        <button type="button" id="btn-copy" class="btn" hidden>친구들에게 알리기</button>
         <!-- 추천은 모두의 배정을 갈아엎으니 방장에게만 보인다(서버도 막는다) -->
         <button type="button" id="btn-recommend" class="btn primary" hidden>설문으로 추천받기</button>
       </div>
@@ -47,7 +47,7 @@
     <h2 id="editor-title">역할 더하기</h2>
     <label>이름 <input type="text" id="role-title" required maxlength="30" placeholder="예: 설거지"></label>
     <div class="row">
-      <label>몇 명 <input type="number" id="role-capacity" required min="1" max="8" value="1"></label>
+      <label>몇 명 <input type="number" inputmode="numeric" id="role-capacity" required min="1" max="8" value="1"></label>
       <label class="row"><input type="checkbox" id="role-required"> 꼭 있어야 하는 역할</label>
     </div>
     <label>할 일 <input type="text" id="role-tasks" maxlength="110" placeholder="저녁 설거지, 분리수거"></label>
@@ -55,7 +55,7 @@
     <p id="role-error" class="error" hidden></p>
     <div class="form-actions">
       <button type="button" id="btn-role-delete" class="btn danger" hidden>지우기</button>
-      <button type="button" id="btn-role-cancel" class="btn">닫기</button>
+      <button type="button" id="btn-role-cancel" class="btn">취소</button>
       <button type="submit" id="btn-role-save" class="btn primary">저장</button>
     </div>
   </form>

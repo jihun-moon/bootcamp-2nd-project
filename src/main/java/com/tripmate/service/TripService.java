@@ -38,6 +38,7 @@ public class TripService {
     // 한 사람이 방장인 진행 중 방(안 끝난 방). 친구 모임 몇 개면 넉넉하고, 같은 방을 끝없이 찍어 내는 것은 막는다
     private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
+    private static final String DUO_INVITE = "둘이 가는 여행 · 앱 설치 없이 링크만 누르면 들어와요";
     // 카톡 초대 미리보기 그림. 방 머리 사진과 같은 여행지 사진이라 받은 친구가 "우리 가평 여행"을 바로 알아본다.
     // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/og/invite-지역.jpg(1200x630)
     private static final Map<String, String> INVITE_IMAGE_BY_REGION = Map.ofEntries(
@@ -237,7 +238,6 @@ public class TripService {
         return TripDto.Response.of(trip, me);
     }
 
-    // 방장이 방 규칙을 바꾸면 모두의 화면(개요·역할 보드의 교통비·결과 글)이 다시 읽는다
     @Transactional
     public TripDto.Response updateSolo(Long tripId, Member host, boolean on) {
         var trip = findTrip(tripId);
@@ -246,6 +246,15 @@ public class TripService {
         return TripDto.Response.of(trip, host);
     }
 
+    @Transactional
+    public TripDto.Response updateDuo(Long tripId, Member host, boolean on) {
+        var trip = findTrip(tripId);
+        trip.changeDuo(on);
+        events.publishEvent(new TripChanged(tripId, TripChanged.TRIP));
+        return TripDto.Response.of(trip, host);
+    }
+
+    // 방장이 방 규칙을 바꾸면 모두의 화면(개요·역할 보드의 교통비·결과 글)이 다시 읽는다
     @Transactional
     public TripDto.Response updateRules(Long tripId, Member host, TripDto.Rules rules) {
         var trip = findTrip(tripId);
@@ -363,11 +372,14 @@ public class TripService {
         return tripRepository.findByInviteCode(inviteCode).map(trip -> {
             var members = trip.getAppMembers();
             var done = members.stream().filter(Member::isSurveyDone).count();
-            var description = done > 0
+            // 이미 둘인 방에 이 링크로 들어오면 셋이 되어 설문을 묻는다
+            var surveyNeeded = !trip.isDuo() || trip.getMembers().size() > 1;
+            var joinedLine = done > 0
                     ? members.size() + "명 중 " + done + "명이 벌써 설문했어요" + INVITE_PITCH
                     : "지금 " + members.size() + "명 들어와 있어요" + INVITE_PITCH;
-            return new TripDto.InvitePreview("'" + trip.getTitle() + "' 여행에 초대받았어요", description,
-                    inviteImage(trip.getDestination(), trip.getStartDate()));
+            return new TripDto.InvitePreview("'" + trip.getTitle() + "' 여행에 초대받았어요",
+                    surveyNeeded ? joinedLine : DUO_INVITE,
+                    inviteImage(trip.getDestination(), trip.getStartDate()), surveyNeeded);
         });
     }
 
@@ -444,7 +456,7 @@ public class TripService {
             before.rejoin();
             events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
         }
-        return new TripDto.Joined(trip.getId());
+        return new TripDto.Joined(trip.getId(), trip.isSurveyNeeded());
     }
 
     private TripDto.Next joinExistingNext(Trip next, AppUser user) {

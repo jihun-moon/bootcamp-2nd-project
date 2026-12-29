@@ -1350,6 +1350,9 @@ body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
 .car-map { height: 240px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-sm); }
 /* 단추는 지도를 가리지 않게 바로 아래 오른쪽. 크게 볼 때만 지도 위 왼쪽에 얹는다 */
 .car-map:not(.big) { cursor: zoom-in; }
+/* 카카오 지도가 안쪽 칸에 touch-action: none 을 써 넣어, 휴대폰에서 지도 위를 밀면 화면이 안 내려갔다.
+   작은 지도는 화면이 내려가게 하고, 크게 보는 동안만 지도가 손가락을 받는다 */
+.car-map:not(.big) * { touch-action: pan-y pinch-zoom !important; }
 /* 카카오 지도가 상자에 position: relative 를 직접 써 넣어서 !important 가 없으면 높이가 0 이 되어 지도가 사라진다 */
 .car-map.big { position: fixed !important; inset: 0; z-index: 50; height: auto; margin: 0; border: 0; border-radius: 0; }
 .car-map + .map-open.big { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 51; margin: 0; padding: 12px 20px;
@@ -1515,13 +1518,8 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 /* 스크롤에 붙는 움직임(라이브러리 없이 브라우저 기본 scroll-driven animation). 
    첫 화면이 위로 빠지며 살짝 작아지고 흐려지고, 휴대폰은 글보다 느리게 올라간다(깊이감).
    지원하는 브라우저(크롬·엣지·사파리 26~)에서만, 움직임 줄이기면 끈다. 못 쓰는 브라우저는 지금처럼 그냥 보인다 */
-.scroll-progress { display: none; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* 맨 위 얇은 진행 막대: 어디쯤 읽었나 */
-    .scroll-progress { display: block; position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 60; transform-origin: 0 50%;
-      background: var(--accent); animation: grow-x linear both; animation-timeline: scroll(root); }
-    @keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
     @keyframes rise-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
     @media (min-width: 960px) {
       .hero-copy { animation: hero-leave linear both; animation-timeline: view(); animation-range: exit 0% exit 100%; }
@@ -1858,10 +1856,10 @@ body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
 }
 .assistant-head > div { flex: 1; min-width: 0; }
 .assistant-head p { margin: 4px 0 0; }
-.assistant-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+.assistant-log { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
   display: flex; flex-direction: column; gap: 12px; padding: 4px 0; }
 /* 스크롤 막대가 카드 끝을 덮지 않게 대화 칸을 창 가장자리 쪽으로 12px 넓혀 막대만 그 자리에 둔다 */
-#assistant-log { margin-right: -12px; padding-right: 12px; }
+#assistant-log { margin-right: -12px; padding-right: 12px; overscroll-behavior: contain; } /* 뒤 화면이 따라 내려가지 않게 */
 .assistant-hello { margin: auto 0 0; padding: 16px; border-radius: var(--radius); background: var(--surface-2); }
 .assistant-hello p { margin: 0; }
 .assistant-hello p + p { margin-top: 8px; }

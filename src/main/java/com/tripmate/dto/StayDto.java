@@ -56,15 +56,13 @@ public final class StayDto {
     public record SearchResult(List<String> words, List<PlaceView> places) {
     }
 
-    // POST /api/trips/1/stays/recommend  { "words": null, "seen": [] }
-    // "다른 곳 보기"는 앞 답의 words 와 이미 본 곳의 url 을 돌려보낸다. 그러면 AI 를 다시 부르지 않고 다음 곳을 준다
-    public record RecommendRequest(@Size(max = 3) List<@NotBlank @Size(max = 20) String> words,
-            @Size(max = 100) List<@NotBlank @Size(max = 200) String> seen) {
+    // POST /api/trips/1/stays/recommend  { "seen": ["https://place.map.kakao.com/1"] }   seen 은 이미 본 곳
+    public record RecommendRequest(@Size(max = 100) List<@NotBlank @Size(max = 200) String> seen) {
     }
 
-    // -> { "words": ["독채펜션"], "picks": [ { "place": { "name": "숲속 독채", ... }, "fits": ["독채"] } ], "more": true }
+    // -> { "picks": [ { "place": { "name": "숲속 독채", ... }, "fits": ["독채"] } ], "more": true }
     // fits 는 우리가 꼭 원하는 조건 가운데 숙소 이름에 적힌 것. 지도에는 시설 정보가 없어 이름 말고는 알 수 없다
-    public record Recommendation(List<String> words, List<Pick> picks, boolean more) {
+    public record Recommendation(List<Pick> picks, boolean more) {
     }
 
     public record Pick(PlaceView place, List<String> fits) {

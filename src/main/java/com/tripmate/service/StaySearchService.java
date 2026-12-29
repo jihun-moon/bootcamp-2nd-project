@@ -39,7 +39,7 @@ public class StaySearchService {
     private static final int GROUP_SIZE = 8;   // 이 인원부터는 단체 숙소도 찾는다
     private static final int MAX_WORDS = 3;
     private static final int MAX_WORD_LENGTH = 20;
-    // AI 가 없을 때 조건마다 쓰는 검색어. 지도는 이름과 종류로만 찾아 "화장실 2개" 같은 말은 안 통한다
+    // 추천할 때 조건마다 쓰는 검색어. 지도는 이름과 종류로만 찾아 "화장실 2개" 같은 말은 안 통한다
     private static final Map<Amenity, String> WORD_BY_AMENITY = Map.of(
             Amenity.DETACHED, "독채펜션", Amenity.PRIVATE_BBQ, "바베큐펜션", Amenity.HEATED_POOL, "풀빌라",
             Amenity.KARAOKE, "단체펜션", Amenity.ROOMS_3_PLUS, "단체펜션", Amenity.BATHS_2_PLUS, "단체펜션",
@@ -78,7 +78,7 @@ public class StaySearchService {
 
     public StayDto.SearchResult search(Long tripId, Member me, String wish) {
         checkCanSearch(tripId);
-        return findPlaces(tripId, searchWords(me, wish, List.of(KakaoMapClient.stayWord(wish))));
+        return findPlaces(tripId, searchWords(me, wish));
     }
 
     // 방 비서는 검색어를 스스로 정해 오므로 AI 를 한 번 더 부르지 않는다
@@ -88,38 +88,30 @@ public class StaySearchService {
     }
 
     // 아무것도 안 적어도 설문에 맞는 세 곳을 고른다. 꼭 원하는 사람이 많은 조건이 이름에 있는 곳, 그다음 가까운 곳부터.
-    // 이미 보여 준 곳과 후보에 올린 곳은 빼서 "다른 곳 보기"가 늘 새 곳을 준다
-    public StayDto.Recommendation recommend(Long tripId, Member me, StayDto.RecommendRequest req) {
+    // 이미 보여 준 곳과 후보에 올린 곳은 빼서 "다른 곳 보기"가 늘 새 곳을 준다. 조건마다 검색어가 정해져 있어 AI 는 안 쓴다
+    public StayDto.Recommendation recommend(Long tripId, StayDto.RecommendRequest req) {
         checkCanSearch(tripId);
         var board = stayService.board(tripId);
         var plan = roleService.travelPlan(tripId);
         var musts = musts(board);
-        var words = (req.words() == null || req.words().isEmpty())
-                ? searchWords(me, wishOf(musts, plan.memberCount()), plainWords(musts, plan.memberCount()))
-                : req.words();
 
         var skip = new HashSet<String>(req.seen() == null ? List.of() : req.seen());
         board.stays().forEach(stay -> skip.add(stay.url()));
-        var byWanted = Comparator.comparingLong(
-                (KakaoMapClient.Place place) -> wantedCount(place, board, musts)).reversed();
-        var left = placesFor(region(tripId), words).stream()
+        var left = placesFor(region(tripId), wordsFor(musts, plan.memberCount())).stream()
                 .filter(place -> !skip.contains(place.pageUrl()))
-                .sorted(byWanted)
+                .sorted(Comparator.comparingLong(place -> -wantedCount(place.name(), board, musts)))
                 .toList();
 
         // 길찾기가 느려 앞의 몇 곳만 시간을 잰 뒤 가까운 곳을 앞에 둔다. 시간을 못 잰 곳은 뒤로
-        var near = left.stream().limit(MAX_PLACES).toList();
-        var views = withMinutes(near, plan);
-        var viewById = new LinkedHashMap<String, StayDto.PlaceView>();
-        for (int i = 0; i < near.size(); i++) viewById.put(near.get(i).id(), views.get(i));
-        var picks = near.stream()
-                .sorted(byWanted.thenComparing(place -> viewById.get(place.id()).minutes(),
-                        Comparator.nullsLast(Comparator.naturalOrder())))
+        var picks = withMinutes(left.stream().limit(MAX_PLACES).toList(), plan).stream()
+                .sorted(Comparator.comparingLong(
+                                (StayDto.PlaceView place) -> -wantedCount(place.name(), board, musts))
+                        .thenComparing(StayDto.PlaceView::minutes, Comparator.nullsLast(Comparator.naturalOrder())))
                 .limit(MAX_PICKS)
-                .map(place -> new StayDto.Pick(viewById.get(place.id()),
-                        fits(place, musts).stream().map(Amenity::getLabel).toList()))
+                .map(place -> new StayDto.Pick(place,
+                        fits(place.name(), musts).stream().map(Amenity::getLabel).toList()))
                 .toList();
-        return new StayDto.Recommendation(words, picks, left.size() > picks.size());
+        return new StayDto.Recommendation(picks, left.size() > picks.size());
     }
 
     // 한 명이라도 꼭 원하는 조건. 원하는 사람이 많은 것부터
@@ -132,22 +124,18 @@ public class StaySearchService {
                 .toList();
     }
 
-    private static List<Amenity> fits(KakaoMapClient.Place place, List<Amenity> musts) {
-        var inName = Amenity.guess(place.name());
+    private static List<Amenity> fits(String placeName, List<Amenity> musts) {
+        var inName = Amenity.guess(placeName);
         return musts.stream().filter(inName::contains).toList();
     }
 
-    private static long wantedCount(KakaoMapClient.Place place, StayDto.Board board, List<Amenity> musts) {
-        return fits(place, musts).stream().mapToLong(amenity -> board.preferences().get(amenity).mustCount()).sum();
+    private static long wantedCount(String placeName, StayDto.Board board, List<Amenity> musts) {
+        return fits(placeName, musts).stream()
+                .mapToLong(amenity -> board.preferences().get(amenity).mustCount())
+                .sum();
     }
 
-    // AI 에 보내는 글. 누가 원하는지와 출발 동네는 넣지 않는다. "독채, 온수풀 있는 숙소. 모두 8명"
-    private static String wishOf(List<Amenity> musts, int people) {
-        var wanted = musts.stream().map(Amenity::getLabel).collect(Collectors.joining(", "));
-        return (wanted.isEmpty() ? "편하게 묵을 숙소" : wanted + " 있는 숙소. 앞에 적은 조건일수록 중요") + ". 모두 " + people + "명";
-    }
-
-    private static List<String> plainWords(List<Amenity> musts, int people) {
+    private static List<String> wordsFor(List<Amenity> musts, int people) {
         var words = musts.stream().map(WORD_BY_AMENITY::get).collect(Collectors.toCollection(ArrayList::new));
         if (people >= GROUP_SIZE) words.add("단체펜션");
         if (words.isEmpty()) words.add("펜션");
@@ -225,8 +213,9 @@ public class StaySearchService {
         throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 지도에서 찾을 수 없어요. 링크를 붙여 주세요");
     }
 
-    // AI 가 꺼져 있거나 실패하거나 한도(429)에 걸리면 규칙으로 고른 검색어(plain)로 찾는다
-    private List<String> searchWords(Member me, String wish, List<String> plain) {
+    // AI 가 꺼져 있거나 실패하거나 한도(429)에 걸리면 적은 말에서 숙소 종류만 골라 찾는다
+    private List<String> searchWords(Member me, String wish) {
+        var plain = List.of(KakaoMapClient.stayWord(wish));
         if (!claude.enabled()) return plain;
         try {
             var words = askAi(me, wish);

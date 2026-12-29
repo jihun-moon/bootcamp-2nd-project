@@ -217,7 +217,7 @@ p > a.link { color: var(--accent); }
   .hero-link:hover { opacity: 0.8; }
   .hero-link:hover .arrow { transform: translateX(4px); } /* 가는 쪽을 가리킨다 */
   /* 랜딩 카드·숙소 카드: 테두리가 짙어지며 2px 떠오른다(눌리는 카드인 trip-card 와 같은 몸짓) */
-  .step-cards li:hover, .duel-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .duel-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
   .stay:hover { border-color: var(--line-strong); }
   .assistant-fab:hover { transform: translateY(-2px); }
   .tabs a:hover { color: var(--ink); }
@@ -506,20 +506,11 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 /* 휴대폰 양옆 결과 카드(PC 만). 휴대폰 안은 문제, 밖은 결과 */
 .float-card { display: none; }
 
-/* 링크 하나면 다 들어와요: 은은하게 색이 다른 카드 세 장 */
-.steps { padding-top: 64px; }
-.step-cards { display: grid; gap: 12px; margin-top: 24px; }
-.step-cards li { transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: baseline; padding: 20px; border-radius: var(--radius); background: var(--accent-soft); }
-.step-cards li:nth-child(2) { background: color-mix(in srgb, #f59e0b 14%, var(--surface)); }
-.step-cards li:nth-child(3) { background: color-mix(in srgb, #3b82f6 12%, var(--surface)); }
-.step-no { grid-row: span 2; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: var(--bg); font-weight: 700; font-size: var(--fs-sm); }
-.step-cards b { font-size: var(--fs-lg); }
-.step-cards li > span:last-child { color: var(--muted); font-size: var(--fs-sm); }
 
 /* 한 화면에 한 가지만 보이게 절 사이를 넉넉히. 휴대폰은 화면이 작아 빈칸만 지나가지 않게 조금 줄인다 */
 .section { padding: 64px 0 0; }
 /* 첫 화면의 절 제목은 모두 같은 크기·굵기·정렬. 절마다 다르면 어수선하다 */
-.section > h2, .rule-top h2, .steps > h2, .cta h2 { font-size: var(--fs-title); line-height: 1.25; margin-bottom: 12px; font-weight: 700; letter-spacing: -0.02em; }
+.section > h2, .rule-top h2, .cta h2 { font-size: var(--fs-title); line-height: 1.25; margin-bottom: 12px; font-weight: 700; letter-spacing: -0.02em; }
 .section > .muted { margin-bottom: 32px; }
 
 /* 휴대폰 틀. 기기를 그린 것이라 둥글기 두 단계 규칙의 예외다. 화면 안 색은 다크 모드와 상관없이 실제 기기 화면처럼 고정 */
@@ -748,9 +739,6 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
   h1 { font-size: var(--fs-2xl); }
   .hero .lead { font-size: var(--fs-lg); }
   .hero-actions { width: auto; grid-auto-flow: column; align-items: center; gap: 24px; }
-  .step-cards { grid-template-columns: repeat(3, 1fr); }
-  .step-cards li { grid-template-columns: 1fr; padding: 24px; }
-  .step-no { grid-row: auto; margin-bottom: 8px; }
   .tabs { margin: 12px 0 24px; padding: 0; }
   .sticky-cta { display: none; }
   body:has(.sticky-cta) .site-footer { padding-bottom: 24px; }
@@ -1332,11 +1320,11 @@ body:has(.demo-guide:not([hidden])) .cta { padding-bottom: 128px; }
   .tour-steps::-webkit-scrollbar { display: none; }
   .tour-step { flex: 0 0 100%; scroll-snap-align: start; align-content: start; gap: 4px; padding: 20px 20px 16px; }
   .tour-step > p.muted { font-size: var(--fs-sm); }
-  .tour-no { display: none; } /* 몇 번째인지는 아래 ‹ 1 / 7 › 가 말한다 */
+  .tour-no { display: none; } /* 몇 번째인지는 아래 ‹ 1 / 4 › 가 말한다 */
   /* 머리·글·넘기기 단추를 뺀 나머지 높이. 아래가 카드 끝에서 잘려 휴대폰을 줄이지 않고도 한 화면에 들어온다 */
   .tour-stage { height: clamp(320px, 100svh - 300px, 520px); padding-top: 4px;
     background: linear-gradient(#07110f, #10302c 45%, #07110f); /* 위 글 칸과 이어지게 */ border-radius: 0 0 24px 24px; touch-action: pan-y; }
-  /* 밀면 넘어가니 화살표는 테 없이 조용히. ‹ 1 / 7 › 이 한 덩이로 읽히게 가운데 모은다 */
+  /* 밀면 넘어가니 화살표는 테 없이 조용히. ‹ 1 / 4 › 이 한 덩이로 읽히게 가운데 모은다 */
   .tour-nav { display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 8px; }
   .tour-nav .btn { width: 44px; min-height: 44px; padding: 0; border-color: transparent; background: none;
     font-size: var(--fs-lg); }
@@ -1618,6 +1606,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 @media (max-width: 959.98px) {
   .film-steps li { grid-area: 1 / 1; visibility: hidden; }
   .film-steps li:has([aria-current]) { visibility: visible; }
+  .film { height: calc(100svh + 5 * 34svh); }
   .film-screen { aspect-ratio: 1; max-height: calc(100svh - 280px); width: 100%; }
 }
 @media (min-width: 960px) {
@@ -1632,7 +1621,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   color-scheme: dark; background: var(--night); color: var(--ink); }
 .clip { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); background: var(--night); }
 
-/* AI 가 하는 일 셋: 대화(글 | 대화 창), 영수증 찍는 넓은 영상, 여행 유형(영상 | 글). 자리와 움직임이 다 달라 지루하지 않다 */
+/* AI 가 하는 일 둘: 대화(글 | 대화 창), 영수증 찍는 넓은 영상 */
 .ai-talk { display: grid; gap: 24px; margin-bottom: 32px; }
 .ai-talk-copy { display: grid; gap: 12px; align-content: center; }
 .ai-talk .chips { margin-top: 8px; }
@@ -1649,18 +1638,15 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 /* 영수증 찍는 영상: 넓은 무대 하나. 내려오면 조금 작던 것이 제자리로 커진다 */
 .photo-show { display: grid; gap: 8px; margin-top: 48px; }
 .photo-show .clip { margin-bottom: 8px; }
-.photo-show h3, .type-show h3 { font-size: var(--fs-xl); font-weight: 700; }
+.photo-show h3, .why h3 { font-size: var(--fs-xl); font-weight: 700; }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     .photo-show .clip { animation: grow-stage linear both; animation-timeline: view(); animation-range: entry 10% cover 40%; }
   }
 }
 @keyframes grow-stage { from { transform: scale(0.86); } }
-.type-show { display: grid; gap: 16px; margin-top: 48px; }
-.type-show h3 { margin-bottom: 8px; }
 @media (min-width: 960px) {
   .photo-show .clip { aspect-ratio: 16 / 9; }
-  .type-show { grid-template-columns: 1.2fr 1fr; align-items: center; gap: 64px; margin-top: 64px; }
 }
 @media (max-width: 359.98px) { .ai-talk .ai-talk-window { height: 460px; } } /* 좁으면 줄이 늘어 저장 단추가 잘린다 */
 /* 방 규칙 셋: 카드는 비교 칸(.duel-card)과 같은 틀, 줄은 .tm-result 를 같이 쓴다. N빵 줄만 흐리게 */
@@ -1671,6 +1657,17 @@ html:has(.tabs) { scroll-padding-top: 64px; }
 .rule-ex { font-size: var(--fs-sm); color: var(--muted); }
 .rule-card .rule-old em { color: var(--muted); text-decoration: line-through; }
 .rule-foot { max-width: none; margin-top: 24px; font-size: var(--fs-sm); }
+/* 금액이 나온 길: 거리 → 편도 기름값 → 내 몫. 화면에 들어오면 차례로 나오고 마지막 답만 강조색 */
+.why { display: grid; gap: 12px; }
+.why-steps { display: grid; }
+.why-steps li { display: grid; grid-template-columns: 7rem 1fr; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.why-steps b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.why-steps li:last-child b { color: var(--accent); }
+.why-steps span { color: var(--muted); font-size: var(--fs-sm); }
+.why-steps.will-reveal li { opacity: 0; transform: translateY(8px); transition: opacity 0.4s var(--ease), transform 0.4s var(--ease); }
+.why-steps.revealed li { opacity: 1; transform: none; transition-delay: 0.2s; }
+.why-steps.revealed li:nth-child(2) { transition-delay: 0.8s; }
+.why-steps.revealed li:nth-child(3) { transition-delay: 1.4s; }
 @media (min-width: 720px) { .rule-grid { grid-template-columns: repeat(3, 1fr); } }
 /* 휴대폰: 같은 꼴 카드를 세로로 쌓으면 두 화면 넘게 내려야 한다. 이야기 카드처럼 옆으로 넘긴다 */
 @media (max-width: 719.98px) {
@@ -1679,7 +1676,7 @@ html:has(.tabs) { scroll-padding-top: 64px; }
   .rule-grid::-webkit-scrollbar { display: none; }
   .ai-talk { margin-bottom: 16px; }
   .rule-card { flex: 0 0 min(320px, 88%); scroll-snap-align: start; }
-  .photo-show .clip, .type-show .clip { aspect-ratio: 4 / 3; }
+  .photo-show .clip { aspect-ratio: 4 / 3; }
   /* 물어볼 말이 세 줄로 꺾이면 답이 화면 아래로 밀린다. 한 줄로 두고 옆으로 넘긴다 */
   .ai-talk { gap: 16px; }
   .ai-talk .chips { flex-wrap: nowrap; margin: 0 -20px; padding: 4px 20px;

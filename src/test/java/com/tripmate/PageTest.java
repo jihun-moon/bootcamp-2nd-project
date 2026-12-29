@@ -65,11 +65,11 @@ class PageTest {
     @Test
     void 첫_화면_휴대폰에는_체험_방_화면이_그대로_들어_있다() throws Exception {
         var html = mvc.perform(get("/")).andReturn().getResponse().getContentAsString();
-        for (var scene : new String[]{"roles", "stays", "shopping", "dues", "eve", "duty", "settle"}) {
+        for (var scene : new String[]{"shopping", "dues", "eve", "duty"}) {
             assertThat(html).contains("data-scene=\"" + scene + "\"");
         }
         // 이야기 장면이 누르는 단추(home.js SCENES)
-        for (var button : new String[]{"data-vote", "data-claim", "data-poke", "data-received", "data-ride"}) {
+        for (var button : new String[]{"data-claim", "data-poke", "data-ride"}) {
             assertThat(html).contains(button);
         }
     }

@@ -212,6 +212,7 @@ function resumeDraft(draft) {
 }
 
 $(function () {
+  countVisit('NEW_TRIP');
   defaultCover = { src: $('.cover').attr('src'), alt: $('.cover').attr('alt') };
   shown = firstOpenMonth();
   renderRegions();

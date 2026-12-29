@@ -121,6 +121,18 @@ function api(method, url, body) {
   });
 }
 
+// 방문 수 하나 더하기. 누구인지는 보내지 않고, 새로고침은 한 번으로 치려고 이 탭에만 표시해 둔다.
+// 못 세어도 쓰는 데 지장이 없어 api() 와 달리 실패를 알리지 않는다
+function countVisit(place) {
+  var key = 'tripmate.visit.' + place;
+  try {
+    if (sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key, '1');
+  } catch (e) { return; } // 저장이 막힌 브라우저는 새로고침마다 세게 되니 아예 세지 않는다
+  $.ajax({ url: '/api/visits', type: 'POST', global: false, contentType: 'application/json',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }, data: JSON.stringify({ place: place }) });
+}
+
 // 초대 링크·카톡용 글을 복사한다. clipboard API 는 https·localhost 에서만 돼서
 // 같은 와이파이 휴대폰으로 http://192.168... 에 들어온 경우는 옛 방식(execCommand)으로 복사한다
 function copyText(text) {

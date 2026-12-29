@@ -1249,7 +1249,7 @@ var INVITE_IMAGE = { width: 1200, height: 630 };
 function inviteImage(trip) {
   var region = REGION_PHOTO[trip.destination];
   var name = region ? region[0] : trip.startDate && seasonOf(Number(trip.startDate.slice(5, 7)));
-  return '/img/og/invite' + (name ? '-' + name : '') + '.jpg';
+  return '/img/share/invite' + (name ? '-' + name : '') + '.jpg';
 }
 
 function copyInviteLink(trip) {

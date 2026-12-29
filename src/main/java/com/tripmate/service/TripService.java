@@ -40,7 +40,7 @@ public class TripService {
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
     private static final String DUO_INVITE = "둘이 가는 여행 · 앱 설치 없이 링크만 누르면 들어와요";
     // 카톡 초대 미리보기 그림. 방 머리 사진과 같은 여행지 사진이라 받은 친구가 "우리 가평 여행"을 바로 알아본다.
-    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/og/invite-지역.jpg(1200x630)
+    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/share/invite-지역.jpg(1200x630)
     private static final Map<String, String> INVITE_IMAGE_BY_REGION = Map.ofEntries(
             Map.entry("가평", "gapyeong"), Map.entry("강릉", "gangneung"), Map.entry("양양", "yangyang"),
             Map.entry("속초", "sokcho"), Map.entry("춘천", "chuncheon"), Map.entry("태안", "taean"),
@@ -386,13 +386,13 @@ public class TripService {
     // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진(여름·날짜 없음은 바다 사진). 방 머리 사진 고르는 차례와 같다
     private String inviteImage(String destination, LocalDate startDate) {
         var region = INVITE_IMAGE_BY_REGION.get(destination);
-        if (region != null) return "/img/og/invite-" + region + ".jpg";
-        if (startDate == null) return "/img/og/invite.jpg";
+        if (region != null) return "/img/share/invite-" + region + ".jpg";
+        if (startDate == null) return "/img/share/invite.jpg";
         int month = startDate.getMonthValue();
-        if (month == 12 || month <= 2) return "/img/og/invite-winter.jpg";
-        if (month <= 5) return "/img/og/invite-spring.jpg";
-        if (month >= 9) return "/img/og/invite-autumn.jpg";
-        return "/img/og/invite.jpg";
+        if (month == 12 || month <= 2) return "/img/share/invite-winter.jpg";
+        if (month <= 5) return "/img/share/invite-spring.jpg";
+        if (month >= 9) return "/img/share/invite-autumn.jpg";
+        return "/img/share/invite.jpg";
     }
 
     // 손님 참여 전에 방이 있는지, 손님 상한을 넘지 않는지 먼저 본다. 계정을 만든 뒤에 막히면 빈 손님 계정이 남는다

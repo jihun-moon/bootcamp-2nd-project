@@ -334,7 +334,7 @@ function revealOnScroll() {
     });
   }, { rootMargin: '0px 0px -8% 0px' });
 
-  document.querySelectorAll('.section > h2, .rule-top h2, .steps > h2, .film h2, .cta h2').forEach(function (heading) {
+  document.querySelectorAll('.section > h2, .rule-top h2, .film h2, .cta h2').forEach(function (heading) {
     splitWords(heading);
     observer.observe(heading);
   });
@@ -343,8 +343,8 @@ function revealOnScroll() {
     observer.observe(block);
     block.addEventListener('transitionend', function (e) {
       // 다 떠오르면 등장용 늦춤을 걷는다. 안 걷으면 마우스를 올릴 때도 카드마다 늦게 반응했다.
-      // 투표 비교(.duel)는 안의 줄이 뒤이어 떠서 그대로 둔다
-      if (e.target === block && !block.matches('.duel')) block.classList.remove('will-reveal', 'revealed');
+      // 투표 비교(.duel)와 기름값 셈(.why-steps)은 안의 줄이 뒤이어 떠서 그대로 둔다
+      if (e.target === block && !block.matches('.duel, .why-steps')) block.classList.remove('will-reveal', 'revealed');
     });
   });
 }
@@ -379,12 +379,6 @@ function shadeHeaderOnScroll() {
 // from 은 처음 보일 자리, tap 은 진짜로 누르고 point 는 가리키기만, next 는 끝나고 "직접 눌러 보세요"로 반짝일 단추.
 // 단추가 하는 일은 demo-room.js(체험 방과 같은 코드)
 var SCENES = {
-  roles: { panel: 'roles', from: '.column[data-role="운전"]', next: '.column[data-role="장보기"] .member-card', play: [
-    { point: '.column[data-role="운전"] .member-card' },
-    { tap: '.column[data-role="운전"] .card:last-child .member-card' }] },
-  stays: { panel: 'stays', from: '.stay.best', next: '.stay.best [data-vote]', play: [
-    { point: '.stay.best .price' },
-    { tap: '.stay.best [data-vote]' }] },
   shopping: { panel: 'shopping', from: '[data-claim-all]', next: '[data-claim-all]', play: [{ tap: '[data-claim]' }] },
   dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
     { tap: '[data-poke]' },
@@ -393,8 +387,7 @@ var SCENES = {
     { tap: '.push-open' },
     { point: '.car.mine' }] },
   duty: { panel: 'overview', from: '#duty-draw', next: '#duty-kinds .toggle:nth-child(2)', play: [
-    { tap: '#duty-kinds .toggle' }] },
-  settle: { panel: 'receipt', from: '.settle-head', next: '#settle-mine summary', play: [{ tap: '[data-received]' }] }
+    { tap: '#duty-kinds .toggle' }] }
 };
 var LIVE_WIDTH = 360;     // 휴대폰 안 화면을 이 폭으로 그린 뒤 틀 크기에 맞춰 줄인다
 var FINGER_MS = 500;      // 손가락이 옮겨 가는 시간(.tour-finger 의 transition 과 같다)
@@ -553,14 +546,14 @@ function tourScroll(show) {
   if (!('IntersectionObserver' in window)) return;
   // 위아래를 50%씩 잘라 화면 한가운데 선 하나만 본다. 그 선에 걸린 단계가 지금 단계
   var observer = new IntersectionObserver(function (entries) {
-    if (!TOUR_WIDE.matches) return; // 휴대폰은 일곱 단계가 옆으로 나란해 한꺼번에 걸린다. 아래 tourSwipe 가 고른다
+    if (!TOUR_WIDE.matches) return; // 휴대폰은 네 단계가 옆으로 나란해 한꺼번에 걸린다. 아래 tourSwipe 가 고른다
     entries.forEach(function (entry) { if (entry.isIntersecting) show(entry.target); });
   }, { rootMargin: '-50% 0px -50% 0px' });
   document.querySelectorAll('.tour-step').forEach(function (step) { observer.observe(step); });
 }
 var TOUR_WIDE = window.matchMedia('(min-width: 960px)');
 
-// 휴대폰 둘러보기: 옆으로 넘기는 글 카드 일곱 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
+// 휴대폰 둘러보기: 옆으로 넘기는 글 카드 네 장. 몇 번째인지 세고, ‹ › 단추로도 한 장씩(넘기기를 모르는 사람, 마우스)
 function tourSwipe(show) {
   var list = document.querySelector('.tour-steps');
   var nav = document.querySelector('.tour-nav');
@@ -617,9 +610,11 @@ function swipeStage(move) {
 }
 
 // 영상은 화면에 가까이 왔을 때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리)
+// 휴대폰은 절반 크기 영상을 받는다. 화면이 작아 눈으로는 거의 같다
+var SMALL_SCREEN = window.matchMedia('(max-width: 719.98px)').matches;
 function loadVideo(video) {
   if (video.src) return;
-  video.src = video.dataset.src;
+  video.src = (SMALL_SCREEN && video.dataset.small) || video.dataset.src;
   video.load();
 }
 
@@ -629,7 +624,7 @@ function playQuietly(video) {
   if (playing) playing.catch(function () {});
 }
 
-// 저절로 도는 짧은 영상(첫 화면 바다, 여행 유형, 차, 끝 모닥불).
+// 저절로 도는 짧은 영상(첫 화면 바다, 영수증 찍기, 끝 모닥불).
 // 없어도 글이 읽히니 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
 var SAVE_DATA = Boolean(navigator.connection && navigator.connection.saveData);
 function backgroundVideos() {
@@ -702,12 +697,14 @@ function filmPlayer(film) {
 }
 
 // 영상 절이 멈춰 서 있는 동안 얼마나 내렸는지로 지금 단계를 고른다. 단계를 누르면 그 단계 자리로 내린다
+var FILM_WATCH_MS = 2000;
 function filmScroll() {
   var film = document.querySelector('.film');
   if (!film) return;
   var show = filmPlayer(film);
   var buttons = $('.film-steps button');
   var now = -1;
+  var watching;
   var roomToScroll = function () { return film.offsetHeight - window.innerHeight; };
   var update = function () {
     var part = -film.getBoundingClientRect().top / roomToScroll();
@@ -715,6 +712,8 @@ function filmScroll() {
     if (step === now) return;
     now = step;
     show(step);
+    clearTimeout(watching); // 휙 지나간 사람은 빼고, 마지막 단계에 머문 사람만 끝까지 본 것으로 센다
+    if (step === buttons.length - 1) watching = setTimeout(function () { countVisit('FILM'); }, FILM_WATCH_MS);
   };
 
   buttons.click(function () {
@@ -890,6 +889,7 @@ $(function () {
     var text = '나 여행 가면 "' + $('#quiz-role').text() + '"래 ㅋㅋ 너는? ' + location.origin + '/#quiz';
     shareText(text, '복사했어요. 단톡방에 던져 보세요.');
   });
+  countVisit('HOME');
   loadMyTrips();
   stickyAfterHero();
   rotateHero();

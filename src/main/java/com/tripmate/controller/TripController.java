@@ -4,9 +4,11 @@ import com.tripmate.component.CurrentUser;
 import com.tripmate.component.TripAccess;
 import com.tripmate.component.TripEvents;
 import com.tripmate.dto.TripDto;
+import com.tripmate.entity.VisitCount;
 import com.tripmate.service.GuestService;
 import com.tripmate.service.SettleService;
 import com.tripmate.service.TripService;
+import com.tripmate.service.VisitService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -30,15 +33,18 @@ public class TripController {
     private final CurrentUser currentUser;
     private final GuestService guestService;
     private final SettleService settleService;
+    private final VisitService visitService;
 
     public TripController(TripService tripService, TripEvents tripEvents, TripAccess tripAccess,
-                          CurrentUser currentUser, GuestService guestService, SettleService settleService) {
+                          CurrentUser currentUser, GuestService guestService, SettleService settleService,
+                          VisitService visitService) {
         this.tripService = tripService;
         this.tripEvents = tripEvents;
         this.tripAccess = tripAccess;
         this.currentUser = currentUser;
         this.guestService = guestService;
         this.settleService = settleService;
+        this.visitService = visitService;
     }
 
     // GET: /api/trips/1
@@ -201,7 +207,9 @@ public class TripController {
     // POST: /api/trips  { "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15", ... }
     @PostMapping("/trips")
     public ResponseEntity<TripDto.Response> createTrip(@Valid @RequestBody TripDto.CreateRequest req) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(tripService.create(currentUser.get(), req));
+        var trip = tripService.create(currentUser.get(), req);
+        visitService.add(VisitCount.Place.TRIP, LocalDate.now(VisitService.KOREA));
+        return ResponseEntity.status(HttpStatus.CREATED).body(trip);
     }
 
     // POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }   로그인 없이 이름만.

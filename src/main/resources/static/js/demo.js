@@ -104,6 +104,7 @@ function finishMission(did) {
 }
 
 $(function () {
+  countVisit('DEMO');
   var room = $('.demo-room');
   bindDemoRoom(room);
   whenSeen(document.getElementById('cars-card'), drawDemoCars);

@@ -127,6 +127,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/options").permitAll()
                         // 손님 참여는 로그인 전에 부른다. JSON 만 받아(@RequestBody) 다른 사이트의 form POST 는 415 라 로그인 CSRF 가 안 된다
                         .requestMatchers(HttpMethod.POST, "/api/invites/*/guest").permitAll()
+                        // 방문 수는 로그인 전 소개 페이지에서 센다. 숫자 하나만 더하고 돌려주는 것은 없다
+                        .requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
                 // API 는 로그인 화면으로 넘기지 않고 401 만 준다. 화면의 common.js 가 받아서 /login 으로 보낸다

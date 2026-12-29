@@ -122,7 +122,7 @@ public final class TripDto {
     public record Joined(Long tripId, boolean surveyNeeded) {
     }
 
-    // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/og/...)이 뜬다.
+    // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/share/...)이 뜬다.
     // surveyNeeded 가 false 면 둘이 가는 방이라 "설문 1분" 안내를 그리지 않는다
     public record InvitePreview(String title, String description, String image, boolean surveyNeeded) {
     }

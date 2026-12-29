@@ -556,7 +556,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .msg.mine { grid-template-columns: 1fr; }
 .msg.mine .line { justify-content: flex-end; }
 .link-card { display: grid; width: 200px; overflow: hidden; border-radius: 14px; background: #fff; color: #191919; }
-.link-band { padding: 18px 12px; background: #0e7c72; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
+.link-card img { width: 100%; height: auto; }
 .link-title { padding: 10px 12px 2px; font-weight: 600; line-height: 1.35; }
 .link-desc { padding: 0 12px; color: #5f6873; font-size: 12px; }
 .link-domain { padding: 8px 12px 10px; color: #8a929c; font-size: 11px; }
@@ -847,13 +847,42 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
 .cal-day.avail[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
 .best-date { padding: 12px 0; border-top: 1px solid var(--line); }
 
-/* 사진 있는 좁은 화면(방 만들기·로그인·초대·찾을 수 없음): 휴대폰은 사진 위·내용 아래, 넓은 화면은 왼쪽 큰 세로 사진 + 오른쪽 내용.
+/* 사진 있는 좁은 화면(방 만들기·초대·찾을 수 없음, 로그인은 사진 자리에 어두운 장면): 휴대폰은 사진 위·내용 아래, 넓은 화면은 왼쪽 큰 세로 사진 + 오른쪽 내용.
    480px 한 줄이 1280px 화면 가운데 떠 있으면 휑하다 */
 @media (min-width: 960px) {
   .page.with-photo { max-width: 1040px; display: grid; grid-template-columns: 1fr 1fr; column-gap: 64px; align-items: start; }
   .page.with-photo > * { grid-column: 2; }
-  .page.with-photo > .cover { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 96px; aspect-ratio: 4 / 5; }
-  .page.with-photo > .cover + * { margin-top: 0; }
+  .page.with-photo > :is(.cover, .login-scene) { grid-column: 1; grid-row: 1 / span 20; position: sticky; top: 96px; aspect-ratio: 4 / 5; }
+  .page.with-photo > :is(.cover, .login-scene) + * { margin-top: 0; }
+}
+
+/* 로그인 화면의 어두운 장면: 로고 선이 그려지고 색이 찬 뒤 정해진 것이 한 줄씩 올라온다. 움직임을 끈 기기에는 다 그려진 모습이 바로 보인다 */
+.login-scene { display: grid; align-content: center; gap: 20px; padding: 24px 20px; border-radius: var(--radius); }
+.scene-head { display: flex; align-items: center; gap: 16px; }
+.scene-logo { flex: none; width: 56px; overflow: visible; fill: #fff; stroke: #fff; stroke-width: 1.2; stroke-opacity: 0; stroke-dasharray: 1; }
+.scene-logo .friend { fill: #ffd84d; stroke: #ffd84d; }
+.scene-title { font-size: var(--fs-lg); font-weight: 700; line-height: 1.35; }
+.scene-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.scene-list li { display: flex; align-items: center; gap: 16px; min-height: 40px; padding: 8px 16px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
+.scene-list span { color: var(--muted); font-size: var(--fs-sm); }
+.scene-list li::after { content: "✓"; margin-left: auto; color: var(--accent); font-weight: 700; }
+@media (min-width: 960px) {
+  .login-scene { gap: 32px; padding: 48px; }
+  .scene-head { display: grid; gap: 24px; }
+  .scene-logo { width: 112px; }
+  .page.with-photo > .login-side { grid-row: 1 / span 20; align-self: center; }
+  .scene-title { font-size: var(--fs-2xl); }
+  .scene-list li { min-height: 52px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-logo path { animation: logo-line 1.3s var(--ease) both, logo-fill 0.5s 0.9s var(--ease) both; }
+  .scene-title, .scene-list li { animation: hero-in 0.6s 1.1s var(--ease-out) both; }
+  .scene-list li:nth-child(1) { animation-delay: 1.4s; }
+  .scene-list li:nth-child(2) { animation-delay: 1.65s; }
+  .scene-list li:nth-child(3) { animation-delay: 1.9s; }
+  @keyframes logo-line { from { stroke-dashoffset: 1; stroke-opacity: 1; } 80% { stroke-dashoffset: 0; stroke-opacity: 1; } }
+  @keyframes logo-fill { from { fill-opacity: 0; } }
 }
 
 /* 우리 여행 영수증: 다크 모드에서도 흰 종이. 점선 구분, 숫자 폭 고정, 아래 톱니 */

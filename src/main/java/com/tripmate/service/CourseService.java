@@ -49,8 +49,6 @@ public class CourseService {
     // AI 가 없을 때 하고 싶은 것 글에서 바로 알아보는 낱말. 지도에서 그대로 찾아지는 것만
     private static final Pattern PLAY_WORDS = Pattern.compile("레일바이크|수목원|식물원|스키장|눈썰매장|빙어낚시|낚시|온천|"
             + "워터파크|수상레저|박물관|미술관|전망대|동물원|놀이공원|해수욕장|계곡|케이블카|루지|카트|서핑|등산|산책로|시장");
-    // 알뜰 코스에서 찾는 곳. 입장료가 없거나 적은 편인 종류라 뜻은 정해져 있어 AI 를 부르지 않는다
-    private static final List<String> THRIFTY_WORDS = List.of("공원", "산책로", "전망대", "둘레길");
     private static final String AI_SYSTEM = """
             친구들이 여행에서 하고 싶은 것을 지도 앱에서 구경할 곳을 찾는 검색어로 바꾼다.
             words: 장소 종류를 나타내는 짧은 검색어 2~4개. 하고 싶은 사람이 많은 것부터, 서로 다른 것으로.
@@ -113,9 +111,8 @@ public class CourseService {
         courseStopRepository.deleteAll(courseStopRepository.findByTripIdOrderByDayNoAscIdAsc(e.tripId()));
     }
 
-    // thrifty 면 카페를 빼고 돈이 덜 드는 곳을 숙소에서 가까운 순으로 고른다(기름값도 줄게).
     // 지도와 AI 를 기다리는 동안 DB 커넥션을 붙잡지 않게 트랜잭션 밖에서 한다
-    public CourseDto.Recommendation recommend(Long tripId, Member host, boolean thrifty) {
+    public CourseDto.Recommendation recommend(Long tripId, Member host) {
         var trip = tripRepository.findById(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (trip.getDestination() == null || trip.getDestination().isBlank()) {
@@ -128,17 +125,15 @@ public class CourseService {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금은 지도에서 찾을 수 없어요");
         }
 
-        var words = thrifty ? THRIFTY_WORDS : playWords(trip, host);
+        var words = playWords(trip, host);
         var center = new KakaoMapClient.Point(base.x(), base.y());
         var playAsked = words.stream().map(word -> ask(word, center)).toList();
-        var foodAsked = ask(thrifty ? "백반" : "맛집", center);
+        var foodAsked = ask("맛집", center);
         var cafeAsked = ask("카페", center);
         var martAsked = ask("마트", center);
 
-        var plan = plan(dayCount(trip)).stream()
-                .filter(step -> !thrifty || step.kind() != CourseStop.Kind.CAFE).toList();
+        var plan = plan(dayCount(trip));
         var plays = playOptions(words, playAsked.stream().map(CompletableFuture::join).toList(), base);
-        if (thrifty) plays.sort(Comparator.comparingDouble(new Near(base.label(), center)::meters));
         var playSlots = count(plan, CourseStop.Kind.PLAY);
         var lunches = new Pool(only(foodAsked.join(), "FD6"), count(plan, CourseStop.Kind.LUNCH));
         var cafes = new Pool(only(cafeAsked.join(), "CE7"), count(plan, CourseStop.Kind.CAFE));
@@ -237,16 +232,8 @@ public class CourseService {
         }
 
         double meters(KakaoMapClient.Spot spot) {
-            return meters(spot.x(), spot.y());
-        }
-
-        double meters(CourseDto.Option option) {
-            return meters(option.x(), option.y());
-        }
-
-        private double meters(double x, double y) {
-            var east = (x - point.x()) * Math.cos(Math.toRadians(point.y()));
-            return Math.hypot(east, y - point.y()) * METERS_PER_DEGREE;
+            var east = (spot.x() - point.x()) * Math.cos(Math.toRadians(point.y()));
+            return Math.hypot(east, spot.y() - point.y()) * METERS_PER_DEGREE;
         }
 
         String far(KakaoMapClient.Spot spot) {

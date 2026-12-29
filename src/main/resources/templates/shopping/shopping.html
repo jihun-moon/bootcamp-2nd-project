@@ -12,11 +12,24 @@
       <div id="shop-plan" class="shop-plan"></div>
     </section>
 
-    <!-- 사기 전에: 집에 있을 만한 양념·젓가락을 권한다. 누르면 "챙겨 갈 것"에 내 이름으로 들어간다(shopping.js HOME_ITEMS) -->
-    <section id="home-items" class="box stack" hidden>
-      <h2>사기 전에 집에 있는지 봐 주세요</h2>
-      <p class="muted small">조금만 쓰고 남는 것들이에요. 집에 있으면 눌러 주세요. 내가 챙기는 걸로 적히고 그만큼 덜 사요.</p>
-      <div id="home-list" class="toggles"></div>
+    <!-- 사기 전에 아낄 것(shopping.js renderSaving). 집에 있는 것은 내가 챙기는 줄로, 숙소에 있는 것은 살 것에서 뺀다 -->
+    <section id="saving" class="box stack" hidden>
+      <h2>이렇게 하면 아껴요</h2>
+      <div id="saving-home" class="stack tight">
+        <h3>집에 있으면 가져와요</h3>
+        <p class="muted small">조금 쓰고 남는 것들이에요. 누르면 내가 챙기는 걸로 적혀요.</p>
+        <div id="home-list" class="toggles"></div>
+      </div>
+      <div id="saving-stay" class="stack tight">
+        <h3>숙소에 있으면 안 사요</h3>
+        <p class="muted small">숙소에 물어보고, 있다고 하면 눌러 주세요. 살 것에서 빠져요.</p>
+        <div id="stay-list" class="toggles"></div>
+      </div>
+      <div id="saving-tips" class="stack tight">
+        <h3>살 때는 이렇게</h3>
+        <ul id="tip-list" class="stack tight small"></ul>
+      </div>
+      <button type="button" class="btn small ai-only" data-ask="장보기 목록을 보고 더 아낄 수 있는 것 추천해 줘" hidden>AI에게 더 물어보기</button>
     </section>
 
     <div class="between">

@@ -28,12 +28,11 @@ public class CourseController {
         return ResponseEntity.ok(courseService.course(tripId));
     }
 
-    // POST: /api/trips/1/course/recommend?thrifty=true   방장만. 저장하지 않는다. thrifty 는 돈이 덜 드는 코스
+    // POST: /api/trips/1/course/recommend   방장만. 저장하지 않는다
     @PostMapping("/recommend")
-    public ResponseEntity<CourseDto.Recommendation> recommend(@PathVariable Long tripId,
-            @RequestParam(defaultValue = "false") boolean thrifty) {
+    public ResponseEntity<CourseDto.Recommendation> recommend(@PathVariable Long tripId) {
         var host = tripAccess.requireHost(tripId);
-        return ResponseEntity.ok(courseService.recommend(tripId, host, thrifty));
+        return ResponseEntity.ok(courseService.recommend(tripId, host));
     }
 
     // PUT: /api/trips/1/course  { "stops": [...] }   방장만. 통째로 바꾼다

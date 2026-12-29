@@ -2,7 +2,6 @@
 
 var courseDraft = null;   // 아직 안 정한 추천 [{ day, kind, label, options, at }]. at 은 지금 보이는 곳의 차례
 var courseBusy = false;
-var courseThrifty = false; // 알뜰 코스를 보는 중인지
 var COURSE_FAILS = {
   400: '방 지역이 비어 있어요. 지역을 넣으면 코스를 짤 수 있어요.',
   429: '너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.',
@@ -20,8 +19,7 @@ function loadCourse(me) {
 
 function drawSavedCourse(me, stops) {
   var canPlan = me.host && tripPhase() !== 'after';
-  $('#later-course').prop('hidden', !canPlan || stops.length > 0).off('click')
-    .click(function () { recommendCourse(false); });
+  $('#later-course').prop('hidden', !canPlan || stops.length > 0).off('click').click(recommendCourse);
   $('#course-card').prop('hidden', !stops.length);
   if (!stops.length) return;
   $('#course-note').text('영업 시간과 쉬는 날은 이름을 눌러 확인해 주세요.');
@@ -29,8 +27,7 @@ function drawSavedCourse(me, stops) {
   var actions = $('#course-actions').empty();
   if (!canPlan) return;
   actions.append(
-    $('<button type="button" class="btn">').text('다시 추천받기')
-      .click(function () { recommendCourse(false); }),
+    $('<button type="button" class="btn">').text('다시 추천받기').click(recommendCourse),
     $('<button type="button" class="link small error">').text('코스 지우기').click(function () {
       askConfirm('정한 코스를 지울까요?', '지우기', true).done(function () { saveCourse([], '코스를 지웠어요.'); });
     }));
@@ -50,10 +47,10 @@ function drawCourseDays(stops, action) {
     var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', stop.url).text(stop.name + ' ↗');
     var facts = [stop.label, stop.why, stop.address].filter(Boolean).join(' · ');
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
-    // 마트에 가기 전에 집에 있는 양념·젓가락부터 챙기면 그만큼 덜 산다(shopping.js HOME_ITEMS)
+    // 마트에 가기 전에 집에 있는 양념·젓가락부터 챙기면 그만큼 덜 산다(shopping.js renderSaving)
     if (stop.kind === 'MART') {
-      words.append($('<a class="link small">').attr('href', '/trips/' + tripId + '/shopping#home-items')
-        .text('집에서 가져올 것 먼저 보기'));
+      words.append($('<a class="link small">').attr('href', '/trips/' + tripId + '/shopping#saving')
+        .text('장 보기 전에 아낄 것 보기'));
     }
     list.append($('<li>').append(
       $('<span class="place-no" aria-hidden="true">').text(i + 1),
@@ -72,11 +69,10 @@ function courseDayLabel(day) {
   return label + ' ' + dayLabel(isoDate(date));
 }
 
-// POST: /api/trips/1/course/recommend?thrifty=true
+// POST: /api/trips/1/course/recommend
 // -> { "base": "숲속 독채", "slots": [{ "day": 1, "kind": "PLAY", "label": "구경", "options": [{ "name", "why", ... }] }] }
-function recommendCourse(thrifty) {
+function recommendCourse() {
   if (courseBusy) return;
-  courseThrifty = thrifty;
   courseBusy = true;
   $('#later-course').prop('hidden', true);
   $('#course-card').prop('hidden', false);
@@ -85,16 +81,15 @@ function recommendCourse(thrifty) {
   $('#course-actions').empty();
   $('#course-days').html('<ul class="place-list"><li class="skeleton"></li><li class="skeleton"></li>'
     + '<li class="skeleton"></li></ul>');
-  api('POST', '/api/trips/' + tripId + '/course/recommend?thrifty=' + thrifty).done(function (found) {
+  api('POST', '/api/trips/' + tripId + '/course/recommend').done(function (found) {
     if (!found.slots.length) {
       closeDraft('갈 만한 곳을 못 찾았어요. 방 지역을 "가평"처럼 적었는지 봐 주세요.');
       return;
     }
     courseBusy = false;
     courseDraft = found.slots.map(function (slot) { return $.extend({ at: 0 }, slot); });
-    var how = thrifty ? ' 가까이에서 돈이 덜 드는 편인 곳으로 골랐어요. 카페는 뺐어요.' : ' 둘레에서 골랐어요.';
-    $('#course-note').text(found.base + how + ' 마음에 안 드는 곳만 바꾸고 정해 주세요.'
-      + (thrifty ? ' 요금과 ' : ' ') + '영업 시간은 이름을 눌러 확인해 주세요.');
+    $('#course-note').text(found.base + ' 둘레에서 골랐어요. 마음에 안 드는 곳만 바꾸고 정해 주세요.'
+      + ' 영업 시간은 이름을 눌러 확인해 주세요.');
     drawDraft();
     $('#course-card')[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'nearest' });
   }).fail(function (xhr) {
@@ -122,9 +117,7 @@ function drawDraft() {
           x: stop.x, y: stop.y };
       }), '코스를 정했어요. 친구들 화면에도 보여요.');
     }),
-    $('<button type="button" class="btn">').text(courseThrifty ? '보통 코스로 보기' : '알뜰 코스로 보기')
-      .click(function () { recommendCourse(!courseThrifty); }),
-    $('<button type="button" class="link small">').text('그만두기').click(function () { closeDraft(); }));
+    $('<button type="button" class="btn">').text('그만두기').click(function () { closeDraft(); }));
 }
 
 // 후보를 차례로 돌려 끝까지 보면 처음 곳으로 온다

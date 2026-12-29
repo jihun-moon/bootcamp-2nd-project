@@ -3,6 +3,7 @@ package com.tripmate.controller;
 import com.tripmate.component.TripAccess;
 import com.tripmate.dto.CarDto;
 import com.tripmate.service.CarService;
+import com.tripmate.service.RidePlanService;
 import com.tripmate.service.TravelService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,11 +16,14 @@ public class CarController {
     private final TripAccess tripAccess;
     private final CarService carService;
     private final TravelService travelService;
+    private final RidePlanService ridePlanService;
 
-    public CarController(TripAccess tripAccess, CarService carService, TravelService travelService) {
+    public CarController(TripAccess tripAccess, CarService carService, TravelService travelService,
+                         RidePlanService ridePlanService) {
         this.tripAccess = tripAccess;
         this.carService = carService;
         this.travelService = travelService;
+        this.ridePlanService = ridePlanService;
     }
 
     // GET: /api/trips/1/cars
@@ -59,6 +63,35 @@ public class CarController {
             @RequestBody CarDto.RideRequest req) {
         tripAccess.requireSelfOrHost(tripId, memberId);
         return ResponseEntity.ok(carService.chooseCar(tripId, memberId, req.driverId()));
+    }
+
+    // GET: /api/trips/1/cars/rides/3/from  -> { "place": "서울 마포구" }   본인과 방장만
+    @GetMapping("/rides/{memberId}/from")
+    public ResponseEntity<CarDto.RideFrom> rideFrom(@PathVariable Long tripId, @PathVariable Long memberId) {
+        tripAccess.requireSelfOrHost(tripId, memberId);
+        return ResponseEntity.ok(carService.rideFrom(tripId, memberId));
+    }
+
+    // PUT: /api/trips/1/cars/rides/3/from  { "place": "서울 마포구" }   비우면 지운다
+    @PutMapping("/rides/{memberId}/from")
+    public ResponseEntity<CarDto.Cars> changeRideFrom(@PathVariable Long tripId, @PathVariable Long memberId,
+            @Valid @RequestBody CarDto.RideFrom req) {
+        tripAccess.requireSelfOrHost(tripId, memberId);
+        return ResponseEntity.ok(carService.changeRideFrom(tripId, memberId, req.place()));
+    }
+
+    // GET: /api/trips/1/cars/1/plan   한곳에 모일지 태우러 갈지. 태우는 차례가 나와서 그 차 운전자와 방장만 본다
+    @GetMapping("/{driverId}/plan")
+    public ResponseEntity<CarDto.RidePlan> plan(@PathVariable Long tripId, @PathVariable Long driverId) {
+        tripAccess.requireSelfOrHost(tripId, driverId);
+        return ResponseEntity.ok(ridePlanService.plan(tripId, driverId));
+    }
+
+    // GET: /api/trips/1/cars/marts   가는 길에 들르기 좋은 마트. 덜 돌아가는 순
+    @GetMapping("/marts")
+    public ResponseEntity<CarDto.Marts> marts(@PathVariable Long tripId) {
+        tripAccess.requireMember(tripId);
+        return ResponseEntity.ok(ridePlanService.marts(tripId));
     }
 
     // PUT: /api/trips/1/cars/1/meet  { "time": "08:30", "place": "수원역 4번 출구" }

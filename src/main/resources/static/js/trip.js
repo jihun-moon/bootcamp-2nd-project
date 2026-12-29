@@ -1132,7 +1132,7 @@ var carEditing = null;
 // -> { "cars": [{ "driverId": 1, "driverName": "재현", "meetTime": "09:00", "meetPlace": "합정역", "riderIds": [3, 4] }],
 //      "separateIds": [5] }
 // 만나는 곳은 내가 타는 차에 달려 있어서 맨 위 상자와 사진 글보다 먼저 읽는다
-var carBoard = { cars: [], separateIds: [], stayTitle: null, mart: null };
+var carBoard = { cars: [], separateIds: [], stayTitle: null, mart: null, noPlaceIds: [] };
 function loadCars() {
   return api('GET', '/api/trips/' + tripId + '/cars').done(function (cars) { carBoard = cars; });
 }
@@ -1148,6 +1148,7 @@ function loadRoom() {
 function drawCars(me, data) {
   // 태우는 곳을 고르는 중이면 남이 무언가 바꿔도 다시 그리지 않는다(적던 글과 고른 시간이 지워진다)
   if (carEditing !== null && $('#cars .car-form').length) return;
+  if ($('#ride-from-form').length) return;
   var box = $('#cars').empty();
   $('#cars-card').prop('hidden', !data.cars.length);
   myCar = data.cars.find(function (car) { return car.driverId === me.id; }) || null;
@@ -1158,6 +1159,7 @@ function drawCars(me, data) {
   box.append($('<p class="muted small">').text(lead));
   var driving = data.cars.some(function (car) { return car.driverId === me.id; });
   box.append(carRoute(me, data, driving));
+  if (data.separateIds.indexOf(me.id) < 0 && tripPhase() !== 'after') box.append(rideFromPart(me, data));
   if (!driving) {
     // 따로 가는 중이면 첫 차로 돌아오고, 아니면 따로 가기로
     var separate = data.separateIds.indexOf(me.id) >= 0;
@@ -1342,11 +1344,149 @@ function carBlock(me, car, data, driving) {
   block.append($('<div class="row wrap">').append(car.riderIds.map(function (id) {
     return $('<span class="chip">').toggleClass('on', id === me.id).text(memberName(trip, id));
   })));
+  if (canEditCar(me, car) && car.riderIds.length && carEditing !== car.driverId) block.append(ridePlanPart(me, car));
   if (!driving && !mine) {
     block.append($('<button type="button" class="btn small">').text('이 차 탈래요')
       .click(function () { chooseCar(me, car.driverId); }));
   }
   return block;
+}
+
+// 내 출발 동네. 한곳에 모일지 태우러 갈지 견줄 때만 쓰고 다른 사람에게는 시간만 보인다
+function rideFromPart(me, data) {
+  var asked = data.noPlaceIds.indexOf(me.id) >= 0;
+  var button = $('<button type="button" class="btn small">').text(asked ? '내 출발 동네 적기' : '내 출발 동네 고치기');
+  var part = $('<div class="stack tight">').append(button);
+  if (asked) part.prepend($('<p class="muted small">').text('어디서 떠나는지 알면 모이는 게 빠른지, 태우러 가는 게 빠른지 알려 드려요.'));
+  button.click(function () {
+    api('GET', rideFromUrl(me.id)).done(function (saved) { part.empty().append(rideFromForm(me, saved.place)); });
+  });
+  return part;
+}
+
+function rideFromUrl(memberId) {
+  return '/api/trips/' + tripId + '/cars/rides/' + memberId + '/from';
+}
+
+// PUT: /api/trips/1/cars/rides/3/from  { "place": "서울 마포구" }
+function rideFromForm(me, place) {
+  var input = $('<input type="text" maxlength="30" placeholder="예: 서울 마포구" aria-label="내 출발 동네">').val(place || '');
+  var close = function () {
+    $('#ride-from-form').remove();
+    drawCars(me, carBoard);
+  };
+  var form = $('<form id="ride-from-form" class="stack tight">').append(input,
+    $('<p class="muted small">').text('동네까지만 적어 주세요. 이름은 나와 방장만 봐요.'),
+    $('<div class="form-actions">').append(
+      $('<button type="button" class="btn small" data-esc>').text('닫기').click(close),
+      $('<button type="submit" class="btn primary small">').text('저장')));
+  return form.on('submit', function (e) {
+    e.preventDefault();
+    api('PUT', rideFromUrl(me.id), { place: input.val().trim() || null }).done(function (res) {
+      carBoard = res;
+      ridePlans = {};
+      close();
+      showToast('출발 동네를 저장했어요.');
+    });
+  });
+}
+
+// 모일까, 태우러 갈까. 답은 차마다 이 화면에만 두고, 자리나 동네가 바뀌면 버린다
+var ridePlans = {};
+var RIDE_CLOSE_MINUTES = 5; // 이보다 적게 차이 나면 비슷하다고 본다
+
+function ridePlanKey(car) {
+  return JSON.stringify([car.driverId, car.riderIds, car.meetPlace, carBoard.stayTitle, trip.meet, carBoard.noPlaceIds]);
+}
+
+// GET: /api/trips/1/cars/1/plan
+// -> { "goal", "gather": { "place": "합정역 2호선", "minutes": 95, "driveMinutes": 70 },
+//      "pickup": { "minutes": 110, "stops": [{ "memberId": 3, "afterMinutes": 12 }] }, "missingIds": [4],
+//      "betterCars": [{ "memberId": 3, "driverId": 2, "savedMinutes": 14 }] }
+function ridePlanPart(me, car) {
+  var part = $('<div class="stack tight ride-plan">');
+  var plan = ridePlans[ridePlanKey(car)];
+  if (plan) return part.append(ridePlanResult(me, car, plan));
+  var button = $('<button type="button" class="btn small">').text('모일까? 태우러 갈까?').click(function () {
+    button.prop('disabled', true).text('길을 견주는 중…');
+    api('GET', '/api/trips/' + tripId + '/cars/' + car.driverId + '/plan').done(function (res) {
+      ridePlans[ridePlanKey(car)] = res;
+      drawCars(me, carBoard);
+    }).fail(function (xhr) {
+      button.prop('disabled', false).text('모일까? 태우러 갈까?');
+      if (xhr.status === 429) showToast('너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.');
+      else if (xhr.status !== 401) showToast('지금은 길을 찾을 수 없어요. 잠시 뒤에 다시 해 주세요.');
+    });
+  });
+  return part.append(button);
+}
+
+function ridePlanResult(me, car, plan) {
+  var names = function (ids) { return shortNames(ids.map(function (id) { return memberName(trip, id); }), 5); };
+  var rows = [];
+  if (!plan.gather && !plan.pickup) {
+    var why = plan.missingIds.length ? names(plan.missingIds) + ' 출발 동네를 알아야 견줄 수 있어요. 차 상자에서 각자 적어 달라고 해 주세요.'
+      : '길을 못 찾아서 견주지 못했어요. 출발 동네를 "서울 마포구"처럼 적었는지 봐 주세요.';
+    return $('<p class="small">').text(why);
+  }
+  rows.push($('<b>').text(rideVerdict(plan)));
+  if (plan.gather) {
+    rows.push($('<p class="small">').text('모이기: ' + plan.gather.place + '에서 모이면 ' + minutesText(plan.gather.minutes)
+      + ' 뒤 도착 · 운전 ' + minutesText(plan.gather.driveMinutes)));
+  }
+  if (plan.pickup) {
+    var order = plan.pickup.stops.map(function (stop) {
+      return memberName(trip, stop.memberId) + '(' + stop.afterMinutes + '분 뒤)';
+    }).join(' → ');
+    rows.push($('<p class="small">').text('태우러 가기: ' + order + ' 차례로 태우면 ' + minutesText(plan.pickup.minutes) + ' 뒤 도착'));
+  }
+  plan.betterCars.forEach(function (better) {
+    var row = $('<p class="small">').text(memberName(trip, better.memberId) + ' 님은 ' + memberName(trip, better.driverId)
+      + ' 차가 태우면 ' + better.savedMinutes + '분 덜 돌아요. ');
+    if (me.host) {
+      row.append($('<button type="button" class="link small">').text('옮기기')
+        .click(function () { moveRider(me, better); }));
+    }
+    rows.push(row);
+  });
+  if (plan.missingIds.length) {
+    rows.push($('<p class="muted small">').text(names(plan.missingIds) + ' 출발 동네를 몰라서 빼고 셌어요.'));
+  }
+  if (plan.pickup && plan.pickup.stops.length + plan.missingIds.length < car.riderIds.length) {
+    rows.push($('<p class="muted small">').text('한 차에 태우는 ' + plan.pickup.stops.length + '명까지만 견줬어요.'));
+  }
+  rows.push($('<p class="muted small">').text('모두 같은 때 집을 나선다고 봤어요. 모이는 곳까지 대중교통은 차의 1.5배로 어림한 값이에요.'));
+  if (plan.gather && plan.gather.place !== car.meetPlace) {
+    rows.push($('<button type="button" class="btn small">').text('여기서 모이기')
+      .attr('aria-label', plan.gather.place + '에서 모이기로 정하기')
+      .click(function () { gatherAt(car, plan.gather.place); }));
+  }
+  return rows;
+}
+
+function rideVerdict(plan) {
+  if (!plan.pickup) return '한곳에 모이는 게 좋아요';
+  if (!plan.gather) return '태우러 가는 게 좋아요';
+  var saved = plan.gather.minutes - plan.pickup.minutes;
+  if (Math.abs(saved) < RIDE_CLOSE_MINUTES) return '걸리는 시간은 비슷해요. 모이면 운전하는 사람이 덜 돌아요';
+  return saved > 0 ? '태우러 가는 게 ' + minutesText(saved) + ' 빨라요' : '한곳에 모이는 게 ' + minutesText(-saved) + ' 빨라요';
+}
+
+// 시간은 정해 둔 대로 두고 곳만 바꾼다
+function gatherAt(car, place) {
+  var time = car.meetTime ? car.meetTime.slice(0, 5) : null;
+  api('PUT', '/api/trips/' + tripId + '/cars/' + car.driverId + '/meet', { time: time, place: place }).done(function () {
+    showToast(car.driverName + ' 차 태우는 곳을 정했어요.');
+    reloadSmoothly();
+  });
+}
+
+function moveRider(me, better) {
+  api('PUT', '/api/trips/' + tripId + '/cars/rides/' + better.memberId, { driverId: better.driverId }).done(function (res) {
+    carBoard = res;
+    render(trip);
+    showToast(memberName(trip, better.memberId) + ' 님을 ' + memberName(trip, better.driverId) + ' 차로 옮겼어요.');
+  });
 }
 
 // 떠나는 날 운전자에게만, 맨 위 "오늘 출발이에요" 상자에. "어디야?" 전화를 받지 않게 내 차에 탈 사람에게만 알린다.

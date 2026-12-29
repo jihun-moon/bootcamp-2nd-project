@@ -98,6 +98,10 @@ public class SurveyAnswer {
         member.finishSurvey();
     }
 
+    public void changeDeparture(String departure) {
+        this.departure = departure;
+    }
+
     public void keepType(String name, String line, List<String> tags) {
         this.typeName = name;
         this.typeLine = line;

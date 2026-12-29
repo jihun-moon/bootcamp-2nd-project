@@ -29,7 +29,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -112,20 +111,6 @@ class CourseTest {
                 .andExpect(jsonPath("$.slots[*].options[0].name", contains("동쪽 밥집", "동쪽 수목원", "하나로마트",
                         "서쪽 레일바이크", "서쪽 밥집")))
                 .andExpect(jsonPath("$.slots[0].options[0].why").value("동쪽 수목원에서 900m쯤"));
-    }
-
-    @Test
-    void 알뜰_코스는_카페를_빼고_가까운_공원부터이며_AI_를_안_부른다() throws Exception {
-        minjiWants("비싼 놀이공원");
-        when(claude.enabled()).thenReturn(true);
-        found("공원", spot(1, "먼 공원", 127.70, "여행 > 공원", ""), spot(2, "가까운 공원", 127.51, "여행 > 공원", ""),
-                spot(3, "공원 펜션", 127.50, "여행 > 숙박 > 펜션", "AD5"));
-        found("카페", spot(4, "카페", 127.51, "음식점 > 카페", "CE7"));
-        found("백반", spot(5, "백반집", 127.51, "음식점 > 한식", "FD6"));
-
-        mvc.perform(post("/api/trips/1/course/recommend?thrifty=true").session(jaehyun))
-                .andExpect(jsonPath("$.slots[*].options[0].name", contains("백반집", "가까운 공원", "먼 공원")));
-        verify(claude, never()).send(any(), any());
     }
 
     @Test

@@ -51,22 +51,48 @@ function render() {
   var lines = allLines();
   $('#shop-basis').text(basisText() + ' 기준');
   renderPlan();
-  renderHomeItems();
+  renderSaving();
   renderClaimAll(lines);
   renderLines(lines);
   renderSpent(lines);
 }
 
-// 이미 누가 챙기기로 한 것은 빠진다. 다 챙겼거나 다녀왔으면 상자째 숨긴다
-function renderHomeItems() {
-  var left = HOME_ITEMS.filter(function (item) {
+// 펜션이 흔히 빌려주거나 바베큐 값에 넣어 두는 것(ShoppingItem 이름)
+var STAY_ITEMS = ['CHARCOAL', 'DISPOSABLES'];
+
+// 이미 누가 챙기기로 한 것과 목록에 없는 것은 빠진다. 다녀왔으면 상자째 숨긴다
+function renderSaving() {
+  var home = HOME_ITEMS.filter(function (item) {
     return !board.extras.some(function (extra) { return extra.label === item.label; });
   });
-  $('#home-items').prop('hidden', !left.length || isTripOver());
-  $('#home-list').empty().append(left.map(function (item) {
+  var atStay = isDayTrip(trip) ? [] : board.items.filter(function (item) {
+    return STAY_ITEMS.indexOf(item.key) >= 0 && !item.buyerId;
+  });
+  var tips = savingTips();
+  $('#saving').prop('hidden', isTripOver() || !(home.length || atStay.length || tips.length));
+  $('#saving-home').prop('hidden', !home.length);
+  $('#saving-stay').prop('hidden', !atStay.length);
+  $('#saving-tips').prop('hidden', !tips.length);
+  $('#home-list').empty().append(home.map(function (item) {
     return $('<button type="button" class="toggle">').text(item.label)
       .attr('aria-label', item.label + ' 내가 챙길게').click(function () { bringFromHome(item, $(this)); });
   }));
+  $('#stay-list').empty().append(atStay.map(function (item) {
+    return $('<button type="button" class="toggle">').text(item.label)
+      .attr('aria-label', item.label + ' 숙소에 있어요').click(function () { removeLine(item); });
+  }));
+  $('#tip-list').empty().append(tips.map(function (tip) { return $('<li>').text(tip); }));
+}
+
+// 이 방 목록과 양에 맞는 말만. 값은 마트마다 달라 얼마 아낀다고는 적지 않는다
+function savingTips() {
+  var line = function (key) { return board.items.find(function (item) { return item.key === key; }); };
+  var tips = [];
+  if (line('PORK_BELLY')) tips.push('고기는 양이 많으니 큰 팩으로 사서 나눠 구워요. 팩에 적힌 100g 값으로 견줘요.');
+  if (line('BEER') || line('SOJU')) tips.push('술은 낱개 말고 묶음으로 사고, 모자라면 숙소 근처에서 더 사요. 남기기 쉬워요.');
+  if (line('RICE') && line('RAMEN')) tips.push('햇반과 라면은 한 사람에 하나씩 잡혀 있어요. 아침에 하나만 먹을 거면 한쪽을 빼요.');
+  if (line('LETTUCE')) tips.push('쌈채소는 남으면 버려요. 저녁마다 조금씩 나눠 쓸 만큼만 사요.');
+  return tips;
 }
 
 // POST: /api/trips/1/shopping/extras  { "label": "쌈장·고추장", "quantity": null, "bring": true, "mine": true }
@@ -437,7 +463,7 @@ $(function () {
   loadTrip(tripId).done(function (res) {
     trip = res;
     loadBoard();
-    whenSeen($('#btn-extra')[0], function () { loadNearby(trip, 'MART'); }); // 바로 아래가 지도 자리
+    whenSeen($('#btn-extra')[0], function () { loadMarts(trip); }); // 바로 아래가 지도 자리
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'all' || changed === 'trip') {
         loadTrip(tripId).done(function (t) { trip = t; loadBoard(); });

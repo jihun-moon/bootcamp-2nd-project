@@ -5,9 +5,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,5 +42,27 @@ class TripMateApplicationTests {
 
         assertThat(addedColumns).isNotEmpty();
         assertThat(entityColumns).containsAll(addedColumns);
+    }
+
+    // 새 표도 같은 까닭으로 배포가 멈춘다. 빈 DB 에 스크립트만 돌려 생긴 표를 엔티티가 만든 표와 견준다
+    @Test
+    void 운영에_새로_만드는_표는_엔티티와_열이_같다() {
+        var emptyDb = new DriverManagerDataSource("jdbc:h2:mem:new-tables;MODE=PostgreSQL;DB_CLOSE_DELAY=-1", "sa", "");
+        new ResourceDatabasePopulator(new ClassPathResource("schema-postgres.sql")).execute(emptyDb);
+        var scriptDb = new JdbcTemplate(emptyDb);
+        var newTables = scriptDb.queryForList("""
+                select lower(table_name) from information_schema.tables
+                where lower(table_schema) = 'public'""", String.class);
+
+        assertThat(newTables).contains("visit_count", "course_stop");
+        for (var table : newTables) {
+            assertThat(columnsOf(scriptDb, table)).as(table).isEqualTo(columnsOf(jdbc, table));
+        }
+    }
+
+    private static List<String> columnsOf(JdbcTemplate db, String table) {
+        return db.queryForList("""
+                select lower(column_name) from information_schema.columns
+                where lower(table_name) = ? order by 1""", String.class, table);
     }
 }

@@ -342,7 +342,7 @@ function revealOnScroll() {
     });
   }, { rootMargin: '0px 0px -8% 0px' });
 
-  document.querySelectorAll('.section > h2, .steps > h2, .band-line, .cta h2').forEach(function (heading) {
+  document.querySelectorAll('.section > h2, .rule-top h2, .steps > h2, .film h2, .cta h2').forEach(function (heading) {
     splitWords(heading);
     observer.observe(heading);
   });
@@ -624,8 +624,7 @@ function swipeStage(move) {
   }, { passive: true });
 }
 
-// 실제 앱 영상: 화면에 들어오면 그때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리).
-// 움직임 줄이기면 저절로 틀지 않고 첫 장면 그림 + 가운데 재생 표시(사용자가 누를 때만)
+// 영상은 화면에 가까이 왔을 때 받아 소리 없이 틀고, 나가면 멈춘다(데이터·배터리)
 function loadVideo(video) {
   if (video.src) return;
   video.src = video.dataset.src;
@@ -638,71 +637,100 @@ function playQuietly(video) {
   if (playing) playing.catch(function () {});
 }
 
-function lazyVideos() {
-  // 뒤에 까는 영상(첫 화면 바다, 끝 모닥불)은 꾸밈이라 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
-  var saveData = navigator.connection && navigator.connection.saveData;
-  var skipBackground = REDUCE_MOTION || saveData;
-  var videos = Array.prototype.filter.call(document.querySelectorAll('video[data-src]'), function (video) {
-    var isBackground = video.classList.contains('bg-video');
-    if (isBackground) {
-      video.addEventListener('playing', function () { video.classList.add('is-playing'); });
-    }
-    return !(isBackground && skipBackground);
-  });
-  if (!videos.length) return;
-  // 저절로 틀지 않는다. 앱 영상은 가운데 재생 표시를 눌렀을 때 받아서 튼다(filmSteps)
-  if (REDUCE_MOTION || !('IntersectionObserver' in window)) return;
+// 저절로 도는 짧은 영상(첫 화면 바다, 여행 유형, 차, 끝 모닥불).
+// 없어도 글이 읽히니 움직임 줄이기·데이터 절약이면 받지 않고 사진만 둔다
+var SAVE_DATA = Boolean(navigator.connection && navigator.connection.saveData);
+function backgroundVideos() {
+  if (REDUCE_MOTION || SAVE_DATA || !('IntersectionObserver' in window)) return;
   var observer = new IntersectionObserver(function (entries) {
     entries.forEach(function (entry) {
       var video = entry.target;
       if (!entry.isIntersecting) {
-        if (!video.paused) video.pause();
+        video.pause();
         return;
       }
-      if (video.dataset.stopped) return; // 사람이 멈춘 영상은 다시 내려와도 틀지 않는다
       loadVideo(video);
       playQuietly(video);
     });
-  }, { rootMargin: '200px 0px' });
-  videos.forEach(function (video) { observer.observe(video); });
+  }, { rootMargin: '-20% 0px' }); // 화면 가운데 온 것만 돈다. 위아래 끝에 걸친 영상까지 돌면 눈이 갈 곳이 여럿이 된다
+  document.querySelectorAll('.bg-video').forEach(function (video) {
+    video.addEventListener('playing', function () { video.classList.add('is-playing'); });
+    observer.observe(video);
+  });
 }
 
-// 영상 옆 단계: 지금 장면의 단계를 밝히고 얼마나 지났는지 줄로 채운다. 누르면 그 장면으로 간다
-function filmSteps() {
-  var video = document.querySelector('.walk-video');
-  var toggle = $('.film-toggle');
+// 실제로 쓰는 영상 다섯을 튼다. 틀어 두는 것은 지금 단계 하나뿐이고, 받는 것도 지금 것과 바로 다음 것까지다
+function filmPlayer(film) {
+  var videos = film.querySelectorAll('video');
   var buttons = $('.film-steps button');
-  if (!video) return;
-  var startOf = function (i) { return Number(buttons[i].dataset.start); };
-  var update = function () {
-    var now = 0;
-    buttons.each(function (i) { if (video.currentTime >= startOf(i)) now = i; });
-    var end = now + 1 < buttons.length ? startOf(now + 1) : video.duration || startOf(now) + 1;
-    var done = Math.min(1, (video.currentTime - startOf(now)) / (end - startOf(now)));
-    buttons.each(function (i) {
-      $(this).attr('aria-current', i === now ? 'step' : null).css('--done', i === now ? done : 0);
+  var toggle = $('.film-toggle');
+  var now = 0;
+  var near = false;                          // 화면 가까이 왔나. 오기 전에는 영상을 받지 않는다
+  var stopped = REDUCE_MOTION || SAVE_DATA;  // 사람이 멈췄으면 다음 단계로 넘어가도 멈춰 있는다
+
+  var play = function () {
+    toggle.toggleClass('paused', stopped).attr('aria-label', stopped ? '영상 재생' : '영상 멈추기');
+    if (!near) return;
+    [videos[now], videos[now + 1]].filter(Boolean).forEach(function (video) {
+      video.poster = video.dataset.poster;
+      if (!stopped) loadVideo(video);
+    });
+    if (stopped) return;
+    videos[now].play().catch(function (error) {
+      if (error.name !== 'NotAllowedError') return;
+      stopped = true; // 휴대폰 저전력 모드는 저절로 트는 것을 막는다. ▶ 를 보여 누르게 한다
+      play();
     });
   };
-  var play = function () {
-    delete video.dataset.stopped;
-    loadVideo(video);
-    playQuietly(video);
-  };
-  buttons.click(function () {
-    var start = Number(this.dataset.start);
+  var show = function (step) {
+    videos[now].pause();
+    now = step;
+    if (videos[now].readyState) videos[now].currentTime = 0;
+    videos.forEach(function (video, i) { video.classList.toggle('on', i === now); });
+    buttons.each(function (i) { $(this).attr('aria-current', i === now ? 'step' : null).css('--done', 0); });
     play();
-    // 아직 안 받은 영상은 길이를 알아야 옮길 수 있다
-    if (video.readyState) video.currentTime = start;
-    else $(video).one('loadedmetadata', function () { video.currentTime = start; });
-  });
+  };
+
   toggle.click(function () {
-    if (video.paused) { play(); return; }
-    video.dataset.stopped = 'yes';
-    video.pause();
+    stopped = !stopped;
+    videos[now].pause();
+    play();
   });
-  $(video).on('timeupdate seeked', update)
-    .on('play', function () { toggle.removeClass('paused').attr('aria-label', '영상 멈추기'); })
-    .on('pause', function () { toggle.addClass('paused').attr('aria-label', '영상 재생'); });
+  $(videos).on('timeupdate', function () {
+    if (this === videos[now]) buttons.eq(now).css('--done', this.currentTime / this.duration);
+  });
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      near = entries[0].isIntersecting;
+      videos[now].pause();
+      play();
+    }, { rootMargin: '200px 0px' }).observe(film);
+  }
+  return show;
+}
+
+// 영상 절이 멈춰 서 있는 동안 얼마나 내렸는지로 지금 단계를 고른다. 단계를 누르면 그 단계 자리로 내린다
+function filmScroll() {
+  var film = document.querySelector('.film');
+  if (!film) return;
+  var show = filmPlayer(film);
+  var buttons = $('.film-steps button');
+  var now = -1;
+  var roomToScroll = function () { return film.offsetHeight - window.innerHeight; };
+  var update = function () {
+    var part = -film.getBoundingClientRect().top / roomToScroll();
+    var step = Math.max(0, Math.min(buttons.length - 1, Math.floor(part * buttons.length)));
+    if (step === now) return;
+    now = step;
+    show(step);
+  };
+
+  buttons.click(function () {
+    var middle = (buttons.index(this) + 0.5) / buttons.length;
+    var top = film.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top + middle * roomToScroll(), behavior: SCROLL_BEHAVIOR });
+  });
+  window.addEventListener('scroll', update, { passive: true });
   update();
 }
 
@@ -725,6 +753,8 @@ function rotateHero() {
   if (i === last) i = (i + 1) % HERO_LINES.length;
   try { sessionStorage.setItem(HERO_KEY, String(i)); } catch (e) { /* 바로 앞 문구 기억만 못 한다 */ }
   title.innerHTML = HERO_LINES[i];   // 고정 문자열만 넣는다(사용자 값 아님)
+  splitWords(title);
+  requestAnimationFrame(function () { title.classList.add('revealed'); });
 }
 
 // 아래에 붙은 시작 단추는 첫 화면의 같은 단추가 화면 밖으로 나간 뒤에만 올라온다
@@ -871,8 +901,8 @@ $(function () {
   loadMyTrips();
   stickyAfterHero();
   rotateHero();
-  lazyVideos();
-  filmSteps();
+  backgroundVideos();
+  filmScroll();
   var showScene = tour();
   tourScroll(showScene);
   tourSwipe(showScene);

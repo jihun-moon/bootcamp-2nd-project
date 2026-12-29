@@ -87,6 +87,20 @@ class CarsTest {
     }
 
     @Test
+    void 차에_안_적었으면_방장이_먼저_정한_곳이_차마다_나오고_적은_차는_그것만_나온다() throws Exception {
+        mvc.perform(put("/api/trips/1/meet").session(TestLogin.as(mvc, "재현"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"time\": \"08:00\", \"place\": \"합정역\" }")).andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/cars/2/meet").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"place\": \"수원역\" }"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cars[0].meetPlace").value("합정역"))
+                .andExpect(jsonPath("$.cars[0].meetTime").value("08:00:00"))
+                .andExpect(jsonPath("$.cars[1].meetPlace").value("수원역"))
+                .andExpect(jsonPath("$.cars[1].meetTime").isEmpty());
+    }
+
+    @Test
     void 기름값은_그_차에_탄_사람끼리_따로_간_사람은_안_낸다() throws Exception {
         ride("시우", 8, null);
         ride("하준", 5, 2L);

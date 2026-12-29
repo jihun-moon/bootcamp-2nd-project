@@ -69,6 +69,13 @@ public class TripController {
         return ResponseEntity.ok(tripService.updateSolo(tripId, host, solo.on()));
     }
 
+    // PUT: /api/trips/1/duo  { "on": true }   둘이 가는 여행으로 쓰기. 방장만
+    @PutMapping("/trips/{tripId}/duo")
+    public ResponseEntity<TripDto.Response> updateDuo(@PathVariable Long tripId, @RequestBody TripDto.Duo duo) {
+        var host = tripAccess.requireHost(tripId);
+        return ResponseEntity.ok(tripService.updateDuo(tripId, host, duo.on()));
+    }
+
     // PUT: /api/trips/1/rules  { "driverPaysFuel": false, "refundNoShow": false, "drinksSeparate": true }
     // 방장만. 참여자는 403
     @PutMapping("/trips/{tripId}/rules")

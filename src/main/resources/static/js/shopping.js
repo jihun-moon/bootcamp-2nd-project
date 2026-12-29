@@ -1,4 +1,4 @@
-// 메모 탭: 다 같이 보는 메모, 살 것(양은 서버가 센다, ShoppingItem), 챙겨 갈 것, 나만 보는 내 짐.
+// 메모 탭: 다 같이 보는 메모, 살 양 기준(서버가 센다, ShoppingItem), 챙겨 갈 것, 나만 보는 내 짐.
 // 누가 고치면 SSE(shopping)로 모두의 화면이 바뀐다. 내 짐은 나만 보니 알림이 없다
 var tripId = $('body').data('trip-id');
 var trip = null;
@@ -22,10 +22,73 @@ var MEMO_SAVE_MS = 1000;
 var memoTimer = null;
 var memoSaving = false;
 
+var memoEditing = false;
+
+// 평소에는 눌러서 담는 글로 보이고, 고치기를 누르거나 아직 빈 메모면 적는 칸이 나온다.
 // 적는 중이면 남이 고친 글로 덮지 않는다. 저장할 때 합쳐진다
 function renderMemo() {
   var typing = memoTimer || memoSaving || $('#memo').is(':focus') && $('#memo').val() !== board.memo;
   if (!typing) $('#memo').val(board.memo);
+  var writing = memoEditing || !board.memo;
+  $('#memo').prop('hidden', !writing);
+  $('#memo-view, #memo-add').prop('hidden', writing);
+  drawMemo($('#memo-view'), board.memo);
+  editButton($('#btn-memo-edit').prop('hidden', !board.memo), '우리 메모', memoEditing ? '다 적었어요' : null);
+  $('#btn-memo-ai').text(board.memo ? 'AI로 메모 정리' : 'AI로 메모 쓰기');
+  $('#btn-shop-share').prop('hidden', !board.memo || trip.solo);
+  $('#memo-help').text((writing ? '"- "로 시작한 줄은 마트에서 눌러 담을 수 있어요. ' : '')
+    + '계좌번호나 문 비밀번호는 적지 마세요.');
+}
+
+function openMemoEditor(open) {
+  memoEditing = open;
+  if (!open && memoTimer) saveMemo();
+  renderMemo();
+  if (open) $('#memo').trigger('focus');
+}
+
+// 빈 메모면 우리 인원에 맞는 초안을, 적힌 글이 있으면 정리를 부탁한다. AI 는 단추만 만들고 저장은 사람이 누른다
+function askMemo() {
+  openAssistant();
+  askAssistant(board.memo ? '우리 메모 정리하고 빠진 것도 찾아 줘' : '우리 인원에 맞게 장보기 메모 써 줘');
+}
+
+// PUT: /api/trips/1/shopping/memo/lines  { "text": "삼겹살 2kg", "checked": true }   담았어요
+function checkMemoItem(button) {
+  var checked = button.attr('aria-pressed') !== 'true';
+  delight(button.children('.progress-mark'));
+  api('PUT', SHOPPING_URL + '/memo/lines', { text: button.attr('data-memo-item'), checked: checked })
+    .done(function (res) {
+      applyBoard(res);
+      if (checked && !$('#memo-view [aria-pressed="false"]').length) showToast('다 담았어요!');
+    }).fail(function (xhr) {
+      if (xhr.status !== 404) return;
+      showToast('친구가 방금 고친 줄이에요. 새로 불러왔어요.');
+      loadBoard();
+    });
+}
+
+// POST: /api/trips/1/shopping/memo/lines  { "text": "마시멜로 2봉 (예린)" }   누가 부탁했는지 이름을 붙인다
+function addMemoLine(label) {
+  var text = label + (trip.solo ? '' : ' (' + findMe(trip).name + ')');
+  return api('POST', SHOPPING_URL + '/memo/lines', { text: text }).done(function (res) {
+    applyBoard(res);
+    showToast('"' + label + '" 메모에 적었어요.');
+  }).fail(function (xhr) {
+    if (xhr.status === 409) showToast('메모가 가득 찼어요. 고치기에서 줄여 주세요.');
+  });
+}
+
+function putAmountsInMemo() {
+  var memo = memoWithAmounts(board.memo, amountItems());
+  api('PUT', SHOPPING_URL + '/memo', { memo: memo, before: board.memo }).done(function (res) {
+    applyBoard(res);
+    $('#memo-view')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'center' });
+    showToast('메모에 넣었어요. 필요 없는 건 고치기에서 빼세요.');
+  }).fail(function (xhr) {
+    if (xhr.status === 409) return loadBoard();
+    if (xhr.status === 400) showToast('메모가 가득 찼어요. 고치기에서 줄여 주세요.');
+  });
 }
 
 function saveMemoSoon() {
@@ -61,7 +124,9 @@ function saveMemo() {
 function mergeMemo(mine) {
   api('GET', SHOPPING_URL).done(function (res) {
     var theirs = res.memo.split('\n');
-    var added = mine.split('\n').filter(function (line) { return line.trim() && theirs.indexOf(line) < 0; });
+    // 그사이 친구가 담았다고 누른 줄("- " → "✓ ")은 같은 줄이다
+    var known = theirs.map(memoText);
+    var added = mine.split('\n').filter(function (line) { return line.trim() && known.indexOf(memoText(line)) < 0; });
     $('#memo').val(theirs.concat(added).join('\n').trim());
     board = res;
     saveMemo();
@@ -69,7 +134,11 @@ function mergeMemo(mine) {
   }).fail(function () { $('#memo-state').text('아직 저장 못 했어요'); });
 }
 
-// ---- 목록 셋 ----
+function memoText(line) {
+  return line.trim().replace(/^[-✓] /, '');
+}
+
+// ---- 아래 목록 ----
 
 var VIEWS = ['buy', 'bring', 'packing'];
 function showView(view) {
@@ -107,57 +176,78 @@ function render() {
   $('#shop-basis').text(basisText() + ' 기준');
   $('#shop-early').prop('hidden', trip.solo || board.people > 1 && !!trip.startDate);
   renderPlan();
-  renderLines($('#buy-list'), linesOf(false));
-  renderLines($('#bring-list'), linesOf(true));
-  if (board.removed.length) $('#buy-list').append(removedBox());
+  drawAmounts($('#shop-amounts'), amountItems());
+  $('#btn-amounts').prop('hidden', MEMO_TO_BUY.test(board.memo) || !amountItems().length);
+  renderLines($('#buy-list'), [{ name: '전에 적은 살 것', lines: oldBuyLines() }]);
+  renderLines($('#bring-list'), bringGroups());
+  if (removedBring().length) $('#bring-list').append(removedBox());
   renderHomeItems();
   $('#shop-spent').text(board.spent ? won(board.spent) + ' 적음' : '');
   renderCounts();
 }
 
-// "살 것 3/14". 다 담았는지 목록을 열지 않아도 보인다
+// 살 양의 기준이 되는 기본 줄
+function amountItems() {
+  return board.items.filter(function (item) { return !item.bring; });
+}
+
+// 살 것을 줄마다 나눠 맡던 때 더하거나 맡은 줄
+function oldBuyLines() {
+  return linesOf(false).filter(function (item) { return item.id || item.buyerId; });
+}
+
+// 누가 챙기는지로 나눈다. 묶음마다 할 일이 하나라 단추도 줄마다 하나뿐이다:
+// 아무도 안 맡은 것은 "내가 챙길게", 내가 맡은 것은 가방에 넣고 동그라미, 친구가 맡은 것은 보기만
+function bringGroups() {
+  var lines = linesOf(true);
+  var isMine = function (item) { return item.buyerId === trip.meId; };
+  return [
+    { name: '아직 아무도 안 챙겨요', lines: lines.filter(function (item) { return !item.buyerId; }) },
+    { name: '내가 챙길 것', lines: lines.filter(isMine) },
+    { name: '친구가 챙길 것', lines: lines.filter(function (item) { return item.buyerId && !isMine(item); }) }
+  ];
+}
+
+function removedBring() {
+  return board.removed.filter(function (item) { return item.bring; });
+}
+
+// "챙겨 갈 것 3/9". 다 챙겼는지 목록을 열지 않아도 보인다
 function renderCounts() {
   var count = function (view, name, lines, isDone) {
     var done = lines.filter(isDone).length;
     $('#list-view [data-view="' + view + '"]').text(name + (done ? ' ' + done + '/' + lines.length : ''));
   };
   var isChecked = function (item) { return item.checked; };
-  count('buy', '살 것', linesOf(false), isChecked);
   count('bring', '챙겨 갈 것', linesOf(true), isChecked);
   if (packing) count('packing', '내 짐', packing, function (item) { return item.packed; });
 }
 
 // 묶음마다 이름을 달고 그 안은 줄로만. 묶음끼리는 한 상자처럼 붙는다(style.css .shop-list)
-function renderLines(list, lines) {
+function renderLines(list, groups) {
   list.empty();
-  var lastGroup = null;
-  var rows = null;
-  lines.forEach(function (item) {
-    if (item.group !== lastGroup) {
-      rows = $('<ul>');
-      $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(item.group), rows).appendTo(list);
-      lastGroup = item.group;
-    }
-    rows.append(shopRow(item));
+  groups.forEach(function (group) {
+    if (!group.lines.length) return;
+    $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(group.name),
+      $('<ul>').append(group.lines.map(shopRow))).appendTo(list);
   });
 }
 
 function shopRow(item) {
   var name = $('<div class="shop-name">').append($('<span class="strong">').text(item.label),
     $('<b class="shop-qty">').text(item.quantity || ''));
-  // 남이 챙기기로 한 것은 그 사람이 표시한다
-  var others = item.bring && item.buyerId && item.buyerId !== trip.meId;
   var row = $('<li class="shop-row">').toggleClass('in-basket', item.checked);
-  row.append(checkMark(item.label + (item.bring ? ' 챙겼어요' : ' 담았어요'), item.checked, others ? null : function () {
-    check(item);
-  }), name);
+  if (item.bring && item.buyerId === trip.meId) {
+    row.append(checkMark(item.label + ' 챙겼어요', item.checked, function () { check(item); }));
+  }
+  row.append(name);
   return row.append(item.buyerId ? takenPart(item) : openPart(item));
 }
 
-// 담거나 챙긴 것을 누르는 동그라미. 흐려져서 남은 것만 눈에 들어온다
+// 챙긴 것을 누르는 동그라미. 흐려져서 남은 것만 눈에 들어온다
 function checkMark(label, checked, toggle) {
   return $('<button type="button" class="basket">').attr({ 'aria-label': label, 'aria-pressed': checked })
-    .prop('disabled', !toggle).click(toggle)
+    .click(toggle)
     .append($('<span class="progress-mark" aria-hidden="true">').text(checked ? '✓' : ''));
 }
 
@@ -166,8 +256,8 @@ function check(item) {
   var url = item.id ? itemUrl(item) + '/checked' : SHOPPING_URL + '/checked/' + item.key;
   api(item.checked ? 'DELETE' : 'PUT', url).done(function (res) {
     applyBoard(res);
-    var all = linesOf(item.bring).every(function (line) { return line.checked; });
-    if (all) showToast(item.bring ? '다 챙겼어요!' : '다 담았어요!');
+    var mine = linesOf(true).filter(function (line) { return line.buyerId === trip.meId; });
+    if (mine.every(function (line) { return line.checked; })) showToast('내가 챙길 것은 다 챙겼어요!');
   });
 }
 
@@ -192,11 +282,10 @@ function removeButton(label, remove) {
 // 누가 맡은 줄. 살 것에 이름이 붙은 줄은 "내가 살게"가 있던 때의 것이라 쓴 돈을 고칠 수 있게 남긴다
 function takenPart(item) {
   if (item.buyerId === trip.meId) {
-    if (!item.bring) return $('<div class="row">').append(amountInput(item), releaseButton(item, '취소'));
-    return $('<button type="button" class="btn claimed" aria-pressed="true">').text('내가 챙겨요 ✓')
-      .click(function () { release(item); });
+    return $('<div class="row">').append(item.bring ? null : amountInput(item), releaseButton(item, '취소'));
   }
-  var who = $('<span class="muted small">').text(withSubject(item.buyerName) + (item.bring ? ' 챙겨요' : ' 샀어요')
+  var did = item.checked ? ' 챙겼어요 ✓' : ' 챙겨요';
+  var who = $('<span class="muted small">').text(withSubject(item.buyerName) + (item.bring ? did : ' 샀어요')
     + (item.amount ? ' · ' + won(item.amount) : ''));
   return findMe(trip).host ? $('<div class="row">').append(who, releaseButton(item, '취소')) : who;
 }
@@ -221,13 +310,13 @@ function amountInput(item) {
 
 // 우리한테 필요 없다고 뺀 기본 줄. 누구나 다시 넣는다
 function removedBox() {
-  var rows = board.removed.map(function (item) {
+  var rows = removedBring().map(function (item) {
     var restore = $('<button type="button" class="btn small">').text('다시 넣기').click(function () { restoreItem(item); });
     var name = $('<div class="shop-name">').append($('<span>').text(item.label));
     return $('<li class="shop-row">').append(name, restore);
   });
   var box = $('<details class="box shop-box shop-others">').prop('open', removedOpen)
-    .append($('<summary>').text('뺀 것 ' + board.removed.length + '개'), $('<ul>').append(rows));
+    .append($('<summary>').text('뺀 것 ' + removedBring().length + '개'), $('<ul>').append(rows));
   box.on('toggle', function () { removedOpen = this.open; });
   return $('<li>').append(box);
 }
@@ -256,9 +345,14 @@ function renderPlan() {
     choiceButton('삼겹살·목살', !neckRemoved, function () { if (neckRemoved) restoreItem(neck); }),
     choiceButton('삼겹살만', neckRemoved, function () { if (!neckRemoved) removeLine(neck); })
   ];
+  var lastMeal = board.nights + 1;   // 서버(ShoppingService.board)와 같은 끝: 고기는 하루 한 번, 아침은 박 수만큼
   $('#shop-plan').empty().append(
-    stepper('1인 고기', board.meatGrams, 'g', { step: MEAT_STEP, min: MEAT_MIN, max: MEAT_MAX, key: 'meatGrams' }),
-    planChoice('고기 종류', meatButtons),
+    stepper('고기 굽기', board.bbqMeals, '번', { step: 1, min: 0, max: lastMeal, key: 'bbqMeals' }),
+    board.nights ? stepper('아침 해 먹기', board.breakfasts, '번',
+      { step: 1, min: 0, max: board.nights, key: 'breakfasts' }) : null,
+    !board.bbqMeals ? null : stepper('1인 고기', board.meatGrams, 'g',
+      { step: MEAT_STEP, min: MEAT_MIN, max: MEAT_MAX, key: 'meatGrams' }),
+    !board.bbqMeals ? null : planChoice('고기 종류', meatButtons),
     stepper('술 마시는 사람', board.drinkers, '명', { step: 1, min: 0, max: board.people, key: 'drinkers' }),
     board.drinkers ? planChoice('술 양', drinkButtons) : null);
 }
@@ -297,7 +391,10 @@ function itemUrl(item) {
 
 // PUT: /api/trips/1/shopping/items/SPEAKER  { "amount": null }   챙기기로 하기. 남이 먼저 눌렀으면 409
 function claim(item) {
-  api('PUT', itemUrl(item), { amount: null }).done(applyBoard).fail(function (xhr) {
+  api('PUT', itemUrl(item), { amount: null }).done(function (res) {
+    smoothly(function () { applyBoard(res); });
+    showToast('"' + item.label + '" 내가 챙길 것에 넣었어요.');
+  }).fail(function (xhr) {
     if (xhr.status !== 409) return;
     showToast('방금 다른 사람이 챙기기로 했어요.');
     loadBoard();
@@ -333,7 +430,7 @@ function addExtra(body) {
   });
 }
 
-// 살 것·챙겨 갈 것·내 짐의 더하기 칸. 더한 뒤 칸을 비우고 커서를 남겨 이어서 적는다
+// 메모·챙겨 갈 것·내 짐의 더하기 칸. 더한 뒤 칸을 비우고 커서를 남겨 이어서 적는다
 function onAdd(form, add) {
   form.on('submit', function (e) {
     e.preventDefault();
@@ -421,24 +518,20 @@ function addPacking(label) {
   });
 }
 
-// 카톡 글: 메모, 살 것과 양, 챙겨 갈 것과 맡은 사람. 안 맡은 줄은 "누가?"로 남겨 단톡방에서 손 들게
+// 카톡 글: 메모와 챙겨 갈 것, 맡은 사람. 안 맡은 줄은 "누가?"로 남겨 단톡방에서 손 들게
 function shareList() {
   var text = ['[' + trip.title + '] 메모 (' + basisText() + ')'];
-  if (board.memo) text.push(board.memo);
-  text.push('', '살 것');
-  linesOf(false).forEach(function (item) {
-    text.push('· ' + item.label + (item.quantity ? ' ' + item.quantity : ''));
-  });
-  text.push('', '챙겨 갈 것');
+  text.push(board.memo, '', '챙겨 갈 것');
   linesOf(true).forEach(function (item) { text.push('· ' + item.label + ' · ' + (item.buyerName || '누가?')); });
   text.push(location.origin + '/join/' + trip.inviteCode);
-  tellFriends(trip, 'SHOPPING_SET', text.join('\n'), '목록을 복사했어요. 단톡방에 붙여 넣어 주세요.');
+  tellFriends(trip, 'SHOPPING_SET', text.join('\n'));
 }
 
 // GET: /api/trips/1/shopping
-// -> { "people", "nights", "drinkers", "meatGrams", "drinkLevel": "NORMAL", "spent", "perPerson", "memo",
+// -> { "people", "nights", "bbqMeals", "breakfasts", "drinkers", "meatGrams", "drinkLevel": "NORMAL",
+//      "spent", "perPerson", "memo",
 //      "items": [{ "key", "label", "group", "quantity", "bring", "checked", "buyerId", "buyerName", "amount" }],
-//      "extras": [{ "id", ..., "addedById" }], "removed": [{ "key": "SOJU", "label": "소주" }] }
+//      "extras": [{ "id", ..., "addedById" }], "removed": [{ "key", "label", "bring": true }] }
 function loadBoard() {
   return api('GET', SHOPPING_URL).done(applyBoard);
 }
@@ -447,29 +540,34 @@ function applyTrip(loaded) {
   trip = loaded;
   // 혼자면 나눠 챙길 사람이 없어 내 짐 하나로 충분하다
   $('#list-view [data-view="bring"]').prop('hidden', trip.solo);
-  $('#btn-shop-share, #memo-together').prop('hidden', trip.solo);
 }
 
 $(function () {
-  $('#memo').on('input', saveMemoSoon).on('blur', function () { if (memoTimer) saveMemo(); });
+  $('#memo').on('input', function () {
+    memoEditing = true;   // 빈 메모에 첫 글자가 저장돼도 적던 칸이 닫히지 않게
+    saveMemoSoon();
+  }).on('blur', function () { if (memoTimer) saveMemo(); });
   // 적고 바로 나가도 저장되게. 화면이 가려질 때가 휴대폰에서 믿을 수 있는 마지막 때다
   $(document).on('visibilitychange', function () { if (document.hidden && memoTimer) saveMemo(); });
   $('#list-view button').click(function () { showView($(this).data('view')); });
-  [['#buy-form', false], ['#bring-form', true]].forEach(function (pair) {
-    onAdd($(pair[0]), function (label, quantity) {
-      return addExtra({ label: label, quantity: quantity, bring: pair[1] });
-    });
+  $('#btn-memo-edit').click(function () { openMemoEditor(!memoEditing); });
+  $('#btn-memo-ai').click(askMemo);
+  $('#btn-amounts').click(putAmountsInMemo);
+  $('#memo-view').on('click', '[data-memo-item]', function () { checkMemoItem($(this)); });
+  onAdd($('#memo-add'), addMemoLine);
+  onAdd($('#bring-form'), function (label, quantity) {
+    return addExtra({ label: label, quantity: quantity, bring: true });
   });
   onAdd($('#packing-form'), addPacking);
   $('#btn-receipt').attr('href', '/trips/' + tripId + '/receipt?kind=FOOD#settle-form');
-  $('#btn-shop-share').text(tellLabel('카톡으로 목록 보내기', '목록 복사하기')).click(shareList);
+  $('#btn-shop-share').click(shareList);
   loadTrip(tripId).done(function (res) {
     applyTrip(res);
     loadBoard().done(function () {
       var asked = location.hash.slice(1);
       if (VIEWS.indexOf(asked) > 0) showView(asked);
     });
-    whenSeen($('#buy-form')[0], function () { loadMarts(trip); }); // 바로 아래가 지도 자리
+    whenSeen($('#shop-amounts')[0], function () { loadMarts(trip); }); // 바로 아래가 지도 자리
     listen(tripId, function (changed) {
       if (changed === 'members' || changed === 'all' || changed === 'trip') {
         loadTrip(tripId).done(function (changedTrip) { applyTrip(changedTrip); loadBoard(); });

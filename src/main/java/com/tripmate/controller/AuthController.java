@@ -54,7 +54,7 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    // DELETE: /api/me/kakao-talk   카톡으로 알림 받기 끄기. 카카오가 답을 안 주면 503
+    // DELETE: /api/me/kakao-talk   카톡 알림 끄기. 카카오가 답을 안 주면 503
     @DeleteMapping("/me/kakao-talk")
     public ResponseEntity<Void> turnOffKakaoTalk() {
         currentUser.get();

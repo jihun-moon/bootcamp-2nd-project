@@ -72,7 +72,7 @@
     <section th:if="${cta}" id="my-trips" class="trips-pop stack" aria-label="내 여행방" hidden>
       <div class="between">
         <h2>내 여행방 <span id="my-trips-todo" class="todo-pill" hidden></span></h2>
-        <a th:href="@{/trips/new}" class="btn small">+ 새 방</a>
+        <a th:href="@{/trips/new}" class="btn small">+ 방 만들기</a>
       </div>
       <p id="my-trips-clear" class="muted small" hidden>내가 할 일은 다 했어요. 숙소·메모는 방에 들어가 같이 정해요.</p>
       <p id="my-trips-empty" class="muted small" hidden>아직 들어간 방이 없어요. 친구에게 받은 초대 링크를 누르거나 새 방을 만들어요.</p>
@@ -117,14 +117,14 @@
         <a th:href="@{/demo}">쓰는 법 보기(체험 방)</a>
         <button type="button" id="btn-big-text">글씨 크게 보기</button>
         <!-- 받는 사람도 한 번 켜 둬야 카카오가 친구로 알려 준다. 켜면 같은 자리가 "끄기"가 된다 -->
-        <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡으로 알림 받기</a>
+        <a id="talk-connect" href="/oauth2/authorization/kakao-talk" th:if="${kakaoTalk == 'ask'}">카톡 알림 켜기</a>
         <button type="button" id="talk-off" th:if="${kakaoTalk == 'on'}">카톡 알림 끄기</button>
         <!-- 자판이 있는 기기에서만 보인다(style.css). ? 를 눌러도 같은 창이 뜬다 -->
         <button type="button" id="btn-shortcuts">단축키 <kbd>?</kbd></button>
         <hr>
         <button type="button" id="btn-logout">로그아웃</button>
-        <button type="button" id="btn-leave" hidden>이 방 나가기</button>
-        <!-- 그냥 "탈퇴"면 바로 위 "이 방 나가기"와 헷갈린다 -->
+        <button type="button" id="btn-leave" hidden>방 나가기</button>
+        <!-- 그냥 "탈퇴"면 바로 위 "방 나가기"와 헷갈린다 -->
         <a th:href="@{/privacy#withdraw}">TripMate 탈퇴</a>
       </div>
     </div>
@@ -137,7 +137,7 @@
     <a id="tab-roles" th:href="@{/trips/{id}/roles(id=${tripId})}" th:classappend="${tab == 'roles'} ? 'active'" th:attr="aria-current=${tab == 'roles'} ? 'page'">역할</a>
     <a id="tab-stays" th:href="@{/trips/{id}/stays(id=${tripId})}" th:classappend="${tab == 'stays'} ? 'active'" th:attr="aria-current=${tab == 'stays'} ? 'page'">숙소</a>
     <a th:href="@{/trips/{id}/shopping(id=${tripId})}" th:classappend="${tab == 'shopping'} ? 'active'" th:attr="aria-current=${tab == 'shopping'} ? 'page'">메모</a>
-    <!-- 먼저 낸 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
+    <!-- 쓴 돈 적기·누가 누구에게 얼마는 영수증 화면에 있다. 탭이 없으면 역할 화면 "영수증 뽑기"로만 찾아가서 못 찾는다 -->
     <a th:href="@{/trips/{id}/receipt(id=${tripId})}" th:classappend="${tab == 'receipt'} ? 'active'" th:attr="aria-current=${tab == 'receipt'} ? 'page'">정산</a>
     <!-- 아래로 읽는 동안 위 제목이 사라지면 어느 방인지 여기 남는다(PC). 누르면 맨 위로 -->
     <button type="button" id="tabs-title" class="tabs-title" tabindex="-1"><span></span>

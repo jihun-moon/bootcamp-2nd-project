@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS shopping_removed (
 );
 -- 다 같이 보는 메모
 ALTER TABLE IF EXISTS shopping_plan ADD COLUMN IF NOT EXISTS memo varchar(1000);
+-- 고기 굽는 횟수와 아침 해 먹는 횟수. 비어 있으면 한 번
+ALTER TABLE IF EXISTS shopping_plan ADD COLUMN IF NOT EXISTS bbq_meals integer;
+ALTER TABLE IF EXISTS shopping_plan ADD COLUMN IF NOT EXISTS breakfasts integer;
 -- 술을 얼마나 살지(가볍게·보통·많이)
 ALTER TABLE IF EXISTS shopping_plan ADD COLUMN IF NOT EXISTS drink_level varchar(10);
 -- 담았어요·챙겼어요. 외래 키는 shopping_removed 와 같은 까닭으로 걸지 않는다
@@ -56,6 +59,8 @@ CREATE INDEX IF NOT EXISTS packing_item_member_idx ON packing_item (member_id);
 -- 영수증에서 읽은 산 것, 혼자 가는 여행
 ALTER TABLE IF EXISTS expense ADD COLUMN IF NOT EXISTS detail varchar(500);
 ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS solo boolean;
+-- 둘이 가는 여행
+ALTER TABLE IF EXISTS trip ADD COLUMN IF NOT EXISTS duo boolean;
 -- 렌트비와 물건마다 나눈 챙길 것을 더해서, 처음 표를 만들 때 붙은 옛 값만 받는 검사를 뗀다
 ALTER TABLE IF EXISTS expense DROP CONSTRAINT IF EXISTS expense_kind_check;
 ALTER TABLE IF EXISTS shopping_claim DROP CONSTRAINT IF EXISTS shopping_claim_item_check;

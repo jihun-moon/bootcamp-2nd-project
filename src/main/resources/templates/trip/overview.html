@@ -12,7 +12,7 @@
            stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button>
     <span class="nudge-actions">
-      <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small primary">카카오로 로그인</a>
+      <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small primary">카카오 로그인</a>
     </span>
   </div>
   <main class="stack ov-grid" aria-busy="true">
@@ -32,11 +32,11 @@
       <input type="text" id="rename-title" maxlength="100" aria-label="방 이름" required>
       <input type="text" id="rename-destination" maxlength="100" placeholder="지역(예: 강릉)" aria-label="지역">
       <div class="form-actions">
-        <button type="button" id="rename-cancel" class="btn" data-esc>닫기</button>
+        <button type="button" id="rename-cancel" class="btn" data-esc>취소</button>
         <button type="submit" class="btn primary">저장</button>
       </div>
       <!-- 방 지우기(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
-      <button type="button" id="btn-delete-trip" class="link small danger-link">이 방 지우기</button>
+      <button type="button" id="btn-delete-trip" class="link small danger-link">방 지우기</button>
     </form>
     <!-- 지금 나에게 맞는 할 일 하나와, 그 아래 내가 할 일 전부. 방장·총무·운전·초대받은 친구가 서로 다르게 본다(trip.js mySteps).
          처음 들어온 사람이 "여기서 뭘 하지?"를 고민하지 않게 상자 하나로 끝낸다 -->
@@ -77,8 +77,9 @@
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
         <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
-        <button type="button" id="later-talk" class="btn small" hidden>카톡 자동으로 보내기</button>
-        <button type="button" class="btn small ai-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 단톡 글 쓰기</button>
+        <button type="button" id="later-talk" class="btn small" hidden>자동 알림 켜기</button>
+        <button type="button" id="later-roles" class="btn small" hidden>설문·역할도 쓰기</button>
+        <button type="button" class="btn small ai-only group-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 공지 쓰기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
@@ -87,18 +88,18 @@
     <div class="ov-side">
     <!-- 방 규칙: 운전자 기름값, 전날 불참 예약금, 술값. 방 개요에서 모두가 보고 방장만 바꾼다 -->
     <section class="ov-rules box stack">
-      <!-- 모일 시간·장소: 방장이 한 번 적으면 모두의 D-day 줄에 "내일 08:00 · 합정역 2번 출구"로 뜬다 -->
+      <!-- 모일 시간·장소: 방장이 한 번 적으면 모두의 D-day 줄에 "내일 08:00 · 합정역 2번 출구"로 뜬다.
+           차가 있는 방은 아래 차마다 만나는 곳이 있어 여기는 숨는다 -->
       <div id="meet" class="stack meet"></div>
-      <!-- 차를 나눈 방은 아래 차 지도에 모이는 곳도 찍힌다. 차가 없을 때만 여기에 그린다 -->
       <div id="meet-map" class="car-map" hidden></div>
-      <div class="between"><h2>방 규칙</h2>
+      <div id="rules-head" class="between"><h2>방 규칙</h2>
         <button type="button" id="edit-rules" data-esc aria-expanded="false" hidden></button></div>
       <p id="rules-note" class="muted small"></p>
       <ul id="rules" class="stack"></ul>
     </section>
     <!-- 차 나누기: 운전 칸에 들어간 사람마다 차 하나. 안 고르면 고르게 저절로 나뉘고, 차마다 태우는 곳·시간(trip.js loadCars) -->
     <section id="cars-card" class="ov-cars box stack" hidden>
-      <h2>차</h2>
+      <h2>차·모이는 곳</h2>
       <!-- 어디서 타서 어디로 가는지 카카오 지도로. 키가 없거나 태우는 곳을 안 적었으면 숨고, 아래 선 그림이 그대로 나온다 -->
       <div id="car-map" class="car-map" hidden></div>
       <div id="cars" class="stack"></div>
@@ -117,7 +118,7 @@
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
         <button type="button" id="btn-copy-invite" class="btn">복사</button>
       </div>
-      <button type="button" id="btn-invite" class="btn block">카톡으로 초대 보내기</button>
+      <button type="button" id="btn-invite" class="btn block">친구 초대하기</button>
       <!-- 방장만(trip.js). 링크 없이 친구 넣기: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
            새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "고치기"를 켠 동안만 보인다 -->
       <div class="row wrap people-acts">
@@ -150,7 +151,7 @@
         <button type="button" id="btn-draw" class="btn">뽑기!</button>
       </div>
       <ol id="draw-result" class="draw-result"></ol>
-      <button type="button" id="btn-draw-share" class="btn block" hidden>결과 단톡방에 보내기</button>
+      <button type="button" id="btn-draw-share" class="btn block" hidden>친구들에게 알리기</button>
       </div>
       <!-- 여행 중에만. 누르면 바로 한 명이 걸리고 모두의 화면에 뜬다(trip.js renderDuty) -->
       <div id="duty-draw" class="stack" hidden>

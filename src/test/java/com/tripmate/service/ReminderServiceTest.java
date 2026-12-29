@@ -200,6 +200,16 @@ class ReminderServiceTest {
     }
 
     @Test
+    void 차를_안_타고_따로_가는_사람에게는_만나는_곳을_안_보낸다() {
+        makeDriver(minji);
+        carService.chooseCar(trip.getId(), doyun.getId(), null);
+
+        reminderService.sendBeforeDeparture(trip.getId(), START.minusDays(1));
+
+        assertThat(textTo("uuid-doyun")).contains("내일 출발이에요.").doesNotContain("합정역");
+    }
+
+    @Test
     void 방장이_손으로_이미_알린_사람에게는_또_가지_않는다() {
         var today = START.minusDays(1);
         var byHand = new Nudge(trip, minji, Nudge.Kind.TRIP_SOON, "재현",

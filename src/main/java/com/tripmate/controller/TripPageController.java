@@ -47,6 +47,7 @@ public class TripPageController {
             model.addAttribute("ogTitle", preview.title());
             model.addAttribute("ogDescription", preview.description());
             model.addAttribute("ogImage", preview.image());
+            model.addAttribute("surveyNeeded", preview.surveyNeeded());
         });
         return "trip/join";
     }

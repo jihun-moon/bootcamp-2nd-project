@@ -149,6 +149,10 @@ function copyText(text) {
 // 공유 창을 사람이 닫으면(AbortError) 아무것도 하지 않는다. 카톡 안 브라우저처럼 share 가 없으면 복사로 간다
 var CAN_SHARE = !!navigator.share && window.isSecureContext && window.matchMedia('(pointer: coarse)').matches;
 function shareText(text, copiedMessage) {
+  if (canPickChat(text)) {
+    pickChat(text);
+    return;
+  }
   if (CAN_SHARE) {
     return navigator.share({ text: text }).catch(function (e) {
       if (e && e.name === 'AbortError') return;
@@ -156,6 +160,26 @@ function shareText(text, copiedMessage) {
     });
   }
   return copyAndTell(text, copiedMessage);
+}
+
+// 카톡 창에서 단톡방을 골라 바로 보낸다. 복사해서 붙여 넣지 않는다. 카카오가 글을 200자까지만 받아 더 길면 못 쓴다
+var CHAT_TEXT_MAX = 200;
+var CHAT_LINK = /https?:\/\/\S+/g;
+function chatText(text) {
+  return text.replace(/ *→? *https?:\/\/\S+/g, '').replace(/\n{2,}/g, '\n').trim();
+}
+
+function canPickChat(text) {
+  return !!window.Kakao && Kakao.isInitialized() && chatText(text).length <= CHAT_TEXT_MAX;
+}
+
+function pickChat(text) {
+  // 숙소 주소처럼 링크가 둘이면 맨 끝의 우리 방 주소를 연다. 카카오는 등록한 우리 주소만 받는다
+  var ours = (text.match(CHAT_LINK) || []).filter(function (url) { return url.indexOf(location.origin) === 0; });
+  var url = ours.pop() || location.href;
+  Kakao.Share.sendDefault({
+    objectType: 'text', text: chatText(text), link: { mobileWebUrl: url, webUrl: url }, buttonTitle: '열어 보기'
+  });
 }
 
 function copyAndTell(text, copiedMessage) {
@@ -276,7 +300,8 @@ function duesAllPaid(dues, members) {
   return members.every(function (m) { return m.id === dues.collectorId || dues.paidIds.indexOf(m.id) >= 0; });
 }
 
-// 단추 글을 기기에 맞춘다. 휴대폰 "카톡으로 보내기", PC "복사해서 단톡방에 붙이기"
+// 단추 이름은 어디서나 같은 뜻으로 쓴다. 알리기 = 방 친구 모두에게 바로, 공유하기 = 보낼 곳을 내가 고름,
+// 보내기 = 돈을 보냄(물어보기 창의 보내기만 예외). 그림은 PC 에서 공유 창이 없어 "저장하기"가 된다
 function shareLabel(phone, pc) {
   return CAN_SHARE ? phone : pc;
 }
@@ -328,7 +353,7 @@ function showImageToSave(blob) {
 }
 
 // 아직 안 한 사람 콕 찌르기. 방장만이 아니라 누구나 누른다(챙기는 일이 한 사람에게 몰리지 않게).
-// 누르면 찔린 사람 방 화면 맨 위에 바로 뜬다(복사·붙여 넣기 없음). 앱을 안 여는 친구를 위해 단톡 글은 띠 단추로 한 번 더.
+// 누르면 찔린 사람 방 화면 맨 위에 바로 뜬다(복사·붙여 넣기 없음). 앱을 안 여는 친구를 위해 단톡 글은 토스트 단추로 한 번 더.
 // 다 했으면 줄을 숨긴다. 나는 빼고 센다(내 일은 화면이 따로 알려 준다)
 // 예) renderNudge($('#dates-nudge'), trip, [{ id: 3, name: '민지' }],
 //       { kind: 'DATES', state: '되는 날을 안 골랐어요', ask: '되는 날만 눌러 줘요', path: '' })
@@ -351,23 +376,21 @@ function talkState() {
   return $('meta[name="kakao-talk"]').attr('content') || 'off';
 }
 
-// 정해진 것을 방 친구들에게 알린다. 카톡을 켠 사람은 누르면 바로 가고, 아니면 전처럼 공유 창·복사로 간다.
-// 예) tellFriends(trip, 'SETTLE_SET', settleText(), '정산 글을 복사했어요. 단톡방에 붙여 넣어 주세요.')
-function tellFriends(trip, kind, text, copiedMessage) {
+// 정해진 것을 방 친구들에게 알린다. 콕 찌르기처럼 친구 방 화면에 뜨고 카톡도 간다. 복사해서 붙여 넣지 않는다.
+// 방에 나뿐이면 받을 사람이 없어 공유 창으로 간다. message 는 보낸 결과 앞에 붙일 말(없어도 된다)
+// 예) tellFriends(trip, 'SETTLE_SET', settleText())
+function tellFriends(trip, kind, text, message) {
   var friends = appMembersOf(trip).filter(function (m) { return m.id !== trip.meId; });
-  if (talkState() !== 'on' || !friends.length) return shareText(text, copiedMessage);
-  return sendNudges(trip.id, [{ ids: friends.map(function (m) { return m.id; }), kind: kind, text: text }], text);
-}
-
-// 위 단추에 쓸 이름. 카톡이 바로 가면 PC 에서도 "복사하기"가 아니다
-function tellLabel(phone, pc) {
-  return talkState() === 'on' ? phone : shareLabel(phone, pc);
+  if (!friends.length) return shareText(text);
+  var ids = friends.map(function (m) { return m.id; });
+  return sendNudges(trip.id, [{ ids: ids, kind: kind, text: text }], text, message);
 }
 
 // POST: /api/trips/1/nudges  { "memberIds": [3, 4], "kind": "VOTE" }
 // -> { "sent": 2, "skipped": 0, "talk": { "connected": true, "sent": 2 } }   talk 는 카톡 보내기를 꺼 둔 서버면 null
-// groups 는 할 일마다 한 번씩 보낸다. 다 보내면 "단톡에도 알리기" 띠를 띄운다(공유 창은 누른 뒤에만 열려서 띠 단추로)
-function sendNudges(tripId, groups, shareTextForChat) {
+// groups 는 할 일마다 한 번씩 보낸다. 카톡까지 갔으면 끝이고, 못 갔으면 토스트에 다음 길을 하나 붙인다
+function sendNudges(tripId, groups, shareTextForChat, message) {
+  var lead = message ? message + ' ' : '';
   var calls = groups.map(function (group) {
     // 카톡에는 "열어 보기" 단추가 따로 붙어 주소가 든 줄은 뺀다
     var lines = (group.text || '').split('\n').filter(function (line) { return !/https?:/.test(line); });
@@ -384,26 +407,30 @@ function sendNudges(tripId, groups, shareTextForChat) {
     var talks = results.map(function (r) { return r.talk; }).filter(Boolean);
     var talkSent = talks.reduce(function (sum, talk) { return sum + talk.sent; }, 0);
     if (talkSent) {
-      offerShare('친구 ' + talkSent + '명에게 카톡을 보냈어요.', shareTextForChat);
+      showToast(lead + '친구 ' + talkSent + '명에게 카톡으로 알렸어요.');
       return;
     }
     if (talks.length && talks[0].connected && sent) {
-      offerShare('앱에는 알렸는데 카톡은 못 보냈어요. 친구도 이름 메뉴에서 "카톡으로 알림 받기"를 켜야 가요.', shareTextForChat);
+      offerShare(lead + '친구 방 화면에 알렸어요.', shareTextForChat);
       return;
     }
-    var message = sent ? '콕 찔렀어요. 친구 화면 맨 위에 떠요.' : '방금 찔러서 한 시간 뒤에 다시 찌를 수 있어요.';
-    offerShare(message + ' 단톡에도 남길까요?', shareTextForChat);
-    if (talks.length && !talks[0].connected) offerTalk({ tripId: tripId, groups: groups, text: shareTextForChat });
+    var result = lead + (sent ? '친구 방 화면에 알렸어요.' : '방금 알려서 한 시간 뒤에 다시 알릴 수 있어요.');
+    if (talks.length && !talks[0].connected) {
+      offerTalk(result, { tripId: tripId, groups: groups, text: shareTextForChat });
+      return;
+    }
+    offerShare(result, shareTextForChat);
   });
 }
 
-// 카톡 보내기에 아직 동의하지 않은 사람에게 띠에 단추 하나 더. 동의하고 돌아오면 누르려던 콕을 이어서 보낸다
+// 카톡 보내기에 아직 동의하지 않은 사람에게는 토스트에 "카톡 알림 켜기"를 붙인다.
+// 동의하고 돌아오면 보내려던 콕을 이어서 보낸다
 var TALK_KEY = 'tripmate.talk';  // 동의하러 간 사이 맡겨 둔 콕(sessionStorage)
-function offerTalk(nudge) {
-  $('<a class="btn small" href="/oauth2/authorization/kakao-talk">').text('카톡으로 바로 보내기').click(function () {
-    rememberReturnPath(location.pathname);
+function offerTalk(message, nudge) {
+  showToast(message, function () {
     try { sessionStorage.setItem(TALK_KEY, JSON.stringify(nudge)); } catch (e) { /* 돌아와서 한 번 더 누르면 된다 */ }
-  }).appendTo('#share-offer .nudge-actions');
+    connectTalk();
+  }, '카톡 알림 켜기');
 }
 
 // 카카오 동의 화면은 "친구 목록·메시지"만 물어 왜 묻는지 모른다. 넘어가기 전에 무엇이 좋은지 먼저 말한다
@@ -419,7 +446,7 @@ function connectTalk() {
 }
 
 function askTalk() {
-  return askConfirm(TALK_GUIDE, '카카오에서 켜기').done(connectTalk);
+  return askConfirm(TALK_GUIDE, '카톡 알림 켜기').done(connectTalk);
 }
 
 // DELETE: /api/me/kakao-talk   켤 때처럼 무엇이 달라지는지 먼저 말한다. 앱 안의 콕은 그대로 뜬다
@@ -434,13 +461,13 @@ function turnOffTalk() {
   });
 }
 
-// 콕을 받은 자리에서 "다음엔 카톡으로 받기". 아직 안 켠 사람에게만, 취소하면 이 기기에서는 다시 권하지 않는다(이름 메뉴에는 남는다)
+// 콕을 받은 자리에서 "카톡 알림 켜기". 아직 안 켠 사람에게만, 취소하면 이 기기에서는 다시 권하지 않는다(이름 메뉴에는 남는다)
 var TALK_SKIP_KEY = 'tripmate.talk-skip';
 function talkInvite() {
   var skipped = false;
   try { skipped = !!localStorage.getItem(TALK_SKIP_KEY); } catch (e) { /* 저장이 막힌 브라우저면 다음에 또 권한다 */ }
   if (skipped || talkState() !== 'ask') return null;
-  return $('<button type="button" class="btn small">').text('다음엔 카톡으로 받기').click(function () {
+  return $('<button type="button" class="btn small">').text('카톡 알림 켜기').click(function () {
     var button = $(this);
     askTalk().fail(function () {
       button.remove();
@@ -540,6 +567,70 @@ function delight(el) {
   if (!node) return;
   restartAnimation(node, 'pop');
   buzz(12);
+}
+
+// ---- 메모 화면. 실제 방(shopping.js)과 체험 방(demo-room.js)이 같이 쓴다 ----
+
+// 메모는 그냥 글이다. "- 삼겹살 2kg" 은 누르면 "✓ 삼겹살 2kg"(담았어요)이 되고, 그 위 한 줄과 "알아 둘 것"은 묶음 이름, 나머지는 알아 둘 글.
+// 글 안에 표시까지 들어 있어 고치기와 누르기가 어긋나지 않는다(ShoppingService.checkMemoLine)
+var MEMO_ITEM = /^([-✓]) (.+)$/;
+var MEMO_TITLE = /^(살|알아 둘|챙겨 갈|주의할) 것$/;
+function drawMemo(box, memo) {
+  var lines = memo.split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+  var title = null;
+  var items = null;
+  box.empty();
+  lines.forEach(function (line, i) {
+    var item = line.match(MEMO_ITEM);
+    if (item) {
+      if (!items) items = $('<ul class="memo-items">').appendTo(box);
+      items.append(memoItem(item[2], item[1] === '✓'));
+      if (title) showMemoCount(title, items);
+      return;
+    }
+    items = null;
+    var isTitle = MEMO_TITLE.test(line) || MEMO_ITEM.test(lines[i + 1] || '');
+    title = isTitle ? $('<h3 class="between">').append($('<span>').text(line)) : null;
+    box.append(title || $('<p>').text(line));
+  });
+}
+
+function memoItem(text, checked) {
+  var button = $('<button type="button" class="memo-item">').attr({ 'data-memo-item': text, 'aria-pressed': checked })
+    .append($('<span class="progress-mark" aria-hidden="true">').text(checked ? '✓' : ''), $('<span>').text(text));
+  return $('<li>').append(button);
+}
+
+// 묶음 이름 옆 "3/14 담음". 하나도 안 담았으면 숫자를 붙이지 않는다
+function showMemoCount(title, items) {
+  var done = items.find('[aria-pressed="true"]').length;
+  title.children('.muted').remove();
+  if (done) title.append($('<span class="muted small">').text(done + '/' + items.children().length + ' 담음'));
+}
+
+// 우리 인원이면 살 양. 묶음마다 한 줄로: 고기  삼겹살 1.7kg · 목살 700g
+function drawAmounts(box, items) {
+  box.empty();
+  amountGroups(items).forEach(function (group) {
+    box.append($('<dt>').text(group.name), $('<dd>').text(group.words.join(' · ')));
+  });
+}
+
+function amountGroups(items) {
+  var groups = [];
+  items.forEach(function (item) {
+    var last = groups[groups.length - 1];
+    if (!last || last.name !== item.group) groups.push(last = { name: item.group, words: [] });
+    last.words.push(item.label + ' ' + item.quantity);
+  });
+  return groups;
+}
+
+// 살 양을 메모에 넣을 글로. 적어 둔 글은 그대로 두고 아래에 붙인다
+var MEMO_TO_BUY = /^살 것/m;
+function memoWithAmounts(memo, items) {
+  var lines = items.map(function (item) { return '- ' + item.label + ' ' + item.quantity; });
+  return (memo ? memo + '\n\n' : '') + ['살 것'].concat(lines).join('\n');
 }
 
 // ---- 누르면 뜨고 사라지는 것. 자리에 따라 셋으로 나눠 어느 화면에서나 같게 움직인다 ----
@@ -822,7 +913,7 @@ function splitLongWords(ctx, text, maxWidth) {
 // 폼과 창 안에서 틀린 칸을 짚어 주는 글(.error)만 그 칸 옆에 둔다
 var TOAST_MS = 2500;
 var TOAST_LETTER_MS = 40; // 글이 길면 한 글자에 이만큼 더 떠 있다(마흔 자면 4초)
-var UNDO_TOAST_MS = 6000;
+var ACTION_TOAST_MS = 7000;
 var toastTimer = null;
 function actionLink(label, href, primary) {
   return $('<a class="btn">').toggleClass('primary', !!primary).attr('href', href).text(label);
@@ -834,52 +925,41 @@ function minutesText(minutes) {
   return (hours ? hours + '시간 ' : '') + (minutes % 60) + '분';
 }
 
-// undo 를 주면 되돌리기 단추가 붙고 더 오래 떠 있다. 글을 안 읽고 눌러 본 사람이 한 번에 돌아가게
+// 결과만 짧게 알리고 사라진다. 누를 것은 많아야 하나이고 글자로만 붙는다(보통 되돌리기). 붙으면 더 오래 떠 있다
 // 예) showToast('따로 가는 걸로 바꿨어요.', function () { chooseCar(me, before); })
-function showToast(message, undo) {
+function showToast(message, action, actionLabel) {
   var toast = $('#toast');
   if (!toast.length) toast = $('<div id="toast" class="toast" role="status" aria-live="polite">').appendTo('body');
-  toast.removeClass('closing').text(message).prop('hidden', false);
-  if (undo) {
-    $('<button type="button">').text('되돌리기').appendTo(toast).click(function () {
+  toast.removeClass('closing').empty().append($('<span>').text(message)).prop('hidden', false);
+  if (action) {
+    $('<button type="button">').text(actionLabel || '되돌리기').appendTo(toast).click(function () {
       toast.prop('hidden', true);
-      undo();
+      action();
     });
   }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(function () {
     leave(toast, function () { toast.prop('hidden', true); });
-  }, undo ? UNDO_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
+  }, action ? ACTION_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
 }
 
-// 날짜·숙소·코스를 정한 바로 뒤. 카톡을 켰으면 띠에서 한 번에 모두에게, 아니면 단톡 글로
-// 예) offerNews(trip, 'DATES_SET', '날짜를 정했어요.', '[겨울 펜션] 날짜 정했어요: 1월 15일(금) ~ 17일(일)')
-function offerNews(trip, kind, message, text) {
-  offerShare(message, text);
-  if (talkState() !== 'on') return;
-  $('#share-offer .btn').text('친구들에게 카톡 보내기').off('click').click(function () {
-    tellFriends(trip, kind, text);
-  });
+// 날짜·숙소·코스를 정하면 단추를 더 누르지 않아도 방 친구 모두에게 저절로 간다. 다시 정하면 새 소식으로 또 간다
+// 예) tellNews(trip, 'DATES_SET', '날짜를 정했어요.', '[겨울 펜션] 날짜 정했어요: 1월 15일(금) ~ 17일(일)')
+function tellNews(trip, kind, message, text) {
+  if (appMembersOf(trip).length < 2) {
+    showToast(message);
+    return;
+  }
+  tellFriends(trip, kind, text, message);
 }
 
-// 정한 것을 단톡방에 알리는 띠. 화면을 안 열어 둔 친구는 실시간 알림을 못 받아서, 정한 사람이 한 번 보내게 한다.
-// 공유 창은 사람이 직접 누른 뒤에만 열려서(서버 답을 기다린 뒤엔 막힘) 단추를 띠에 둔다
+// 카톡이 저절로 못 갔으면 토스트에 단톡방으로 보내는 길을 붙인다.
+// 공유 창은 사람이 직접 누른 뒤에만 열려서(서버 답을 기다린 뒤엔 막힘) 저절로 띄우지 못한다
 // 예) offerShare('날짜를 정했어요.', '[겨울 펜션] 날짜: 1월 15일(금) ~ 17일(일)')
-var SHARE_OFFER_MS = 12000;
-var shareOfferTimer = null;
 function offerShare(message, text) {
-  var bar = $('#share-offer');
-  if (!bar.length) bar = $('<div id="share-offer" class="toast share-offer" role="status">').appendTo('body');
-  var hide = function () { leave(bar, function () { bar.prop('hidden', true); }); };
-  var share = $('<button type="button" class="btn small">').text(shareLabel('단톡에 알리기', '알릴 글 복사'))
-    .click(function () {
-      shareText(text, '복사했어요. 단톡방에 붙여 넣어 주세요.');
-      hide();
-    });
-  bar.removeClass('closing').empty().append($('<span>').text(message), closeIcon().click(hide),
-    $('<span class="nudge-actions">').append(share)).prop('hidden', false);
-  clearTimeout(shareOfferTimer);
-  shareOfferTimer = setTimeout(hide, SHARE_OFFER_MS);
+  // 카톡 창도 공유 창도 없으면 남는 길이 복사뿐이다. 친구 방 화면에는 이미 떴으니 결과만 말한다
+  if (!canPickChat(text) && !CAN_SHARE) return showToast(message);
+  showToast(message, function () { shareText(text); }, '공유하기');
 }
 
 // 상자마다 있는 "고치기"는 편집 아이콘 하나로. 연 동안에는 같은 자리에 닫는 글(closeText)이 보인다
@@ -930,6 +1010,11 @@ function progressBar(done, total) {
 // 앱을 여는 사람만. 방장이 이름만 넣은 사람(할머니·아이)은 돈만 같이 나누고 설문·투표·역할 숫자에서는 빠진다
 function appMembersOf(trip) {
   return trip.members.filter(function (m) { return !m.nameOnly; });
+}
+
+// 혼자나 둘이 가는 방은 역할을 나눌 일이 없어 설문·역할을 묻지 않는다(Trip.isSurveyNeeded 와 같은 규칙)
+function isSurveyNeeded(trip) {
+  return !trip.solo && !trip.duo;
 }
 
 // 방 사람 찾기. 화면마다 같은 find 를 다시 쓰지 않게 여기 둔다
@@ -1008,7 +1093,7 @@ var TRIP_HEAD_KEY = 'trip-head-';
 function rememberTripHead(trip) {
   var me = findMe(trip);
   var head = { title: $('#trip-title').text(), meta: $('#trip-meta').text(), name: me.name, imageUrl: me.imageUrl,
-    staysHidden: $('#tab-stays').prop('hidden'), solo: trip.solo };
+    staysHidden: $('#tab-stays').prop('hidden'), noSurvey: !isSurveyNeeded(trip) };
   try { sessionStorage.setItem(TRIP_HEAD_KEY + trip.id, JSON.stringify(head)); } catch (e) { /* 저장 못 하면 깜빡일 뿐 */ }
 }
 
@@ -1022,7 +1107,7 @@ function showTripHead() {
     $('#trip-title').text(head.title);
     $('#trip-meta').text(head.meta);
     $('#tab-stays').prop('hidden', head.staysHidden);
-    $('#tab-survey, #tab-roles').prop('hidden', !!head.solo);
+    $('#tab-survey, #tab-roles').prop('hidden', !!head.noSurvey);
     showMyName(head);
   } catch (e) { /* 저장소가 막힌 창이면 그냥 불러온다 */ }
 }
@@ -1091,12 +1176,12 @@ function loadTrip(tripId) {
     showMyName(me);
     bindLeave(trip, me);
     loadKakaoShare();
-    $('#btn-share-invite').text(inviteLabel()).off('click').click(function () { sendInvite(trip); });
+    $('#btn-share-invite').text('친구 초대하기').off('click').click(function () { sendInvite(trip); });
     var sendWaiting = function () { sendWaitingExpenses(tripId, me.id); };
     sendWaiting();
     $(window).off('online.waiting').on('online.waiting', sendWaiting);
     showStaysTab(trip);
-    $('#tab-survey, #tab-roles').prop('hidden', trip.solo); // 혼자 가는 여행은 나눌 일이 없다
+    $('#tab-survey, #tab-roles, .for-survey').prop('hidden', !isSurveyNeeded(trip));
     rememberTripHead(trip);
   }).fail(function (xhr) {
     if (xhr.status === 404) showNoRoom();
@@ -1120,23 +1205,21 @@ function loadKakaoShare() {
   document.head.appendChild(script);
 }
 
-// 초대 단추에 쓸 이름. 카톡 창이 열리는 서버면 PC 에서도 "복사하기"가 아니다
-function inviteLabel() {
-  return $('meta[name="kakao-key"]').length ? '카톡으로 초대 보내기' : shareLabel('카톡으로 초대 보내기', '초대 글 복사하기');
-}
-
 // 카톡에 뜨는 초대 카드: 여행지 사진, 방 이름, 할 일 한 줄, "초대 받기" 단추
 function sendInviteCard(trip, words) {
   var url = location.origin + '/join/' + trip.inviteCode;
   var link = { mobileWebUrl: url, webUrl: url };
   Kakao.Share.sendDefault({
     objectType: 'feed',
-    content: { title: words.title, description: words.ask, imageUrl: location.origin + inviteImage(trip), link: link },
+    // 크기를 안 적으면 카톡이 그림을 정사각형으로 잘라 글이 반만 보인다
+    content: { title: words.title, description: words.ask, link: link,
+      imageUrl: location.origin + inviteImage(trip), imageWidth: INVITE_IMAGE.width, imageHeight: INVITE_IMAGE.height },
     buttons: [{ title: '초대 받기', link: link }]
   });
 }
 
 // 링크 미리보기(TripService.inviteImage)와 같은 그림
+var INVITE_IMAGE = { width: 1200, height: 630 };
 function inviteImage(trip) {
   var region = REGION_PHOTO[trip.destination];
   var name = region ? region[0] : trip.startDate && seasonOf(Number(trip.startDate.slice(5, 7)));
@@ -1152,11 +1235,16 @@ function sendInvite(trip) {
   var rules = rulesText(trip.rules);
   var ask = trip.startDate ? '1분 설문만 해 줘' : '되는 날 고르고 1분 설문만 해 줘';
   var together = isDayTrip(trip) ? '운전·총무 같이 정하자' : '운전·총무랑 숙소 같이 정하자';
-  // 단톡에서는 어디·언제가 먼저 눈에 들어와야 누른다. 정하지 않은 것은 적지 않는다
-  var where = [trip.destination, trip.startDate ? formatPeriod(trip.startDate, trip.endDate) : null]
-    .filter(Boolean).join(' · ');
+  if (trip.duo) {
+    ask = trip.startDate ? '들어와서 숙소 같이 고르자' : '되는 날만 골라 줘';
+    together = '쓴 돈도 여기서 반씩 나누자';
+  }
+  // 단톡에서는 어디·언제가 먼저 눈에 들어와야 누른다. 정하지 않은 것과 방 이름("춘천 2박 3일")에 벌써 있는 말은 뺀다
+  var period = trip.startDate ? formatPeriod(trip.startDate, trip.endDate).split(' · ') : [];
+  var where = [trip.destination].concat(period)
+    .filter(function (part) { return part && trip.title.indexOf(part) < 0; }).join(' · ');
   if (window.Kakao && Kakao.isInitialized()) {
-    sendInviteCard(trip, { title: trip.title + (where ? ' · ' + where : ''), ask: ask + '. ' + together });
+    sendInviteCard(trip, { title: trip.title, ask: (where ? where + '\n' : '') + ask + '. ' + together });
     return;
   }
   shareText('[' + trip.title + ']' + (where ? ' ' + where : '') + '\n여행방 만들었어! 링크 누르고 ' + ask + '. '
@@ -1167,9 +1255,9 @@ function sendInvite(trip) {
 // 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 지우기로 바뀐다
 function bindLeave(trip, me) {
   var room = { id: trip.id, title: trip.title, memberId: me.id, host: me.host, alone: appMembersOf(trip).length < 2 };
-  $('#btn-leave').prop('hidden', false).text(room.alone ? '이 방 지우기' : '이 방 나가기').off('click')
+  $('#btn-leave').prop('hidden', false).text(room.alone ? '방 지우기' : '방 나가기').off('click')
     .click(function () {
-      askConfirm(leaveWarning([room]), room.alone ? '방 지우기' : '나가기', true).done(function () {
+      askConfirm(leaveWarning([room]), room.alone ? '방 지우기' : '방 나가기', true).done(function () {
         leaveRoom(room)
           .done(function () { goWithToast('/', room.alone ? '방을 지웠어요.' : '방에서 나왔어요.'); })
           .fail(function (xhr) { if (xhr.status === 409) showToast('보낼 돈을 다 보낸 뒤에 나갈 수 있어요.'); });

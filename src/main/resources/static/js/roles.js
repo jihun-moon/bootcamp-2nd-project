@@ -142,17 +142,14 @@ function columnSection(col, isHost) {
   return section;
 }
 
-// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게, 한 명 자리가 찼으면 그 친구와 바꾸기
+// 역할마다 단추 하나: 내 것이면 내려놓기, 빈자리면 내가 할게. 자리가 찼으면 단추가 없고, 바꾸기는 그 친구 카드를 눌러서 한다
 function takeButton(col) {
   var role = col.role;
   var mine = col.cards.some(function (card) { return card.member.id === trip.meId; });
-  var full = col.cards.length >= role.capacity;
-  if (isHostOnly(role.id) || full && !mine && col.cards.length > 1) return $();
+  if (isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
   var button = $('<button type="button" class="btn small take-role">');
   if (mine) return button.text('내려놓기').click(function () { moveTo(trip.meId, UNASSIGNED); });
-  if (!full) return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
-  var other = col.cards[0].member;
-  return button.text(swapLabel(other.id)).click(function () { askSwap(other.id); });
+  return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
 }
 
 // 나와 그 친구 가운데 한쪽만 역할이 있으면 바꾸기가 아니라 넘겨받기·넘겨주기다
@@ -395,7 +392,7 @@ function askRecommend() {
   // 추천한 카드에는 늘 까닭이 붙는다. 까닭이 없는 카드는 손으로 옮긴 것이라 지우기 전에 묻는다
   var movedByHand = board.assignments.some(function (card) { return !card.reasons.length; });
   if (!movedByHand) return recommend();
-  askConfirm('손으로 옮긴 역할까지 지우고 처음부터 다시 나눌까요?', '다시 나누기').done(recommend);
+  askConfirm('손으로 옮긴 역할까지 지우고 설문대로 다시 추천받을까요?', '다시 추천받기').done(recommend);
 }
 
 // POST: /api/trips/1/roles/recommend   방장만. 손으로 옮긴 것까지 지우고 설문으로 다시 짠다
@@ -532,8 +529,8 @@ function travelShareLine() {
   return line;
 }
 
-function copyResult() {
-  tellFriends(trip, 'ROLES_SET', resultText(), '복사했어요. 단톡방에 붙여 넣어 주세요.');
+function sendResult() {
+  tellFriends(trip, 'ROLES_SET', resultText());
 }
 
 // 역할 결과 카드(폭 1080 그림). 글은 단톡방에서 길게 늘어져 안 읽히는데 그림은 한눈에 보이고,
@@ -697,8 +694,8 @@ function shareRoleCard() {
 
 $(function () {
   $('#btn-recommend').click(askRecommend);
-  $('#btn-card').text(shareLabel('카톡으로 결과 카드 보내기', '결과 카드 저장하기')).click(shareRoleCard);
-  $('#btn-copy').text(tellLabel('카톡으로 글 보내기', '글로 복사하기')).click(copyResult);
+  $('#btn-card').text(shareLabel('결과 카드 공유하기', '결과 카드 저장하기')).click(shareRoleCard);
+  $('#btn-copy').click(sendResult);
   // 숫자가 그대로일 때가 많아 말로 알려 준다
   $('#btn-travel').click(function () {
     loadTravel().done(function () { showToast('지금 길과 기름값으로 다시 계산했어요.'); });

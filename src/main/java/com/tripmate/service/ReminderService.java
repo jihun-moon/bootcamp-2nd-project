@@ -2,6 +2,7 @@ package com.tripmate.service;
 
 import com.tripmate.component.KakaoTalkClient;
 import com.tripmate.dto.CarDto;
+import com.tripmate.dto.TripDto;
 import com.tripmate.entity.CourseStop;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Nudge;
@@ -112,7 +113,7 @@ public class ReminderService {
             var cars = carService.cars(trip.getId()).cars();
             return lettersFor(leaving, "", member -> {
                 if (joinsLater(trip, member)) return "오늘 합류하는 날이에요. 조심히 오세요!";
-                var meetTime = meetTime(trip, carOf(cars, member));
+                var meetTime = meetOf(trip, cars, member).time();
                 if (meetTime != null && meetTime.isBefore(TOO_EARLY)) return null;
                 return "오늘 출발이에요!" + newLine(meetLine(trip, cars, member));
             });
@@ -192,7 +193,7 @@ public class ReminderService {
         var letters = new ArrayList<Letter>();
         for (var member : withoutTold(trip, TODO_KINDS, today)) {
             var todo = new LinkedHashMap<Nudge.Kind, String>();
-            if (!member.isSurveyDone()) todo.put(Nudge.Kind.SURVEY, "설문 1분");
+            if (trip.isSurveyNeeded() && !member.isSurveyDone()) todo.put(Nudge.Kind.SURVEY, "설문 1분");
             if (voting && !voterIds.contains(member.getId())) todo.put(Nudge.Kind.VOTE, "숙소 한 표");
             if (dues != null && dues.pending() && dues.left().containsKey(member.getId())) {
                 todo.put(Nudge.Kind.DUES, "회비 %,d원".formatted(dues.left().get(member.getId())));
@@ -234,21 +235,18 @@ public class ReminderService {
                 .findFirst().orElse(null);
     }
 
-    // 태우는 시간과 곳을 하나도 안 적은 차와 따로 가는 사람은 방 전체가 모이는 것을 본다.
-    // 하나만 적었으면 섞지 않는다. 차가 서는 곳에 방 전체가 모이는 시간을 붙이면 틀린 안내가 된다
-    private static boolean usesCarMeet(CarDto.Car car) {
-        return car != null && (car.meetTime() != null || car.meetPlace() != null);
-    }
-
-    private static LocalTime meetTime(Trip trip, CarDto.Car car) {
-        return usesCarMeet(car) ? car.meetTime() : trip.getMeetTime();
+    // 차가 있으면 내가 탄 차가 만나는 곳, 차가 없는 모임이면 방 전체가 모이는 곳.
+    // 차가 있는데 기차·버스로 따로 가는 사람은 만나는 곳이 없다
+    private static TripDto.Meet meetOf(Trip trip, List<CarDto.Car> cars, Member member) {
+        if (cars.isEmpty()) return new TripDto.Meet(trip.getMeetTime(), trip.getMeetPlace());
+        var car = carOf(cars, member);
+        return car == null ? new TripDto.Meet(null, null) : new TripDto.Meet(car.meetTime(), car.meetPlace());
     }
 
     // "민지 차 · 오전 8시 · 수원역 4번 출구", 운전자는 "태울 사람 지우, 하준 · …". 정한 것이 없으면 빈 글
     private static String meetLine(Trip trip, List<CarDto.Car> cars, Member member) {
-        var car = carOf(cars, member);
-        var place = usesCarMeet(car) ? car.meetPlace() : trip.getMeetPlace();
-        return Stream.of(carLabel(trip, car, member), koreanTime(meetTime(trip, car)), place)
+        var meet = meetOf(trip, cars, member);
+        return Stream.of(carLabel(trip, carOf(cars, member), member), koreanTime(meet.time()), meet.place())
                 .filter(Objects::nonNull)
                 .collect(Collectors.joining(" · "));
     }

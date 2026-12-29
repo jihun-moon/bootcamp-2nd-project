@@ -123,4 +123,31 @@ class MyTripsTest {
         api.join("따라온 친구", trip);
         assertThat(api.call(get(url).session(alone), null, 200).get("solo").asBoolean()).isFalse();
     }
+
+    @Test
+    void 둘이_가는_여행이면_설문을_안_묻고_셋째가_들어오면_다시_묻는다() throws Exception {
+        var api = new TestApi(mvc);
+        var host = TestLogin.as(mvc, "하나");
+        var newTrip = "{ \"title\": \"둘이 부산\", \"destination\": \"부산\" }";
+        var trip = api.call(post("/api/trips").session(host), newTrip, 201);
+        var url = "/api/trips/" + trip.get("id").asLong();
+        assertThat(api.call(put(url + "/duo").session(host), "{ \"on\": true }", 200).get("duo").asBoolean()).isTrue();
+
+        // 상대는 설문이 아니라 방으로 바로 들어온다
+        var inviteUrl = trip.get("inviteCode").asString();
+        assertThat(mvc.perform(get("/join/" + inviteUrl)).andReturn().getResponse().getContentAsString())
+                .contains("둘이 가는 여행").doesNotContain("<li>설문 1분</li>");
+        var second = TestLogin.as(mvc, "두리");
+        var joined = api.call(post("/api/invites/" + inviteUrl).session(second), null, 200);
+        assertThat(joined.get("surveyNeeded").asBoolean()).isFalse();
+        assertThat(api.call(get("/api/me/trips").session(second), null, 200).toString()).doesNotContain("\"survey\"");
+        // 방장이 아니면 못 바꾼다
+        api.call(put(url + "/duo").session(second), "{ \"on\": false }", 403);
+
+        var third = TestLogin.as(mvc, "세찌");
+        joined = api.call(post("/api/invites/" + inviteUrl).session(third), null, 200);
+        assertThat(joined.get("surveyNeeded").asBoolean()).isTrue();
+        assertThat(api.call(get(url).session(host), null, 200).get("duo").asBoolean()).isFalse();
+        assertThat(api.call(get("/api/me/trips").session(host), null, 200).toString()).contains("\"survey\"");
+    }
 }

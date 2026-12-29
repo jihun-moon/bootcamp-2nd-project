@@ -24,6 +24,7 @@ public class Nudge {
         ROLES_SET("역할이 나왔어요", "/roles"),
         SHOPPING_SET("살 것·챙길 것을 봐 주세요", "/shopping"),
         SETTLE_SET("정산이 나왔어요", "/receipt"),
+        ROOMS_SET("방 뽑기 결과가 나왔어요", ""),
         TRIP_SOON("내일 출발이에요", ""),
         CAR_LEFT("태우러 출발했어요", ""),
         CAR_NEAR("태우는 곳에 곧 도착해요", "");

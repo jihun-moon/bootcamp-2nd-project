@@ -135,16 +135,16 @@ function drawDraft() {
       saveCourse(stops.map(function (stop) {
         return { day: stop.day, kind: stop.kind, name: stop.name, address: stop.address, url: stop.url,
           x: stop.x, y: stop.y };
-      }), function () { offerNews(trip, 'COURSE_SET', '코스를 정했어요.', courseText(stops)); });
+      }), function () { tellNews(trip, 'COURSE_SET', '코스를 정했어요.', courseText(stops)); });
     }),
-    $('<button type="button" class="btn">').text('그만두기').click(function () { closeDraft(); }));
+    $('<button type="button" class="btn">').text('취소').click(function () { closeDraft(); }));
 }
 
 // 후보를 차례로 돌려 끝까지 보면 처음 곳으로 온다
 function swapButton(i) {
   var slot = courseDraft[i];
   if (slot.options.length < 2) return null;
-  return $('<button type="button" class="btn small">').text('다른 곳')
+  return $('<button type="button" class="btn small">').text('다른 곳 보기')
     .attr('aria-label', courseDayLabel(slot.day) + ' ' + slot.label + ' 다른 곳 보기')
     .click(function () {
       slot.at = (slot.at + 1) % slot.options.length;

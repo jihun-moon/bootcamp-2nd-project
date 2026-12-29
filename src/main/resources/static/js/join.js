@@ -1,9 +1,9 @@
 // 초대 링크로 들어오기. 로그인돼 있으면 바로 참여, 아니면 "이름만 쓰고 들어가기"(손님)와 카카오로 시작.
-// 들어오면 할 일(설문)로 바로 간다
+// 들어오면 할 일(설문)로 바로 간다. 둘이 가는 방은 설문이 없어 개요로
 var inviteCode = encodeURIComponent($('body').data('invite-code'));
 
 function enterTrip(res) {
-  location.replace('/trips/' + res.tripId + '/survey');
+  location.replace('/trips/' + res.tripId + (res.surveyNeeded ? '/survey' : ''));
 }
 
 function wrongLink(message) {
@@ -17,7 +17,7 @@ function tryLater() {
   $('#message').text('지금 연결이 안 돼요. 잠시 뒤 새로 고쳐 주세요.').prop('hidden', false);
 }
 
-// POST: /api/invites/3f9a1c2b7d4e  -> { "tripId": 1 }
+// POST: /api/invites/3f9a1c2b7d4e  -> { "tripId": 1, "surveyNeeded": true }
 function joinNow() {
   api('POST', '/api/invites/' + inviteCode).done(enterTrip).fail(function (xhr) {
     if (xhr.status === 404) wrongLink();
@@ -26,7 +26,7 @@ function joinNow() {
   });
 }
 
-// POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }  -> { "tripId": 1 }   손님 계정이 생기고 로그인된다
+// POST: /api/invites/3f9a1c2b7d4e/guest  { "name": "민재" }  -> { "tripId": 1, "surveyNeeded": true }   손님 계정이 생기고 로그인된다
 function joinAsGuest(e) {
   e.preventDefault();
   var name = $('#guest-name').val().trim();

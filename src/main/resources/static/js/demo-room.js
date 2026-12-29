@@ -11,23 +11,14 @@ var PAID_MS = 1300;     // 시우가 "냈어요"를 누르고 화면이 닫히�
 var FRIEND_MS = 1400; // 내가 누른 뒤 친구가 따라 움직이기까지
 var MEMO_SAVED_MS = 1000;
 
-// 실제 방의 기본 목록(ShoppingItem, PackingService)과 같은 이름·차례. 8명·2박·7명 마심의 양이다
-var DEMO_BUY = [
-  ['고기', [['삼겹살', '3.4kg'], ['목살', '1.4kg']]],
-  ['곁들임', [['쌈채소', '4봉'], ['쌈장', '1통']]],
-  ['술', [['소주', '10병'], ['맥주 500ml', '28캔']]],
-  ['바베큐', [['숯 3kg', '4봉']]],
-  ['아침', [['햇반', '16개'], ['라면', '16개']]],
-  ['물', [['생수 2L', '12병']]],
-  ['일회용품', [['일회용 접시', '32장'], ['종이컵', '72개'], ['나무젓가락', '32벌'], ['물티슈', '2팩']]]
-];
-var DEMO_BRING = [
-  ['챙겨 갈 것', [['블루투스 스피커', '1개', '지우'], ['멀티탭', '2개'], ['보드게임', '2개'], ['트럼프 카드', '1벌'],
-    ['소화제', '1통'], ['진통제', '1통'], ['밴드', '1통']]]
-];
+// 실제 방의 기본 목록(ShoppingItem, PackingService)과 같은 이름·차례
+var DEMO_BRING = [['블루투스 스피커', '1개', '지우'], ['멀티탭', '2개'], ['보드게임', '2개'], ['트럼프 카드', '1벌'],
+  ['소화제', '1통'], ['진통제', '1통'], ['밴드', '1통']];
+var NOBODY = '아직 아무도 안 챙겨요';
+var MINE = '내가 챙길 것';
+var FRIENDS = '친구가 챙길 것';
 var DEMO_PACKING = ['신분증', '휴대폰 충전기', '보조 배터리', '먹는 약', '갈아입을 옷', '속옷·양말', '잠옷', '칫솔·치약',
   '세면도구', '수건'];
-var ADDED_GROUP = '직접 더한 것';
 
 function bindDemoRoom(room) {
   // 보내는 단추 이름은 진짜 방처럼 기기에 맞춘다. 소개 페이지의 휴대폰은 PC 에서 봐도 휴대폰이다
@@ -36,7 +27,8 @@ function bindDemoRoom(room) {
   }
   fillDemoLists(room);
   room.on('click', '[data-vote]', function () { demoVote(room, $(this)); });
-  room.on('click', '[data-claim]', function () { demoClaim(room, $(this)); });
+  room.on('click', '[data-claim]', function () { demoClaim(room, $(this).closest('.shop-row')); });
+  room.on('click', '[data-release]', function () { moveBringRow(room, $(this).closest('.shop-row'), null); });
   room.on('click', '[data-remove]', function () { demoRemove(room, $(this).closest('.shop-row')); });
   room.on('click', '.list-view button', function () { showDemoList(room, this.dataset.view); });
   room.on('click', '[data-step]', function () { demoStep(room, $(this)); });
@@ -53,23 +45,27 @@ function bindDemoRoom(room) {
     $(this).remove();
   });
   room.on('input', '.memo', function () { demoMemo(room); });
+  room.on('click', '.memo-edit', function () { openDemoMemo(room, room.find('.memo').prop('hidden')); });
+  room.on('click', '[data-memo-item]', function () { demoCheckLine(room, $(this)); });
+  room.on('submit', '[data-memo-add]', function (e) {
+    e.preventDefault();
+    demoAddLine(room, $(this));
+  });
   room.on('click', '.member-card', function () { demoPickRole(room, $(this).closest('.card')); });
   room.on('click', '.take-role', function () { demoTakeRole(room, $(this)); });
   room.on('click', '[data-poke]', function () { demoPoke(room, $(this)); });
   room.on('click', '[data-received]', function () { demoReceive(room, $(this)); });
   room.on('click', '[data-ride]', function () { demoRide(room, this.dataset.ride); });
   room.on('click', '#duty-kinds .toggle', function () { drawDemoDuty(room, $(this).text(), DUTY_SPINS); });
-  // 마트에서 담은 줄 표시
+  // 가방에 넣은 줄 표시
   room.on('click', '.basket', function () {
     var inBasket = $(this).attr('aria-pressed') !== 'true';
     $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
     $(this).find('.progress-mark').text(inBasket ? '✓' : '');
     countDemoLists(room);
-    var rows = $(this).closest('[data-list]').find('.shop-row:not([hidden])');
-    if (rows.not('.in-basket').length) return;
-    var list = $(this).closest('[data-list]').data('list');
-    var done = { buy: '다 담았어요!', bring: '다 챙겼어요!', packing: '내 짐 다 챙겼어요!' };
-    room.trigger('demo:did', ['info', done[list]]);
+    if ($(this).closest('ul').find('.shop-row:not([hidden], .in-basket)').length) return;
+    var isPacking = $(this).closest('[data-list]').data('list') === 'packing';
+    room.trigger('demo:did', ['info', isPacking ? '내 짐 다 챙겼어요!' : '내가 챙길 것은 다 챙겼어요!']);
   });
   // 글을 복사하거나 카톡으로 보내는 단추는 여기서 할 일이 없어 진짜 방에서 무엇이 되는지만 알려 준다
   room.on('click', '[data-in-room]', function () { room.trigger('demo:did', ['info', this.dataset.inRoom]); });
@@ -140,49 +136,48 @@ function drawNext(room, voted) {
 // ---- 메모 탭의 목록 셋 ----
 
 function fillDemoLists(room) {
-  DEMO_BUY.forEach(function (group) {
-    group[1].forEach(function (line) { appendDemoRow(room, 'buy', group[0], line); });
+  drawDemoMemo(room);
+  countDemoPlan(room);
+  [NOBODY, MINE, FRIENDS].forEach(function (group) {
+    $('<li class="box shop-box">').attr('data-group', group)
+      .append($('<h3 class="shop-group">').text(group), '<ul></ul>')
+      .appendTo(room.find('[data-list="bring"]'));
   });
-  DEMO_BRING.forEach(function (group) {
-    group[1].forEach(function (line) { appendDemoRow(room, 'bring', group[0], line); });
-  });
-  DEMO_PACKING.forEach(function (label) { room.find('[data-list="packing"]').append(demoRow('packing', [label])); });
+  DEMO_BRING.forEach(function (line) { appendDemoRow(room, 'bring', line); });
+  DEMO_PACKING.forEach(function (label) { appendDemoRow(room, 'packing', [label]); });
+  hideEmptyGroups(room);
   drawTakeRoles(room);
 }
 
-// line 은 [이름, 양, 챙기는 사람]
-function appendDemoRow(room, list, group, line) {
+// line 은 [이름, 양, 챙기는 사람]. 챙겨 갈 것은 누가 챙기는지로 묶음이 갈린다(실제 방 shopping.js bringGroups)
+function appendDemoRow(room, list, line) {
   var box = room.find('[data-list="' + list + '"]');
   if (list === 'packing') return box.append(demoRow(list, line));
-  var groupBox = box.children('.shop-box').filter(function () { return $(this).children('h3').text() === group; });
-  if (!groupBox.length) {
-    groupBox = $('<li class="box shop-box">').append($('<h3 class="shop-group">').text(group), '<ul></ul>');
-    if (box.children('.removed-box').length) box.children('.removed-box').before(groupBox);
-    else box.append(groupBox);
-  }
-  return groupBox.children('ul').append(demoRow(list, line));
+  var group = line[2] ? FRIENDS : NOBODY;
+  if (line[2] === DEMO_ME) group = MINE;
+  return box.children('[data-group="' + group + '"]').children('ul').append(demoRow(list, line));
 }
 
 function demoRow(list, line) {
-  var friend = line[2] && line[2] !== DEMO_ME;
-  var did = list === 'buy' ? ' 담았어요' : ' 챙겼어요';
+  var row = $('<li class="shop-row">');
+  var isMine = list === 'packing' || line[2] === DEMO_ME;
+  if (isMine) {
+    row.append($('<button type="button" class="basket" aria-pressed="false">').attr('aria-label', line[0] + ' 챙겼어요')
+      .append('<span class="progress-mark" aria-hidden="true"></span>'));
+  }
   var name = $('<div class="shop-name">').append($('<span class="strong">').text(line[0]));
-  if (list !== 'packing') name.append($('<b class="shop-qty">').text(line[1] || ''));
-  var basket = $('<button type="button" class="basket" aria-pressed="false">')
-    .attr('aria-label', line[0] + did).prop('disabled', !!friend)
-    .append('<span class="progress-mark" aria-hidden="true"></span>');
-  var row = $('<li class="shop-row">').append(basket, name);
-  if (friend) return row.addClass('taken').append($('<span class="muted small">').text(line[2] + '이 챙겨요'));
+  if (line[1]) name.append($('<b class="shop-qty">').text(line[1]));
+  row.append(name);
+  if (list !== 'packing' && isMine) {
+    return row.append('<button type="button" class="link small" data-release>취소</button>');
+  }
+  if (line[2]) return row.append($('<span class="muted small">').text(withSubject(line[2]) + ' 챙겨요'));
 
   var remove = $('<button type="button" class="icon-btn remove-btn" data-remove title="빼기">')
     .attr('aria-label', line[0] + ' 목록에서 빼기');
   var part = $('<div class="row">').append(remove);
-  if (list === 'bring') {
-    part.append('<button type="button" class="btn take" data-claim aria-pressed="false">내가 챙길게</button>');
-  }
-  row.append(part);
-  if (line[2] === DEMO_ME) claimLine(row.find('[data-claim]'), true);
-  return row;
+  if (list === 'bring') part.append('<button type="button" class="btn take" data-claim>내가 챙길게</button>');
+  return row.append(part);
 }
 
 function showDemoList(room, view) {
@@ -190,7 +185,7 @@ function showDemoList(room, view) {
   room.find('[data-list-view]').each(function () { this.hidden = this.dataset.listView !== view; });
 }
 
-// "살 것 3/14". 담은 것이 있을 때만 숫자가 붙는다
+// "내 짐 3/10". 챙긴 것이 있을 때만 숫자가 붙는다
 function countDemoLists(room) {
   room.find('.list-view button').each(function () {
     var rows = room.find('[data-list="' + this.dataset.view + '"] .shop-row:not([hidden])');
@@ -209,9 +204,24 @@ function demoAdd(room, form) {
 }
 
 function addDemoLine(room, list, line) {
-  appendDemoRow(room, list, ADDED_GROUP, line);
-  countDemoLists(room);
+  appendDemoRow(room, list, line);
+  hideEmptyGroups(room);
   room.trigger('demo:did', ['add', '"' + line[0] + '" 더했어요.']);
+}
+
+// ---- 메모. 글은 적는 칸(.memo)에 있고, 평소에는 눌러서 담는 글로 보인다 ----
+
+function drawDemoMemo(room) {
+  var writing = !room.find('.memo').prop('hidden');
+  drawMemo(room.find('.memo-view').prop('hidden', writing), room.find('.memo').val());
+  room.find('[data-memo-add]').prop('hidden', writing);
+  editButton(room.find('.memo-edit'), '우리 메모', writing ? '다 적었어요' : null);
+}
+
+function openDemoMemo(room, open) {
+  var memo = room.find('.memo').prop('hidden', !open);
+  drawDemoMemo(room);
+  if (open) memo.trigger('focus');
 }
 
 var demoMemoTimer = null;
@@ -221,73 +231,112 @@ function demoMemo(room) {
   demoMemoTimer = setTimeout(function () { room.find('.memo-state').text('저장했어요'); }, MEMO_SAVED_MS);
 }
 
+function demoCheckLine(room, button) {
+  var text = button.attr('data-memo-item');
+  var checked = button.attr('aria-pressed') !== 'true';
+  var lines = room.find('.memo').val().split('\n');
+  lines[lines.indexOf((checked ? '- ' : '✓ ') + text)] = (checked ? '✓ ' : '- ') + text;
+  room.find('.memo').val(lines.join('\n'));
+  drawDemoMemo(room);
+  var allDone = !room.find('.memo-view [aria-pressed="false"]').length;
+  if (checked) room.trigger('demo:did', ['check', allDone ? '다 담았어요!' : '친구들 화면에도 담은 걸로 보여요.']);
+}
+
+// 살 것 묶음 끝에 내 이름을 붙여 한 줄 보탠다(ShoppingService.addMemoLine)
+function demoAddLine(room, form) {
+  var label = form.find('[name="label"]').val().trim();
+  var lines = room.find('.memo').val().split('\n');
+  var at = lines.findIndex(function (line) { return MEMO_TO_BUY.test(line); }) + 1;
+  while (MEMO_ITEM.test(lines[at] || '')) at++;
+  lines.splice(at, 0, '- ' + label + ' (' + DEMO_ME + ')');
+  room.find('.memo').val(lines.join('\n'));
+  form[0].reset();
+  drawDemoMemo(room);
+  room.trigger('demo:did', ['add', '"' + label + '" 메모에 적었어요.']);
+}
+
+// 실제 방(shopping.js renderPlan)과 같은 범위
+var DEMO_NIGHTS = 2;
+var DEMO_STEPS = {
+  'plan-bbq': { min: 0, max: DEMO_NIGHTS + 1, unit: '번' },
+  'plan-breakfast': { min: 0, max: DEMO_NIGHTS, unit: '번' },
+  'plan-meat': { min: 100, max: 600, unit: 'g' },
+  'plan-drinkers': { min: 0, max: DEMO_NAMES.length, unit: '명' }
+};
 function demoStep(room, button) {
   var value = button.siblings('b');
-  var isMeat = value.hasClass('plan-meat');
+  var range = DEMO_STEPS[value[0].className];
   var next = parseInt(value.text(), 10) + Number(button.data('step'));
-  var min = isMeat ? 100 : 0;
-  var max = isMeat ? 600 : DEMO_NAMES.length;
-  value.text(next + (isMeat ? 'g' : '명'));
-  value.siblings('[data-step^="-"]').prop('disabled', next === min);
-  value.siblings(':not([data-step^="-"])').prop('disabled', next === max);
+  value.text(next + range.unit);
+  value.siblings('[data-step^="-"]').prop('disabled', next === range.min);
+  value.siblings(':not([data-step^="-"])').prop('disabled', next === range.max);
   countDemoPlan(room);
 }
 
-// 양은 서버(ShoppingItem.quantity)와 같은 셈. 8명·2박
-var DEMO_NIGHTS = 2;
+// 양은 서버(ShoppingItem.quantity)와 같은 셈. 물·종이컵처럼 박 수로만 세는 줄은 안 바뀐다
 var DRINK_RATES = { '가볍게': 0.5, '보통': 1, '많이': 1.5 };
 function countDemoPlan(room) {
-  var meat = DEMO_NAMES.length * parseInt(room.find('.plan-meat').text(), 10) * DEMO_NIGHTS;
+  var people = DEMO_NAMES.length;
+  var bbqMeals = parseInt(room.find('.plan-bbq').text(), 10);
+  var breakfasts = parseInt(room.find('.plan-breakfast').text(), 10);
+  var meat = people * parseInt(room.find('.plan-meat').text(), 10) * bbqMeals;
   var bellyOnly = room.find('.plan-kind [aria-pressed="true"]').text() === '삼겹살만';
   var belly = Math.round(meat * 0.7 / 100) * 100;
   var rate = DRINK_RATES[room.find('.plan-drink [aria-pressed="true"]').text()];
   var drinkers = parseInt(room.find('.plan-drinkers').text(), 10);
-  var drinks = drinkers * DEMO_NIGHTS * rate;
-  setDemoQuantity(room, '삼겹살', demoKg(bellyOnly ? meat : belly));
-  setDemoQuantity(room, '목살', bellyOnly ? '' : demoKg(meat - belly));
-  setDemoQuantity(room, '소주', drinks ? Math.ceil(drinks * 0.7 - 1e-9) + '병' : '');
-  setDemoQuantity(room, '맥주 500ml', drinks ? Math.ceil(drinks * 2) + '캔' : '');
+  var drinks = drinkers * Math.max(1, bbqMeals) * rate;
+  var items = [];
+  var add = function (group, label, count, unit) {
+    if (count) items.push({ group: group, label: label, quantity: unit ? count + unit : demoKg(count) });
+  };
+  add('고기', '삼겹살', bellyOnly ? meat : belly);
+  add('고기', '목살', bellyOnly ? 0 : meat - belly);
+  add('곁들임', '쌈채소', Math.ceil(people / 4) * bbqMeals, '봉');
+  add('곁들임', '쌈장', bbqMeals && Math.ceil(people / 8), '통');
+  add('술', '소주', Math.ceil(drinks * 0.7 - 1e-9), '병');
+  add('술', '맥주 500ml', Math.ceil(drinks * 2), '캔');
+  add('바베큐', '숯 3kg', Math.ceil(people / 4) * bbqMeals, '봉');
+  add('아침', '햇반', people * breakfasts, '개');
+  add('아침', '라면', people * breakfasts, '개');
+  add('물', '생수 2L', people * DEMO_NIGHTS / 2, '병');
+  add('일회용품', '일회용 접시', people * (2 * bbqMeals + breakfasts), '장');
+  add('일회용품', '종이컵', people * DEMO_NIGHTS * 3, '개');
+  add('일회용품', '나무젓가락', people * (bbqMeals + breakfasts), '벌');
+  add('일회용품', '물티슈', 2, '팩');
+  drawAmounts(room.find('.amounts'), items);
+  room.find('.plan-meat, .plan-kind').closest('.shop-plan > .between').prop('hidden', !bbqMeals);
   room.find('.plan-drink').parent().prop('hidden', !drinkers);
-  hideEmptyGroups(room);
 }
 
 function demoKg(grams) {
   return grams < 1000 ? grams + 'g' : (grams / 1000).toFixed(1).replace('.0', '') + 'kg';
 }
 
-// 양이 없으면 안 사는 것이라 줄을 숨긴다
-function setDemoQuantity(room, label, quantity) {
-  room.find('[data-list="buy"] .shop-row').filter(function () { return rowName($(this)) === label; })
-    .prop('hidden', !quantity).find('.shop-qty').text(quantity);
-}
-
 function rowName(row) {
   return row.find('.strong').text();
 }
 
-function demoClaim(room, button) {
-  var mine = button.attr('aria-pressed') === 'true';
-  claimLine(button, !mine);
-  if (mine) return;
-  delight(button);
-  room.trigger('demo:did', ['claim', '친구들 화면에도 "하준이 챙겨요"라고 떠요.']);
+function demoClaim(room, row) {
+  moveBringRow(room, row, DEMO_ME);
+  room.trigger('demo:did', ['claim', '내가 챙길 것에 넣었어요. 친구들에게는 "하준이 챙겨요"로 보여요.']);
   if (room.data('friend-claimed')) return;
   room.data('friend-claimed', true);
   setTimeout(function () { friendClaims(room); }, FRIEND_MS);
 }
 
-function claimLine(button, mine) {
-  button.attr('aria-pressed', mine).toggleClass('claimed', mine).text(mine ? '내가 챙겨요 ✓' : '내가 챙길게');
-  button.siblings('[data-remove]').prop('hidden', mine);
-  button.closest('.shop-row').toggleClass('taken mine', mine);
+// 챙기는 사람이 바뀌면 그 묶음으로 옮긴다
+function moveBringRow(room, row, who) {
+  row.remove();
+  appendDemoRow(room, 'bring', [rowName(row), row.find('.shop-qty').text(), who]);
+  hideEmptyGroups(room);
 }
 
 // 내가 하나 맡으면 예린이가 다른 하나를 맡는다
 function friendClaims(room) {
-  var row = room.find('[data-list="bring"] .shop-row:not([hidden], .taken)').first();
+  var row = room.find('[data-group="' + NOBODY + '"] .shop-row:not([hidden])').first();
   if (!row.length) return;
-  row.addClass('taken just-changed').children('.row').replaceWith($('<span class="muted small">').text('예린이 챙겨요'));
-  row.find('.basket').prop('disabled', true);
+  moveBringRow(room, row, '예린');
+  room.find('[data-group="' + FRIENDS + '"] .shop-row').last().addClass('just-changed');
   room.trigger('demo:did', ['friend', '예린이가 방금 ' + rowName(row) + withObject(row) + ' 챙기기로 했어요.']);
 }
 
@@ -297,7 +346,7 @@ function withObject(row) {
   return last >= 0 && last % 28 > 0 ? '을' : '를';
 }
 
-// 뺀 줄은 그 자리에 숨겨 두고 살 것 맨 아래 "뺀 것"에 이름만 보인다. 다시 넣으면 있던 자리에 그대로 나온다
+// 뺀 줄은 그 자리에 숨겨 두고 챙겨 갈 것 맨 아래 "뺀 것"에 이름만 보인다. 다시 넣으면 있던 자리에 그대로 나온다
 function demoRemove(room, row) {
   var name = rowName(row);
   var isPacking = row.closest('[data-list]').data('list') === 'packing';
@@ -321,7 +370,7 @@ function removedBox(room) {
   if (box.length) return box;
   return $('<li class="removed-box">').append(
     $('<details class="box shop-box shop-others">').append('<summary></summary>', '<ul></ul>'))
-    .appendTo(room.find('[data-list="buy"]'));
+    .appendTo(room.find('[data-list="bring"]'));
 }
 
 function updateRemoved(room) {
@@ -503,9 +552,6 @@ function demoRide(room, car) {
     room.find('.demo-lines [data-car="' + this.dataset.car + '"]').toggleClass('mine', mine);
   });
   room.find('[data-ride="alone"]').prop('hidden', car === 'alone');
-  // 따로 가는 사람에게는 방장이 정한 곳(재현 차가 태우는 곳)이 보인다
-  var meetCar = car === 'minji' ? 'minji' : 'jaehyun';
-  room.find('.my-meet').html(room.find('.car[data-car="' + meetCar + '"] > p').html());
   var where = { jaehyun: '재현 차에 탔어요. 모이는 곳은 합정역이에요.', minji: '민지 차에 탔어요. 모이는 곳은 수원역이에요.',
     alone: '따로 가기로 했어요. 기름값은 안 나눠요.' };
   room.trigger('demo:did', ['ride', where[car]]);

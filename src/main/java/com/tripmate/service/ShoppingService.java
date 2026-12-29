@@ -21,7 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -32,6 +34,10 @@ public class ShoppingService {
 
     // 직접 더한 줄은 방마다 30줄까지. 정해진 목록이 스무 줄 남짓이라 넉넉하고, 장난으로 수백 줄을 넣지 못하게
     private static final int MAX_EXTRAS = 30;
+    // 메모에서 누르면 담은 것으로 바뀌는 줄. "- 삼겹살 2kg" 은 아직, "✓ 삼겹살 2kg" 은 담은 것(common.js drawMemo 와 같다)
+    private static final String MEMO_LINE = "- ";
+    private static final String MEMO_DONE = "✓ ";
+    private static final String MEMO_TO_BUY = "살 것";
     private static final String EXTRA_GROUP = "직접 더한 것";
 
     private final TripRepository tripRepository;
@@ -50,33 +56,36 @@ public class ShoppingService {
         this.events = events;
     }
 
-    // 장보기 판: 방 인원·날짜와 기준(술 마시는 사람, 1인 고기)으로 목록을 세고, 줄마다 누가 사는지와 쓴 돈을 붙인다
+    // 장보기 판: 방 인원·날짜와 기준(고기 굽는 횟수, 1인 고기, 술 마시는 사람)으로 목록을 세고, 줄마다 누가 사는지와 쓴 돈을 붙인다
     @Transactional(readOnly = true)
     public ShoppingDto.Board board(Long tripId) {
         var trip = tripRepository.findWithMembersById(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var people = trip.getMembers().size();
-        // 날짜가 아직이면 1박으로 센다. 당일치기는 0박이라 아침(햇반·라면) 줄이 빠진다
+        // 날짜가 아직이면 1박으로 센다. 당일치기는 0박이라 아침 해 먹을 일이 없다
         var nights = (trip.getStartDate() == null || trip.getEndDate() == null) ? 1
                 : (int) Math.max(0, ChronoUnit.DAYS.between(trip.getStartDate(), trip.getEndDate()));
         var plan = planRepository.findByTripId(tripId);
         // 방장이 따로 정하지 않았으면 각자 고른 "술 마셔요"로 센다
         var drinking = (int) trip.getMembers().stream().filter(Member::drinks).count();
         var drinkers = Math.min(people, plan.map(ShoppingPlan::getDrinkers).orElse(drinking));
+        // 날짜를 줄였으면 끼니도 그 안에서만. 고기는 떠난 날부터 오는 날까지 하루 한 번으로 본다
+        var bbqMeals = Math.min(nights + 1, plan.map(ShoppingPlan::getBbqMeals).orElse(ShoppingPlan.DEFAULT_MEALS));
+        var breakfasts = Math.min(nights, plan.map(ShoppingPlan::getBreakfasts).orElse(ShoppingPlan.DEFAULT_MEALS));
         var meatGrams = plan.map(ShoppingPlan::getMeatGrams).orElse(ShoppingPlan.DEFAULT_MEAT_GRAMS);
         var drinkLevel = plan.map(ShoppingPlan::getDrinkLevel).orElse(DrinkLevel.NORMAL);
+        var removedItems = plan.map(ShoppingPlan::getRemovedItems).orElse(Set.of());
+        // 목살을 뺀 방은 그만큼을 삼겹살로 산다
+        var basis = new ShoppingItem.Basis(people, drinkers, nights, bbqMeals, breakfasts, meatGrams, drinkLevel,
+                removedItems.contains(ShoppingItem.PORK_NECK));
 
         var claimByItem = claimRepository.findByTripId(tripId).stream()
                 .collect(Collectors.toMap(ShoppingClaim::getItem, Function.identity()));
         // 이미 맡은 줄은 인원·날짜가 바뀌어 필요 없어져도 보인다. 숨기면 쓴 돈이 어디서 왔는지 모른다
         var needed = Arrays.stream(ShoppingItem.values())
-                .filter(item -> item.needed(people, drinkers, nights) || claimByItem.containsKey(item)).toList();
-        var removedItems = plan.map(ShoppingPlan::getRemovedItems).orElse(Set.of());
+                .filter(item -> item.isNeeded(basis) || claimByItem.containsKey(item)).toList();
         var removed = needed.stream().filter(removedItems::contains)
-                .map(item -> new ShoppingDto.Removed(item, item.getLabel())).toList();
-        // 목살을 뺀 방은 그만큼을 삼겹살로 산다
-        var basis = new ShoppingItem.Basis(people, drinkers, nights, meatGrams, drinkLevel,
-                removedItems.contains(ShoppingItem.PORK_NECK));
+                .map(item -> new ShoppingDto.Removed(item, item.getLabel(), item.isBring())).toList();
         var checkedItems = plan.map(ShoppingPlan::getCheckedItems).orElse(Set.of());
         var items = needed.stream().filter(item -> !removedItems.contains(item))
                 .map(item -> itemOf(item, item.quantity(basis), claimByItem.get(item), checkedItems.contains(item)))
@@ -85,13 +94,15 @@ public class ShoppingService {
         var spent = claimByItem.values().stream().mapToInt(c -> c.getAmount() == null ? 0 : c.getAmount()).sum()
                 + extras.stream().mapToInt(e -> e.amount() == null ? 0 : e.amount()).sum();
         var perPerson = people == 0 ? 0 : Money.roundUpToHundred(spent / (double) people);
-        return new ShoppingDto.Board(people, nights, drinkers, meatGrams, drinkLevel, items, extras, removed,
-                spent, perPerson, plan.map(ShoppingPlan::getMemo).orElse(""));
+        return new ShoppingDto.Board(people, nights, bbqMeals, breakfasts, drinkers, meatGrams, drinkLevel,
+                items, extras, removed, spent, perPerson, plan.map(ShoppingPlan::getMemo).orElse(""));
     }
 
     @Transactional
     public ShoppingDto.Board savePlan(Long tripId, ShoppingDto.PlanRequest req) {
-        planOf(lockTrip(tripId)).change(req.drinkers(), req.meatGrams(), req.drinkLevel());
+        var plan = planOf(lockTrip(tripId));
+        plan.change(req.drinkers(), req.meatGrams(), req.drinkLevel());
+        plan.changeMeals(req.bbqMeals(), req.breakfasts());
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }
@@ -104,6 +115,53 @@ public class ShoppingService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "그사이 다른 사람이 메모를 고쳤어요");
         }
         plan.writeMemo(req.memo().strip());
+        events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
+        return board(tripId);
+    }
+
+    // 메모를 고치기로 열지 않고 살 것 한 줄만 보탠다. "살 것" 묶음이 있으면 그 끝에, 없으면 메모 맨 끝에
+    @Transactional
+    public ShoppingDto.Board addMemoLine(Long tripId, String text) {
+        var plan = planOf(lockTrip(tripId));
+        var lines = memoLines(plan);
+        var title = lines.stream().filter(line -> line.startsWith(MEMO_TO_BUY)).findFirst();
+        var at = title.map(lines::indexOf).orElse(lines.size() - 1) + 1;
+        while (title.isPresent() && at < lines.size() && isMemoItem(lines.get(at))) at++;
+        lines.add(at, MEMO_LINE + text.strip().replaceAll("\\s+", " "));
+        return writeMemoLines(tripId, plan, lines);
+    }
+
+    // 마트에서 여럿이 한꺼번에 눌러도 서로 덮지 않게, 글 전체를 다시 보내지 않고 그 줄만 바꾼다
+    @Transactional
+    public ShoppingDto.Board checkMemoLine(Long tripId, String text, boolean checked) {
+        var plan = planOf(lockTrip(tripId));
+        var lines = memoLines(plan);
+        var before = lines.indexOf((checked ? MEMO_LINE : MEMO_DONE) + text);
+        var after = (checked ? MEMO_DONE : MEMO_LINE) + text;
+        if (before < 0) {
+            // 친구가 먼저 눌렀으면 이미 바라던 대로다
+            if (lines.contains(after)) return board(tripId);
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "그사이 메모에서 바뀐 줄이에요");
+        }
+        lines.set(before, after);
+        return writeMemoLines(tripId, plan, lines);
+    }
+
+    private static List<String> memoLines(ShoppingPlan plan) {
+        if (plan.getMemo().isEmpty()) return new ArrayList<>();
+        return plan.getMemo().lines().map(String::strip).collect(Collectors.toCollection(ArrayList::new));
+    }
+
+    private static boolean isMemoItem(String line) {
+        return line.startsWith(MEMO_LINE) || line.startsWith(MEMO_DONE);
+    }
+
+    private ShoppingDto.Board writeMemoLines(Long tripId, ShoppingPlan plan, List<String> lines) {
+        var memo = String.join("\n", lines);
+        if (memo.length() > ShoppingPlan.MAX_MEMO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "메모가 가득 찼어요");
+        }
+        plan.writeMemo(memo);
         events.publishEvent(new TripChanged(tripId, TripChanged.SHOPPING));
         return board(tripId);
     }

@@ -106,7 +106,7 @@ public class TravelService {
         return "방 지역 '" + region + "' 을 지도에서 찾지 못했어요.";
     }
 
-    // 지도에 찍을 좌표. 같은 곳이면 이름을 한 줄로 모은다("모이는 곳 · 재현 차")
+    // 지도에 찍을 좌표. 같은 곳이면 이름을 한 줄로 모은다("재현 차 · 민지 차")
     public CarDto.TripMap map(CarDto.MapPlan plan) {
         var labelByPoint = new LinkedHashMap<KakaoMapClient.Point, String>();
         var viaMart = new HashSet<KakaoMapClient.Point>();

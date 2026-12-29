@@ -399,7 +399,10 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
 /* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
-.ov-grid.solo:not(.show-all) .ov-people, .ov-grid.solo .ov-people :is(.bar, #survey-count) { display: none; } /* 혼자면 초대·설문 수가 할 일이 아니다 */
+/* 혼자면 초대가, 혼자나 둘이면 설문 수와 단톡 글이 할 일이 아니다 */
+.ov-grid.solo:not(.show-all) .ov-people,
+.ov-grid.no-survey :is(.ov-people .bar, #survey-count, .group-only),
+.ov-grid.no-survey .ov-later:not(:has(button:not([hidden], .group-only))) { display: none; }
 @media (max-width: 959px) {
   .ov-grid.arrived:not(.show-all) :is(#cars-card, #room-draw, .ov-dues.settled) { display: none; }
   /* 차가 없는 방은 모이는 곳 지도가 규칙 상자 안에 있어 그대로 둔다 */
@@ -653,7 +656,7 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 .site-footer { border-top: 1px solid var(--line); margin-top: 48px; padding: 24px 0; color: var(--muted); font-size: var(--fs-xs); }
 
 
-/* 토스트: 복사됨처럼 결과만 알리는 짧은 말. 화면 아래에 잠깐 떴다 사라진다(누를 것 없음) */
+/* 토스트: 복사됨처럼 결과만 알리는 짧은 말. 화면 아래에 잠깐 떴다 사라진다. 누를 것은 많아야 하나(되돌리기, 공유하기) */
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30; transform: translateX(-50%);
   width: max-content; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: var(--radius-sm);
@@ -661,8 +664,9 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
 }
 /* 방을 못 찾았을 때 갈 곳 하나(common.js showNoRoom) */
 .no-room { margin-top: 24px; }
-/* 되돌리기: 글자는 토스트 안, 손가락이 닿는 자리는 44px */
-.toast button { min-height: 44px; margin: -12px -8px -12px 8px; padding: 0 8px; border: 0; background: none; color: inherit;
+/* 토스트에 붙는 단추: 글자는 토스트 안, 손가락이 닿는 자리는 44px */
+.toast:has(button) { display: flex; align-items: center; gap: 8px; }
+.toast button { flex: none; min-height: 44px; margin: -12px -8px; padding: 0 8px; border: 0; background: none; color: inherit;
   font: inherit; font-weight: 700; cursor: pointer; }
 /* 토스트는 아래에서 8px 올라오며 뜨고(뜰 때마다 다시 움직인다), 사라질 때는 같은 길로 내려간다(.closing, common.js leave) */
 .toast:not([hidden]) { animation: toast-in 0.24s var(--ease); }
@@ -696,18 +700,9 @@ main[aria-busy="false"] { animation: fade-in var(--dur) var(--ease); }
   justify-content: center; gap: 16px; padding: 24px 16px; background: var(--bg); text-align: center; }
 .save-sheet img { max-width: 100%; max-height: 70vh; border-radius: var(--radius-sm); box-shadow: var(--shadow); }
 
-/* 단톡에 알리기 띠: 배치는 받은 콕 띠(.nudge-row)와 같다. 단추는 어두운 띠 위에서도 보이게 밝은 바탕 */
-.share-offer .btn { background: var(--bg); color: var(--ink); border-color: var(--bg); white-space: nowrap; }
-.toast.share-offer .icon-btn { min-height: 0; color: inherit; }
 @media (max-width: 599px) {
   body:has(main form:focus-within) .assistant-fab { visibility: hidden; } /* 적는 중에는 저장·더하기 단추를 가리지 않게 */
   body:has(.assistant-fab) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
-}
-/* 띠가 떠 있는 동안은 "물어보기"를 치우고 그 자리까지 내린다. 옆 여백은 아래 상자들과 같게 */
-@media (max-width: 719px) {
-  .toast.share-offer { width: calc(100% - 40px); max-width: none; }
-  body:has(.assistant-fab) .toast.share-offer { bottom: calc(20px + env(safe-area-inset-bottom)); }
-  body:has(#share-offer:not([hidden])) .assistant-fab { visibility: hidden; }
 }
 body:has(.sticky-cta) .toast { bottom: calc(96px + env(safe-area-inset-bottom)); }
 
@@ -814,7 +809,7 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
   .cal-month { width: auto; }
 }
 .cal-weekend { width: 100%; margin-top: 12px; }
-.cal-weekend[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-on-soft); } /* 채우면 아래 "이 날짜로"와 다툰다 */
+.cal-weekend[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-on-soft); } /* 채우면 아래 "이 날짜로 정하기"와 다툰다 */
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 4px; text-align: center; }
 .cal-week { padding: 4px 0 8px; font-size: var(--fs-xs); color: var(--muted); }
 .cal-week:first-child { color: var(--error); }
@@ -909,24 +904,37 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
 .shop-others[open] { padding-bottom: 4px; }
 .shop-others summary { font-size: var(--fs-sm); }
 .shop-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 4px 0; }
-.shop-row > .shop-name { flex: 1 1 8em; } /* 이름이 길면 단추를 아랫줄로 밀지 않고 이름만 두 줄로 */
+.shop-row > .shop-name { flex: 1 1 6em; } /* 이름이 길면 단추를 아랫줄로 밀지 않고 이름만 두 줄로. 360px 에서도 한 줄 */
 .shop-row .take { margin-left: auto; }
 .shop-row + .shop-row { border-top: 1px solid var(--line); }
 .shop-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .shop-qty { font-variant-numeric: tabular-nums; }
-.shop-row .claimed { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-on-soft); }
 .shop-row .basket { display: grid; place-items: center; width: var(--tap); height: var(--tap); margin: 0 -4px 0 -12px; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .shop-row .basket + .shop-name { flex: 1 1 5em; } /* 돈 칸이 옆에 서도 이름이 한 글자씩 꺾이지 않게. 모자라면 돈 칸이 아랫줄로 */
 .shop-row.in-basket .shop-name { opacity: 0.45; }
 .basket[aria-pressed="true"] .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .shop-row .link { white-space: nowrap; } /* 긴 이름 옆에서 "취소"가 두 줄로 깨지지 않게 */
-.shop-row .basket:disabled { opacity: 0.4; cursor: default; }
 /* 목록 끝에 바로 적어 더하는 칸 */
 .add-line { flex-wrap: nowrap; }
 .add-line > input { flex: 1; min-width: 0; }
 .add-line > input[name="quantity"] { flex: 0 1 5.5em; }
 .add-line > .btn { flex: none; }
 .memo { display: block; width: 100%; min-height: 8em; line-height: 1.6; resize: vertical; field-sizing: content; }
+/* 읽는 메모. 줄 전체가 단추라 카트를 밀면서도 누르기 쉽다 */
+.memo-view { display: grid; gap: 4px; }
+.memo-view h3 { margin: 0; font-weight: 700; }
+.memo-view p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.memo-view * + h3, .memo-items + p { margin-top: 12px; }
+.memo-items { display: grid; column-gap: 24px; }
+.memo-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 4px 0; border: 0;
+  background: none; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.memo-item .progress-mark { flex: none; }
+.memo-item[aria-pressed="true"] { color: var(--muted); }
+.memo-item[aria-pressed="true"] .progress-mark { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+/* 우리 인원이면 살 양: 묶음 이름과 물건을 두 칸으로 */
+.amounts { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 8px 0 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.amounts dt { color: var(--muted); }
+.amounts dd { margin: 0; font-variant-numeric: tabular-nums; }
 .plan-choice { flex: 0 1 auto; }
 .plan-choice button { padding-inline: 10px; } /* 글자가 칸 테두리에 붙지 않게 */
 .shop-amount { width: 7.5em; }
@@ -1008,6 +1016,7 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 @media (min-width: 720px) {
   .shop-list { grid-template-columns: 1fr 1fr; gap: 12px; }
   .shop-plan { grid-template-columns: 1fr 1fr; column-gap: 48px; }
+  .memo-items { grid-template-columns: 1fr 1fr; }
 }
 
 /* 역할형 결과 카드: 실제 사진 위에 이름(MBTI 결과 카드처럼 캡처해 올리고 싶게). 사진 아래쪽을 어둡게 깔아 흰 글씨가 읽히게 */
@@ -1159,16 +1168,16 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .nudge-bar { grid-column: 1 / -1; }
 /* 받은 콕·손님 로그인·단톡에 알리기 띠가 같이 쓴다. 글과 닫기(×)가 윗줄, 단추는 아랫줄에 같은 폭으로(홀수면 끝 단추가 한 줄).
    넓으면 글 · 단추 · × 한 줄 */
-.nudge-row, .share-offer { display: grid; grid-template: "say close" "act act" / 1fr auto; align-items: start; gap: 12px; padding: 16px;
+.nudge-row { display: grid; grid-template: "say close" "act act" / 1fr auto; align-items: start; gap: 12px; padding: 16px;
   border-radius: var(--radius); font-size: var(--fs-sm); text-wrap: pretty; }
 .nudge-row { border: 1px solid var(--accent); background: var(--accent-soft); }
-:is(.nudge-row, .share-offer) .icon-btn { grid-area: close; margin: -12px -12px -12px 0; } /* 누르는 자리는 44px, 그림은 첫 줄 높이에 */
+.nudge-row .icon-btn { grid-area: close; margin: -12px -12px -12px 0; } /* 누르는 자리는 44px, 그림은 첫 줄 높이에 */
 .nudge-actions { grid-area: act; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .nudge-actions .btn { width: 100%; margin: 0; }
 .nudge-actions .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (min-width: 720px) {
-  .nudge-row, .share-offer { grid-template: "say act close" / 1fr auto auto; align-items: center; gap: 16px; padding: 8px 8px 8px 16px; }
-  :is(.nudge-row, .share-offer) .icon-btn { margin: 0 0 0 -8px; }
+  .nudge-row { grid-template: "say act close" / 1fr auto auto; align-items: center; gap: 16px; padding: 8px 8px 8px 16px; }
+  .nudge-row .icon-btn { margin: 0 0 0 -8px; }
   .nudge-actions { display: flex; }
   .nudge-actions .btn { width: auto; }
 }
@@ -1215,7 +1224,7 @@ textarea.paste-box { resize: none; font: inherit; line-height: 1.45; min-height:
 .live-room .ov-cover .cover.thin { aspect-ratio: 5 / 2; }
 .live-room .dday { left: 16px; bottom: 16px; font-size: var(--fs-sm); }
 .live-room .box:not(.shop-box) { padding: 20px; }
-.live-room :is(.stay-list, .shop-list, .shop-plan) { grid-template-columns: minmax(0, 1fr); }
+.live-room :is(.stay-list, .shop-list, .shop-plan, .memo-items) { grid-template-columns: minmax(0, 1fr); }
 .live-room #pref-radar { display: none !important; }
 .live-room .action-row { width: 100%; }
 .live-room .action-row > * { flex: 1 1 40%; padding-inline: 8px; white-space: nowrap; }

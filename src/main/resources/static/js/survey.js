@@ -464,7 +464,7 @@ $(function () {
     goToStep(QUESTIONS.length);
     saveSurvey();
   });
-  $('#btn-type-share').text(shareLabel('카톡으로 자랑하기', '자랑 글 복사하기')).click(shareTravelType);
+  $('#btn-type-share').click(shareTravelType);
   $('#btn-type-again').click(function () { loadTravelType(true); });
   $('#btn-restart').click(function () { goToStep(0); });
 });

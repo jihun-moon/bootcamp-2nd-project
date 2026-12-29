@@ -18,6 +18,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -37,23 +38,51 @@ class ShoppingTest {
     }
 
     @Test
-    void 여덟_명_2박이면_고기_술_숯_아침까지_양이_나온다() throws Exception {
-        // 삼겹 8 × 300g × 0.7 × 2끼 = 3,360g → 3.4kg, 목살은 모두 4.8kg 에서 뺀 1.4kg, 소주 8 × 0.7 × 2 = 11.2 → 12병
+    void 며칠을_가도_고기와_아침은_한_번으로_센다() throws Exception {
+        // 삼겹 8 × 300g × 0.7 = 1,680g → 1.7kg, 목살은 모두 2.4kg 에서 뺀 700g, 소주 8 × 0.7 = 5.6 → 6병, 물은 2박
         mvc.perform(get("/api/trips/1/shopping").session(TestLogin.as(mvc, "민지")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.people").value(8))
                 .andExpect(jsonPath("$.nights").value(2))
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("1.7kg")))
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_NECK')].quantity").value(hasItem("700g")))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("6병")))
+                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("16캔")))
+                .andExpect(jsonPath("$.items[?(@.key == 'CHARCOAL')].quantity").value(hasItem("2봉")))
+                .andExpect(jsonPath("$.items[?(@.key == 'RICE')].quantity").value(hasItem("8개")))
+                .andExpect(jsonPath("$.items[?(@.key == 'WATER')].quantity").value(hasItem("8병")));
+    }
+
+    private ResultActions savePlan(String body) throws Exception {
+        return mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "민지"))
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 고기를_두_번_굽는다고_하면_고기와_숯과_술이_두_배가_되고_여행보다_많이는_안_센다() throws Exception {
+        savePlan("{ \"bbqMeals\": 2 }").andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("3.4kg")))
-                .andExpect(jsonPath("$.items[?(@.key == 'PORK_NECK')].quantity").value(hasItem("1.4kg")))
-                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("12병")))
-                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("32캔")))
                 .andExpect(jsonPath("$.items[?(@.key == 'CHARCOAL')].quantity").value(hasItem("4봉")))
-                .andExpect(jsonPath("$.items[?(@.key == 'RICE')].quantity").value(hasItem("16개")));
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("12병")))
+                .andExpect(jsonPath("$.items[?(@.key == 'RICE')].quantity").value(hasItem("8개")));
+        savePlan("{ \"bbqMeals\": 9, \"breakfasts\": 9 }")
+                .andExpect(jsonPath("$.bbqMeals").value(3)).andExpect(jsonPath("$.breakfasts").value(2));
+    }
+
+    @Test
+    void 다_사_먹는_여행이면_고기와_아침과_젓가락은_빠지고_술과_물은_남는다() throws Exception {
+        savePlan("{ \"bbqMeals\": 0, \"breakfasts\": 0 }").andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].key").value(not(hasItem("PORK_BELLY"))))
+                .andExpect(jsonPath("$.items[*].key").value(not(hasItem("CHARCOAL"))))
+                .andExpect(jsonPath("$.items[*].key").value(not(hasItem("RICE"))))
+                .andExpect(jsonPath("$.items[*].key").value(not(hasItem("CHOPSTICKS"))))
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("6병")))
+                .andExpect(jsonPath("$.items[*].key").value(hasItem("WATER")));
     }
 
     @Test
     void 혼자여도_삼겹살과_목살을_더하면_1인_고기와_같다() {
-        var alone = new ShoppingItem.Basis(1, 0, 1, 300, DrinkLevel.NORMAL, false);
+        var alone = new ShoppingItem.Basis(1, 0, 1, 1, 1, 300, DrinkLevel.NORMAL, false);
         assertThat(ShoppingItem.PORK_BELLY.quantity(alone)).isEqualTo("200g");
         assertThat(ShoppingItem.PORK_NECK.quantity(alone)).isEqualTo("100g");
     }
@@ -63,8 +92,8 @@ class ShoppingTest {
         mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "민지"))
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkers\": 0, \"meatGrams\": 250 }"))
                 .andExpect(status().isOk())
-                // 8 × 250 × 0.7 × 2 = 2,800g, 술 마시는 사람이 없으면 술 줄은 빠진다
-                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("2.8kg")))
+                // 8 × 250 × 0.7 = 1,400g, 술 마시는 사람이 없으면 술 줄은 빠진다
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("1.4kg")))
                 .andExpect(jsonPath("$.items[*].key").value(not(hasItem("SOJU"))));
         mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "재현"))
                 .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkers\": 3, \"meatGrams\": 900 }"))
@@ -141,7 +170,7 @@ class ShoppingTest {
     @Test
     void 목살을_빼면_그만큼_삼겹살로_산다() throws Exception {
         mvc.perform(put("/api/trips/1/shopping/removed/PORK_NECK").session(TestLogin.as(mvc, "민지")))
-                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("4.8kg")));
+                .andExpect(jsonPath("$.items[?(@.key == 'PORK_BELLY')].quantity").value(hasItem("2.4kg")));
     }
 
     @Test
@@ -149,8 +178,8 @@ class ShoppingTest {
         mvc.perform(put("/api/trips/1/shopping/plan").session(TestLogin.as(mvc, "민지"))
                         .contentType(MediaType.APPLICATION_JSON).content("{ \"drinkLevel\": \"LIGHT\" }"))
                 .andExpect(jsonPath("$.drinkLevel").value("LIGHT"))
-                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("6병")))
-                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("16캔")));
+                .andExpect(jsonPath("$.items[?(@.key == 'SOJU')].quantity").value(hasItem("3병")))
+                .andExpect(jsonPath("$.items[?(@.key == 'BEER')].quantity").value(hasItem("8캔")));
     }
 
     @Test
@@ -185,5 +214,42 @@ class ShoppingTest {
         writeMemo("도윤", "새우 못 먹는 사람 있음", "").andExpect(status().isConflict());
         writeMemo("도윤", "숯은 펜션에 있대. 새우 빼기", "숯은 펜션에 있대").andExpect(status().isOk());
         writeMemo("민지", "가".repeat(1001), "").andExpect(status().isBadRequest());
+    }
+
+    private ResultActions addMemoLine(String who, String text) throws Exception {
+        return mvc.perform(post("/api/trips/1/shopping/memo/lines").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"text\": \"" + text + "\" }"));
+    }
+
+    private ResultActions checkMemoLine(String who, String text, boolean checked) throws Exception {
+        return mvc.perform(put("/api/trips/1/shopping/memo/lines").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"text\": \"" + text + "\", \"checked\": " + checked + " }"));
+    }
+
+    @Test
+    void 살_것_한_줄은_살_것_묶음_끝에_붙고_없으면_맨_끝에_붙는다() throws Exception {
+        addMemoLine("민지", "과자").andExpect(status().isCreated()).andExpect(jsonPath("$.memo").value("- 과자"));
+
+        writeMemo("민지", "살 것\\n- 삼겹살 2kg\\n\\n알아 둘 것\\n새우 빼기", "- 과자").andExpect(status().isOk());
+        addMemoLine("도윤", "마시멜로  2봉 (도윤)").andExpect(jsonPath("$.memo")
+                .value("살 것\n- 삼겹살 2kg\n- 마시멜로 2봉 (도윤)\n\n알아 둘 것\n새우 빼기"));
+    }
+
+    @Test
+    void 메모_줄은_여럿이_눌러도_서로_안_덮고_지워진_줄이면_404() throws Exception {
+        writeMemo("민지", "- 삼겹살 2kg\\n- 소주 5병", "").andExpect(status().isOk());
+        checkMemoLine("민지", "삼겹살 2kg", true).andExpect(jsonPath("$.memo").value("✓ 삼겹살 2kg\n- 소주 5병"));
+        checkMemoLine("도윤", "소주 5병", true).andExpect(jsonPath("$.memo").value("✓ 삼겹살 2kg\n✓ 소주 5병"));
+        checkMemoLine("민지", "소주 5병", true).andExpect(status().isOk());
+        checkMemoLine("민지", "소주 5병", false).andExpect(jsonPath("$.memo").value("✓ 삼겹살 2kg\n- 소주 5병"));
+        checkMemoLine("민지", "없는 줄", true).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 메모가_가득_차면_한_줄도_더_안_붙는다() throws Exception {
+        writeMemo("민지", "가".repeat(995), "").andExpect(status().isOk());
+        addMemoLine("민지", "마시멜로 2봉").andExpect(status().isConflict());
+        addMemoLine("민지", " ").andExpect(status().isBadRequest());
     }
 }

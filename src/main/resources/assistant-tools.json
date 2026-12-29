@@ -28,7 +28,7 @@
   },
   {
     "name": "set_meet",
-    "description": "모이는 시간·장소를 정하는 단추(방장만). 말하지 않은 칸은 빼라",
+    "description": "차가 없는 방의 모이는 시간·장소를 정하는 단추(방장만). 운전하는 사람이 있으면 set_car_meet 를 써라. 말하지 않은 칸은 빼라",
     "input_schema": { "type": "object", "properties": {
       "time": {"type": "string", "description": "HH:MM"},
       "place": {"type": "string"}
@@ -54,12 +54,12 @@
     "name": "write_memo",
     "description": "다 같이 보는 우리 메모를 통째로 다시 쓰는 단추. 적힌 글(shopping 의 memo)에서 지우라고 하지 않은 것은 다 넣어라",
     "input_schema": { "type": "object", "required": ["memo"], "properties": {
-      "memo": {"type": "string", "description": "메모 전체 2000자 안. 줄바꿈으로 나눈다"}
+      "memo": {"type": "string", "description": "메모 전체 1000자 안. 줄바꿈으로 나눈다"}
     } }
   },
   {
     "name": "add_shopping",
-    "description": "살 것이나 챙겨 갈 것 목록에 없는 물건 하나를 더하는 단추. 물건이 여럿이면 하나씩 따로 부른다",
+    "description": "메모에 없는 살 것이나 목록에 없는 챙겨 갈 것 하나를 더하는 단추. 물건이 여럿이면 하나씩 따로 부른다",
     "input_schema": { "type": "object", "required": ["label", "bring"], "properties": {
       "label": {"type": "string", "description": "물건 하나의 이름 20자 안. 두 가지를 묶지 마라"},
       "quantity": {"type": "string", "description": "그 물건의 수. 예: 2봉. 모르면 빼라"},
@@ -217,9 +217,11 @@
   },
   {
     "name": "set_shopping_plan",
-    "description": "고기 양과 술 양을 정하는 단추. 술 마시는 사람 수는 각자 고른 값으로 저절로 세니, 몇 명으로 하라고 숫자를 말했을 때만 넣어라",
+    "description": "살 양을 정하는 단추: 고기를 몇 번 굽는지, 아침을 몇 번 해 먹는지, 1인 고기, 술 양. 처음에는 고기 한 번·아침 한 번으로 센다. 술 마시는 사람 수는 각자 고른 값으로 저절로 세니, 몇 명으로 하라고 숫자를 말했을 때만 넣어라",
     "input_schema": { "type": "object", "properties": {
-      "meatGrams": {"type": "integer", "description": "1인 고기 100~600g"},
+      "bbqMeals": {"type": "integer", "description": "여행 동안 고기 굽는 횟수. 안 구우면 0"},
+      "breakfasts": {"type": "integer", "description": "숙소에서 아침 해 먹는 횟수. 사 먹으면 0"},
+      "meatGrams": {"type": "integer", "description": "고기 한 번에 1인 100~600g"},
       "drinkLevel": {"enum": ["LIGHT", "NORMAL", "HEAVY"], "description": "술을 가볍게, 보통, 많이"},
       "drinkers": {"type": "integer"}
     } }
@@ -263,7 +265,7 @@
   },
   {
     "name": "set_car_meet",
-    "description": "차 한 대가 따로 태우는 시간·장소를 정하는 단추(그 차 운전자나 방장). 말하지 않은 칸은 빼라",
+    "description": "차 한 대가 만나는(태우는) 시간·장소를 정하는 단추(그 차 운전자나 방장). 말하지 않은 칸은 빼라",
     "input_schema": { "type": "object", "required": ["driverId"], "properties": {
       "driverId": {"type": "integer", "description": "cars 의 driverId"},
       "time": {"type": "string", "description": "HH:MM"},

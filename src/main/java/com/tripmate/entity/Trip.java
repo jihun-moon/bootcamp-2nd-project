@@ -46,6 +46,9 @@ public class Trip {
     // 방장이 "혼자 가요"를 골랐다. 친구가 들어오면 여럿이 쓰는 방으로 돌아간다(isSolo)
     private Boolean solo;
 
+    // 방장이 "둘이 가는 여행"을 골랐다. 역할을 나눌 것이 없어 설문을 묻지 않는다. 셋째가 들어오면 원래 방으로 돌아간다(isDuo)
+    private Boolean duo;
+
     // 모일 시간·장소(출발일 기준). 커뮤니티 불편 "지각·늦은 출발". 방장이 한 번 적으면 D-day 줄에 뜬다
     private LocalTime meetTime;
     private String meetPlace;
@@ -105,6 +108,7 @@ public class Trip {
         var next = new Trip(sequelOf(title), destination, null, null);
         next.previousTripId = id;
         next.updateRules(driverPaysFuel, refundNoShow, drinksSeparate);
+        next.duo = duo;
         return next;
     }
 
@@ -187,6 +191,12 @@ public class Trip {
 
     public void changeSolo(boolean solo) {
         this.solo = solo;
+        if (solo) duo = false;
+    }
+
+    public void changeDuo(boolean duo) {
+        this.duo = duo;
+        if (duo) solo = false;
     }
 
     public void updateRules(Boolean driverPaysFuel, Boolean refundNoShow, Boolean drinksSeparate) {
@@ -222,6 +232,10 @@ public class Trip {
     public boolean isStayOwedAfterLeaving() { return Boolean.FALSE.equals(refundNoShow); }
 
     public boolean isSolo() { return Boolean.TRUE.equals(solo) && getMembers().size() == 1; }
+    public boolean isDuo() { return Boolean.TRUE.equals(duo) && getMembers().size() <= 2; }
+
+    // 혼자나 둘이면 역할을 나눌 일이 없어 설문을 묻지 않는다
+    public boolean isSurveyNeeded() { return !isSolo() && !isDuo(); }
 
     public LocalTime getMeetTime() { return meetTime; }
     public String getMeetPlace() { return meetPlace; }

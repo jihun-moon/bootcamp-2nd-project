@@ -102,9 +102,15 @@ server:
   # Railway 같은 곳은 앞단 프록시가 https 를 풀고 http 로 넘긴다. X-Forwarded-* 를 믿어야 카카오 redirect-uri({baseUrl})가 https 로 나온다
   forward-headers-strategy: ${FORWARD_HEADERS:none}
 
+# 스프링은 길이 검사에 걸린 글을 통째로 로그에 적는다(rejected value [...]). 문 비밀번호가 든 숙소 메모나 영수증 사진이 로그에 남고,
+# 로그인 없이 보낸 3MB 도 그대로 쌓인다. 잘못된 요청(4xx)을 알리는 줄일 뿐이라 끈다
+logging:
+  level:
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: error
+
 # 역할 보드의 이동·회비 근거. 키가 없으면 그 상자에 안내만 나오고 나머지는 그대로 돈다
 tripmate:
-  # 정해진 시각에 저절로 보내는 카톡의 단추 주소. 보고 있는 화면이 없어 서버 주소를 요청에서 알 수 없다.
+  # 카톡 메시지의 단추 주소. 정해진 시각에 저절로 보낼 때는 보고 있는 화면이 없어 서버 주소를 요청에서 알 수 없다.
   # 카카오 콘솔 [제품 링크 관리]의 웹 도메인에 넣은 주소여야 단추가 열린다
   site-url: ${SITE_URL:http://localhost:8080}
   kakao:

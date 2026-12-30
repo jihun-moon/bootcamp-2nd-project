@@ -112,8 +112,9 @@ public class TripController {
     @DeleteMapping("/trips/{tripId}/members/{memberId}")
     public ResponseEntity<Void> leave(@PathVariable Long tripId, @PathVariable Long memberId) {
         var me = tripAccess.requireSelfOrHost(tripId, memberId);
-        settleService.requireNothingToSend(tripId, memberId);
-        tripService.leave(tripId, memberId, !me.getId().equals(memberId));
+        var byHost = !me.getId().equals(memberId);
+        settleService.requireNothingToSend(tripId, memberId, byHost);
+        tripService.leave(tripId, memberId, byHost);
         return ResponseEntity.noContent().build();
     }
 
@@ -151,9 +152,11 @@ public class TripController {
     }
 
     // DELETE: /api/trips/1   방장만. 설문·역할·숙소·장보기·정산까지 모두 지워지고 되돌릴 수 없다 -> 204
+    // 다녀와서 방장이 보낼 돈이 남아 있으면 409
     @DeleteMapping("/trips/{tripId}")
     public ResponseEntity<Void> delete(@PathVariable Long tripId) {
-        tripAccess.requireHost(tripId);
+        var host = tripAccess.requireHost(tripId);
+        settleService.requireNothingToSend(tripId, host.getId(), false);
         tripService.delete(tripId);
         return ResponseEntity.noContent().build();
     }
@@ -232,8 +235,8 @@ public class TripController {
     public ResponseEntity<TripDto.Joined> joinAsGuest(@PathVariable String inviteCode,
             @Valid @RequestBody TripDto.GuestRequest req, HttpServletRequest request, HttpServletResponse response) {
         guestService.countAttempt(request);
-        tripService.checkGuestRoom(inviteCode);
-        var user = guestService.signIn(req.name(), request, response);
+        var hostUserId = tripService.checkGuestRoom(inviteCode);
+        var user = guestService.signIn(req.name(), hostUserId, request, response);
         return ResponseEntity.ok(tripService.join(user, inviteCode));
     }
 

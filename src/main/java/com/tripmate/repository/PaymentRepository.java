@@ -17,6 +17,10 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     // select count(*) from payment where trip_id = ?   한 방에 쌓이는 줄 수 상한(SettleService)
     long countByTripId(Long tripId);
 
+    // 회비는 총무가 사람 수만큼 눌러 주니 빼고 센다
+    // select count(*) from payment where trip_id = ? and marked_by_id = ? and dues is null
+    long countByTripIdAndMarkedByIdAndDuesNull(Long tripId, Long markedById);
+
     // 잘못 누른 회비 되돌리기. 더 걷어서 두 번 냈으면 마지막 것 하나만
     // select ... from payment where trip_id = ? and sender_id = ? and dues = true order by id desc limit 1
     Optional<Payment> findFirstByTripIdAndSenderIdAndDuesTrueOrderByIdDesc(Long tripId, Long senderId);

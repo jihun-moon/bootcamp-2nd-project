@@ -1,6 +1,8 @@
 package com.tripmate.component;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
@@ -69,6 +71,45 @@ class ShareTextTest {
         var result = LinkPreview.parse(kakao, URI.create("https://place.map.kakao.com/12345565"));
         assertThat(result.title()).isEqualTo("가평펜션");
         assertThat(result.imageUrl()).isEqualTo("https://img1.kakaocdn.net/a.jpg");
+    }
+
+    @Test
+    void 카톡에_싣는_글에서는_남이_적은_링크를_뺀다() {
+        assertThat(ShareText.withoutLinks("모임 취소! 환불은 https://bit.ly/3AbCdE 에서"))
+                .isEqualTo("모임 취소! 환불은 (링크는 방에서) 에서");
+        assertThat(ShareText.withoutLinks("재현 차 · 오전 8:30 · naver.me/5abc")).isEqualTo("재현 차 · 오전 8:30 · (링크는 방에서)");
+        assertThat(ShareText.withoutLinks("kt-refund.com 확인")).isEqualTo("(링크는 방에서) 확인");
+        // 바로 뒤에 한글이나 괄호가 붙어도 카톡은 링크로 건다
+        assertThat(ShareText.withoutLinks("example.com에서 신청(example.kr)"))
+                .isEqualTo("(링크는 방에서) 신청((링크는 방에서))");
+        var plain = "[겨울 펜션 2.5] 내일 출발이에요.\n8.30 카페.봄 앞 · 삼겹살 3.4kg, 물 2.0L";
+        assertThat(ShareText.withoutLinks(plain)).isEqualTo(plain);
+    }
+
+    @Test
+    void 점이_든_이름은_링크가_아니다() {
+        var names = "J.Kim 님에게 3만 원, Mr.Kim 생일, J.Park · 제주.zip · stay.oreum · 1.5L";
+        assertThat(ShareText.withoutLinks(names)).isEqualTo(names);
+        var plans = "2026.한국여행 · 10.한국시리즈 · 가평.VIP룸 · 가평.Top펜션 · A.to.Z · 1.한국 2.일본";
+        assertThat(ShareText.withoutLinks(plans)).isEqualTo(plans);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pay-refund.live", "tax-kr.support", "gift-event.tv", "gift-event.us", "gift-event.ai",
+            "refund.world", "refund.today", "refund.jp", "pay.help", "gift.fun", "kt.vip", "event.top", "bit.to"})
+    void 새로_나온_도메인도_링크로_보고_뺀다(String link) {
+        assertThat(ShareText.withoutLinks("환급은 " + link + " 에서")).isEqualTo("환급은 (링크는 방에서) 에서");
+        assertThat(ShareText.withoutLinks("환급은 " + link + "/a?b=1 에서")).isEqualTo("환급은 (링크는 방에서) 에서");
+    }
+
+    @Test
+    void 카드에_넣는_방_이름은_링크와_줄바꿈을_빼고_짧게_자른다() {
+        assertThat(ShareText.cardTitle("겨울 펜션 2박 3일")).isEqualTo("겨울 펜션 2박 3일");
+        assertThat(ShareText.cardTitle("환급금 미수령\n오늘까지 신청 https://kt-refund.example/a 인증"))
+                .isEqualTo("환급금 미수령 오늘까지 신청 (링크는 방에서) 인증");
+        assertThat(ShareText.cardTitle("가".repeat(100))).isEqualTo("가".repeat(40) + "…");
+        // 이모지는 글자 두 칸이라 40번째에 걸리면 통째로 뺀다
+        assertThat(ShareText.cardTitle("가".repeat(39) + "🎉🎉")).isEqualTo("가".repeat(39) + "…");
     }
 
     @Test

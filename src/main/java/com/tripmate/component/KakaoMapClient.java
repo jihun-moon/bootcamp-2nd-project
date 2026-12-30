@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -54,6 +55,10 @@ public class KakaoMapClient {
     private static final int MAX_ROAD_NAMES = 3;
     // 동네 이름 기억 칸. 차면 통째로 비우고 다시 모은다. 방마다 쓰는 동네 이름은 몇 개 안 돼 금방 다시 찬다
     private static final int CACHE_SIZE = 500;
+    // 길찾기는 하루 호출 수가 정해져 있고(1만 번) 방 하나가 숙소 후보·마트까지 스무 줄쯤 써서 더 많이 기억한다
+    private static final int DRIVE_CACHE_SIZE = 5_000;
+    // 출발지(105)나 도착지(106) 앞 도로가 사고나 공사로 지금만 막혔다. 풀리면 길이 다시 나온다
+    private static final Set<Integer> CLOSED_NOW = Set.of(105, 106);
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Point(double x, double y) {
@@ -153,7 +158,7 @@ public class KakaoMapClient {
     // "가평", "서울 마포구" 같은 이름의 좌표는 바뀌지 않는다. 계산하기를 누를 때마다 다시 부르면 쿼터만 줄어서 기억해 둔다
     private final Map<String, Point> places = new ConcurrentHashMap<>();
     // 같은 출발·도착 길은 다시 묻지 않는다. 역할 카드를 옮길 때마다 열린 화면이 길을 다시 읽어서, 두면 하루 호출 한도를 금방 쓴다
-    private final Map<String, Drive> drives = new ConcurrentHashMap<>();
+    private final Map<String, Optional<Drive>> drives = new ConcurrentHashMap<>();
     private final Map<String, Road> roads = new ConcurrentHashMap<>();
     // 지도를 열 때마다 같은 숙소를 다시 찾지 않는다
     private final Map<String, Stay> stays = new ConcurrentHashMap<>();
@@ -267,18 +272,21 @@ public class KakaoMapClient {
         return STAY_WORDS.matcher(name).replaceAll("").replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
-    // result_code 가 0 이 아니면(출발·도착이 너무 가깝거나 길이 없음) 길을 못 찾은 것이다
+    // 카카오가 "길 없음"이라고 한 것도 기억한다. 안 그러면 화면을 열 때마다 다시 물어 하루 호출 한도를 쓴다.
+    // 카카오에 못 닿은 것과 지금만 막힌 길은 기억하지 않는다
     public Optional<Drive> drive(Point from, Point to) {
         var key = from.param() + ">" + to.param();
         var cached = drives.get(key);
-        if (cached != null) return Optional.of(cached);
-        var found = findRoute(DIRECTIONS_URL, from.param(), to.param())
-                .map(Route::summary)
+        if (cached != null) return cached;
+        var answer = get(DIRECTIONS_URL, Directions.class, from.param(), to.param());
+        var found = foundRoute(answer).map(Route::summary)
                 .map(s -> new Drive(s.distance(), s.duration(), s.fare() == null ? 0 : s.fare().toll()));
-        found.ifPresent(drive -> {
-            if (drives.size() >= CACHE_SIZE) drives.clear();
-            drives.put(key, drive);
-        });
+        var closedNow = answer.map(Directions::routes).stream().flatMap(List::stream)
+                .anyMatch(route -> CLOSED_NOW.contains(route.resultCode()));
+        if (answer.isPresent() && !closedNow) {
+            if (drives.size() >= DRIVE_CACHE_SIZE) drives.clear();
+            drives.put(key, found);
+        }
         return found;
     }
 
@@ -296,7 +304,8 @@ public class KakaoMapClient {
     private Optional<Road> readRoad(String key, String url, Object... places) {
         var cached = roads.get(key);
         if (cached != null) return Optional.of(cached);
-        var found = findRoute(url, places).filter(route -> route.sections() != null).map(route -> {
+        var answer = get(url, Directions.class, places);
+        var found = foundRoute(answer).filter(route -> route.sections() != null).map(route -> {
             var parts = route.sections().stream().flatMap(section -> section.roads().stream()).toList();
             var summary = route.summary();
             return new Road(summary.distance(), summary.duration(), mainRoadNames(parts), path(parts));
@@ -308,9 +317,9 @@ public class KakaoMapClient {
         return found;
     }
 
-    private Optional<Route> findRoute(String url, Object... places) {
-        return get(url, Directions.class, places)
-                .filter(d -> d.routes() != null && !d.routes().isEmpty())
+    // result_code 가 0 이 아니면(출발·도착이 너무 가깝거나 길이 없음) 길을 못 찾은 것이다
+    private static Optional<Route> foundRoute(Optional<Directions> answer) {
+        return answer.filter(d -> d.routes() != null && !d.routes().isEmpty())
                 .map(d -> d.routes().get(0))
                 .filter(route -> route.resultCode() == 0);
     }

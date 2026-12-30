@@ -89,7 +89,8 @@ function bindTidy(trips) {
   };
   trips.forEach(function (trip) {
     var alone = trip.memberCount < 2;
-    var room = { id: trip.id, title: trip.title, memberId: trip.memberId, host: trip.host, alone: alone };
+    var room = { id: trip.id, title: trip.title, startDate: trip.startDate, memberId: trip.memberId,
+      host: trip.host, alone: alone };
     var note = formatPeriod(trip.startDate, trip.endDate) + (alone ? ' · 혼자 있는 방이라 나가면 지워져요' : '');
     $('<li>').append($('<label class="tidy-row">').append(
       $('<input type="checkbox">').data('room', room),
@@ -115,16 +116,19 @@ function bindTidy(trips) {
 // 하나가 막혀도 나머지는 나간다. 막힌 방은 이름과 까닭을 알린다
 function leaveRooms(rooms) {
   var blocked = [];
+  var moneyLeft = false;
   var calls = rooms.map(function (room) {
-    return leaveRoom(room).then(null, function () {
+    return leaveRoom(room).then(null, function (xhr) {
       blocked.push(room.title);
+      if (xhr.status === 409) moneyLeft = true;
       return $.Deferred().resolve();
     });
   });
   $.when.apply($, calls).done(function () {
     var left = rooms.length - blocked.length;
     var message = left ? '방 ' + left + '개에서 나왔어요.' : '';
-    if (blocked.length) message += ' 못 나간 방: ' + blocked.join(', ') + '. 보낼 돈이 남았는지 정산을 봐 주세요.';
+    var why = moneyLeft ? MONEY_LEFT : '잠시 뒤에 다시 해 주세요.';
+    if (blocked.length) message += ' 못 나간 방: ' + blocked.join(', ') + '. ' + why;
     goWithToast('/', message.trim());
   });
 }

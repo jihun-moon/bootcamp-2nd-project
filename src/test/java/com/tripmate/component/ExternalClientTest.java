@@ -5,6 +5,8 @@ import com.tripmate.entity.Member;
 import com.tripmate.entity.Trip;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,6 +21,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,6 +48,13 @@ class ExternalClientTest {
         var user = new AppUser("test:" + userId, "친구" + userId, null);
         ReflectionTestUtils.setField(user, "id", userId);
         return trip.addMember(user, "친구" + userId, false);
+    }
+
+    private static void loginAsGuest() {
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("guest:1", null,
+                AuthorityUtils.createAuthorityList("ROLE_GUEST")));
+        SecurityContextHolder.setContext(context);
     }
 
     @AfterEach
@@ -119,6 +133,44 @@ class ExternalClientTest {
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         assertThat(client.find("가평")).isEqualTo(Optional.empty());
         server.verify();
+    }
+
+    @Test
+    void 길이_없다는_답은_기억하고_서버가_실패한_것은_다시_묻는다() {
+        var directions = "https://apis-navi.kakaomobility.com/v1/directions";
+        server.expect(ExpectedCount.once(), requestTo(startsWith(directions)))
+                .andRespond(withSuccess("{ \"routes\": [ { \"result_code\": 104 } ] }", MediaType.APPLICATION_JSON));
+        var client = new KakaoMapClient(restTemplate, "test-key");
+        var start = new KakaoMapClient.Point(127.0, 37.5);
+
+        // 섬처럼 길이 없는 곳은 화면을 열 때마다 하루 한도를 쓰지 않는다
+        for (int i = 0; i < 2; i++) assertThat(client.drive(start, start)).isEmpty();
+        server.verify();
+
+        server.reset();
+        server.expect(ExpectedCount.twice(), requestTo(startsWith(directions)))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        var stay = new KakaoMapClient.Point(127.5, 37.8);
+        for (int i = 0; i < 2; i++) assertThat(client.drive(start, stay)).isEmpty();
+        server.verify();
+    }
+
+    // 105·106 은 출발지·도착지 앞 도로가 사고나 공사로 지금만 막혔다는 답이다
+    @ParameterizedTest
+    @ValueSource(ints = {105, 106})
+    void 지금만_막힌_길은_기억하지_않고_다시_묻는다(int resultCode) {
+        var directions = "https://apis-navi.kakaomobility.com/v1/directions";
+        server.expect(requestTo(startsWith(directions))).andRespond(withSuccess(
+                "{ \"routes\": [ { \"result_code\": " + resultCode + " } ] }", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(startsWith(directions))).andRespond(withSuccess("""
+                { "routes": [ { "result_code": 0, "summary": { "distance": 62310, "duration": 4210 } } ] }
+                """, MediaType.APPLICATION_JSON));
+        var client = new KakaoMapClient(restTemplate, "test-key");
+        var start = new KakaoMapClient.Point(127.0, 37.5);
+        var stay = new KakaoMapClient.Point(127.5, 37.8);
+
+        assertThat(client.drive(start, stay)).isEmpty();
+        assertThat(client.drive(start, stay)).contains(new KakaoMapClient.Drive(62310, 4210, 0));
     }
 
     @Test
@@ -229,9 +281,112 @@ class ExternalClientTest {
         // 캐시에서 읽은 5000 은 안 세고 600 + 300 + 200 = 1100 이라 한도 1000 을 넘었다
         client.send(MINJI, client.newRequest(100, "시험"));
 
-        assertThatThrownBy(() -> client.sendMore(client.newRequest(100, "시험")))
+        assertThatThrownBy(() -> client.sendMore(seat(2L, 3L), client.newRequest(100, "시험")))
                 .isInstanceOf(ResponseStatusException.class);
         server.verify();
+    }
+
+    @Test
+    void 한_사람은_하루_토큰의_4분의_1까지만_쓰고_다른_사람은_그대로_쓴다() {
+        server.expect(ExpectedCount.twice(), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        { "content": [], "usage": { "input_tokens": 200, "output_tokens": 100 } }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1000);
+
+        client.send(MINJI, client.newRequest(100, "시험"));
+
+        assertThatThrownBy(() -> client.sendMore(MINJI, client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
+        client.send(seat(1L, 3L), client.newRequest(100, "시험"));
+        server.verify();
+        // 화면은 이것으로 "조금 뒤에"가 아니라 "내일" 다시 물어보라고 한다
+        assertThat(client.isDoneToday(MINJI)).isTrue();
+        assertThat(client.isDoneToday(seat(1L, 4L))).isFalse();
+    }
+
+    @Test
+    void 손님은_모두_합쳐_하루_토큰의_절반까지라_로그인한_사람_몫이_남는다() {
+        server.expect(ExpectedCount.times(4), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        { "content": [], "usage": { "input_tokens": 150, "output_tokens": 50 } }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1000);
+
+        loginAsGuest();
+        for (long user = 11; user <= 13; user++) client.send(seat(1L, user), client.newRequest(100, "시험"));
+        assertThatThrownBy(() -> client.send(seat(1L, 14L), client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
+
+        logout();
+        client.send(MINJI, client.newRequest(100, "시험"));
+        server.verify();
+    }
+
+    @Test
+    void 답을_기다리는_요청이_서른_개면_그다음은_503() {
+        // 가짜 AI 가 답하기 전에 또 부른다. 서른 겹이 모두 기다리는 중이라 서른한 번째는 AI 까지 가지 않는다
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var twoRounds = ExpectedCount.times(ClaudeClient.MAX_WAITING * 2);
+        server.expect(twoRounds, requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(request -> {
+                    client.sendMore(MINJI, client.newRequest(100, "시험"));
+                    return withSuccess().createResponse(request);
+                });
+
+        // 끝나면 자리를 돌려주므로 한 번 더 해도 서른 겹까지 들어간다
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> client.sendMore(MINJI, client.newRequest(100, "시험")))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+        }
+        server.verify();
+    }
+
+    @Test
+    void 빈자리가_없어_못_보낸_질문은_내_횟수에서_안_뺀다() {
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var friend = seat(2L, 14L);
+        var waiting = new AtomicInteger();
+        server.expect(ExpectedCount.times(ClaudeClient.MAX_WAITING), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(request -> {
+                    if (waiting.incrementAndGet() < ClaudeClient.MAX_WAITING) {
+                        client.sendMore(MINJI, client.newRequest(100, "시험"));
+                    } else {   // 서른 겹이 다 답을 기다리는 중
+                        assertThatThrownBy(() -> client.send(friend, client.newRequest(100, "시험")))
+                                .isInstanceOf(ResponseStatusException.class);
+                    }
+                    return withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON).createResponse(request);
+                });
+
+        client.sendMore(MINJI, client.newRequest(100, "시험"));
+
+        server.verify();
+        assertThat(client.left(friend)).isEqualTo(ClaudeClient.PER_HOUR);
+    }
+
+    @Test
+    void 답하던_중에_자리가_없으면_잠깐_기다렸다_이어_보낸다() throws InterruptedException {
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var started = new CountDownLatch(ClaudeClient.MAX_WAITING);
+        var finish = new CompletableFuture<Void>();
+        var oneMore = ExpectedCount.times(ClaudeClient.MAX_WAITING + 1);
+        server.expect(oneMore, requestTo("https://api.anthropic.com/v1/messages")).andRespond(request -> {
+            started.countDown();
+            finish.join();
+            return withSuccess("{ \"id\": \"답\" }", MediaType.APPLICATION_JSON).createResponse(request);
+        });
+        var pool = Executors.newFixedThreadPool(ClaudeClient.MAX_WAITING);
+        for (int i = 0; i < ClaudeClient.MAX_WAITING; i++) {
+            pool.submit(() -> client.sendMore(MINJI, client.newRequest(100, "시험")));
+        }
+        started.await();
+
+        CompletableFuture.delayedExecutor(300, TimeUnit.MILLISECONDS).execute(() -> finish.complete(null));
+        var reply = client.sendMore(MINJI, client.newRequest(100, "시험"));
+
+        assertThat(reply.path("id").asString()).isEqualTo("답");
+        pool.shutdown();
     }
 
     @Test
@@ -250,8 +405,10 @@ class ExternalClientTest {
         assertThatThrownBy(() -> client.send(fourth, client.newRequest(100, "시험")))
                 .isInstanceOf(ResponseStatusException.class);
 
-        // 다른 방은 따로 센다
-        client.send(seat(2L, 14L), client.newRequest(100, "시험"));
+        // 다른 방은 따로 세고, 꽉 찬 방에서 못 물은 것은 내 횟수에서 안 뺀다
+        var otherRoom = seat(2L, 14L);
+        assertThat(client.left(otherRoom)).isEqualTo(ClaudeClient.PER_HOUR);
+        client.send(otherRoom, client.newRequest(100, "시험"));
         server.verify();
     }
 
@@ -261,10 +418,7 @@ class ExternalClientTest {
                         requestTo("https://api.anthropic.com/v1/messages"))
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
         var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("guest:1", null,
-                AuthorityUtils.createAuthorityList("ROLE_GUEST")));
-        SecurityContextHolder.setContext(context);
+        loginAsGuest();
 
         for (int i = 0; i < ClaudeClient.GUEST_PER_HOUR; i++) client.send(MINJI, client.newRequest(100, "시험"));
 

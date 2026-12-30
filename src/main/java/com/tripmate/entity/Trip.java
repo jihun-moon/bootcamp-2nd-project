@@ -222,6 +222,11 @@ public class Trip {
     public LocalDate getStartDate() { return startDate; }
     // 오는 날이 빈 옛 방은 화면이 "당일"로 적는다. 셈도 그날 돌아온 것으로 해야 정산이 끝난다
     public LocalDate getEndDate() { return (endDate == null) ? startDate : endDate; }
+
+    // 떠난 날부터. 같이 쓴 돈이 생겼다고 보는 때라 나가기·정산이 이것으로 갈린다.
+    // 알고 둔 한계: 날짜를 안 정한 방은 늘 떠나기 전이고, 방장이 날짜를 뒤로 미루면 다시 떠나기 전이 된다
+    public boolean isStarted() { return startDate != null && !startDate.isAfter(LocalDate.now()); }
+
     public Boolean getDriverPaysFuel() { return driverPaysFuel; }
     public Boolean getRefundNoShow() { return refundNoShow; }
     public Boolean getDrinksSeparate() { return drinksSeparate; }
@@ -258,4 +263,7 @@ public class Trip {
 
     // 나간 사람까지. 정산만 쓴다(먼저 낸 돈, 보낸 돈, 예약금 규칙)
     public List<Member> getEveryone() { return members; }
+
+    // 같이 쓴 돈의 몫을 지는 사람. 지금 있는 사람에 여행을 떠난 뒤 나간 사람을 더한다
+    public List<Member> getSharers() { return members.stream().filter(Member::isSharer).toList(); }
 }

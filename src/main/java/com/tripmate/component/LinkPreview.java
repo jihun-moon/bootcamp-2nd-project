@@ -17,6 +17,7 @@ import java.net.URI;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -56,6 +58,8 @@ public class LinkPreview {
     private static final Duration LIMIT = Duration.ofSeconds(8);
     private static final int MAX_BYTES = 768 * 1024;
     private static final int MAX_REDIRECTS = 3;
+    // 읽는 동안 서버의 일꾼(스레드)을 하나씩 붙잡는다. 느린 사이트 링크가 몰려도 다른 화면은 돌게 한꺼번에 이만큼만 읽는다
+    static final int MAX_READING = 20;
     // 제목은 카드에 쓰기 넉넉한 만큼만 남긴다
     private static final int MAX_TEXT = 200;
     // 조건 찾기 글. 소개 글 앞쪽과 시설 목록이면 충분하다. 길수록 엉뚱한 낱말에 걸린다
@@ -87,24 +91,35 @@ public class LinkPreview {
     private static final Map<String, Pattern> ATTRS = Map.of(
             "property", attrPattern("property"), "name", attrPattern("name"), "content", attrPattern("content"));
 
-    // 미리보기는 있으면 좋은 것이다. 못 가져오면 빈 값을 주고 숙소는 그대로 저장한다
+    private final Semaphore reading = new Semaphore(MAX_READING);
+
+    // 미리보기는 있으면 좋은 것이다. 못 가져오면 빈 값을 주고 숙소는 그대로 저장한다.
+    // 남의 페이지라 무엇이 올지 모른다(침실 수 30억, 깨진 chunked). 어떤 오류가 나도 미리보기만 비운다
     public Result fetch(String url) {
+        if (!reading.tryAcquire()) return Result.EMPTY;
         try {
-            var uri = URI.create(url);
-            for (var hop = 0; hop <= MAX_REDIRECTS; hop++) {
-                uri = placePage(uri);
-                var address = requirePublic(uri);
-                var reply = sendGet(uri, address);
-                var redirected = reply.status() >= 300 && reply.status() < 400;
-                if (redirected && reply.location() != null) {
-                    uri = uri.resolve(reply.location());
-                    continue;
-                }
-                if (reply.status() != 200) return Result.EMPTY;
-                return parse(reply.body(), uri);
-            }
-        } catch (IOException | IllegalArgumentException e) {
+            return read(URI.create(url));
+        } catch (IOException | RuntimeException e) {
             return Result.EMPTY;
+        } finally {
+            reading.release();
+        }
+    }
+
+    // LIMIT 은 요청 하나의 한도라 다른 주소로 넘어갈 때마다 새로 센다. 그래서 넘어가기 전에도 LIMIT 이 지났는지 본다
+    Result read(URI uri) throws IOException {
+        var deadline = Instant.now().plus(LIMIT);
+        for (var hop = 0; hop <= MAX_REDIRECTS && Instant.now().isBefore(deadline); hop++) {
+            uri = placePage(uri);
+            var address = requirePublic(uri);
+            var reply = sendGet(uri, address);
+            var redirected = reply.status() >= 300 && reply.status() < 400;
+            if (redirected && reply.location() != null) {
+                uri = uri.resolve(reply.location());
+                continue;
+            }
+            if (reply.status() != 200) return Result.EMPTY;
+            return parse(reply.body(), uri);
         }
         return Result.EMPTY;
     }
@@ -127,18 +142,29 @@ public class LinkPreview {
         if (port != -1 && port != 80 && port != 443) throw new IllegalArgumentException("포트");
         var addresses = InetAddress.getAllByName(uri.getHost());
         for (var address : addresses) {
-            var bytes = address.getAddress();
-            var ipv6UniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
-            // 100.64.0.0/10 공유 주소. 일부 클라우드는 여기에 메타데이터 서버를 둔다(100.100.100.200)
-            var sharedAddress = bytes.length == 4 && (bytes[0] & 0xFF) == 100 && (bytes[1] & 0xC0) == 64;
-            // 64:ff9b::/96 은 IPv4 를 IPv6 로 감싼 주소. 안쪽이 내부 주소일 수 있다
-            var wrappedIpv4 = bytes.length == 16 && bytes[0] == 0 && bytes[1] == 0x64
-                    && (bytes[2] & 0xFF) == 0xFF && (bytes[3] & 0xFF) == 0x9B;
-            var local = address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
-                    || address.isAnyLocalAddress() || address.isMulticastAddress();
-            if (local || ipv6UniqueLocal || sharedAddress || wrappedIpv4) throw new IllegalArgumentException("내부 주소");
+            if (!isPublic(address)) throw new IllegalArgumentException("내부 주소");
         }
         return addresses[0];
+    }
+
+    private static boolean isPublic(InetAddress address) {
+        var local = address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
+                || address.isAnyLocalAddress() || address.isMulticastAddress();
+        if (local) return false;
+        var bytes = address.getAddress();
+        var first = bytes[0] & 0xFF;
+        var second = bytes[1] & 0xFF;
+        if (bytes.length == 4) {
+            // 100.64.0.0/10 과 192.0.0.0/24 에는 메타데이터 서버를 두는 클라우드가 있다(100.100.100.200).
+            // 198.18.0.0/15 는 장비 시험용 안쪽 주소, 0.x 와 240.x 부터는 예약된 주소다
+            var metadata = (first == 100 && (second & 0xC0) == 64) || (first == 192 && second == 0 && bytes[2] == 0);
+            var testNetwork = first == 198 && (second & 0xFE) == 18;
+            return first != 0 && first < 240 && !metadata && !testNetwork;
+        }
+        // IPv6 의 공인 주소는 2000::/3 뿐이다. 그 밖은 내부망(fc00::/7)이거나 IPv4 를 감싼 주소(::127.0.0.1, 64:ff9b::)다.
+        // 그 안의 2002::/16 과 2001:0::/32 도 안쪽에 IPv4 가 들어 있어 뺀다
+        var wrapsIpv4 = first == 0x20 && (second == 0x02 || (second == 0x01 && bytes[2] == 0 && bytes[3] == 0));
+        return (first & 0xE0) == 0x20 && !wrapsIpv4;
     }
 
     // 리다이렉트도 직접 따라가고, 호스트 이름 대신 이미 검사한 IP(address)로 소켓을 바로 연다

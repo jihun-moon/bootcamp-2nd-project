@@ -62,7 +62,7 @@ function addSpentLines(out, trip, settlement) {
 // 다녀오기 전: 숙소·교통·산 먹을거리로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
 function addExpectedLines(out, trip, parts) {
   var stayPart = addStayLine(out, trip, parts.stays, sumWhere(parts.settlement.lines, 'kind', 'STAY'));
-  var total = stayPart + addTravelLines(out, trip, parts.travel) + addSpentLines(out, trip, parts.settlement);
+  var total = stayPart + addTravelLines(out, trip, parts.travel) + addSpentShares(out, trip, parts.settlement);
   if (!total) {
     var missing = isDayTrip(trip) ? '운전' : '숙소 가격과 운전';
     out.push({ kind: 'note', left: missing + '이 정해지면 1인 예상 금액이 찍혀요' });
@@ -132,7 +132,7 @@ function addMyCarLine(out, trip, carLegs, exemptRule) {
 
 // 이미 쓴 렌트비와 먹을거리(술 포함)에서 내 몫을 더한다. 술은 마신 사람, 렌트비는 탄 사람끼리 나누는 방이 있어
 // 정산이 줄마다 정한 나눌 사람(sharerIds)으로 센다. line.shopping 은 예전에 장보기 줄마다 적은 돈이다
-function addSpentLines(out, trip, settlement) {
+function addSpentShares(out, trip, settlement) {
   var rent = settlement.lines.filter(function (line) { return line.kind === 'RENT'; });
   var food = settlement.lines.filter(function (line) {
     return line.shopping || line.kind === 'FOOD' || line.kind === 'DRINK';

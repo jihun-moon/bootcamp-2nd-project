@@ -29,7 +29,7 @@ public class AppUser {
 
     public AppUser(String loginId, String nickname, String profileImageUrl) {
         this.loginId = loginId;
-        this.nickname = nickname;
+        this.nickname = Member.cleanName(nickname);
         this.profileImageUrl = profileImageUrl;
     }
 
@@ -41,7 +41,7 @@ public class AppUser {
 
     // 카카오에서 이름이나 사진을 바꿨을 수 있어 로그인할 때마다 맞춘다
     public void refresh(String nickname, String profileImageUrl) {
-        this.nickname = nickname;
+        this.nickname = Member.cleanName(nickname);
         this.profileImageUrl = profileImageUrl;
     }
 

@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,32 @@ class NudgeControllerTest {
                 .andExpect(jsonPath("$[0].label").value("숙소 한 표"))
                 .andExpect(jsonPath("$[0].path").value("/stays"));
         mine(minji).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void 소식은_다시_보내도_되지만_한_사람이_한_시간에_60번까지다() throws Exception {
+        var trip = JsonMapper.builder().build().readTree(mvc.perform(get("/api/trips/1").session(minji))
+                .andReturn().getResponse().getContentAsString());
+        var noisy = new TestApi(mvc).join("시끄러운 사람", trip).session();
+        var news = "{ \"memberIds\": [3], \"kind\": \"STAY_SET\" }";
+        for (int i = 0; i < 60; i++) nudge(noisy, news).andExpect(status().isOk());
+
+        nudge(noisy, news).andExpect(status().isTooManyRequests());
+        nudge(minji, news).andExpect(status().isOk());
+    }
+
+    @Test
+    void 콕_한도는_방을_여럿_만들어도_한_사람_것이다() throws Exception {
+        var api = new TestApi(mvc);
+        var noisy = TestLogin.as(mvc, "방 많은 사람");
+        for (int i = 0; i < 2; i++) {
+            var trip = api.call(post("/api/trips").session(noisy), "{ \"title\": \"방 " + i + "\" }", 201);
+            var friend = api.join("친구 " + i, trip);
+            var news = "{ \"memberIds\": [" + friend.memberId() + "], \"kind\": \"STAY_SET\" }";
+            var url = "/api/trips/" + trip.get("id").asLong() + "/nudges";
+            for (int j = 0; j < 30; j++) api.call(post(url).session(noisy), news, 200);
+            if (i == 1) api.call(post(url).session(noisy), news, 429);
+        }
     }
 
     @Test

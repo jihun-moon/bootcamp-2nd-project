@@ -22,7 +22,7 @@
       "detail": {"type": "string", "description": "산 것을 하나씩 말했을 때만. 한 줄에 하나, 예: 삼겹살 2kg 54,000원"},
       "amount": {"type": "integer", "description": "원"},
       "payerId": {"type": "integer", "description": "낸 사람 member id. 묻는 사람이 냈으면 빼라"},
-      "sharerIds": {"type": "array", "items": {"type": "integer"}, "description": "몇 명끼리만 나눌 때 그 사람들. 모두면 빼라"},
+      "sharerIds": {"type": "array", "items": {"type": "integer"}, "description": "몇 명끼리만 나눌 때 그 사람들. 모두면 빼라. 고치는 줄을 나간 사람(leftMembers)도 나눴으면 그 줄의 sharerIds 를 그대로 넣어라"},
       "spentOn": {"type": "string", "description": "YYYY-MM-DD. 어제처럼 날짜를 말했을 때만. 오늘 쓴 돈이면 빼라"}
     } }
   },

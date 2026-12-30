@@ -5,6 +5,7 @@
 var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
 var ASSISTANT_PHOTOS = 5;  // 한 번에 읽는 영수증 수
+var LABEL_UNTIL = 40;      // 이만큼 내려가면 "물어보기" 글자를 접는다(px)
 // 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
 // 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다. 그다음은 처음 온 사람이 찾는 쓰는 법
 var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
@@ -596,8 +597,9 @@ $(function () {
   bindSwipeDown($('#assistant'), dropAssistant);
   // 뒤의 어두운 바탕을 밀어도 뒤 화면이 따라 움직이지 않게
   $('#assistant-scrim').on('touchmove', function (e) { e.preventDefault(); });
-  // 아래로 읽는 동안 "물어보기"를 접는다(PC 는 동그라미, 휴대폰은 아예 치움)
-  onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); });
+  // 글자는 맨 위에서만 보인다. 내려가면 동그라미로 줄어 옆 단추를 덜 가리고, 휴대폰은 아래로 읽는 동안 아예 비킨다
+  $(window).on('scroll', function () { $('#btn-assistant').toggleClass('compact', window.scrollY > LABEL_UNTIL); });
+  onReading(function (reading) { $('#btn-assistant').toggleClass('reading', reading); });
   $('#assistant-new').click(startNewAssistantChat);
   $('#assistant-input').on('input', onAssistantInput).on('keydown', function (e) {
     // 엔터는 보내기, Shift+엔터는 줄바꿈. 한글 조합 중 엔터는 글자 확정이라 보내지 않는다

@@ -6,6 +6,7 @@ var board = null;
 var packing = null;
 var removedOpen = false; // 뺀 것을 펼쳤나. 다시 그려도 그대로 둔다
 var drawLater = false;   // 쓴 돈을 적느라 미뤄 둔 다시 그리기가 있나
+var canTell = false;     // 알리기는 친구 모두에게 가서 방장과 총무에게만 보인다
 
 var SHOPPING_URL = '/api/trips/' + tripId + '/shopping';
 var PACKING_URL = '/api/trips/' + tripId + '/packing';
@@ -35,7 +36,7 @@ function renderMemo() {
   drawMemo($('#memo-view'), board.memo);
   editButton($('#btn-memo-edit').prop('hidden', !board.memo), '우리 메모', memoEditing ? '완료' : null);
   $('#btn-memo-ai').text(board.memo ? 'AI로 메모 정리' : 'AI로 메모 쓰기');
-  $('#btn-shop-share').prop('hidden', !board.memo || trip.solo);
+  $('#btn-shop-share').prop('hidden', !board.memo || !canTell);
   $('#memo-help').text((writing ? '"- "로 시작한 줄은 마트에서 눌러 담을 수 있어요. ' : '')
     + '계좌번호나 문 비밀번호는 적지 마세요.');
 }
@@ -538,8 +539,20 @@ function loadBoard() {
 
 function applyTrip(loaded) {
   trip = loaded;
+  loadCanTell();
   // 혼자면 나눠 챙길 사람이 없어 내 짐 하나로 충분하다
   $('#list-view [data-view="bring"]').prop('hidden', trip.solo);
+}
+
+// 총무인지는 역할판에만 있다. 방장이거나 둘이 가면 물어볼 것이 없다
+function loadCanTell() {
+  canTell = trip.duo || findMe(trip).host && !trip.solo;
+  if (canTell || trip.solo) return;
+  api('GET', '/api/trips/' + tripId + '/roles').done(function (roles) {
+    var mine = roles.assignments.find(function (each) { return each.memberId === trip.meId; });
+    canTell = !!mine && roles.roles.some(function (role) { return role.hostOnly && role.id === mine.roleId; });
+    if (board) renderMemo();
+  });
 }
 
 $(function () {

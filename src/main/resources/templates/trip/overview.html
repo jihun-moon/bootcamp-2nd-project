@@ -4,17 +4,6 @@
 <body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 닫으면 이 휴대폰에서는 다시 안 뜬다 -->
-  <div id="guest-band" class="nudge-row guest-band" hidden>
-    <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
-    <button type="button" id="guest-band-close" class="icon-btn" aria-label="닫기" title="닫기">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <span class="nudge-actions">
-      <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small primary">카카오 로그인</a>
-    </span>
-  </div>
   <main class="stack ov-grid" aria-busy="true">
     <!-- 휴대폰은 위아래 한 줄(지금 할 일이 맨 위). 넓은 화면은 왼쪽 할 일 / 오른쪽 사람·규칙 두 기둥.
          칸 격자로 두면 왼쪽 날짜 달력 높이에 오른쪽이 끌려가 빈자리가 생겨서 기둥으로 묶는다 -->
@@ -35,6 +24,8 @@
         <button type="button" id="rename-cancel" class="btn" data-esc>취소</button>
         <button type="submit" class="btn primary">저장</button>
       </div>
+      <!-- 둘이 가는 방의 방장에게만. 셋째가 들어오면 저절로 켜져서 손으로 켤 일은 드물다 -->
+      <button type="button" id="later-roles" class="link small" hidden>설문·역할도 쓰기</button>
       <!-- 방 삭제(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
       <button type="button" id="btn-delete-trip" class="link small danger-link">방 삭제</button>
     </form>
@@ -49,6 +40,18 @@
       <div id="next-actions" class="row wrap action-row"></div>
       <ol id="my-steps" class="progress-list" aria-label="내가 할 일" hidden></ol>
     </section>
+    <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 지금 할 일이 먼저라 그 아래에 둔다.
+         닫으면 이 휴대폰에서는 다시 안 뜨고, 이름 메뉴의 "카카오 로그인"은 남는다 -->
+    <div id="guest-band" class="nudge-row guest-band" hidden>
+      <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
+      <button type="button" id="guest-band-close" class="icon-btn" aria-label="닫기" title="닫기">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <span class="nudge-actions">
+        <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오 로그인</a>
+      </span>
+    </div>
     <!-- 날짜 맞추기: 방에 날짜가 없을 때만. 되는 날을 누르면 바로 저장되고, 겹치는 날로 좋은 후보 셋을 보인다 -->
     <section id="dates-card" class="ov-dates box stack" hidden>
       <div class="between"><h2>날짜 맞추기</h2><span id="dates-count" class="muted small"></span></div>
@@ -78,8 +81,7 @@
         <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
         <button type="button" id="later-talk" class="btn small" hidden>자동 알림 켜기</button>
-        <button type="button" id="later-roles" class="btn small" hidden>설문·역할도 쓰기</button>
-        <button type="button" class="btn small ai-only group-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 공지 쓰기</button>
+        <button type="button" class="btn small ai-only group-only host-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 공지 쓰기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
@@ -114,7 +116,7 @@
       </div>
       <div class="bar"><div id="survey-bar" class="fill"></div></div>
       <ul id="members" class="grid4"></ul>
-      <div class="row">
+      <div class="row invite-row">
         <input type="text" id="invite-link" readonly aria-label="초대 링크">
         <button type="button" id="btn-copy-invite" class="btn">복사</button>
       </div>

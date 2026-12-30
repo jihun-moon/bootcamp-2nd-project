@@ -26,6 +26,7 @@ function bindDemoRoom(room) {
     room.find('[data-phone]').text(function () { return this.dataset.phone; });
   }
   fillDemoLists(room);
+  foldList(room.find('.settle-list'), 1, '다른 친구 송금', '건');
   room.on('click', '[data-vote]', function () { demoVote(room, $(this)); });
   room.on('click', '[data-claim]', function () { demoClaim(room, $(this).closest('.shop-row')); });
   room.on('click', '[data-release]', function () { moveBringRow(room, $(this).closest('.shop-row'), null); });

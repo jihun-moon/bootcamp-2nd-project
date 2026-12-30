@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import com.tripmate.entity.Trip;
 import com.tripmate.repository.TripRepository;
@@ -113,6 +114,21 @@ class NextTripTest {
 
         mvc.perform(get("/api/trips/1").session(TestLogin.as(mvc, "예린")))
                 .andExpect(jsonPath("$.nextTripId").value(first));
+    }
+
+    @Test
+    void 혼자_다녀온_방의_다음_방도_혼자_쓰는_방이다() throws Exception {
+        var api = new TestApi(mvc);
+        var alone = TestLogin.as(mvc, "혼자");
+        var newTrip = "{ \"title\": \"나 홀로 경주\", \"destination\": \"경주\" }";
+        var id = api.call(post("/api/trips").session(alone), newTrip, 201).get("id").asLong();
+        api.call(put("/api/trips/" + id + "/solo").session(alone), "{ \"on\": true }", 200);
+        var today = LocalDate.now();
+        tripRepository.findById(id).orElseThrow().updatePeriod(today.minusDays(3), today.minusDays(2));
+
+        var next = api.call(post("/api/trips/" + id + "/next").session(alone), null, 201).get("tripId").asLong();
+        var room = api.call(get("/api/trips/" + next).session(alone), null, 200);
+        assertThat(room.get("solo").asBoolean()).isTrue();
     }
 
     @Test

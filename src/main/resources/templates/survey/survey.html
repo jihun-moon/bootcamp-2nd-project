@@ -20,7 +20,11 @@
       <h2 id="q-title"></h2>
       <p id="q-note" class="muted small" hidden></p>
       <div id="q-options" class="grid2"></div>
-      <button type="button" class="link btn-back">← 이전</button>
+      <!-- 달력이 길어도 "다음"이 늘 손 닿는 곳에. 하나만 고르는 장은 누르면 바로 넘어가서 "다음"이 없다 -->
+      <div class="between">
+        <button type="button" class="link btn-back">← 이전</button>
+        <button type="button" id="btn-next" class="btn primary" hidden></button>
+      </div>
     </section>
 
     <!-- 마지막 장: 숙소에 없으면 아쉬운 것만 누른다 -->

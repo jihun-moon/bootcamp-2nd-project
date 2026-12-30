@@ -302,18 +302,13 @@ function loadReceipt(trip, settlement) {
 
 // 다음 방(2탄, 3탄)은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 다음 방이 이미 있으면 새로 열지 않고 그 방으로
 function showNextTrip(trip) {
-  var ended = trip.endDate && daysFromToday(trip.endDate) < 0;
-  $('.again').prop('hidden', !ended && !trip.nextTripId);
-  // 다녀온 뒤 이 화면의 할 일은 정산이라 맨 위 영수증 보내기는 테두리 단추로 낮춘다
-  $('#btn-receipt-share').toggleClass('primary', !ended);
+  $('.again').prop('hidden', !isTripOver(trip) && !trip.nextTripId);
   var round = nextRound(trip.title);
-  $('.again h2').text('이 멤버로 ' + round + ' 갈까요?');
-  $('#btn-next-trip').text(round + ' 방 열기').off('click').click(function () { startNextTrip(trip, this); });
-  if (!trip.nextTripId) return;
-  $('.again h2').text(round + ' 방이 열려 있어요');
-  $('#btn-next-trip').text(round + ' 방으로').off('click').click(function () {
-    location.href = '/trips/' + trip.nextTripId;
-  });
+  var title = trip.solo ? '다음 여행도 갈까요?' : '이 멤버로 ' + round + ' 갈까요?';
+  $('.again h2').text(trip.nextTripId ? round + ' 방이 열려 있어요' : title);
+  if (trip.solo) $('.again .muted').text('이름과 지역을 이어받은 새 방이에요. 날짜만 정하면 돼요.');
+  // 다녀온 뒤 이 화면의 할 일은 정산이라 테두리 단추로 둔다. 혼자면 정산이 없어 이것이 마지막 할 일이다
+  $('#next-trip').empty().append(nextTripButton(trip, trip.solo ? 'btn primary' : 'btn'));
 }
 
 var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 두드리는 중…', '1원까지 맞춰 보는 중…', '잉크 채우는 중…'];

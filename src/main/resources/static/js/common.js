@@ -223,6 +223,11 @@ function daysFromToday(date) {
   return Math.round((new Date(date + 'T00:00:00') - today()) / DAY_MS);
 }
 
+// 다녀온 뒤인가. 끝나는 날까지는 여행 중이다
+function isTripOver(trip) {
+  return !!trip.endDate && daysFromToday(trip.endDate) < 0;
+}
+
 // "2027-01-15", "2027-01-17" -> "1월 15일(금) ~ 17일(일) · 2박 3일". 날짜 글자(ISO)를 그대로 보이면 읽는 데 한 번 더 걸린다
 var WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 function formatPeriod(start, end) {
@@ -497,8 +502,8 @@ function resumeTalk() {
   } catch (e) { /* 저장이 막힌 브라우저면 이어서 보낼 것도 없다 */ }
 }
 
-// 내가 받은 콕을 화면 맨 위 띠 하나에. 셋을 받아도 줄이 쌓이지 않고 단추만 는다.
-// 단추는 그 화면으로 가며 같은 일로 받은 콕을 지우고, 닫기는 다 지운다
+// 내가 받은 콕을 화면 맨 위 띠 하나에. 셋을 받아도 단추는 하나다. 그 일을 하러 가면 지워지고 다음 것이 뜬다.
+// 할 일이 소식보다 먼저다. 닫기는 다 지운다
 // GET: /api/trips/1/nudges  -> [{ "id": 7, "fromName": "민지", "kind": "VOTE", "label": "숙소 한 표", "path": "/stays" }]
 function loadNudges(tripId) {
   var dismiss = function (nudge) { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
@@ -512,24 +517,25 @@ function loadNudges(tripId) {
     bar.empty().prop('hidden', !nudges.length);
     if (!nudges.length) return;
 
-    var actions = $('<span class="nudge-actions">');
-    nudges.forEach(function (nudge, i) {
-      var only = nudge.news ? '보기' : '바로 하기';
-      $('<a class="btn small">').toggleClass('primary', i === 0).text(nudges.length === 1 ? only : nudge.label)
-        .attr('href', '/trips/' + tripId + nudge.path)
-        .click(function (e) {
-          e.preventDefault();
-          var href = this.href;
-          dismiss(nudge).always(function () { location.href = href; });
-        }).appendTo(actions);
-    });
-    actions.append(talkInvite());
+    var first = nudges.find(function (nudge) { return !nudge.news; }) || nudges[0];
+    var go = $('<a class="btn small">').text(first.news ? '보기' : '바로 하기').attr('href', nudgeUrl(tripId, first))
+      .click(function (e) {
+        e.preventDefault();
+        dismiss(first).always(function () { location.href = nudgeUrl(tripId, first); });
+      });
+    var actions = $('<span class="nudge-actions">').append(go, talkInvite());
     var close = closeIcon().click(function () {
       // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
       $.when.apply($, nudges.map(dismiss)).always(function () { loadNudges(tripId); });
     });
-    bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges), close, actions));
+    bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges, first), close, actions));
   });
+}
+
+// 되는 날은 설문 안에서도 고른다. 설문 전이면 설문으로 보내 한 번에 끝낸다
+function nudgeUrl(tripId, nudge) {
+  var inSurvey = nudge.kind === 'DATES' && $('body').hasClass('before-survey');
+  return '/trips/' + tripId + (inSurvey ? '/survey' : nudge.path);
 }
 
 function closeIcon() {
@@ -537,16 +543,12 @@ function closeIcon() {
     .append($('#assistant-close svg').clone());
 }
 
-// 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 할 일 3개 남았어요"(무엇인지는 단추에)
-function nudgeSentence(nudges) {
+// 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 숙소 한 표 외 2가지 남았어요"
+function nudgeSentence(nudges, first) {
   var names = nudges.map(function (nudge) { return nudge.fromName; })
     .filter(function (name, i, all) { return all.indexOf(name) === i; });
-  var todoCount = nudges.filter(function (nudge) { return !nudge.news; }).length;
-  var said = ' 님이 콕: 할 일 ' + todoCount + '개 남았어요';
-  if (todoCount < nudges.length) said = ' 님이 ' + nudges.length + '가지를 알렸어요';
-  if (nudges.length === 1) {
-    said = nudges[0].news ? ' 님: ' + nudges[0].label : ' 님이 콕: ' + nudges[0].label + ' 남았어요';
-  }
+  var what = first.label + (nudges.length > 1 ? ' 외 ' + (nudges.length - 1) + '가지' : '');
+  var said = first.news ? ' 님: ' + what : ' 님이 콕: ' + what + ' 남았어요';
   return $('<span>').append($('<b>').text(names.join(', ')), document.createTextNode(said));
 }
 
@@ -820,7 +822,7 @@ function showFirst(box) {
 }
 
 // 화면에 떠 있는 것을 읽는 동안만 치운다. 아래로 내리면 fold(true), 위로 올리거나 맨 위·맨 아래면 fold(false)
-// 예) onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); })
+// 예) onReading(function (reading) { $('#btn-assistant').toggleClass('reading', reading); })
 var READING_AFTER = 160;
 function onReading(fold) {
   var lastY = window.scrollY;
@@ -1213,6 +1215,9 @@ function loadTrip(tripId) {
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     showMyName(me);
     bindLeave(trip, me);
+    // 방장에게만 보이는 단추(.host-only)와 설문 전 사람에게 접는 상자를 style.css 가 이 이름으로 가른다
+    $('body').toggleClass('is-host', me.host).toggleClass('before-survey', !me.surveyDone && isSurveyNeeded(trip));
+    $('#me-login').prop('hidden', !me.guest);
     loadKakaoShare();
     $('#btn-share-invite').text('친구 초대하기').off('click').click(function () { sendInvite(trip); });
     var sendWaiting = function () { sendWaitingExpenses(tripId, me.id); };
@@ -1481,6 +1486,24 @@ function startNextTrip(trip, button) {
   }).fail(function () { $(button).prop('disabled', false); });
 }
 
+// 다음 방으로 가는 단추 하나. 이미 열렸으면 그 방으로, 손님은 방을 못 만들어(서버도 403) 카카오 로그인부터
+// 예) nextTripButton(trip, 'btn primary')
+function nextTripButton(trip, className) {
+  var room = nextRound(trip.title) + ' 방';
+  if (trip.nextTripId) return $('<a>').addClass(className).text(room + '으로').attr('href', '/trips/' + trip.nextTripId);
+  if (findMe(trip).guest) {
+    return $('<a href="/oauth2/authorization/kakao">').addClass(className).text('카카오로 로그인하고 ' + room + ' 열기')
+      .click(function () { rememberReturnPath(location.pathname); });
+  }
+  return $('<button type="button">').addClass(className).text(room + ' 열기').click(function () {
+    var button = this;
+    // 친구 모두에게 새 방이 생기는 일이라 한 번 묻는다. 혼자면 물을 것이 없다
+    if (trip.members.length < 2) return startNextTrip(trip, button);
+    askConfirm('같은 친구 ' + trip.members.length + '명으로 새 방을 열까요?', '열기')
+      .done(function () { startNextTrip(trip, button); });
+  });
+}
+
 // 방 화면 공통: 로그아웃 버튼, 앞 화면이 남긴 알림 한 줄
 $(function () {
   try {
@@ -1497,6 +1520,7 @@ $(function () {
     askTalk();
   });
   $('#talk-off').click(turnOffTalk);
+  $('#me-login').click(function () { rememberReturnPath(location.pathname); });
   showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();

@@ -112,6 +112,8 @@
       <div id="me-menu" class="me-menu" hidden>
         <!-- 자주 쓰는 것, 보기 설정, 나가는 것 차례. 나가는 셋은 되돌리기 쉬운 것부터 두고 줄로 갈라 잘못 누르지 않게 -->
         <button type="button" id="btn-share-invite">친구 초대하기</button>
+        <!-- 손님에게만(common.js loadTrip). 로그인 안내 띠를 닫았어도 여기서 언제든 이어 둔다 -->
+        <a id="me-login" href="/oauth2/authorization/kakao" hidden>카카오 로그인</a>
         <a th:href="@{/#my-trips}">내 여행방 모두 보기</a>
         <hr>
         <a th:href="@{/demo}">쓰는 법 보기(체험 방)</a>

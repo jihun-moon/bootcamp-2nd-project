@@ -206,7 +206,6 @@ p > a.link { color: var(--accent); }
   .link:hover, a.strong:hover, summary:hover, #settle-mine summary:hover { color: var(--accent-hover); }
   .logo:hover { opacity: 0.8; }
   .help:hover { border-color: var(--line-strong); color: var(--ink); }
-  .toggle[aria-pressed="true"]:not(.cal-weekend):hover { border-color: var(--accent-hover); background: var(--accent-hover); }
   .choice:hover, label.chip:hover { border-color: var(--line-strong); }
   /* 숙소 카드(.stay)는 카드 전체가 눌리지 않아 떠오르지 않는다. 떠오르면 눌리는 줄 안다 */
   .trip-card { transition: border-color var(--dur) var(--ease), transform var(--dur) var(--ease); }
@@ -252,7 +251,8 @@ p > a.link { color: var(--accent); }
 /* 여러 개 고르기(하고 싶은 일·피하고 싶은 일, 숙소에 있는 조건): 칩 전체가 눌리는 칸. 체크 상자보다 손가락에 크다 */
 .toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 .toggle { min-height: var(--tap); padding: 8px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font-size: var(--fs-sm); transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
-.toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+/* 고른 표시는 연하게. 채우면 그 화면의 할 일 단추(.primary)와 같은 색이라 무엇을 눌러야 할지 헷갈린다 */
+.toggle[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-on-soft); font-weight: 600; }
 .toggle:active, .segmented button:active, .chips .chip:active, .quiz label.chip:active { transform: scale(0.97); }
 /* 나란한 고르는 단추: 글자 길이가 달라도 칸 크기를 같게 한다. 마지막에 혼자 남는 단추는 한 줄을 다 쓴다 */
 .toggle-grid { display: grid; gap: 8px; }
@@ -396,9 +396,15 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .ov-grid[data-phase="during"] #dates-card { display: none; }
 .ov-grid[data-phase="after"] :is(#dates-card, #cars-card, #draw-card, #meet, .ov-later) { display: none; }
 .ov-grid[data-phase="after"] .ov-rules > .between { margin-top: 0; } /* 모이는 곳이 숨어 방 규칙이 상자 맨 위다 */
-.ov-later:not(:has(button:not([hidden]))) { display: none; } /* 남은 단추가 없으면 상자째 */
+/* 방장에게만 보이는 단추. AI 단추는 assistant.js 가 hidden 을 걷으니 이름을 따로 둔다 */
+body:not(.is-host) .host-only { display: none; }
+/* 남은 단추가 없으면 상자째 */
+.ov-later:not(:has(button:not([hidden]))),
+body:not(.is-host) .ov-later:not(:has(button:not([hidden], .host-only))) { display: none; }
 /* 처음 온 사람(설문 전 참여자, 아직 혼자인 방장)은 다음 할 일·내 할 일·회비·사람만. 나머지는 "더 보기"로 펼친다(trip.js) */
 .ov-grid.newcomer:not(.show-all) :is(.ov-rules, .ov-later, #cars-card, #draw-card) { display: none; }
+/* 초대받아 온 사람의 첫 할 일은 설문이다. 되는 날도 그 안에서 고르고, 초대와 오는 날은 답한 뒤에 쓴다 */
+body:not(.is-host) .ov-grid.newcomer:not(.show-all) :is(#dates-card, .invite-row, #btn-invite, .people-acts) { display: none; }
 /* 혼자면 초대가, 혼자나 둘이면 설문 수와 단톡 글이 할 일이 아니다 */
 .ov-grid.solo:not(.show-all) .ov-people,
 .ov-grid.no-survey :is(.ov-people .bar, #survey-count, .group-only),
@@ -433,7 +439,7 @@ label.chip { display: inline-flex; min-height: var(--tap); padding: 8px 12px; co
 .column.unassigned .stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .column.unassigned .stack > * { margin: 0; }
 .column.unassigned .stack > .muted { grid-column: 1 / -1; } /* 안내 한 줄이 카드 폭에서 꺾이지 않게 */
-.column.add-role { min-height: 64px; display: flex; align-items: center; justify-content: center; border-style: dashed; background: none; }
+.column.add-role { min-height: 64px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; border-style: dashed; background: none; }
 .column .card { cursor: grab; padding: 0; border-color: transparent; background: var(--surface-2); } /* 역할 칸 안에서는 테두리를 뺀다(상자 안 상자가 되지 않게) */
 .member-card {
   display: block; width: 100%; min-height: var(--tap); padding: 8px 12px; border: 0; border-radius: var(--radius-sm);
@@ -766,8 +772,10 @@ body:has(.sticky-cta) .site-header nav > .btn { display: none; } /* 아래 붙�
 /* 숙소 링크 미리보기: 사진 옆에 읽은 결과 한 줄 */
 .stay-preview { display: flex; gap: 12px; align-items: center; }
 .stay-preview img { width: 64px; height: 64px; object-fit: cover; border-radius: var(--radius-sm); flex: none; background: var(--surface-2); }
-/* 설문 마지막 장: 조건이 길어도 "다 했어요"가 늘 손 닿는 곳에 */
-#step-preferences > .between { position: sticky; bottom: 0; margin-inline: -16px; margin-bottom: -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
+/* 설문: 달력이나 조건이 길어도 "다음"과 "완료"가 늘 손 닿는 곳에 */
+#step-question > .between > .btn { margin-left: auto; }
+#step-question > .between:not(:has(button:not([hidden]))) { display: none; }
+:is(#step-question, #step-preferences) > .between { position: sticky; bottom: 0; margin-inline: -16px; margin-bottom: -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--line); border-radius: 0 0 var(--radius) var(--radius); }
 /* 숙소 가격: 이름 다음으로 크게. 예약 사이트에 다시 들어가지 않아도 1인 얼마인지 보인다 */
 .stay .price { font-size: var(--fs-lg); font-weight: 700; }
 .stay .price small { display: block; font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
@@ -1006,7 +1014,6 @@ fieldset:has(.cal) { min-width: 0; } /* fieldset 은 속에 든 가장 긴 줄�
   .action-row { width: 100%; }
   .action-row > * { flex: 1 1 40%; padding-inline: 8px; white-space: nowrap; }
   .action-row > .primary { flex-basis: 100%; }
-  .action-row > #driver-news { flex-basis: 100%; padding: 0; }
   .ov-grid :is(.box, #cars) > .btn.small { width: 100%; } /* 상자 맨 아래에 혼자 있는 단추도 다른 상자처럼 꽉 차게 */
 }
 .stamp { position: absolute; top: 24px; right: 16px; z-index: 5; padding: 8px 16px; border: 4px solid var(--error); border-radius: var(--radius);
@@ -1081,6 +1088,8 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 .share-table tr:first-child th { border-top: 0; color: var(--muted); font-weight: 400; }
 .share-table th[scope] { text-align: left; font-weight: 600; }
 #settle-mine .strong { color: var(--ink); font-size: var(--fs-lg); }
+/* 혼자면 나눌 사람이 없다. 내 몫과 나누는 규칙을 빼고 쓴 돈만 본다 */
+.settle.solo :is(.help, #settle-mine, #settle-rule) { display: none; }
 .settle-row .arrow { margin: 0; color: var(--muted); white-space: pre; } /* 화살표 양옆 빈칸을 같게 */
 .settle-row.mine { border-color: var(--accent); background: var(--accent-soft); }
 /* 이름과 금액이 한 줄에 들어가면 한 줄, 모자라면 금액·단추가 아래 줄 오른쪽으로 내려간다. 스무 자 이름 둘이면 한 줄로는 화면을 넘어가서
@@ -1173,9 +1182,6 @@ button.link::after { content: ""; position: absolute; inset: -12px -8px; } /* �
 /* 방장 도구(방장 주기·빼기)가 붙으면 두 칸에서는 글자가 한 자씩 꺾인다. 그때는 한 줄에 한 사람 */
 #members:has(.member-acts) { grid-template-columns: 1fr; }
 #members .member-acts .link, #members .chip { white-space: nowrap; }
-
-/* 초대 화면 손님 칸, 방 안 손님 띠 */
-.guest-band { margin-bottom: 24px; }
 
 /* 날짜 후보 위 "몇 박": 다섯 개가 휴대폰 한 줄에 */
 .dates-length { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
@@ -1851,12 +1857,12 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 @media not all and (hover: hover) and (pointer: fine) { .column.drop-only { display: none; } }
 @media not all and (hover: hover) and (pointer: fine) { .assistant-fab kbd, .me-menu #btn-shortcuts { display: none; } }
 .assistant:focus { outline: none; }
-/* 아래로 읽는 중: 44px 동그라미 하나만 */
+/* 맨 위가 아니면 44px 동그라미 하나만 */
 .assistant-fab.compact { padding: 0; gap: 0; }
 .assistant-fab.compact .assistant-fab-label { max-width: 0; opacity: 0; }
 /* 휴대폰은 화면이 좁아 동그라미도 줄 끝 글자(값·단추)를 덮는다. 읽으며 내리는 동안은 치우고, 올리거나 맨 아래면 다시 나온다 */
 @media (max-width: 719px) {
-  .assistant-fab.compact:not(:focus-visible) { visibility: hidden; opacity: 0; transform: translateY(16px); }
+  .assistant-fab.reading:not(:focus-visible) { visibility: hidden; opacity: 0; transform: translateY(16px); }
 }
 /* 물어보기는 쓰면 좋은 보조라 채움이 아니다. 채우면 화면마다 "다음 할 일" 단추와 같은 색으로 시선이 둘로 갈린다 */
 @media (hover: hover) {
@@ -1868,8 +1874,8 @@ kbd { display: inline-block; min-width: 24px; padding: 0 6px; border: 1px solid 
 .assistant-fab:active { transform: scale(0.96); }
 /* 맨 아래 단추가 떠 있는 "물어보기"에 가리지 않게 그만큼 더 내려 볼 수 있게 한다 */
 .page:has(.assistant-fab) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-/* 설문 마지막 장은 "다 했어요"가 아래에 붙어 있어 "물어보기"가 그 위를 덮는다. 설문하는 동안은 비서가 필요 없어 숨긴다 */
-body:has(#step-preferences:not([hidden])) .assistant-fab { display: none; }
+/* 설문은 "다음"이 아래에 붙어 있어 "물어보기"가 그 위를 덮는다. 설문하는 동안은 비서가 필요 없어 숨긴다 */
+body:has(:is(#step-question, #step-preferences):not([hidden])) .assistant-fab { display: none; }
 .assistant {
   position: fixed; z-index: 41; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
   width: min(420px, calc(100vw - 32px)); height: min(760px, calc(100dvh - 88px));

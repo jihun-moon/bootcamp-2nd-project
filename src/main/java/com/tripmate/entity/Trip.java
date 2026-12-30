@@ -108,6 +108,7 @@ public class Trip {
         var next = new Trip(sequelOf(title), destination, null, null);
         next.previousTripId = id;
         next.updateRules(driverPaysFuel, refundNoShow, drinksSeparate);
+        next.solo = solo;
         next.duo = duo;
         return next;
     }

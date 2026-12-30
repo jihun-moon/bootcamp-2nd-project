@@ -94,8 +94,8 @@ class PageTest {
 
         // demo-room.js 가 그리는 단추
         var demoScript = Files.readString(Path.of("src/main/resources/static/js/demo-room.js"));
-        for (var name : new String[]{"내가 챙길 것", "친구들에게 알리기", "다시 추가", "내가 할게",
-                "나와 역할 바꾸기", "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
+        for (var name : new String[]{"내가 챙길 것", "다시 추가", "내가 할게", "나와 역할 바꾸기",
+                "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
             assertThat(demoScript + demo).contains(name);
             assertThat(realRoom).contains(name);
         }

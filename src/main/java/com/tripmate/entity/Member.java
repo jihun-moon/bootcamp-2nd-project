@@ -48,7 +48,8 @@ public class Member {
     // 떠나는 날 들어온 사람은 같이 가는 친구라 표시하지 않는다(그날 만든 방은 모두가 그날 들어온다)
     private Boolean joinedAfterStart;
 
-    // 여행을 떠난 뒤에 나갔다. 그때까지 같이 쓴 돈의 몫은 남는다. 안 그러면 다 보낸 정산이 다시 나뉘어 되살아난다
+    // 여행을 떠난 뒤에 나갔다. 그때까지 같이 쓴 돈의 몫은 남는다. 안 그러면 다 보낸 정산이 다시 나뉘어 되살아난다.
+    // 다시 들어와도 지우지 않는다. null 은 나간 적 없음, false 는 떠나기 전에 나간 적이 있음
     private Boolean leftAfterStart;
 
     // 늦게 오는 날·일찍 가는 날. 비면 처음부터 끝까지 함께. 그 밖의 날 쓴 돈(밥·술·기름값)은 기본으로 안 나눈다
@@ -126,7 +127,10 @@ public class Member {
     // 설문 답은 SurveyService 가 지운다. 표시도 같이 내려야 다시 들어왔을 때 설문을 다시 받는다.
     // 되는 날도 비운다. 정산에 필요한 것(이름, 술, 오는 날)만 남긴다
     void depart() {
+        var cameBack = Boolean.FALSE.equals(leftAfterStart);
         leftAfterStart = isShareKept();
+        // 떠나기 전에 나갔다가 다시 온 사람을 방장이 빼면 다시 오기 전으로 돌아간다. 밥값 몫은 없고 숙소 몫은 규칙대로
+        if (cameBack && !leftAfterStart) joinedAfterStart = null;
         departed = true;
         host = false;
         autoTalk = null;
@@ -136,10 +140,12 @@ public class Member {
 
     public void rejoin() {
         // 못 간다고 나갔던 사람이 다녀온 뒤 옛 링크를 누르면 늦게 들어온 사람과 같다. 떠난 뒤에 나갔다 온 사람은 같이 갔던 친구다
-        if (!Boolean.TRUE.equals(leftAfterStart)) joinedAfterStart = isAfterStartDate();
+        if (!isLeftAfterStart()) {
+            joinedAfterStart = isAfterStartDate();
+            leftAfterStart = isMerged() ? null : false;
+        }
         departed = null;
         merged = null;
-        leftAfterStart = null;
     }
 
     public boolean isDeparted() { return Boolean.TRUE.equals(departed); }
@@ -155,7 +161,10 @@ public class Member {
     // 나가면 몫이 하나도 안 남는 자리: 원래 자리와 합친 자리, 떠난 뒤에 들어와서 방장이 뺀 사람
     private boolean isShareless() { return isMerged() || (isKicked() && isJoinedAfterStart()); }
 
-    public boolean isSharer() { return !isDeparted() || Boolean.TRUE.equals(leftAfterStart); }
+    // 떠난 뒤에 나간 적이 있나. 다시 들어왔어도 그때 굳은 줄은 그대로다
+    public boolean isLeftAfterStart() { return Boolean.TRUE.equals(leftAfterStart); }
+
+    public boolean isSharer() { return !isDeparted() || isLeftAfterStart(); }
 
     public boolean isKicked() { return Boolean.TRUE.equals(kicked); }
 
@@ -173,6 +182,8 @@ public class Member {
     void clearDaysOutside(LocalDate start, LocalDate end) {
         if (arriveOn != null && (arriveOn.isBefore(start) || arriveOn.isAfter(end))) arriveOn = null;
         if (leaveOn != null && (leaveOn.isBefore(start) || leaveOn.isAfter(end))) leaveOn = null;
+        // 미룬 여행이면 지금 있는 사람은 모두 떠나기 전에 온 친구다
+        if (!isDeparted() && !isAfterStartDate()) joinedAfterStart = false;
     }
 
     public void changeDays(LocalDate arriveOn, LocalDate leaveOn) {

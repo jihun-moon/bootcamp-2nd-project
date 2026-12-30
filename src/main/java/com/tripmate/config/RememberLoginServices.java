@@ -54,7 +54,7 @@ class RememberLoginServices extends PersistentTokenBasedRememberMeServices {
     protected synchronized UserDetails processAutoLoginCookie(String[] cookieTokens, HttpServletRequest request,
             HttpServletResponse response) {
         justChanged.values().removeIf(old -> !old.isFresh());
-        var user = userOfJustChanged(cookieTokens);
+        var user = userOfJustChanged(cookieTokens, request, response);
         if (user == null) {
             user = checkAndChangeToken(cookieTokens, request, response);
             justChanged.put(cookieTokens[0], new OldToken(cookieTokens[1], Instant.now()));
@@ -80,11 +80,16 @@ class RememberLoginServices extends PersistentTokenBasedRememberMeServices {
 
     // 방금 바뀐 옛 값이면 그 사람, 아니면 null(원래 검사로 간다).
     // 그사이 로그아웃·탈퇴로 표에서 지워졌으면 옛 값도 안 통한다
-    private UserDetails userOfJustChanged(String[] cookieTokens) {
+    private UserDetails userOfJustChanged(String[] cookieTokens, HttpServletRequest request,
+            HttpServletResponse response) {
         if (cookieTokens.length != 2) return null;
         var old = justChanged.get(cookieTokens[0]);
         if (old == null || !old.value().equals(cookieTokens[1])) return null;
         var saved = tokens.getTokenForSeries(cookieTokens[0]);
-        return saved == null ? null : getUserDetailsService().loadUserByUsername(saved.getUsername());
+        if (saved == null) return null;
+        // 새 쿠키가 든 첫 답을 휴대폰이 못 받았을 수도 있다(두 번 누름, 끊긴 데이터). 지금 값을 다시 준다
+        var current = new String[]{saved.getSeries(), saved.getTokenValue()};
+        setCookie(current, getTokenValiditySeconds(), request, response);
+        return getUserDetailsService().loadUserByUsername(saved.getUsername());
     }
 }

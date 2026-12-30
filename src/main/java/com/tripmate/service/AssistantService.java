@@ -380,7 +380,7 @@ public class AssistantService {
         if (board.dues() != null && board.dues().pending()) {
             board = new SettleDto.Board(board.total(), board.lines(), List.of(), List.of(), board.payments(),
                     board.driverPaysFuel(), board.drinksSeparate(), board.refundNoShow(),
-                    board.dues(), board.recorderIds(), board.leftMembers());
+                    board.dues(), board.recorderIds(), board.leftMembers(), board.sharersKept());
         }
         // 줄이 아주 많아 뒤가 잘려도 누가 얼마 보낼지와 요즘 적은 돈은 남게, 낸 돈 목록은 새것부터 맨 뒤에 둔다
         ObjectNode result = jsonMapper.valueToTree(board);

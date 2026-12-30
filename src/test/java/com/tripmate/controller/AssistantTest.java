@@ -33,6 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -499,7 +500,29 @@ class AssistantTest {
         claudeCalls("sent_money", "{ \"toId\": 1, \"amount\": 5 }", "맞으면 눌러 주세요.");
         ask("{ \"question\": \"재현이한테 보냈어\" }")
                 .andExpect(jsonPath("$.actions[0].path").value("/payments"))
-                .andExpect(jsonPath("$.actions[0].body.amount").value(12000));
+                .andExpect(jsonPath("$.actions[0].body.amount").value(12000))
+                .andExpect(jsonPath("$.actions[0].body.lastPaymentId").value(0));
+    }
+
+    @Test
+    void 여행_중에_나간_사람이_낀_돈도_단추로_적는다() throws Exception {
+        var today = LocalDate.now();
+        tripRepository.findWithMembersById(1L).orElseThrow().updatePeriod(today.minusDays(1), today.plusDays(1));
+        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isNoContent());
+
+        claudeCalls("add_expense", "{ \"kind\": \"FOOD\", \"amount\": 20000, \"sharerIds\": [2, 3] }", "맞으면 눌러 주세요.");
+        var answer = ask("{ \"question\": \"어제 점심 2만 원은 도윤이랑 둘이 먹었어\" }")
+                .andExpect(jsonPath("$.actions[0].detail").value(containsString("민지, 도윤(나감)만 나눔")))
+                .andReturn().getResponse().getContentAsByteArray();
+        mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content(JSON.readTree(answer).path("actions").get(0).path("body").toString()))
+                .andExpect(status().isCreated());
+
+        claudeCalls("sent_money", "{ \"fromId\": 3, \"toId\": 2 }", "맞으면 눌러 주세요.");
+        ask("{ \"question\": \"도윤이가 나한테 보냈어\" }")
+                .andExpect(jsonPath("$.actions[0].detail").value("도윤(나감) 님 · 보냈다고 적어요"))
+                .andExpect(jsonPath("$.actions[0].body.amount").value(10000));
     }
 
     @Test

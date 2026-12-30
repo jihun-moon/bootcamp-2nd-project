@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.dto.SettleDto;
+import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +36,9 @@ class SettleLinkTest {
 
     @Autowired
     MockMvc mvc;
+
+    @Autowired
+    TripRepository tripRepository;
 
     private String code(String who) throws Exception {
         var body = mvc.perform(put("/api/trips/1/settlement/link").session(TestLogin.as(mvc, who)))
@@ -82,6 +86,22 @@ class SettleLinkTest {
         mvc.perform(get("/s/" + code("민지")))
                 .andExpect(content().string(containsString("content=\"회비를 걷는 중이에요\"")))
                 .andExpect(content().string(not(containsString("정산 나왔어요"))));
+    }
+
+    @Test
+    void 회비만_걷고_적은_돈이_없으면_정산이_끝났다고_안_쓴다() throws Exception {
+        var host = TestLogin.as(mvc, "재현");
+        mvc.perform(put("/api/trips/1/dues").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"amount\": 100000, \"collectorId\": 3 }")).andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/dues/paid/2").session(host)).andExpect(status().isOk());
+        var today = LocalDate.now();
+        tripRepository.findWithMembersById(1L).orElseThrow().updatePeriod(today.minusDays(3), today.minusDays(1));
+
+        mvc.perform(get("/s/" + code("민지")))
+                .andExpect(content().string(containsString("content=\"아직 적은 돈이 없어요\"")))
+                .andExpect(content().string(containsString("<span>아직 적은 돈이 없어요.</span>")))
+                .andExpect(content().string(not(containsString("정산 나왔어요"))))
+                .andExpect(content().string(not(containsString("이번 여행 정산 끝"))));
     }
 
     @Test

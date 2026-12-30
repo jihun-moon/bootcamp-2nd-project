@@ -69,6 +69,12 @@ public class Expense {
         if (memberIds.stream().noneMatch(sharerIds::contains)) sharerIds.addAll(memberIds);
     }
 
+    // 같은 사람의 남는 자리로 옮긴다(합치기)
+    public void moveMember(Member from, Member to) {
+        if (payer.getId().equals(from.getId())) payer = to;
+        if (sharerIds.remove(from.getId())) sharerIds.add(to.getId());
+    }
+
     public String getDetail() { return detail; }
     public LocalDate getSpentOn() { return spentOn; }
     public Long getId() { return id; }

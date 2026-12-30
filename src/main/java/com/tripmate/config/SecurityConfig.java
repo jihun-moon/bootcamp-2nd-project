@@ -129,7 +129,8 @@ public class SecurityConfig {
                 // 다른 사이트의 form 은 이 머리글을 못 붙이고 스크립트는 CORS 사전 요청에서 막힌다. 그래서 CSRF 토큰을 따로 두지 않는다
                 .csrf(AbstractHttpConfigurer::disable)
                 .addFilterBefore(apiFromOurPages(paths.matcher("/api/**")), LogoutFilter.class)
-                .addFilterBefore(kakaoLoginLimit(paths.matcher("/oauth2/authorization/**")), LogoutFilter.class)
+                .addFilterBefore(beforeKakaoLogin(paths.matcher("/oauth2/authorization/**"), rememberMeServices),
+                        LogoutFilter.class)
                 // 화면(Thymeleaf)은 누구나 열 수 있고, 데이터는 화면의 jQuery 가 /api 로 읽는다. 로그인 검사는 /api 에서 한다
                 .authorizeHttpRequests(auth -> auth
                         // 실시간 알림(SSE)이 끝날 때 서버가 같은 요청을 안에서 한 번 더 돌린다. 들어올 때 이미 검사했고
@@ -182,7 +183,7 @@ public class SecurityConfig {
     }
 
     // 한도를 넘으면 세션을 만들기 전에 로그인 화면으로 돌려보낸다
-    private static OncePerRequestFilter kakaoLoginLimit(RequestMatcher kakaoLogin) {
+    private static OncePerRequestFilter beforeKakaoLogin(RequestMatcher kakaoLogin, RememberMeServices rememberMe) {
         var hourly = new HourlyLimit();
         return new OncePerRequestFilter() {
             @Override
@@ -191,6 +192,8 @@ public class SecurityConfig {
                 try {
                     if (kakaoLogin.matches(req)) {
                         hourly.count(HourlyLimit.addressOf(req), KAKAO_LOGIN_PER_HOUR, "로그인을 너무 자주 눌렀어요");
+                        // 카카오로 넘기는 필터가 기억 쿠키 필터보다 앞이라, 세션이 끝난 손님은 여기서 먼저 알아봐야 자리가 옮겨진다
+                        if (req.getSession(false) == null) rememberMe.autoLogin(req, res);
                     }
                 } catch (ResponseStatusException e) {
                     res.sendRedirect("/login?error");

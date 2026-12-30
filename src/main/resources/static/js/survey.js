@@ -431,7 +431,9 @@ function loadTravelType(again) {
         : '쉬는 편인지 노는 편인지, 계획을 얼마나 짜는지 보고 9가지 중에서 골랐어요.');
     $('#btn-type-again').prop('hidden', !type.ai);
     // 한도에 걸리면 서버가 전에 지은 이름을 그대로 준다. 누른 것이 안 먹은 줄 알지 않게 알린다
-    if (before && before.name === type.name) showToast('지금은 새로 짓지 못했어요. 나중에 다시 눌러 주세요.');
+    if (again === true && before && before.name === type.name) {
+      showToast('지금은 새로 짓지 못했어요. 나중에 다시 눌러 주세요.');
+    }
   }).fail(function () {
     $('#type-name').text('유형을 못 지었어요');
     $('#type-note').text('조금 뒤 "다른 이름으로 다시 짓기"를 눌러 주세요.');

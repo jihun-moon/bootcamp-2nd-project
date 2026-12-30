@@ -27,7 +27,7 @@ public class SettlePageController {
         var shared = settleService.shared(code);
         model.addAttribute("settle", shared);
         model.addAttribute("ogTitle", "'" + ShareText.cardTitle(shared.title()) + "' 정산"
-                + (shared.duesPending() ? "" : " 나왔어요"));
+                + (shared.duesPending() || shared.lines().isEmpty() ? "" : " 나왔어요"));
         model.addAttribute("ogDescription", description(shared));
         model.addAttribute("noindex", true);
         // 이름과 금액이 든 화면이라 중간 저장(프록시·공용 PC 뒤로 가기)에 남기지 않는다
@@ -38,6 +38,7 @@ public class SettlePageController {
 
     private static String description(SettleDto.Shared shared) {
         if (shared.duesPending()) return "회비를 걷는 중이에요";
+        if (shared.lines().isEmpty()) return "아직 적은 돈이 없어요";
         if (shared.transfers().isEmpty()) return "보낼 돈이 다 정리됐어요";
         return "보낼 돈 " + shared.transfers().size() + "줄 · 로그인 없이 누가 누구에게 얼마인지 봐요";
     }

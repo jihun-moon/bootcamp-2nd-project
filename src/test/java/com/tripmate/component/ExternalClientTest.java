@@ -5,6 +5,8 @@ import com.tripmate.entity.Member;
 import com.tripmate.entity.Trip;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -151,6 +153,24 @@ class ExternalClientTest {
         var stay = new KakaoMapClient.Point(127.5, 37.8);
         for (int i = 0; i < 2; i++) assertThat(client.drive(start, stay)).isEmpty();
         server.verify();
+    }
+
+    // 105·106 은 출발지·도착지 앞 도로가 사고나 공사로 지금만 막혔다는 답이다
+    @ParameterizedTest
+    @ValueSource(ints = {105, 106})
+    void 지금만_막힌_길은_기억하지_않고_다시_묻는다(int resultCode) {
+        var directions = "https://apis-navi.kakaomobility.com/v1/directions";
+        server.expect(requestTo(startsWith(directions))).andRespond(withSuccess(
+                "{ \"routes\": [ { \"result_code\": " + resultCode + " } ] }", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(startsWith(directions))).andRespond(withSuccess("""
+                { "routes": [ { "result_code": 0, "summary": { "distance": 62310, "duration": 4210 } } ] }
+                """, MediaType.APPLICATION_JSON));
+        var client = new KakaoMapClient(restTemplate, "test-key");
+        var start = new KakaoMapClient.Point(127.0, 37.5);
+        var stay = new KakaoMapClient.Point(127.5, 37.8);
+
+        assertThat(client.drive(start, stay)).isEmpty();
+        assertThat(client.drive(start, stay)).contains(new KakaoMapClient.Drive(62310, 4210, 0));
     }
 
     @Test

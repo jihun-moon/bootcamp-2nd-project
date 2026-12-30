@@ -111,6 +111,8 @@ public class SettleService {
         var lines = new ArrayList<SettleDto.Line>();
         lines.addAll(splitExpenses(trip, seating, ledger));
         lines.addAll(splitShopping(trip, ledger));
+        // 보낸 돈을 빼기 전 셈. 누가 누구에게 보낼지의 차례는 이것으로 정한다(transfers)
+        var spent = new Ledger(new HashMap<>(ledger.paid()), new HashMap<>(ledger.owed()));
         var payments = splitPayments(tripId, ledger);
 
         // 정산에 나오는 사람: 지금 있는 사람 + 돈이 걸린 나간 사람
@@ -120,14 +122,14 @@ public class SettleService {
         var total = lines.stream().mapToInt(SettleDto.Line::amount).sum();
         var dues = duesBoard(trip, lines, payments);
         List<SettleDto.Transfer> transfers = List.of();
-        if (dues == null) transfers = transfers(parties, ledger, driverByRider(seating));
+        if (dues == null) transfers = transfers(parties, ledger, spent, driverByRider(seating));
         // 회비로 낸 돈을 아직 하나도 안 적었으면 회비를 통째로 돌려주라는 줄이 나와서 비워 둔다
         else if (!lines.isEmpty()) transfers = transfersWithCollector(parties, ledger, dues.collectorId());
         var leftMembers = trip.getSharers().stream().filter(Member::isDeparted)
                 .map(member -> new SettleDto.LeftMember(member.getId(), nameOf(member))).toList();
         return new SettleDto.Board(total, lines, balances, transfers, payments,
                 trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), dues,
-                recorderIds(trip), leftMembers);
+                recorderIds(trip), leftMembers, trip.getEveryone().stream().anyMatch(Member::isLeftAfterStart));
     }
 
     // 같은 사람이 낸 같은 금액이 이미 있으면 적지 않고 그 줄을 돌려준다(없으면 빈 값). 낸 사람과 총무가 같은 영수증을 따로 적으면 두 번 나뉜다. 장보기에서 적은 돈도 같이 본다.
@@ -318,6 +320,11 @@ public class SettleService {
     // 그때는 보낸 사람의 남은 돈 안이고 받은 사람도 아직 받을 돈이 있으면 받는다. 더 받은 만큼은 받은 사람이 넘길 줄로 나온다.
     // 똑같은 송금이 벌써 적혀 있으면 두 번 누른 것이라 안 받는다
     private static boolean canMark(SettleDto.Board board, SettleDto.PaymentRequest req, int rounding) {
+        // 내 화면을 읽은 뒤에 같은 두 사람 사이 송금이 적혔으면 상대가 먼저 누른 것이다
+        var pressedByOther = req.lastPaymentId() != null && board.payments().stream()
+                .anyMatch(paid -> !paid.dues() && paid.id() > req.lastPaymentId()
+                        && paid.fromId().equals(req.fromId()) && paid.toId().equals(req.toId()));
+        if (pressedByOther) return false;
         var lines = board.transfers().stream().filter(line -> line.fromId().equals(req.fromId())).toList();
         var hasLine = lines.stream()
                 .anyMatch(line -> line.toId().equals(req.toId()) && req.amount() <= line.amount() + rounding);
@@ -409,6 +416,13 @@ public class SettleService {
                 .collect(Collectors.toMap(SettleDto.Line::id, SettleDto.Line::sharerIds));
         expenseRepository.findByTripIdOrderById(e.tripId())
                 .forEach(expense -> expense.keepSharers(sharerIdsByExpense.get(expense.getId())));
+    }
+
+    // 같은 사람의 두 자리를 합치면 새 자리로 낸 돈·보낸 돈·나눌 몫을 남는 자리로 옮긴다. 안 그러면 낸 회비를 또 내라고 한다
+    @EventListener
+    public void onMembersMerging(MembersMerging e) {
+        expenseRepository.findByTripIdOrderById(e.tripId()).forEach(it -> it.moveMember(e.copy(), e.original()));
+        paymentRepository.findByTripIdOrderById(e.tripId()).forEach(it -> it.moveMember(e.copy(), e.original()));
     }
 
     // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
@@ -516,7 +530,8 @@ public class SettleService {
         return sharers;
     }
 
-    // 장보기 "내가 살게"에 적은 돈. 소주·맥주 줄은 술처럼 나눈다
+    // 장보기 "내가 살게"에 적은 돈. 소주·맥주 줄은 술처럼 나눈다.
+    // 알고 둔 한계: 예전 방에만 있는 돈이고 나눈 사람을 저장하지 않아, 누가 나가도 굳지 않고 그때그때 다시 나눈다
     private List<SettleDto.Line> splitShopping(Trip trip, Ledger ledger) {
         var members = trip.getSharers();
         var drinkers = drinkers(trip, members);
@@ -650,7 +665,7 @@ public class SettleService {
     // 보내는 줄이 나와 헷갈린다. driverByRider = 탄 사람 id -> 그 차 운전자 id
     // 알고 둔 한계: 보내는 사람마다 100원 단위로 올려서 받는 사람이 몇십 원 더 받는다(10,000 ÷ 3 → 3,400 × 2 = 6,800).
     //   회비를 100원 단위로 걷는 관습을 따른 것이고, 남는 자투리는 100원 아래라 끝난 것으로 본다
-    private static List<SettleDto.Transfer> transfers(List<Member> members, Ledger ledger,
+    private static List<SettleDto.Transfer> transfers(List<Member> members, Ledger ledger, Ledger spent,
             Map<Long, Long> driverByRider) {
         var creditors = new ArrayList<Remaining>();
         var debtors = new ArrayList<Remaining>();
@@ -667,10 +682,10 @@ public class SettleService {
             creditors.stream().filter(to -> to.member.getId().equals(driverId)).findFirst()
                     .ifPresent(to -> send(from, to, out));
         }
-        // 2. 남은 것은 큰 금액끼리
-        var biggestFirst = Comparator.comparingDouble((Remaining remaining) -> remaining.left).reversed();
-        var restTo = creditors.stream().filter(r -> r.left >= WON_UNIT).sorted(biggestFirst).toList();
-        var restFrom = debtors.stream().filter(r -> r.left >= WON_UNIT).sorted(biggestFirst).toList();
+        // 2. 남은 것은 큰 금액끼리. 남은 금액으로 차례를 정하면 한 줄을 누를 때마다 남은 줄의 받을 사람이 바뀐다
+        var byDebt = Comparator.comparingDouble((Remaining remaining) -> spent.diff(remaining.member));
+        var restTo = creditors.stream().filter(r -> r.left >= WON_UNIT).sorted(byDebt.reversed()).toList();
+        var restFrom = debtors.stream().filter(r -> r.left >= WON_UNIT).sorted(byDebt).toList();
         int toIndex = 0, fromIndex = 0;
         while (toIndex < restTo.size() && fromIndex < restFrom.size()) {
             send(restFrom.get(fromIndex), restTo.get(toIndex), out);

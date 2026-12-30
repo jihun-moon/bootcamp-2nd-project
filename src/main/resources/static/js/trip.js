@@ -2104,9 +2104,15 @@ function removeMember(member) {
 // 받은 사람은 무엇을 할지 묻지 않고 링크 한 번에 그 화면으로 간다
 var bringList = '';       // 누가 무엇을 챙기는지 한 줄. 전날 알림에 쓴다
 var remindPeople = null;  // 다른 탭 값을 읽기 전이면 null(그때는 설문만 알린다)
-var REMIND_PAGES = { '/survey': '설문', '/stays': '숙소 표', '/shopping': '메모', '': '회비', '/receipt': '정산' };
-// 화면 주소 -> 서버 콕 종류(Nudge.Kind)
-var REMIND_KINDS = { '/survey': 'SURVEY', '/stays': 'VOTE', '/shopping': 'SHOPPING', '': 'DUES', '/receipt': 'SETTLE' };
+// 화면 주소마다 단톡 글에 적을 이름, 서버 콕 종류(Nudge.Kind), 남은 일이 그것뿐일 때 단추에 적을 까닭.
+// 단톡 글의 주소도 이 순서(설문 → 숙소 → 장보기 → 회비 → 정산)로 적는다
+var REMINDS = {
+  '/survey': { page: '설문', kind: 'SURVEY', reason: '설문 안 한 ' },
+  '/stays': { page: '숙소 표', kind: 'VOTE', reason: '투표 안 한 ' },
+  '/shopping': { page: '메모', kind: 'SHOPPING', reason: '장 본 돈 안 적은 ' },
+  '': { page: '회비', kind: 'DUES', reason: '회비 안 낸 ' },
+  '/receipt': { page: '정산', kind: 'SETTLE', reason: '송금 남은 ' }
+};
 
 function remindList(stays, items, settle) {
   var chosen = stays.some(function (stay) { return stay.chosen; });
@@ -2141,13 +2147,12 @@ function remindList(stays, items, settle) {
 }
 
 // 남은 일이 한 가지면 무엇 때문인지 단추에 적는다. 예) "회비 안 낸 3명 콕 찌르기"
-var REMIND_REASONS = { '/survey': '설문 안 한 ', '/stays': '투표 안 한 ', '': '회비 안 낸 ', '/receipt': '송금 남은 ' };
 function remindLabel() {
   var first = remindPeople[0].todo[0].href;
   var onlyOne = remindPeople.every(function (person) {
     return person.todo.every(function (todo) { return todo.href === first; });
   });
-  return (onlyOne ? REMIND_REASONS[first] : '') + remindPeople.length + '명 콕 찌르기';
+  return (onlyOne ? REMINDS[first].reason : '') + remindPeople.length + '명 콕 찌르기';
 }
 
 // 설문 알리기 단추가 이미 있으면 그 단추가 같은 글을 보낸다. 없을 때만 방장에게 하나 더
@@ -2174,15 +2179,14 @@ function sendReminder() {
     person.todo.forEach(function (t) { used[t.href] = true; });
   });
   lines.push('');
-  // 주소는 늘 같은 차례(설문 → 숙소 → 장보기 → 회비 → 정산)로
-  Object.keys(REMIND_PAGES).filter(function (href) { return used[href]; }).forEach(function (href) {
-    lines.push(REMIND_PAGES[href] + ' → ' + location.origin + '/trips/' + tripId + href);
+  Object.keys(REMINDS).filter(function (href) { return used[href]; }).forEach(function (href) {
+    lines.push(REMINDS[href].page + ' → ' + location.origin + '/trips/' + tripId + href);
   });
   // 앱 안 콕은 할 일마다, 카톡은 사람마다 첫 할 일로 하나만. 단톡 글은 띠 단추로
   var groupByKind = {};
   people.forEach(function (person) {
     person.todo.forEach(function (t, i) {
-      var kind = REMIND_KINDS[t.href];
+      var kind = REMINDS[t.href].kind;
       var group = groupByKind[kind] = groupByKind[kind] || { kind: kind, ids: [], appOnlyIds: [] };
       group.ids.push(person.id);
       if (i > 0) group.appOnlyIds.push(person.id);

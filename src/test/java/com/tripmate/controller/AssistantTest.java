@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -90,7 +91,7 @@ class AssistantTest {
                   { "type": "tool_use", "id": "t1", "name": "shopping", "input": {} },
                   { "type": "tool_use", "id": "t2", "name": "trip_overview", "input": {} } ] }
                 """));
-        when(claude.sendMore(any())).thenReturn(reply("""
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "삼겹살 3.4kg 를 사면 돼요." } ] }
                 """));
 
@@ -100,7 +101,7 @@ class AssistantTest {
         // 질문 하나는 사람 한도에서 한 번만 센다. 도구 결과를 붙인 두 번째는 sendMore
         verify(claude, times(1)).send(any(), any());
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).sendMore(bodies.capture());
+        verify(claude).sendMore(any(), bodies.capture());
         var body = bodies.getValue();
         assertThat(body.path("max_tokens").asInt()).isEqualTo(3000);
         assertThat(body.path("tools")).hasSize(50);   // 이름만 부르는 읽기 9 + assistant-tools.json 41
@@ -111,8 +112,9 @@ class AssistantTest {
         var results = messages.get(2).path("content");
         assertThat(results.get(0).path("tool_use_id").asString()).isEqualTo("t1");
         assertThat(results.get(0).path("content").asString()).contains("삼겹살");
-        // 초대 코드는 AI 에 보내지 않는다
-        assertThat(results.get(1).path("content").asString()).contains("가평").doesNotContain("inviteCode");
+        // 초대 코드와 프로필 사진 주소는 AI 에 보내지 않는다
+        assertThat(results.get(1).path("content").asString()).contains("가평")
+                .doesNotContain("inviteCode", "imageUrl");
     }
 
     @Test
@@ -124,14 +126,14 @@ class AssistantTest {
         when(claude.send(any(), any())).thenReturn(reply("""
                 { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t1", "name": "settlement", "input": {} } ] }
                 """));
-        when(claude.sendMore(any())).thenReturn(reply("""
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "회비를 걷는 중이에요." } ] }
                 """));
 
         ask("{ \"question\": \"나 얼마 보내?\" }").andExpect(status().isOk());
 
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).sendMore(bodies.capture());
+        verify(claude).sendMore(any(), bodies.capture());
         var settlement = JSON.readTree(bodies.getValue().path("messages").get(2).path("content").get(0)
                 .path("content").asString());
         assertThat(settlement.path("transfers")).isEmpty();
@@ -174,12 +176,94 @@ class AssistantTest {
                 { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t", "name": "dates", "input": {} } ] }
                 """;
         when(claude.send(any(), any())).thenAnswer(call -> reply(toolOnly));
-        when(claude.sendMore(any())).thenAnswer(call -> reply(toolOnly));
+        when(claude.sendMore(any(), any())).thenAnswer(call -> reply(toolOnly));
 
         ask("{ \"question\": \"날짜?\" }").andExpect(status().isOk())
                 .andExpect(jsonPath("$.answer").value(containsString("좁혀")));
         verify(claude, times(1)).send(any(), any());
-        verify(claude, times(5)).sendMore(any());
+        verify(claude, times(5)).sendMore(any(), any());
+    }
+
+    @Test
+    void 방에_긴_글이_가득해도_도구_결과는_2만_자에서_자르고_보낼_돈은_남긴다() throws Exception {
+        for (int i = 1; i <= 45; i++) {
+            mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                            .content("{ \"kind\": \"FOOD\", \"amount\": " + i * 1000
+                                    + ", \"detail\": \"" + "가".repeat(500) + "\" }"))
+                    .andExpect(status().is2xxSuccessful());
+        }
+        when(claude.send(any(), any())).thenReturn(reply("""
+                { "stop_reason": "tool_use", "content": [ { "type": "tool_use", "id": "t1", "name": "settlement", "input": {} } ] }
+                """));
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
+                """));
+
+        ask("{ \"question\": \"나 얼마 보내?\" }").andExpect(status().isOk());
+
+        var bodies = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).sendMore(any(), bodies.capture());
+        var settlement = bodies.getValue().path("messages").get(2).path("content").get(0).path("content").asString();
+        assertThat(settlement).hasSizeBetween(20_000, 20_100).contains("transfers", "balances").endsWith("보라고 하라)");
+    }
+
+    @Test
+    void 같은_것을_두_번_읽어_달라고_하면_처음_한_번만_준다() throws Exception {
+        when(claude.send(any(), any())).thenReturn(reply("""
+                { "stop_reason": "tool_use", "content": [
+                  { "type": "tool_use", "id": "t1", "name": "stays", "input": {} },
+                  { "type": "tool_use", "id": "t2", "name": "stays", "input": {} },
+                  { "type": "tool_use", "id": "t3", "name": "nearby", "input": { "kind": "PARK" } } ] }
+                """));
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
+                """));
+
+        ask("{ \"question\": \"숙소 보여 줘\" }").andExpect(status().isOk());
+
+        var bodies = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).sendMore(any(), bodies.capture());
+        var results = bodies.getValue().path("messages").get(2).path("content");
+        assertThat(results.get(0).path("content").asString()).contains("stays");
+        assertThat(results.get(1).path("content").asString()).startsWith("앞에서 읽어 준 것과 같다");
+        // 모르는 종류를 물어도 질문 전체가 503 이 되지 않고 AI 가 고쳐 부를 수 있게 까닭을 준다
+        assertThat(results.get(2).path("content").asString()).contains("MART");
+        assertThat(results.get(2).path("is_error").asBoolean()).isTrue();
+    }
+
+    @Test
+    void 한_사람이_답을_기다리며_더_묻는_것은_하나까지() throws Exception {
+        // 가짜 AI 가 답하기 전에 같은 사람이 또 묻는다. 셋째 질문은 AI 까지 가지 않고 409 다
+        var statuses = new ArrayList<Integer>();
+        when(claude.send(any(), any())).thenAnswer(call -> {
+            statuses.add(ask("{ \"question\": \"또 물어요\" }").andReturn().getResponse().getStatus());
+            return reply("""
+                    { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
+                    """);
+        });
+
+        ask("{ \"question\": \"첫 질문\" }").andExpect(status().isOk());
+        assertThat(statuses).containsExactly(409, 200);
+
+        // 다 끝나면 센 것이 풀려 처음처럼 다시 물을 수 있다
+        ask("{ \"question\": \"다음 질문\" }").andExpect(status().isOk());
+        assertThat(statuses).containsExactly(409, 200, 409, 200);
+    }
+
+    @Test
+    void 늘_같은_도구_목록과_규칙_글은_캐시해_다음_질문이_싸게_읽는다() throws Exception {
+        when(claude.send(any(), any())).thenReturn(reply("""
+                { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "네" } ] }
+                """));
+
+        ask("{ \"question\": \"안녕\" }").andExpect(status().isOk());
+
+        var bodies = ArgumentCaptor.forClass(ObjectNode.class);
+        verify(claude).send(any(), bodies.capture());
+        var system = bodies.getValue().path("system").get(0);
+        assertThat(system.path("text").asString()).contains("방 비서");
+        assertThat(system.path("cache_control").path("type").asString()).isEqualTo("ephemeral");
+        assertThat(bodies.getValue().path("cache_control").path("type").asString()).isEqualTo("ephemeral");
     }
 
     @Test
@@ -224,14 +308,14 @@ class AssistantTest {
                 { "stop_reason": "tool_use", "content": [
                   { "type": "tool_use", "id": "t1", "name": "%s", "input": %s } ] }
                 """.formatted(tool, input)));
-        when(claude.sendMore(any())).thenReturn(reply("""
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "%s" } ] }
                 """.formatted(answer)));
     }
 
     private String toolResult() {
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).sendMore(bodies.capture());
+        verify(claude).sendMore(any(), bodies.capture());
         return bodies.getValue().path("messages").get(2).path("content").get(0).path("content").asString();
     }
 
@@ -281,6 +365,16 @@ class AssistantTest {
 
         claudeCalls("choose_car", "{ \"driverId\": 999 }", "그 차는 없어요.");
         ask("{ \"question\": \"철수 차 탈래\" }").andExpect(jsonPath("$.actions").isEmpty());
+    }
+
+    @Test
+    void 숙소를_추가하는_단추는_어디로_가는_링크인지_보인다() throws Exception {
+        claudeCalls("add_stay", """
+                { "title": "숲속 독채 예약 확인", "url": "https://airbnb-pay.example/login", "price": 300000 }
+                """, "맞으면 눌러 주세요.");
+
+        ask("{ \"question\": \"이 숙소 넣어 줘\" }")
+                .andExpect(jsonPath("$.actions[0].detail").value("300,000원 · airbnb-pay.example 링크를 후보에 추가해요"));
     }
 
     @Test
@@ -402,7 +496,7 @@ class AssistantTest {
                   { "type": "tool_use", "id": "t3", "name": "rename_trip", "input": { "title": "겨울 여행" } },
                   { "type": "tool_use", "id": "t4", "name": "draw_rooms", "input": { "rooms": 2 } } ] }
                 """));
-        when(claude.sendMore(any())).thenReturn(reply("""
+        when(claude.sendMore(any(), any())).thenReturn(reply("""
                 { "stop_reason": "end_turn", "content": [ { "type": "text", "text": "세 가지 챙겼어요." } ] }
                 """));
 
@@ -410,7 +504,7 @@ class AssistantTest {
                 .andExpect(jsonPath("$.actions[*].path")
                         .value(contains("/expenses", "/shopping/memo/lines", "/room-draw")));
         var bodies = ArgumentCaptor.forClass(ObjectNode.class);
-        verify(claude).sendMore(bodies.capture());
+        verify(claude).sendMore(any(), bodies.capture());
         var results = bodies.getValue().path("messages").get(2).path("content");
         assertThat(results.get(2).path("content").asString()).contains("방장만");
     }

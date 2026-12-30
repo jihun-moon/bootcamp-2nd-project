@@ -264,10 +264,15 @@ function runAssistantAction(action, card) {
     })
     .fail(function (xhr) {
       button.prop('disabled', false);
-      if (!xhr) return card.find('[role=status]').text('이미 적힌 돈이 있어서 적지 않았어요.');   // 확인창에서 취소
-      card.find('[role=status]').text(xhr.status === 409 ? '이미 되어 있거나 그새 친구가 바꿨어요. 화면을 확인해 주세요.'
-        : '저장하지 못했어요. 다시 눌러 주세요.');
+      card.find('[role=status]').text(whyNotSaved(xhr));
     });
+}
+
+function whyNotSaved(xhr) {
+  if (!xhr) return '이미 적힌 돈이 있어서 적지 않았어요.';   // 확인창에서 취소
+  if (xhr.status === 409) return '이미 되어 있거나 그새 친구가 바꿨어요. 화면을 확인해 주세요.';
+  if (xhr.status === 429) return '너무 자주 눌렀어요. 잠시 뒤에 다시 눌러 주세요.';
+  return '저장하지 못했어요. 다시 눌러 주세요.';
 }
 
 // "25일부터 27일, 9시 합정역, 회비 10만 원"처럼 여러 일을 한 번에 시켰으면 하나씩 누르지 않게 한 번에 저장한다.
@@ -281,14 +286,10 @@ function offerSaveAll(actions) {
   if (waiting.length < 2) return;
   var saveAll = $('<button type="button" class="btn primary" id="assistant-all">').text(waiting.length + '개 모두 저장')
     .click(function () {
-      saveAll.remove();
-      // 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다
-      var saveFrom = function (i) {
-        if (i === waiting.length) return;
-        if (waiting[i].action.done) saveFrom(i + 1);
-        else runAssistantAction(waiting[i].action, waiting[i].card).always(function () { saveFrom(i + 1); });
-      };
-      saveFrom(0);
+      askBeforeUndoing(waiting).done(function () {
+        saveAll.remove();
+        saveInOrder(waiting, 0);
+      });
     }).insertBefore(cards.first());  // 아래에 두면 휴대폰에서 넷을 다 내려야 보인다
 
   // 잘못 알아들은 것만 빼고 나머지를 한 번에 저장한다
@@ -302,6 +303,23 @@ function offerSaveAll(actions) {
       saveAll.text(waiting.length > 1 ? waiting.length + '개 모두 저장' : '저장').toggle(waiting.length > 0);
     }).appendTo(item.card);
   });
+}
+
+// 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다
+function saveInOrder(items, i) {
+  if (i === items.length) return;
+  if (items[i].action.done) saveInOrder(items, i + 1);
+  else runAssistantAction(items[i].action, items[i].card).always(function () { saveInOrder(items, i + 1); });
+}
+
+// 여러 단추 사이에 지우거나 되돌리는 것이 섞이면 못 보고 누르기 쉽다. 무엇인지 보이고 한 번 묻는다
+var UNDOING_BUTTONS = ['삭제', '취소', '다시 추천받기'];
+
+function askBeforeUndoing(items) {
+  var lines = items.filter(function (item) { return UNDOING_BUTTONS.indexOf(item.action.button) >= 0; })
+    .map(function (item) { return '· ' + item.action.title + ' (' + item.action.detail + ')'; });
+  if (!lines.length) return $.when();
+  return askConfirm('지우거나 되돌리는 것이 있어요.\n' + lines.join('\n') + '\n\n모두 저장할까요?', '모두 저장', true);
 }
 
 // 할 일을 물은 답은 하나씩 고르라고 준 단추라 묶지 않는다

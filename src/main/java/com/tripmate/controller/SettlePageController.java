@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.component.ShareText;
 import com.tripmate.service.SettleService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Controller;
@@ -24,7 +25,7 @@ public class SettlePageController {
     public String shared(@PathVariable String code, Model model, HttpServletResponse response) {
         var shared = settleService.shared(code);
         model.addAttribute("settle", shared);
-        model.addAttribute("ogTitle", "'" + shared.title() + "' 정산 나왔어요");
+        model.addAttribute("ogTitle", "'" + ShareText.cardTitle(shared.title()) + "' 정산 나왔어요");
         model.addAttribute("ogDescription", shared.transfers().isEmpty()
                 ? "보낼 돈이 다 정리됐어요"
                 : "보낼 돈 " + shared.transfers().size() + "줄 · 로그인 없이 누가 누구에게 얼마인지 봐요");

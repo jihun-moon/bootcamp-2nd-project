@@ -8,8 +8,11 @@ import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -24,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
@@ -53,9 +57,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // 카톡 보내기 처음부터 끝까지: 동의 로그인 → 토큰 → 친구 목록 → 메시지. 카카오 자리에는 가짜 서버가 답한다
-@SpringBootTest(properties = "tripmate.kakao.talk=true")
+@SpringBootTest(properties = {"tripmate.kakao.talk=true", "tripmate.kakao.admin-key=test-admin-key"})
 @AutoConfigureMockMvc
 @Transactional
+@ExtendWith(OutputCaptureExtension.class)
 class KakaoTalkTest {
 
     private static final long HYUNSU = 4000000001L;
@@ -129,15 +134,33 @@ class KakaoTalkTest {
 
     private MockHttpSession agreeToTalk() throws Exception {
         var start = mvc.perform(get("/oauth2/authorization/kakao-talk")).andReturn();
-        var location = start.getResponse().getRedirectedUrl();
-        assertThat(URLDecoder.decode(location, StandardCharsets.UTF_8))
+        assertThat(URLDecoder.decode(start.getResponse().getRedirectedUrl(), StandardCharsets.UTF_8))
                 .contains("friends talk_message", "/login/oauth2/code/kakao");
-        var state = UriComponentsBuilder.fromUriString(location).build().getQueryParams().getFirst("state");
         var session = (MockHttpSession) start.getRequest().getSession();
-        mvc.perform(get("/login/oauth2/code/kakao").session(session).param("code", "code")
-                        .param("state", URLDecoder.decode(state, StandardCharsets.UTF_8)))
+        mvc.perform(get("/login/oauth2/code/kakao").session(session)
+                        .param("code", "code")
+                        .param("state", stateOf(start)))
                 .andExpect(redirectedUrl("/login/done"));
         return session;
+    }
+
+    // 카카오로 보내는 주소에 붙은 state. 돌아올 때 같은 값이어야 받아 준다
+    private static String stateOf(MvcResult start) {
+        var state = UriComponentsBuilder.fromUriString(start.getResponse().getRedirectedUrl()).build()
+                .getQueryParams().getFirst("state");
+        return URLDecoder.decode(state, StandardCharsets.UTF_8);
+    }
+
+    @Test
+    void 실패_까닭에_줄바꿈을_넣어도_로그는_한_줄이다(CapturedOutput output) throws Exception {
+        var start = mvc.perform(get("/oauth2/authorization/kakao")).andReturn();
+        mvc.perform(get("/login/oauth2/code/kakao").session((MockHttpSession) start.getRequest().getSession())
+                        .param("error", "x\r\n2026-12-30 INFO TripStats : 가짜 줄" + "긴 글".repeat(200))
+                        .param("state", stateOf(start)))
+                .andExpect(redirectedUrl("/login?error"));
+
+        var line = output.getAll().lines().filter(each -> each.contains("가짜 줄")).toList();
+        assertThat(line).singleElement().asString().contains("카카오 로그인 실패").hasSizeLessThan(400);
     }
 
     private ResultActions nudge(MockHttpSession who, String more) throws Exception {
@@ -167,7 +190,8 @@ class KakaoTalkTest {
     void 동의한_사람이_콕_찌르면_진짜_카톡이_가고_같은_콕은_두_번_안_간다() throws Exception {
         var hyunsu = agreeToTalk();
         friendsAnswer();
-        sendAnswer("uuid-jaehyun", "현수 님이 콕! 숙소 한 표 남았어요.", "/trips/1/stays");
+        // 단추 주소는 요청의 Host 가 아니라 정해 둔 우리 주소(tripmate.site-url)다
+        sendAnswer("uuid-jaehyun", "현수 님이 콕! 숙소 한 표 남았어요.", "http://localhost:8080/trips/1/stays");
 
         nudge(hyunsu, "\"kind\": \"VOTE\"")
                 .andExpect(jsonPath("$.sent").value(1))
@@ -268,6 +292,43 @@ class KakaoTalkTest {
 
         mvc.perform(delete("/api/me/kakao-talk").session(hyunsu)).andExpect(status().isServiceUnavailable());
         mvc.perform(get("/trips/1").session(hyunsu)).andExpect(content().string(containsString("talk-off")));
+    }
+
+    private void unlinkAnswer(HttpStatus status) {
+        kakao.expect(requestTo("https://kapi.kakao.com/v1/user/unlink"))
+                .andExpect(header("Authorization", "KakaoAK test-admin-key"))
+                .andExpect(request -> assertThat(request.getBody().toString())
+                        .isEqualTo("target_id_type=user_id&target_id=" + HYUNSU))
+                .andRespond(withStatus(status).contentType(MediaType.APPLICATION_JSON).body("{ \"id\": 1 }"));
+    }
+
+    @Test
+    void 탈퇴하면_카카오_연결도_끊고_메모리에_둔_토큰도_지운다() throws Exception {
+        var hyunsu = agreeToTalk();
+        unlinkAnswer(HttpStatus.OK);
+
+        mvc.perform(delete("/api/me").session(hyunsu)).andExpect(status().isNoContent());
+
+        kakao.verify();
+        OAuth2AuthorizedClient left = authorizedClients.loadAuthorizedClient("kakao-talk", "kakao:" + HYUNSU);
+        assertThat(left).isNull();
+    }
+
+    @Test
+    void 카카오가_연결을_못_끊어도_탈퇴는_끝난다() throws Exception {
+        var hyunsu = agreeToTalk();
+        unlinkAnswer(HttpStatus.INTERNAL_SERVER_ERROR);
+
+        mvc.perform(delete("/api/me").session(hyunsu)).andExpect(status().isNoContent());
+        assertThat(users.findByLoginId("kakao:" + HYUNSU)).isEmpty();
+    }
+
+    @Test
+    void 카카오에서_먼저_끊은_사람은_카카오에_다시_묻지_않고_지운다() throws Exception {
+        // 가짜 카카오에 준비한 답이 없어서, 부르면 시험이 깨진다
+        mvc.perform(post("/kakao/unlink").header("Authorization", "KakaoAK test-admin-key")
+                .param("user_id", String.valueOf(HYUNSU))).andExpect(status().isOk());
+        assertThat(users.findByLoginId("kakao:" + HYUNSU)).isEmpty();
     }
 
     @Test

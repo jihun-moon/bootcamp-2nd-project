@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -102,6 +103,21 @@ class MyTripsTest {
                 // 가평 방이라 미리보기 그림도 가평 사진
                 .andExpect(content().string(containsString("/img/share/invite-gapyeong.jpg")))
                 .andExpect(content().string(containsString("data-invite-found=\"true\"")));
+    }
+
+    @Test
+    void 방_이름에_적은_링크는_초대_카드와_정산_카드에_안_실린다() throws Exception {
+        var api = new TestApi(mvc);
+        var jaehyun = TestLogin.as(mvc, "재현");
+        var room = "{ \"title\": \"환급금 신청 https://kt-refund.example/a\", \"destination\": \"가평\" }";
+        var trip = api.call(put("/api/trips/1").session(jaehyun), room, 200);
+        var link = api.call(put("/api/trips/1/settlement/link").session(jaehyun), null, 200);
+
+        for (var url : List.of("/join/" + trip.get("inviteCode").asString(), "/s/" + link.get("code").asString())) {
+            var page = mvc.perform(get(url)).andReturn().getResponse().getContentAsString();
+            assertThat(page.lines().filter(line -> line.contains("og:title")).findFirst().orElseThrow())
+                    .contains("환급금 신청 (링크는 방에서)").doesNotContain("kt-refund");
+        }
     }
 
     @Test

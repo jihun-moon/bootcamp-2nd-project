@@ -7,12 +7,13 @@ var TOAST_KEY = 'tripmate.toast';  // 화면을 옮긴 뒤 띄울 알림 한 줄
 
 // 로그인 뒤 돌아올 곳. 다른 사이트로 튀지 않게 우리 주소만 받는다.
 // "/\evil.com" 이나 "/<탭>/evil.com" 은 / 로 시작해도 브라우저가 "//evil.com" 으로 읽는다. 그래서 글자로 보지 않고
-// 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다
+// 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다.
+// 돌려줄 때도 경로만 떼지 않는다. "/.//evil.com" 은 우리 주소로 풀리지만 경로만 떼면 "//evil.com" 이 되어 밖으로 나간다
 function safeReturnPath(path) {
   if (!path) return '/';
   try {
     var url = new URL(path, location.origin);
-    return url.origin === location.origin ? url.pathname + url.search + url.hash : '/';
+    return url.origin === location.origin ? url.href : '/';
   } catch (e) {
     return '/';
   }
@@ -420,6 +421,8 @@ function sendNudges(tripId, groups, shareTextForChat, message) {
       return;
     }
     offerShare(result, shareTextForChat);
+  }).fail(function (xhr) {
+    if (xhr.status === 429) showToast('알림을 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.');
   });
 }
 
@@ -1280,19 +1283,23 @@ function sendInvite(trip) {
 
 // 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 삭제로 바뀐다
 function bindLeave(trip, me) {
-  var room = { id: trip.id, title: trip.title, memberId: me.id, host: me.host, alone: appMembersOf(trip).length < 2 };
+  var room = { id: trip.id, title: trip.title, startDate: trip.startDate, memberId: me.id, host: me.host,
+    alone: appMembersOf(trip).length < 2 };
   $('#btn-leave').prop('hidden', false).text(room.alone ? '방 삭제' : '방 나가기').off('click')
     .click(function () {
       askConfirm(leaveWarning([room]), room.alone ? '방 삭제' : '방 나가기', true).done(function () {
         leaveRoom(room)
           .done(function () { goWithToast('/', room.alone ? '방을 삭제했어요.' : '방에서 나왔어요.'); })
-          .fail(function (xhr) { if (xhr.status === 409) showToast('보낼 돈을 다 보낸 뒤에 나갈 수 있어요.'); });
+          .fail(function (xhr) { if (xhr.status === 409) showToast(MONEY_LEFT); });
       });
     });
 }
 
+// 다녀와서 보낼 돈이 남았으면 나가기도 방 삭제도 서버가 막는다(409)
+var MONEY_LEFT = '보낼 돈이 남아 있어요. 정산에서 다 보낸 뒤에 다시 눌러 주세요.';
+
 // 나가면 무엇이 사라지는지. 방 하나든 여럿이든 같은 말로 묻는다
-// rooms: [{ id: 1, title: '부산 여행', memberId: 7, host: true, alone: false }]
+// rooms: [{ id: 1, title: '부산 여행', startDate: '2026-12-26', memberId: 7, host: true, alone: false }]
 function leaveWarning(rooms) {
   // 셋부터는 이름을 늘어놓지 않고 몇 개인지만
   var titles = function (list) {
@@ -1301,10 +1308,12 @@ function leaveWarning(rooms) {
   };
   var shared = rooms.filter(function (room) { return !room.alone; });
   var alone = rooms.filter(function (room) { return room.alone; });
+  var isStarted = function (room) { return !!room.startDate && daysFromToday(room.startDate) <= 0; };
   var lines = [];
-  if (shared.length) {
-    lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.');
-  }
+  if (shared.length) lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠져요.');
+  // 떠난 뒤에 나가면 그때까지 쓴 돈의 몫은 남는다(서버 SettleService.keepSharers)
+  if (shared.some(isStarted)) lines.push('이미 떠난 여행은 지금까지 쓴 돈의 내 몫이 정산에 남아요.');
+  if (!shared.every(isStarted)) lines.push('1인 금액은 남은 사람끼리 다시 나눠요.');
   if (shared.some(function (room) { return room.host; })) lines.push('방장은 남은 사람에게 넘어가요.');
   if (alone.length) lines.push('혼자 있는 방(' + titles(alone).replace(/^방 /, '') + ')은 방째 지워지고 되돌릴 수 없어요.');
   return lines.join(' ');

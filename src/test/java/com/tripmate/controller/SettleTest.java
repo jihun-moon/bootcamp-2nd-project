@@ -88,6 +88,9 @@ class SettleTest {
         story(false);
         var settlement = board("시우");
         assertThat(settlement.get("total").asInt()).isEqualTo(560_000);
+        // 모두 나눈 숙소는 비우고, 한 명이 빠진 기름값만 "7명만"이라고 보인다
+        assertThat(settlement.get("lines").get(0).get("sharedBy").isNull()).isTrue();
+        assertThat(settlement.get("lines").get(1).get("sharedBy").asInt()).isEqualTo(7);
 
         var sent = new HashMap<String, Integer>();
         for (var transfer : settlement.get("transfers")) {
@@ -290,6 +293,16 @@ class SettleTest {
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/trips/1/payments/" + paymentId).session(TestLogin.as(mvc, "민지")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.transfers.length()").value(6));
+    }
+
+    @Test
+    void 보낼_돈보다_크게_보냈다고_적지_못한다() throws Exception {
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 80000 }").andExpect(status().isCreated());
+
+        // 받아 주면 나머지 일곱이 도윤에게 돈을 보내라는 줄이 생긴다
+        markPaid("도윤", 3, 2, 100_000_000).andExpect(status().isConflict());
+        markPaid("도윤", 3, 2, 10_000).andExpect(status().isCreated());
+        assertThat(board("재현").get("transfers").size()).isEqualTo(6);
     }
 
     @Test

@@ -13,6 +13,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.log.LogFormatUtils;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -134,6 +135,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/visits").permitAll()
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll())
+                // 막힌 요청을 세션에 적어 두었다가 로그인 뒤 다시 여는 기능은 안 쓴다(로그인하면 늘 /login/done 으로 간다).
+                // 켜 두면 로그인 안 한 사람이 /api 를 부를 때마다 세션이 하나씩 생겨 메모리가 찬다
+                .requestCache(cache -> cache.disable())
                 // API 는 로그인 화면으로 넘기지 않고 401 만 준다. 화면의 common.js 가 받아서 /login 으로 보낸다
                 .exceptionHandling(exceptions -> exceptions.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), paths.matcher("/api/**")))
@@ -199,10 +203,11 @@ public class SecurityConfig {
     }
 
     // 실패 까닭을 남긴다(키 값은 안 찍힌다). 예: invalid_client = 콘솔 Client Secret 이 켜져 있는데 서버에 없음,
-    // authorization_request_not_found = 로그인 도중 서버가 다시 켜져 세션이 사라짐
+    // authorization_request_not_found = 로그인 도중 서버가 다시 켜져 세션이 사라짐.
+    // 까닭은 주소(?error=...)에서 온 글이라 누구나 적을 수 있다. 줄바꿈을 넣어 가짜 로그 줄을 만들지 못하게 한 줄 200자로 남긴다
     private static AuthenticationFailureHandler kakaoFailure() {
         return (req, res, ex) -> {
-            log.warn("카카오 로그인 실패: {}", ex.getMessage());
+            log.warn("카카오 로그인 실패: {}", LogFormatUtils.formatValue(ex.getMessage(), 200, true));
             // 이미 들어와 있는 사람이 카톡 보내기 동의만 취소했으면 로그인은 그대로다. 보던 방으로 돌려보낸다
             var session = req.getSession(false);
             var loggedIn = session != null

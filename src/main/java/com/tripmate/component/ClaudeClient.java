@@ -17,19 +17,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 // Claude 메시지 API(https://api.anthropic.com/v1/messages)를 부른다.
 // 스택 표에 없는 SDK 를 들이지 않고 카카오·오피넷처럼 RestTemplate 으로 JSON 을 주고받는다.
 // 키가 없으면 enabled() 가 false 라 부르는 쪽이 규칙으로만 답하고 화면은 그대로 돈다.
-// 돈이 드는 호출이라 셋으로 막는다: 한 사람이 한 시간에 부르는 수, 한 방이 한 시간에 부르는 수, 서버 전체가 하루에 쓰는 토큰
+// 돈이 드는 호출이라 셋으로 막는다: 한 사람과 한 방이 한 시간에 부르는 수, 하루에 쓰는 토큰(서버 전체와 그 안의 한 사람 몫),
+// 한꺼번에 답을 기다리는 수
 @Component
 public class ClaudeClient {
 
@@ -45,20 +43,25 @@ public class ClaudeClient {
     public static final int GUEST_PER_HOUR = 5;
     // 한 방 전체가 한 시간에 할 수 있는 질문 수. 손님 계정을 여럿 만들어 하루 토큰을 태우는 것을 방 단위에서 끊는다
     public static final int ROOM_PER_HOUR = 60;
+    // 하루 토큰을 한 사람이 다 쓰면 다른 방까지 AI 가 멈춘다. 한 사람은 4분의 1, 손님은 모두 합쳐 절반까지
+    private static final int PERSON_SHARE = 4;
+    private static final int GUEST_SHARE = 2;
+    // 답을 기다리는 요청은 서버의 일꾼(스레드)을 하나씩 붙잡는다. 이보다 많으면 다른 화면까지 느려져 조금 뒤에 묻게 한다
+    public static final int MAX_WAITING = 30;
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
-    private static final Duration WINDOW = Duration.ofHours(1);
-    private static final int FORGET_AT = 1000;
 
     private final RestTemplate restTemplate;
     private final JsonMapper jsonMapper;
     private final String key;
     private final String model;
     private final long dailyTokens;
-    // "user:3", "trip:1" 처럼 사람과 방을 같은 줄에 따로 센다
-    private final Map<String, Deque<Instant>> recent = new ConcurrentHashMap<>();
-    // 오늘(한국 날짜) 쓴 토큰. 날짜가 바뀌면 0 부터
+    private final HourlyLimit hourly = new HourlyLimit();
+    private final Semaphore waiting = new Semaphore(MAX_WAITING);
+    // 오늘(한국 날짜) 쓴 토큰. 서버 전체, 손님 모두, 계정마다. 날짜가 바뀌면 0 부터
     private LocalDate usedOn = LocalDate.now(KOREA);
     private long usedTokens;
+    private long usedByGuests;
+    private final Map<Long, Long> usedByPerson = new HashMap<>();
 
     public ClaudeClient(@Qualifier("aiRestTemplate") RestTemplate restTemplate, JsonMapper jsonMapper,
                         @Value("${tripmate.ai.key}") String key, @Value("${tripmate.ai.model}") String model,
@@ -85,24 +88,41 @@ public class ClaudeClient {
     // 새 질문 하나. 사람은 방 자리가 아니라 계정으로 센다(방 20개에 앉은 한 사람이 20배를 쓰지 못하게),
     // 방은 그 방 전체로 센다(손님을 여럿 만들어도 방 한도를 넘지 못하게). 실패하면 RestClientException 이 그대로 올라간다
     public JsonNode send(Member me, ObjectNode body) {
-        checkDailyTokens();
+        checkDailyTokens(me);
         var perHour = perHour();
-        limit(userKey(me), perHour, "한 시간에 " + perHour + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
-        limit(tripKey(me), ROOM_PER_HOUR, "이 방은 한 시간에 " + ROOM_PER_HOUR + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
-        return sendMore(body);
+        hourly.count(userKey(me), perHour, "한 시간에 " + perHour + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
+        hourly.count(tripKey(me), ROOM_PER_HOUR,
+                "이 방은 한 시간에 " + ROOM_PER_HOUR + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
+        return sendMore(me, body);
+    }
+
+    public int perHour() {
+        return isGuest() ? GUEST_PER_HOUR : PER_HOUR;
     }
 
     // 손님인지는 로그인 정보(ROLE_GUEST)로 본다. me.getUser() 는 지연 로딩이라 트랜잭션 밖에서 열면 깨진다
-    public int perHour() {
+    private static boolean isGuest() {
         var login = SecurityContextHolder.getContext().getAuthentication();
-        var guest = login != null && login.getAuthorities().stream()
+        return login != null && login.getAuthorities().stream()
                 .anyMatch(authority -> "ROLE_GUEST".equals(authority.getAuthority()));
-        return guest ? GUEST_PER_HOUR : PER_HOUR;
     }
 
-    // 같은 질문 안에서 이어 보내는 것(방 비서가 도구 결과를 붙여 다시 묻는 차례). 사람 한도는 안 세고 하루 토큰만 본다
-    public JsonNode sendMore(ObjectNode body) {
-        checkDailyTokens();
+    // 같은 질문 안에서 이어 보내는 것(방 비서가 도구 결과를 붙여 다시 묻는 차례). 한 시간 한도는 안 세고 하루 토큰만 본다
+    public JsonNode sendMore(Member me, ObjectNode body) {
+        checkDailyTokens(me);
+        if (!waiting.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금 묻는 사람이 많아요. 조금 뒤에 다시 해 주세요");
+        }
+        try {
+            var reply = post(body);
+            addUsage(me, reply.path("usage"));
+            return reply;
+        } finally {
+            waiting.release();
+        }
+    }
+
+    private JsonNode post(ObjectNode body) {
         body.put("model", model);
         body.put("fallbacks", "default");
         var headers = new HttpHeaders();
@@ -112,23 +132,12 @@ public class ClaudeClient {
         headers.set("anthropic-beta", FALLBACK_BETA);
         var text = restTemplate.postForObject(URL, new HttpEntity<>(jsonMapper.writeValueAsString(body), headers),
                 String.class);
-        var reply = jsonMapper.readTree(text);
-        addUsage(reply.path("usage"));
-        return reply;
+        return jsonMapper.readTree(text);
     }
 
     // 이번 한 시간에 더 할 수 있는 질문 수(화면에 보인다). 내 한도와 방 한도 중 적은 쪽
     public int left(Member me) {
-        return Math.min(perHour() - usedInWindow(userKey(me)), ROOM_PER_HOUR - usedInWindow(tripKey(me)));
-    }
-
-    private int usedInWindow(String key) {
-        var times = recent.get(key);
-        if (times == null) return 0;
-        var since = Instant.now().minus(WINDOW);
-        synchronized (times) {
-            return (int) times.stream().filter(time -> time.isAfter(since)).count();
-        }
+        return Math.min(perHour() - hourly.used(userKey(me)), ROOM_PER_HOUR - hourly.used(tripKey(me)));
     }
 
     private static String userKey(Member me) {
@@ -139,19 +148,27 @@ public class ClaudeClient {
         return "trip:" + me.getTrip().getId();
     }
 
-    private synchronized void checkDailyTokens() {
+    private synchronized void checkDailyTokens(Member me) {
         resetIfNewDay();
-        if (usedTokens >= dailyTokens) {
+        var mine = usedByPerson.getOrDefault(me.getUser().getId(), 0L);
+        var guestsDone = isGuest() && usedByGuests >= dailyTokens / GUEST_SHARE;
+        if (usedTokens >= dailyTokens || mine >= dailyTokens / PERSON_SHARE || guestsDone) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 AI를 쓸 수 있는 양을 다 썼어요. 내일 다시 열려요");
         }
     }
 
-    // 캐시에서 읽은 입력은 값이 1/10 이라 빼고, 새로 읽은 입력·캐시에 쓴 입력·답을 센다
-    private synchronized void addUsage(JsonNode usage) {
+    // 캐시에서 읽은 입력은 값이 1/20 이라 빼고, 새로 읽은 입력·캐시에 쓴 입력·답을 센다
+    private synchronized void addUsage(Member me, JsonNode usage) {
         resetIfNewDay();
         var before = usedTokens;
-        usedTokens += usage.path("input_tokens").asLong() + usage.path("cache_creation_input_tokens").asLong()
+        var used = usage.path("input_tokens").asLong() + usage.path("cache_creation_input_tokens").asLong()
                 + usage.path("output_tokens").asLong();
+        usedTokens += used;
+        if (isGuest()) usedByGuests += used;
+        var mine = usedByPerson.merge(me.getUser().getId(), used, Long::sum);
+        if (mine >= dailyTokens / PERSON_SHARE) {
+            log.warn("계정 {} 이 하루에 쓸 수 있는 AI 토큰을 다 썼다", me.getUser().getId());
+        }
         if (before < dailyTokens && usedTokens >= dailyTokens) {
             log.warn("AI 하루 토큰 한도 {} 를 다 써서 내일까지 AI 를 쉰다", dailyTokens);
         }
@@ -162,6 +179,8 @@ public class ClaudeClient {
         if (today.equals(usedOn)) return;
         usedOn = today;
         usedTokens = 0;
+        usedByGuests = 0;
+        usedByPerson.clear();
     }
 
     // 응답의 text 블록만 이어 붙인다. thinking·tool_use 블록은 건너뛴다
@@ -171,26 +190,5 @@ public class ClaudeClient {
             if ("text".equals(block.path("type").asString())) out.append(block.path("text").asString());
         }
         return out.toString().strip();
-    }
-
-    private void limit(String key, int perHour, String message) {
-        var now = Instant.now();
-        forgetOld(now);
-        var times = recent.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (times) {
-            while (!times.isEmpty() && times.peekFirst().isBefore(now.minus(WINDOW))) times.pollFirst();
-            if (times.size() >= perHour) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, message);
-            times.addLast(now);
-        }
-    }
-
-    // 한 번 부르고 다시 안 오는 사람 줄이 서버 메모리에 끝없이 쌓이지 않게, 줄이 많아지면 한 시간 넘게 조용한 줄을 지운다
-    private void forgetOld(Instant now) {
-        if (recent.size() < FORGET_AT) return;
-        recent.values().removeIf(times -> {
-            synchronized (times) {
-                return times.isEmpty() || times.peekLast().isBefore(now.minus(WINDOW));
-            }
-        });
     }
 }

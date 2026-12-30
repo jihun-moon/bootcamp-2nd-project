@@ -66,6 +66,27 @@ class TripLimitTest {
     }
 
     @Test
+    void 쓴_돈_줄을_한_사람이_다_채우지_못한다() throws Exception {
+        var trip = tripRepository.findWithMembersById(1L).orElseThrow();
+        var doyun = trip.getMembers().get(2);
+        var expenses = new ArrayList<Expense>();
+        for (int i = 0; i < 100; i++) {
+            expenses.add(new Expense(trip, doyun, ExpenseKind.FUEL, null, 1000, Set.of()));
+        }
+        expenseRepository.saveAll(expenses);
+
+        pay("도윤", "{ \"kind\": \"FUEL\", \"amount\": 2000 }", 400);
+        pay("민지", "{ \"kind\": \"FUEL\", \"amount\": 2000 }", 201);
+        // 방장은 도윤이 낸 돈도 대신 적는다
+        pay("재현", "{ \"kind\": \"FUEL\", \"amount\": 2000, \"payerId\": 3 }", 201);
+    }
+
+    private void pay(String who, String body, int expected) throws Exception {
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().is(expected));
+    }
+
+    @Test
     void 다녀온_뒤_보낼_돈이_남은_사람은_나가지_못한다() throws Exception {
         var trip = tripRepository.findWithMembersById(1L).orElseThrow();
         trip.updatePeriod(LocalDate.now().minusDays(5), LocalDate.now().minusDays(3));

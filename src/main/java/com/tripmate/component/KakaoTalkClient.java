@@ -44,6 +44,8 @@ public class KakaoTalkClient {
 
     // application.yaml 의 registration 이름. 친구 목록·메시지 동의를 더 받은 로그인이다
     private static final String REGISTRATION = "kakao-talk";
+    // 보통 카카오 로그인. 여기 토큰은 쓰지 않지만 스프링이 로그인 때마다 메모리에 넣어 둔다
+    private static final String LOGIN_REGISTRATION = "kakao";
     // 동의 화면에서 친구 목록이나 메시지를 빼고 넘어왔을 때 카카오가 주는 오류 번호(-402 insufficient scopes)
     private static final String NEEDS_CONSENT = "\"code\":-402";
     private static final String FRIENDS_URL = "https://kapi.kakao.com/v1/api/talk/friends?limit=100";
@@ -53,6 +55,9 @@ public class KakaoTalkClient {
     // 동의 철회. 받는 사람이 "친구 목록" 동의를 거두면 카카오가 친구 목록에서 빼 줘서 카톡이 더 안 온다
     private static final String REVOKE_URL = "https://kapi.kakao.com/v2/user/revoke/scopes";
     private static final String TALK_SCOPES = "[\"friends\",\"talk_message\"]";
+    // 연결 해제. 카카오는 서비스에서 탈퇴할 때 꼭 부르라고 한다. 동의와 토큰이 카카오 쪽에서도 없어진다
+    private static final String UNLINK_URL = "https://kapi.kakao.com/v1/user/unlink";
+    private static final String UNSET = "unset";
     // 카카오 텍스트 메시지 글자 한도
     private static final int MAX_TEXT = 200;
     // 카카오가 한 번에 받는 사람 수
@@ -79,14 +84,17 @@ public class KakaoTalkClient {
     private final OAuth2AuthorizedClientService authorizedClients;
     private final AuthorizedClientServiceOAuth2AuthorizedClientManager tokenRefresher;
     private final boolean enabled;
+    private final String adminKey;
 
     public KakaoTalkClient(RestTemplate restTemplate, JsonMapper jsonMapper,
                            OAuth2AuthorizedClientService authorizedClients, ClientRegistrationRepository registrations,
-                           @Value("${tripmate.kakao.talk}") boolean enabled) {
+                           @Value("${tripmate.kakao.talk}") boolean enabled,
+                           @Value("${tripmate.kakao.admin-key}") String adminKey) {
         this.restTemplate = restTemplate;
         this.jsonMapper = jsonMapper;
         this.authorizedClients = authorizedClients;
         this.enabled = enabled;
+        this.adminKey = adminKey;
         this.tokenRefresher =
                 new AuthorizedClientServiceOAuth2AuthorizedClientManager(registrations, authorizedClients);
         this.tokenRefresher.setAuthorizedClientProvider(
@@ -112,8 +120,25 @@ public class KakaoTalkClient {
     }
 
     // 탈퇴하면 메모리에 둔 토큰도 지운다. 토큰은 DB 에 적지 않아 서버를 다시 켜도 사라진다
-    public void disconnect(String loginId) {
+    public void forgetTokens(String loginId) {
         authorizedClients.removeAuthorizedClient(REGISTRATION, loginId);
+        authorizedClients.removeAuthorizedClient(LOGIN_REGISTRATION, loginId);
+    }
+
+    // 스스로 탈퇴한 사람의 카카오 연결을 끊는다. 실패해도 우리 쪽 탈퇴는 이미 끝났다. 그때는 본인이 카카오계정에서 끊을 수 있다
+    public void unlink(String loginId) {
+        if (!loginId.startsWith("kakao:") || UNSET.equals(adminKey)) return;
+        var form = new LinkedMultiValueMap<String, String>();
+        form.add("target_id_type", "user_id");
+        form.add("target_id", loginId.substring("kakao:".length()));
+        var headers = new HttpHeaders();
+        headers.set(HttpHeaders.AUTHORIZATION, "KakaoAK " + adminKey);
+        headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+        try {
+            restTemplate.postForObject(UNLINK_URL, new HttpEntity<>(form, headers), String.class);
+        } catch (RestClientException e) {
+            log.warn("카카오 연결 해제 실패: {}", e.getMessage());
+        }
     }
 
     // 지금 로그인한 사람의 카톡 알림을 끈다. 우리 쪽 토큰만 지우면 친구가 보낸 카톡은 계속 와서 카카오 동의까지 거둔다.
@@ -131,7 +156,7 @@ public class KakaoTalkClient {
             log.warn("카카오톡 동의 철회 실패: {}", e.getMessage());
             return false;
         }
-        disconnect(myLoginId());
+        authorizedClients.removeAuthorizedClient(REGISTRATION, myLoginId());
         return true;
     }
 

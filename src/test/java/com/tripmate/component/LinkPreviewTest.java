@@ -16,6 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,10 +32,67 @@ class LinkPreviewTest {
             "http://127.0.0.1/", "http://localhost:8080/api", "http://10.1.2.3/", "http://192.168.0.1/",
             "http://169.254.169.254/latest/meta-data", "http://[::1]/", "http://0.0.0.0/", "file:///etc/passwd",
             "http://100.100.100.200/latest/meta-data", "http://8.8.8.8:6379/", "http://[64:ff9b::a00:1]/",
+            "http://192.0.0.192/latest/meta-data", "http://0.0.0.1/", "http://240.0.0.1/", "http://[fd12::10]/",
+            "http://[::127.0.0.1]/", "http://[2002:7f00:1::]/", "http://[2001:0:7f00:1::]/",
     })
     void 내부_주소와_http_아닌_주소는_막는다(String url) {
         assertThatThrownBy(() -> LinkPreview.requirePublic(URI.create(url)))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"http://1.1.1.1/", "https://100.128.0.1/", "https://192.0.1.1/",
+            "https://[2606:4700:4700::1111]/", "https://[2001:4860:4860::8888]/"})
+    void 공인_주소는_지나간다(String url) throws IOException {
+        assertThat(LinkPreview.requirePublic(URI.create(url))).isNotNull();
+    }
+
+    @Test
+    void 느린_링크_스무_개를_읽는_동안_더_온_것은_기다리지_않고_비운다() {
+        var finish = new CountDownLatch(1);
+        var started = new CountDownLatch(LinkPreview.MAX_READING);
+        var found = new LinkPreview.Result("숲속 독채", null, null, null);
+        var slow = new LinkPreview() {
+            @Override
+            Result read(URI uri) {
+                started.countDown();
+                awaitQuietly(finish);
+                return found;
+            }
+        };
+        var pool = Executors.newFixedThreadPool(LinkPreview.MAX_READING);
+        var waiting = IntStream.range(0, LinkPreview.MAX_READING)
+                .mapToObj(i -> "https://slow.example/" + i)
+                .map(url -> CompletableFuture.supplyAsync(() -> slow.fetch(url), pool))
+                .toList();
+        awaitQuietly(started);
+        assertThat(slow.fetch("https://slow.example/21")).isEqualTo(LinkPreview.Result.EMPTY);
+
+        finish.countDown();
+        assertThat(waiting).allSatisfy(each -> assertThat(each.join()).isEqualTo(found));
+        pool.shutdown();
+        // 자리가 나면 다시 읽는다
+        assertThat(slow.fetch("https://slow.example/22")).isEqualTo(found);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            assertThat(latch.await(10, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Test
+    void 이상한_페이지가_낸_어떤_오류도_빈_미리보기로_끝난다() {
+        var broken = new LinkPreview() {
+            @Override
+            Result read(URI uri) {
+                return parse("<script type=\"application/ld+json\">{ \"@type\": \"Hotel\", \"name\": \"숲속\", "
+                        + "\"numberOfBedrooms\": 3000000000 }</script>", uri);
+            }
+        };
+        assertThat(broken.fetch("https://stay.example.com/")).isEqualTo(LinkPreview.Result.EMPTY);
     }
 
     @Test

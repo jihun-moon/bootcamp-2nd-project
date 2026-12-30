@@ -1933,7 +1933,9 @@ function saveRename(e) {
 function deleteTrip() {
   var ask = '"' + trip.title + '" 방을 삭제할까요? 모두의 설문·역할·숙소·메모·정산이 함께 사라지고 되돌릴 수 없어요.';
   askConfirm(ask, '방 삭제', true).done(function () {
-    api('DELETE', '/api/trips/' + tripId).done(function () { goWithToast('/', '방을 삭제했어요.'); });
+    api('DELETE', '/api/trips/' + tripId)
+      .done(function () { goWithToast('/', '방을 삭제했어요.'); })
+      .fail(function (xhr) { if (xhr.status === 409) showToast(MONEY_LEFT); });
   });
 }
 
@@ -1951,12 +1953,15 @@ function renewInvite() {
 
 // DELETE: /api/trips/1/members/7   방장이 뺀다. 설문·숙소 표·장보기 맡은 것도 같이 빠진다
 function removeMember(member) {
-  var ask = member.name + ' 님을 방에서 내보낼까요? 설문·숙소 표·챙기기로 한 것이 같이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.'
+  var started = tripPhase() === 'during' || tripPhase() === 'after';
+  var share = started ? ' 지금까지 쓴 돈의 몫은 정산에 남아요(떠난 뒤에 들어온 사람은 빼고).'
+    : ' 1인 금액은 남은 사람끼리 다시 나눠요.';
+  var ask = member.name + ' 님을 방에서 내보낼까요? 설문·숙소 표·챙기기로 한 것이 같이 빠져요.' + share
     + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
     + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
   askConfirm(ask, '내보내기', true).done(function () {
     api('DELETE', '/api/trips/' + tripId + '/members/' + member.id).done(function () {
-      showToast(member.name + ' 님을 내보냈어요. 1인 금액을 다시 나눴어요.');
+      showToast(member.name + ' 님을 내보냈어요.');
       reloadSmoothly();
     }).fail(function (xhr) {
       if (xhr.status === 409) showToast(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 내보낼 수 있어요.');

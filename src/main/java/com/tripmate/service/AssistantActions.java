@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.ShareText;
 import com.tripmate.dto.AssistantDto.Action;
 import com.tripmate.dto.CarDto;
 import com.tripmate.dto.NudgeDto;
@@ -363,9 +364,12 @@ public class AssistantActions {
                 .orElseThrow(() -> new NotPossible("숙소 후보에 없다"));
     }
 
+    // 이름은 AI 가 적은 것이라 다른 사이트로 가는 링크여도 그럴듯해 보인다. 어디로 가는 링크인지 같이 보인다
     private Action addStay(StayDto.CreateRequest request) {
         var title = Objects.requireNonNullElse(request.title(), "숙소 링크");
-        var detail = request.price() == null ? "후보에 추가해요" : won(request.price()) + " · 후보에 추가해요";
+        var price = request.price() == null ? "" : won(request.price()) + " · ";
+        var site = Objects.requireNonNullElse(StayService.hostOf(ShareText.of(request.url()).url()), "알 수 없는");
+        var detail = price + site + " 링크를 후보에 추가해요";
         return new Action(title, detail, "추가", "POST", "/stays", request);
     }
 

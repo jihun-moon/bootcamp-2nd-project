@@ -57,8 +57,8 @@ public class RoleService {
     private record Seat(Role role, int bonus, boolean keepDriver) {
     }
 
-    // 다시 나눌 때 지킬 것. 움직이지 않을 카드와, 운전하던 사람을 지킬지
-    private record Keep(List<Assignment> fixed, boolean drivers) {
+    // 다시 나눌 때 지킬 것. 움직이지 않을 카드, 운전하던 사람을 지킬지, 총무를 새로 앉히지 않을지
+    private record Keep(List<Assignment> fixed, boolean drivers, boolean noNewTreasurer) {
     }
 
     private final TripRepository tripRepository;
@@ -92,8 +92,10 @@ public class RoleService {
                 .filter(survey -> !survey.getMember().isDeparted()).toList();
         var wishes = surveys.stream().filter(survey -> survey.getWish() != null)
                 .map(survey -> new RoleDto.WishView(survey.getMember().getId(), survey.getWish())).toList();
-        return RoleDto.Board.of(roleRepository.findByTripIdOrderById(tripId),
-                assignmentRepository.findByRoleTripIdOrderById(tripId), wishes, noCar(tripId, surveys));
+        // 나간 사람의 카드를 내주면 화면이 그 이름을 못 찾아 역할 화면이 모두에게 안 그려진다
+        var cards = assignmentRepository.findByRoleTripIdOrderById(tripId).stream()
+                .filter(card -> !card.getMember().isDeparted()).toList();
+        return RoleDto.Board.of(roleRepository.findByTripIdOrderById(tripId), cards, wishes, noCar(tripId, surveys));
     }
 
     @Transactional
@@ -129,8 +131,8 @@ public class RoleService {
     @Transactional
     public RoleDto.Board move(Long tripId, Member me, Long memberId, RoleDto.MoveRequest req) {
         lockTrip(tripId);
-        var member = memberRepository.findByIdAndTripId(memberId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        requireHostAfterTrip(tripId, me);
+        var member = findMember(tripId, memberId);
         var target = (req.roleId() == null) ? null : findRole(tripId, req.roleId());
         var current = assignmentRepository.findByMemberId(memberId);
         // 총무는 남의 이름으로 쓴 돈을 적고 지울 수 있다. 아무나 스스로 총무가 되면 정산을 흔들 수 있어 방장만 앉힌다.
@@ -156,8 +158,8 @@ public class RoleService {
     @Transactional
     public RoleDto.Board swap(Long tripId, Member me, Long memberId, RoleDto.SwapRequest req) {
         lockTrip(tripId);
-        var other = memberRepository.findByIdAndTripId(memberId, tripId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        requireHostAfterTrip(tripId, me);
+        var other = findMember(tripId, memberId);
         var mine = assignmentRepository.findByMemberId(me.getId()).orElse(null);
         var theirs = assignmentRepository.findByMemberId(memberId).orElse(null);
         if (theirs != null && isTreasurer(theirs) && !me.isHost()) {
@@ -248,7 +250,7 @@ public class RoleService {
 
         var moneyStarted = isMoneyStarted(tripId);
         var fixed = cards.stream().filter(card -> card.isByHand() || (moneyStarted && isTreasurer(card)));
-        place(tripId, members, cards, new Keep(fixed.toList(), true));
+        place(tripId, members, cards, new Keep(fixed.toList(), true, moneyStarted));
     }
 
     // 답을 고친 뒤. "차 못 가져가요"로 바꾼 사람이 운전에 남지 않게 다시 맞춘다. 방장이 모두 빼 둔 방은 그대로 둔다.
@@ -267,7 +269,9 @@ public class RoleService {
         var moneyStarted = isMoneyStarted(tripId);
         var fixed = cards.stream().filter(card -> card.isByHand()
                 || (isTreasurer(card) && (moneyStarted || !card.getMember().getId().equals(memberId))));
-        place(tripId, members, cards, new Keep(fixed.toList(), true));
+        // 방장이 총무를 빼 둔 방에서 답을 다시 내는 것만으로 총무가 되지 않게
+        var noTreasurer = cards.stream().noneMatch(RoleService::isTreasurer);
+        place(tripId, members, cards, new Keep(fixed.toList(), true, moneyStarted || noTreasurer));
     }
 
     // 다녀온 뒤에 운전이 바뀌면 끝난 기름값 정산이 달라진다
@@ -275,7 +279,15 @@ public class RoleService {
         return trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
     }
 
-    // 회비를 걷거나 쓴 돈을 적기 시작했으면 총무를 저절로 바꾸지 않는다. 돈을 받은 사람이 총무에서 빠지면 안 된다
+    // 다녀온 뒤에는 방장만 역할을 바꾼다. 운전을 남에게 넘겨 기름값 몫을 옮기지 못하게
+    private void requireHostAfterTrip(Long tripId, Member me) {
+        if (!me.isHost() && isOver(findTrip(tripId))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "다녀온 뒤에는 방장만 바꿀 수 있어요");
+        }
+    }
+
+    // 회비를 걷거나 쓴 돈을 적기 시작했으면 총무를 저절로 바꾸거나 앉히지 않는다. 돈을 받은 사람이 총무에서 빠지면 안 되고,
+    // 설문만 내고 총무가 되어 남이 적은 돈을 지울 수 있으면 안 된다
     private boolean isMoneyStarted(Long tripId) {
         return duesRepository.findByTripId(tripId).isPresent() || expenseRepository.countByTripId(tripId) > 0;
     }
@@ -289,7 +301,7 @@ public class RoleService {
     public RoleDto.Board recommend(Long tripId) {
         lockTrip(tripId);
         var cards = assignmentRepository.findByRoleTripIdOrderById(tripId);
-        place(tripId, findTrip(tripId).getAppMembers(), cards, new Keep(List.of(), false));
+        place(tripId, findTrip(tripId).getAppMembers(), cards, new Keep(List.of(), false, false));
         return board(tripId);
     }
 
@@ -335,6 +347,9 @@ public class RoleService {
             for (var j = 0; j < seats.size(); j++) {
                 var seat = seats.get(j);
                 var score = RoleScorer.score(surveys.get(memberId), seat.role().getKind()).value();
+                // 손님은 링크만 알면 누구나 된다. 남의 돈도 적고 지우는 총무는 방장이 직접 앉힐 때만 맡는다
+                var isGuestTreasurer = free.get(i).isGuest() && seat.role().getKind() == RoleKind.TREASURER;
+                if (isGuestTreasurer) score = RoleScorer.FORBIDDEN;
                 table[i][j] = (score + seat.bonus()) * SCORE_SCALE;
                 if (card == null || card.getRole() != seat.role()) continue;
                 table[i][j] += (seat.keepDriver() && score >= GLAD_TO_DRIVE) ? KEEP_DRIVER_BONUS : KEEP_BONUS;
@@ -352,6 +367,7 @@ public class RoleService {
     private static List<Seat> openSeats(List<Role> roles, Keep keep, int maxDrivers) {
         var seats = new ArrayList<Seat>();
         for (var role : roles) {
+            if (keep.noNewTreasurer() && role.getKind() == RoleKind.TREASURER) continue;
             var taken = (int) keep.fixed().stream().filter(card -> card.getRole() == role).count();
             var isDriver = role.getKind() == RoleKind.DRIVER;
             var capacity = isDriver ? Math.min(role.getCapacity(), maxDrivers) : role.getCapacity();
@@ -378,6 +394,12 @@ public class RoleService {
 
     private Trip findTrip(Long tripId) {
         return tripRepository.findWithMembersById(tripId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    }
+
+    // 지금 방에 있는 사람만
+    private Member findMember(Long tripId, Long memberId) {
+        return memberRepository.findByIdAndTripId(memberId, tripId).filter(member -> !member.isDeparted())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 

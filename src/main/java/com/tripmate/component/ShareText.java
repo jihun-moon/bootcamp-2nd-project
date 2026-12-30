@@ -22,6 +22,9 @@ public record ShareText(String url, String name) {
     private static final Pattern PHONE = Pattern.compile("^[\\d\\s()+-]{8,}$");
     private static final String TRAILING_PUNCTUATION = "[).,!]+$";
     private static final int MAX_NAME = 60;
+    // "https://a.com/x", "bit.ly/3AbCdE", "a.example.com". 점 뒤가 영문 두 글자 이상일 때만이라 "8.30"이나 "카페.봄"은 그대로 둔다
+    private static final Pattern ANY_LINK = Pattern.compile("(?i)https?://\\S+|\\S+\\.[a-z]{2,}(/\\S*)?(?=\\s|$)");
+    private static final int MAX_CARD_TITLE = 40;
 
     public static ShareText of(String pasted) {
         var link = URL.matcher(pasted);
@@ -38,6 +41,17 @@ public record ShareText(String url, String name) {
             break;
         }
         return new ShareText(url, name);
+    }
+
+    // 다른 사람이 적은 링크를 우리 카드나 방장 이름의 카톡에 싣지 않는다. 받는 사람은 방장이나 TripMate 가 보낸 줄 안다
+    public static String withoutLinks(String text) {
+        return ANY_LINK.matcher(text).replaceAll("(링크는 방에서)");
+    }
+
+    // 카톡 미리보기 카드에 넣는 방 이름. 방 이름에 "환급금 신청 ..." 같은 긴 글을 적어 우리 카드로 뿌리지 못하게 짧게 자른다
+    public static String cardTitle(String tripTitle) {
+        var title = withoutLinks(tripTitle).replaceAll("\\s+", " ").strip();
+        return title.length() > MAX_CARD_TITLE ? title.substring(0, MAX_CARD_TITLE) + "…" : title;
     }
 
     // 이름이 아닌 줄: 빈 줄, 주소, 전화번호, 앱이 붙이는 안내 글

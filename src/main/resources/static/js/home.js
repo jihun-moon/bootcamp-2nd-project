@@ -89,7 +89,8 @@ function bindTidy(trips) {
   };
   trips.forEach(function (trip) {
     var alone = trip.memberCount < 2;
-    var room = { id: trip.id, title: trip.title, memberId: trip.memberId, host: trip.host, alone: alone };
+    var room = { id: trip.id, title: trip.title, startDate: trip.startDate, memberId: trip.memberId,
+      host: trip.host, alone: alone };
     var note = formatPeriod(trip.startDate, trip.endDate) + (alone ? ' · 혼자 있는 방이라 나가면 지워져요' : '');
     $('<li>').append($('<label class="tidy-row">').append(
       $('<input type="checkbox">').data('room', room),

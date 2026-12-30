@@ -229,7 +229,7 @@ function markPaid(transfer, button) {
     .fail(function (xhr) {
       button.prop('disabled', false);
       if (xhr.status !== 409) return;
-      showToast('방금 다른 사람이 눌러서 이미 끝난 송금이에요.');
+      showToast('그사이 끝났거나 금액이 바뀐 송금이에요. 새로 불러온 금액을 봐 주세요.');
       loadSettle();
     });
 }
@@ -491,6 +491,12 @@ function addExpense(e) {
       delight($('#settle-transfers')[0]);
       showToast(kind[1] + ' ' + won(amount) + ' 저장했어요. 보낼 돈을 다시 계산했어요.');
     })
+    // "그래도 저장"을 안 누르고 닫으면 xhr 없이 온다
+    .fail(function (xhr) {
+      if (xhr && xhr.status === 400) {
+        showToast('더 적을 수 없어요. 한 사람이 100줄, 한 방에 300줄·10억 원까지예요.');
+      }
+    })
     .always(function () { button.prop('disabled', false); });
 }
 
@@ -593,10 +599,11 @@ function initSettle(trip) {
   var settlement = loadSettle();
   // 공유 단추를 누른 뒤 서버를 기다리면 휴대폰 공유 창이 "사용자가 누른 것"으로 안 쳐져 막힌다. 그래서 미리 받아 둔다
   loadSettleCode(false);
-  // 누가 돈을 적거나 장보기 금액을 고치면 모두의 화면이 다시 센다. 사람·규칙이 바뀌면(술 표시, 나가기) 방부터 다시 읽는다
+  // 누가 돈을 적거나 장보기 금액을 고치면 모두의 화면이 다시 센다. 역할도 본다(운전은 기름값 몫, 총무는 남의 돈 적기).
+  // 사람·규칙이 바뀌면(술 표시, 나가기) 방부터 다시 읽는다
   listen(tripId, function (changed) {
     if (changed === 'members' || changed === 'trip' || changed === 'all') loadTrip(tripId).done(settleTripChanged);
-    else if (changed !== 'roles' && changed !== 'stays') loadSettle();
+    else if (changed !== 'stays') loadSettle();
   });
   return settlement;
 }

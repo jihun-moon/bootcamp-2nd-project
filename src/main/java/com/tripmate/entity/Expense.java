@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 
 import java.time.LocalDate;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 // 여행에서 한 사람이 먼저 낸 돈 한 건(숙소 잔금, 기름값·톨비, 식비…). 장보기에서 "내가 살게"로 적은 돈은 장보기 표에 있어 여기 다시 적지 않는다
@@ -61,6 +62,11 @@ public class Expense {
 
     public void writeDetail(String detail) {
         this.detail = detail;
+    }
+
+    // 나눌 사람을 지금 사람들로 굳힌다. 직접 고른 줄은 그대로 둔다
+    public void keepSharers(List<Long> memberIds) {
+        if (sharerIds.isEmpty()) sharerIds.addAll(memberIds);
     }
 
     public String getDetail() { return detail; }

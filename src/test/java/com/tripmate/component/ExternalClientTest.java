@@ -43,6 +43,13 @@ class ExternalClientTest {
         return trip.addMember(user, "친구" + userId, false);
     }
 
+    private static void loginAsGuest() {
+        var context = SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("guest:1", null,
+                AuthorityUtils.createAuthorityList("ROLE_GUEST")));
+        SecurityContextHolder.setContext(context);
+    }
+
     @AfterEach
     void logout() {
         SecurityContextHolder.clearContext();
@@ -229,8 +236,62 @@ class ExternalClientTest {
         // 캐시에서 읽은 5000 은 안 세고 600 + 300 + 200 = 1100 이라 한도 1000 을 넘었다
         client.send(MINJI, client.newRequest(100, "시험"));
 
-        assertThatThrownBy(() -> client.sendMore(client.newRequest(100, "시험")))
+        assertThatThrownBy(() -> client.sendMore(seat(2L, 3L), client.newRequest(100, "시험")))
                 .isInstanceOf(ResponseStatusException.class);
+        server.verify();
+    }
+
+    @Test
+    void 한_사람은_하루_토큰의_4분의_1까지만_쓰고_다른_사람은_그대로_쓴다() {
+        server.expect(ExpectedCount.twice(), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        { "content": [], "usage": { "input_tokens": 200, "output_tokens": 100 } }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1000);
+
+        client.send(MINJI, client.newRequest(100, "시험"));
+
+        assertThatThrownBy(() -> client.sendMore(MINJI, client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
+        client.send(seat(1L, 3L), client.newRequest(100, "시험"));
+        server.verify();
+    }
+
+    @Test
+    void 손님은_모두_합쳐_하루_토큰의_절반까지라_로그인한_사람_몫이_남는다() {
+        server.expect(ExpectedCount.times(4), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(withSuccess("""
+                        { "content": [], "usage": { "input_tokens": 150, "output_tokens": 50 } }
+                        """, MediaType.APPLICATION_JSON));
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1000);
+
+        loginAsGuest();
+        for (long user = 11; user <= 13; user++) client.send(seat(1L, user), client.newRequest(100, "시험"));
+        assertThatThrownBy(() -> client.send(seat(1L, 14L), client.newRequest(100, "시험")))
+                .isInstanceOf(ResponseStatusException.class);
+
+        logout();
+        client.send(MINJI, client.newRequest(100, "시험"));
+        server.verify();
+    }
+
+    @Test
+    void 답을_기다리는_요청이_서른_개면_그다음은_503() {
+        // 가짜 AI 가 답하기 전에 또 부른다. 서른 겹이 모두 기다리는 중이라 서른한 번째는 AI 까지 가지 않는다
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var twoRounds = ExpectedCount.times(ClaudeClient.MAX_WAITING * 2);
+        server.expect(twoRounds, requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(request -> {
+                    client.sendMore(MINJI, client.newRequest(100, "시험"));
+                    return withSuccess().createResponse(request);
+                });
+
+        // 끝나면 자리를 돌려주므로 한 번 더 해도 서른 겹까지 들어간다
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> client.sendMore(MINJI, client.newRequest(100, "시험")))
+                    .isInstanceOfSatisfying(ResponseStatusException.class,
+                            e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+        }
         server.verify();
     }
 
@@ -261,10 +322,7 @@ class ExternalClientTest {
                         requestTo("https://api.anthropic.com/v1/messages"))
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
         var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
-        var context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated("guest:1", null,
-                AuthorityUtils.createAuthorityList("ROLE_GUEST")));
-        SecurityContextHolder.setContext(context);
+        loginAsGuest();
 
         for (int i = 0; i < ClaudeClient.GUEST_PER_HOUR; i++) client.send(MINJI, client.newRequest(100, "시험"));
 

@@ -86,9 +86,10 @@ function renderWait(isHost) {
     }
   } else if (answered < MIN_ANSWERS) {
     text = '설문 ' + answered + '/' + people.length + '명. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
+  } else if (isHost) {
+    text = '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.';
   } else {
-    text = isHost ? '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.'
-      : '아직 아무도 역할이 없어요. 카드를 눌러 옮길 수 있어요.';
+    text = '아직 아무도 역할이 없어요. ' + (isClosed() ? AFTER_TRIP_HOST_ONLY : '카드를 눌러 옮길 수 있어요.');
   }
   $('#board-wait').text(text).prop('hidden', !text).toggleClass('strong', !board.assignments.length);
 }
@@ -146,7 +147,7 @@ function columnSection(col, isHost) {
 function takeButton(col) {
   var role = col.role;
   var mine = col.cards.some(function (card) { return card.member.id === trip.meId; });
-  if (isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
+  if (isClosed() || isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
   var button = $('<button type="button" class="btn small take-role">');
   if (mine) return button.text('취소').click(function () { moveTo(trip.meId, UNASSIGNED); });
   return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
@@ -217,8 +218,15 @@ function isHostOnly(roleId) {
   return !!role && role.hostOnly && !findMe(trip).host;
 }
 
+// 다녀온 뒤에는 방장만 바꾼다. 운전이 바뀌면 끝난 기름값 정산이 달라진다. 서버도 막는다(403)
+var AFTER_TRIP_HOST_ONLY = '다녀온 뒤에는 방장만 역할을 바꿔요.';
+function isClosed() {
+  return !!trip.endDate && daysFromToday(trip.endDate) < 0 && !findMe(trip).host;
+}
+
 // 역할 고르기 창. 정원이 찬 칸도 고를 수 있게 둔다(서버도 막지 않는다). 손으로 한 명 더 넣는 건 사람 판단이다
 function openPicker(memberId) {
+  if (isClosed()) return showToast(AFTER_TRIP_HOST_ONLY);
   var now = currentRoleOf(memberId);
   if (isHostOnly(now)) {
     return showToast(memberId === trip.meId ? '넘겨줄 친구 카드를 누르면 총무를 넘길 수 있어요.' : TREASURER_HOST_ONLY);
@@ -350,6 +358,7 @@ function loadBoard() {
 function moveTo(memberId, roleId) {
   var before = currentRoleOf(memberId);
   if (memberId === null || before === roleId) return;
+  if (isClosed()) return showToast(AFTER_TRIP_HOST_ONLY);
   if (isHostOnly(before) || isHostOnly(roleId)) return showToast(TREASURER_HOST_ONLY);
   var prev = board.assignments.find(function (a) { return a.memberId === memberId; });
 

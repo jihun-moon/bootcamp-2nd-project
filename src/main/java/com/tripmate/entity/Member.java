@@ -3,6 +3,7 @@ package com.tripmate.entity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.DynamicUpdate;
 
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
@@ -43,6 +44,13 @@ public class Member {
     // 같은 사람의 다른 자리로 합쳐져 비운 자리. 나감과 달리 숙소 몫을 지지 않는다(그 몫은 남은 자리가 이미 진다)
     private Boolean merged;
 
+    // 떠나는 날이 지난 뒤에 들어왔다. 옛 초대 링크로 잘못 들어와도 몫이 생겨서, 이런 사람은 보낼 돈이 남아도 방장이 뺄 수 있다.
+    // 떠나는 날 들어온 사람은 같이 가는 친구라 표시하지 않는다(그날 만든 방은 모두가 그날 들어온다)
+    private Boolean joinedAfterStart;
+
+    // 여행을 떠난 뒤에 나갔다. 그때까지 같이 쓴 돈의 몫은 남는다. 안 그러면 다 보낸 정산이 다시 나뉘어 되살아난다
+    private Boolean leftAfterStart;
+
     // 늦게 오는 날·일찍 가는 날. 비면 처음부터 끝까지 함께. 그 밖의 날 쓴 돈(밥·술·기름값)은 기본으로 안 나눈다
     private LocalDate arriveOn;
     private LocalDate leaveOn;
@@ -65,6 +73,21 @@ public class Member {
         this.user = user;
         this.name = name;
         this.host = host;
+        this.joinedAfterStart = trip.getStartDate() != null && trip.getStartDate().isBefore(LocalDate.now());
+    }
+
+    // 이름에서 안 보이는 글자를 뺀다. 그중 U+202E 는 뒤 글자를 거꾸로 그려서 "지민"이 "민지"로 보이고 옆의 금액도 뒤집힌다.
+    // 이모지를 잇는 U+200D 만 둔다. 보이는 글자가 하나도 없으면(카톡 "투명 이름") 부를 수 있게 "친구"라고 한다
+    public static String cleanName(String name) {
+        var visible = name.replaceAll("[\\p{Cc}\\p{Cf}&&[^\\u200D]]", "").strip();
+        return plainName(visible).isEmpty() ? "친구" : visible;
+    }
+
+    // 같은 이름인지 견줄 때 쓰는 꼴. 띄어쓰기·괄호와 안 보이는 글자를 빼고, 자모로 풀려 저장된 한글과 전각 글자를 맞춘다.
+    // U+115F·U+1160·U+2800 은 글자로 치지만 빈칸처럼 그려진다
+    public static String plainName(String name) {
+        return Normalizer.normalize(name, Normalizer.Form.NFKC)
+                .replaceAll("[\\p{Cc}\\p{Cf}\\p{Z}\\p{M}()\\[\\]\\u115F\\u1160\\u2800]", "");
     }
 
     public void changeAvailableDates(Set<LocalDate> dates) {
@@ -95,20 +118,33 @@ public class Member {
     // 나중에 본인이 링크로 들어오면 방장이 "같은 사람" 합치기로 이 자리에 계정을 붙인다
     public boolean isNameOnly() { return user == null; }
 
-    // 설문 답은 SurveyService 가 지운다. 표시도 같이 내려야 다시 들어왔을 때 설문을 다시 받는다
+    // 설문 답은 SurveyService 가 지운다. 표시도 같이 내려야 다시 들어왔을 때 설문을 다시 받는다.
+    // 되는 날도 비운다. 정산에 필요한 것(이름, 술, 오는 날)만 남긴다
     void depart() {
+        leftAfterStart = isShareKept();
         departed = true;
         host = false;
         autoTalk = null;
         surveyDone = false;
+        availableDates.clear();
     }
 
     public void rejoin() {
         departed = null;
         merged = null;
+        leftAfterStart = null;
     }
 
     public boolean isDeparted() { return Boolean.TRUE.equals(departed); }
+
+    public boolean isJoinedAfterStart() { return Boolean.TRUE.equals(joinedAfterStart); }
+
+    // 지금 나가면 같이 쓴 돈의 몫이 남나. 원래 자리와 합친 자리는 남기지 않는다. 떠난 뒤에 들어온 사람을 방장이 뺄 때도 그렇다
+    public boolean isShareKept() {
+        return trip.isStarted() && !isMerged() && !(isKicked() && isJoinedAfterStart());
+    }
+
+    public boolean isSharer() { return !isDeparted() || Boolean.TRUE.equals(leftAfterStart); }
 
     public boolean isKicked() { return Boolean.TRUE.equals(kicked); }
 

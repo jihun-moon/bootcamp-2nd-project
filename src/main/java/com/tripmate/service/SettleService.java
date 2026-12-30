@@ -20,6 +20,8 @@ import com.tripmate.repository.ShoppingExtraRepository;
 import com.tripmate.repository.TripRepository;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,8 @@ public class SettleService {
     // 한 방에 적을 수 있는 쓴 돈·보냈어요 줄. 8명이 2박 3일에 많아야 수십 줄이라 넉넉하고, 끝없이 눌러 정산 화면을 망가뜨리는 것은 막는다
     private static final int MAX_EXPENSES = 300;
     private static final int MAX_PAYMENTS = 300;
+    // 한 사람이 방의 줄을 혼자 다 채우면 나머지가 못 적는다. 영수증을 모아 적는 방장·총무는 방 상한만 본다
+    private static final int MAX_EACH = 100;
     private static final long MAX_TOTAL = 1_000_000_000;
 
     private final TripRepository tripRepository;
@@ -153,6 +157,10 @@ public class SettleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 방에 모두 10억원까지 적을 수 있어요");
         }
         var trip = findTrip(tripId);
+        if (!recorderIds(trip).contains(me.getId())
+                && expenseRepository.countByTripIdAndPayerId(tripId, me.getId()) >= MAX_EACH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 사람이 " + MAX_EACH + "줄까지 적을 수 있어요");
+        }
         var memo = req.memo() == null ? null : req.memo().strip();
         // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
         var memberIds = trip.getMembers().stream().map(Member::getId).collect(Collectors.toSet());
@@ -161,7 +169,8 @@ public class SettleService {
         }
         var payer = payerOf(trip, me, req.payerId());
         var expense = new Expense(trip, payer, req.kind(), memo, req.amount(), req.sharerIds());
-        expense.changeSpentOn(req.spentOn());
+        // 여행 밖의 날이면 날짜를 비운다. 1999년으로 적으면 늦게 온 사람이 모두 "그날 없던 사람"이 되어 몫에서 빠진다
+        if (isDuringTrip(trip, req.spentOn())) expense.changeSpentOn(req.spentOn());
         expense.writeDetail(req.detail() == null || req.detail().isBlank() ? null : req.detail().strip());
         expenseRepository.save(expense);
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
@@ -170,6 +179,11 @@ public class SettleService {
             events.publishEvent(new TodoDone(tripId, payer.getId(), Nudge.Kind.SHOPPING));
         }
         return new SettleDto.AddResult(board(tripId), null);
+    }
+
+    private static boolean isDuringTrip(Trip trip, LocalDate day) {
+        if (day == null || trip.getStartDate() == null) return false;
+        return !day.isBefore(trip.getStartDate()) && !day.isAfter(trip.getEndDate());
     }
 
     // 낸 사람 본인이나 방장·총무만 지운다. 총무가 대신 적은 줄을 총무가 고칠 수 있게
@@ -261,12 +275,16 @@ public class SettleService {
 
     // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다).
     // 두 사람이 같이 눌렀으면 늦은 쪽은 보낼 줄이 이미 없으니 409. 안 그러면 두 번 보낸 것이 된다.
-    // 금액은 따지지 않는다. 화면에 적힌 대로 보낸 사이 쓴 돈이 늘었어도 보낸 것은 사실이고, 모자란 몫은 줄로 남는다
+    // 보낼 줄보다 큰 금액도 409. 1억을 보냈다고 적으면 남들이 그 사람에게 돈을 보내라는 줄이 생긴다.
+    // 적은 금액은 받는다. 화면에 적힌 대로 보낸 사이 쓴 돈이 늘었어도 보낸 것은 사실이고, 모자란 몫은 줄로 남는다
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
         lockTrip(tripId);
         if (paymentRepository.countByTripId(tripId) >= MAX_PAYMENTS) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 방에 " + MAX_PAYMENTS + "번까지 누를 수 있어요");
+        }
+        if (!me.isHost() && paymentRepository.countByTripIdAndMarkedByIdAndDuesNull(tripId, me.getId()) >= MAX_EACH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 사람이 " + MAX_EACH + "번까지 누를 수 있어요");
         }
         var trip = findTrip(tripId);
         var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
@@ -278,9 +296,12 @@ public class SettleService {
         if (from == null || to == null || from == to) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
         }
+        // 앞서 보낸 사람마다 100원 단위로 올린 만큼은 줄이 줄어 있어도 받는다
+        var rounding = WON_UNIT * trip.getEveryone().size();
         var waiting = board(tripId).transfers().stream().anyMatch(transfer ->
-                transfer.fromId().equals(req.fromId()) && transfer.toId().equals(req.toId()));
-        if (!waiting) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝난 송금이에요");
+                transfer.fromId().equals(req.fromId()) && transfer.toId().equals(req.toId())
+                        && req.amount() <= transfer.amount() + rounding);
+        if (!waiting) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝났거나 금액이 바뀐 송금이에요");
         paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         var board = board(tripId);
@@ -327,16 +348,16 @@ public class SettleService {
         return ids;
     }
 
-    // 여행을 떠난 뒤 보낼 돈이 남은 사람은 나가거나 빠질 수 없다. 나가면 그 사람 몫(식비·기름값)이
-    // 남은 사람끼리 다시 나뉘어, 안 낸 사람이 "나가기"로 빚을 남에게 넘기게 된다. 떠나기 전에는 낸 돈이 없어 막지 않는다
+    // 여행을 떠난 뒤 보낼 돈이 남은 사람은 나가거나 방을 지울 수 없다. 방을 나간 사람에게는 보내 달라고 할 길이 없고,
+    // 방을 지우면 누가 얼마를 보내야 하는지가 사라진다. 떠나기 전에는 낸 돈이 없어 막지 않는다.
+    // 떠난 뒤에 들어온 사람을 방장이 빼는 것은 막지 않는다. 옛 초대 링크로 잘못 들어온 사람에게도 몫이 생겨 뺄 길이 없어진다
     @Transactional(readOnly = true)
-    public void requireNothingToSend(Long tripId, Long memberId) {
-        var start = findTrip(tripId).getStartDate();
-        if (start == null || start.isAfter(LocalDate.now())) return;
+    public void requireNothingToSend(Long tripId, Long memberId, boolean byHost) {
+        var trip = findTrip(tripId);
+        if (!trip.isStarted()) return;
+        if (byHost && memberIn(trip, memberId).filter(Member::isJoinedAfterStart).isPresent()) return;
         var owes = board(tripId).transfers().stream().anyMatch(transfer -> transfer.fromId().equals(memberId));
-        if (owes) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "보낼 돈을 다 보낸 뒤에 나갈 수 있어요");
-        }
+        if (owes) throw new ResponseStatusException(HttpStatus.CONFLICT, "보낼 돈을 다 보낸 뒤에 할 수 있어요");
     }
 
     @EventListener
@@ -351,6 +372,18 @@ public class SettleService {
     @EventListener
     public void onMemberKicked(MemberKicked e) {
         linkRepository.findByTripId(e.tripId()).ifPresent(linkRepository::delete);
+    }
+
+    // 여행을 떠난 뒤에 누가 나가면 그때까지 적은 돈을 지금 나눈 사람으로 굳힌다. 나간 뒤에 적는 돈은 남은 사람끼리 나눈다.
+    // 기름값은 차와 역할을 보고 나누니, 다른 기능이 나간 사람의 차·역할을 지우기 전에 먼저 돈다
+    @EventListener
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    public void keepSharers(MemberLeaving e) {
+        if (!memberIn(findTrip(e.tripId()), e.memberId()).orElseThrow().isShareKept()) return;
+        var sharerIdsByExpense = board(e.tripId()).lines().stream().filter(line -> !line.shopping())
+                .collect(Collectors.toMap(SettleDto.Line::id, SettleDto.Line::sharerIds));
+        expenseRepository.findByTripIdOrderById(e.tripId())
+                .forEach(expense -> expense.keepSharers(sharerIdsByExpense.get(expense.getId())));
     }
 
     // 총무가 방을 나가면 회비 설정만 지운다(방장이 새 총무로 다시 정한다). 이미 낸 회비는 보낸 돈으로 남아
@@ -368,8 +401,9 @@ public class SettleService {
         var expenses = expenseRepository.findByTripIdOrderById(trip.getId());
         var driversExempt = trip.isDriverExemptFromFuel();
         var fuelSharers = fuelSharers(members, expenses, seating, driversExempt);
-        var drinkers = drinkers(trip);
+        var drinkers = drinkers(trip, members);
         var staySharers = staySharers(trip);
+        var headcount = trip.getSharers().size();
         var lines = new ArrayList<SettleDto.Line>();
         for (var expense : expenses) {
             var payer = expense.getPayer();
@@ -383,18 +417,28 @@ public class SettleService {
                 case STAY -> staySharers;
                 default -> members;
             };
-            // 직접 고른 사람이 있으면 그 사람들끼리(나간 사람은 빠진다). 다 빠졌으면 기본대로
-            var picked = members.stream().filter(m -> expense.getSharerIds().contains(m.getId())).toList();
+            // 직접 고른 사람이 있으면 그 사람들끼리. 다 빠졌으면 기본대로
+            var picked = pickedSharers(trip, expense);
             var sharers = picked.isEmpty() ? withoutAway(defaultSharers, expense) : picked;
 
             ledger.split(payer, expense.getAmount(), sharers);
 
-            var sharedBy = sharers.size() < defaultSharers.size() || !picked.isEmpty() ? sharers.size() : null;
+            // 기름값처럼 규칙이나 차 때문에 몇 명이 빠진 줄도 "3명만"이라고 보인다. 숨기면 운전을 바꿔 몫을 옮겨도 모른다
+            var sharedBy = sharers.size() < headcount ? sharers.size() : null;
             lines.add(new SettleDto.Line(expense.getId(), payer.getId(), nameOf(payer), expense.getKind().name(),
                     labelOf(expense), expense.getAmount(), false, sharedBy, expense.getSpentOn(), idsOf(sharers),
                     expense.getDetail()));
         }
         return lines;
+    }
+
+    // 직접 고른(또는 굳힌) 사람 가운데 몫을 지는 사람. 떠나기 전에 나간 사람은 빠지고, 숙소만 "예약금 안 돌려줘요"면 남는다
+    private static List<Member> pickedSharers(Trip trip, Expense expense) {
+        var stayOwed = expense.getKind() == ExpenseKind.STAY && trip.isStayOwedAfterLeaving();
+        return trip.getEveryone().stream()
+                .filter(member -> expense.getSharerIds().contains(member.getId()))
+                .filter(member -> member.isSharer() || (stayOwed && !member.isMerged()))
+                .toList();
     }
 
     // 그날 아직 안 왔거나 벌써 간 사람은 뺀다. 숙소는 방을 통째로 빌려서 그대로 다 같이.
@@ -432,8 +476,7 @@ public class SettleService {
     }
 
     // 술: 규칙을 켰을 때만 마시는 사람끼리(아무도 안 마시면 모두)
-    private static List<Member> drinkers(Trip trip) {
-        var members = trip.getMembers();
+    private static List<Member> drinkers(Trip trip, List<Member> members) {
         var drinkersOnly = trip.isDrinksSplitAmongDrinkers();
         var drinkers = members.stream().filter(m -> !drinkersOnly || m.drinks()).toList();
         return drinkers.isEmpty() ? members : drinkers;
@@ -450,8 +493,8 @@ public class SettleService {
 
     // 장보기 "내가 살게"에 적은 돈. 소주·맥주 줄은 술처럼 나눈다
     private List<SettleDto.Line> splitShopping(Trip trip, Ledger ledger) {
-        var members = trip.getMembers();
-        var drinkers = drinkers(trip);
+        var members = trip.getSharers();
+        var drinkers = drinkers(trip, members);
         var lines = new ArrayList<SettleDto.Line>();
         for (var claim : claimRepository.findByTripId(trip.getId())) {
             if (claim.getAmount() == null || claim.getAmount() <= 0) continue;

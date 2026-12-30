@@ -1,7 +1,9 @@
 package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
+import com.tripmate.entity.AppUser;
 import com.tripmate.entity.Assignment;
+import com.tripmate.repository.AppUserRepository;
 import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,8 @@ class RoleControllerTest {
     MockMvc mvc;
     @Autowired
     TripRepository tripRepository;
+    @Autowired
+    AppUserRepository appUserRepository;
 
     MockHttpSession host;
     MockHttpSession minji;
@@ -288,6 +292,56 @@ class RoleControllerTest {
                 """);
         mvc.perform(get("/api/trips/1/roles").session(minji))
                 .andExpect(jsonPath("$.assignments[?(@.roleId == 1)].memberId", contains(1)));
+    }
+
+    @Test
+    void 총무가_없는_방은_돈을_적은_뒤에_설문만으로_총무가_되지_않는다() throws Exception {
+        mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"memo\": \"고기\", \"amount\": 30000 }"))
+                .andExpect(status().isCreated());
+        for (var id = 1; id <= 3; id++) survey(id, "PLANNER", false);
+
+        assertThat(roleIds()).hasSize(3).doesNotContainValue(1);
+    }
+
+    @Test
+    void 방장이_비워_둔_총무_자리는_답을_다시_내도_비어_있다() throws Exception {
+        for (var id = 1; id <= 8; id++) survey(id, id == 1 ? "PLANNER" : "OUTLINE", false);
+        move(host, 1, null, versionOf(1)).andExpect(status().isOk());
+
+        survey(3, "PLANNER", false);
+        assertThat(roleIds()).doesNotContainValue(1);
+    }
+
+    @Test
+    void 손님은_설문만으로_총무가_되지_않고_방장이_앉힐_수는_있다() throws Exception {
+        survey(1, "SPONTANEOUS", false);
+        survey(3, "PLANNER", false);
+        // 도윤이 카카오 없이 이름만 넣고 들어온 사람이라면
+        var doyun = tripRepository.findWithMembersById(1L).orElseThrow().getMembers().get(2);
+        doyun.reassign(appUserRepository.save(AppUser.guest("도윤")));
+
+        recommend(host).andExpect(status().isOk());
+        assertThat(roleIds().get(3)).isNotEqualTo(1);
+        move(host, 3, 1, versionOf(3)).andExpect(status().isOk());
+    }
+
+    @Test
+    void 나간_사람에게는_역할을_못_준다() throws Exception {
+        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isNoContent());
+
+        move(host, 3, 4, null).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void 다녀온_뒤에는_방장만_역할을_바꾼다() throws Exception {
+        tripRepository.findById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+
+        move(minji, 2, 2, null).andExpect(status().isForbidden());
+        swap(minji, 2, 3).andExpect(status().isForbidden());
+        move(host, 2, 2, null).andExpect(status().isOk());
     }
 
     @Test

@@ -5,6 +5,7 @@ import com.tripmate.component.TripCleanup;
 import com.tripmate.entity.Member;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.TripRepository;
+import com.tripmate.service.SettleService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +41,8 @@ class WithdrawTest {
     TripRepository tripRepository;
     @Autowired
     TripCleanup tripCleanup;
+    @Autowired
+    SettleService settleService;
 
     private long newTrip(MockHttpSession who) throws Exception {
         var body = mvc.perform(post("/api/trips").session(who).contentType(MediaType.APPLICATION_JSON)
@@ -67,6 +70,20 @@ class WithdrawTest {
         var hosts = tripRepository.findById(1L).orElseThrow().getMembers().stream().filter(Member::isHost).toList();
         assertThat(hosts).hasSize(1);
         assertThat(hosts.get(0).getName()).isNotEqualTo("재현");
+    }
+
+    @Test
+    void 다녀와서_보낼_돈을_두고_탈퇴해도_그_몫이_남에게_안_넘어간다() throws Exception {
+        tripRepository.findWithMembersById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        mvc.perform(post("/api/trips/1/expenses").session(TestLogin.as(mvc, "민지"))
+                .contentType(MediaType.APPLICATION_JSON).content("{ \"kind\": \"FOOD\", \"amount\": 80000 }"));
+
+        mvc.perform(delete("/api/me").session(TestLogin.as(mvc, "도윤"))).andExpect(status().isNoContent());
+
+        var transfers = settleService.board(1L).transfers();
+        assertThat(transfers).hasSize(7).allMatch(transfer -> transfer.amount() == 10_000)
+                .anyMatch(transfer -> transfer.fromName().equals("도윤(나감)"));
     }
 
     @Test

@@ -72,6 +72,24 @@ class ShareTextTest {
     }
 
     @Test
+    void 카톡에_싣는_글에서는_남이_적은_링크를_뺀다() {
+        assertThat(ShareText.withoutLinks("모임 취소! 환불은 https://bit.ly/3AbCdE 에서"))
+                .isEqualTo("모임 취소! 환불은 (링크는 방에서) 에서");
+        assertThat(ShareText.withoutLinks("재현 차 · 오전 8:30 · naver.me/5abc")).isEqualTo("재현 차 · 오전 8:30 · (링크는 방에서)");
+        assertThat(ShareText.withoutLinks("kt-refund.example 확인")).isEqualTo("(링크는 방에서) 확인");
+        var plain = "[겨울 펜션 2.5] 내일 출발이에요.\n8.30 카페.봄 앞 · 삼겹살 3.4kg, 물 2.0L";
+        assertThat(ShareText.withoutLinks(plain)).isEqualTo(plain);
+    }
+
+    @Test
+    void 카드에_넣는_방_이름은_링크와_줄바꿈을_빼고_짧게_자른다() {
+        assertThat(ShareText.cardTitle("겨울 펜션 2박 3일")).isEqualTo("겨울 펜션 2박 3일");
+        assertThat(ShareText.cardTitle("환급금 미수령\n오늘까지 신청 https://kt-refund.example/a 인증"))
+                .isEqualTo("환급금 미수령 오늘까지 신청 (링크는 방에서) 인증");
+        assertThat(ShareText.cardTitle("가".repeat(100))).isEqualTo("가".repeat(40) + "…");
+    }
+
+    @Test
     void 링크가_없으면_붙여_넣은_글을_주소로_남기지_않는다() {
         assertThatThrownBy(() -> ShareText.of("javascript:alert(1)//https://가"))
                 .isInstanceOf(ResponseStatusException.class);

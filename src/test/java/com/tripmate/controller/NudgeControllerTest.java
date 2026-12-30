@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,18 @@ class NudgeControllerTest {
                 .andExpect(jsonPath("$[0].label").value("숙소 한 표"))
                 .andExpect(jsonPath("$[0].path").value("/stays"));
         mine(minji).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
+    void 소식은_다시_보내도_되지만_한_사람이_한_시간에_60번까지다() throws Exception {
+        var trip = JsonMapper.builder().build().readTree(mvc.perform(get("/api/trips/1").session(minji))
+                .andReturn().getResponse().getContentAsString());
+        var noisy = new TestApi(mvc).join("시끄러운 사람", trip).session();
+        var news = "{ \"memberIds\": [3], \"kind\": \"STAY_SET\" }";
+        for (int i = 0; i < 60; i++) nudge(noisy, news).andExpect(status().isOk());
+
+        nudge(noisy, news).andExpect(status().isTooManyRequests());
+        nudge(minji, news).andExpect(status().isOk());
     }
 
     @Test

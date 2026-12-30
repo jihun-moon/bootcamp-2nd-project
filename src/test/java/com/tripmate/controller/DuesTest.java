@@ -111,7 +111,7 @@ class DuesTest {
     // 숙소 560,000 은 도윤이 회비로, 고기 160,000 은 민지가 자기 돈으로 → 1인 90,000.
     // 회비 100,000 을 냈으니 민지는 170,000, 나머지 여섯은 10,000 씩. 모두 도윤에게서만 받는다
     @Test
-    void 회비를_걷은_방은_모두_총무하고만_주고받는다() throws Exception {
+    void 회비를_걷은_방은_모두_총무하고만_주고받고_총무는_한_번에_끝낸다() throws Exception {
         tripRepository.findWithMembersById(1L).orElseThrow()
                 .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
         setDues("재현", 100_000, 3).andExpect(status().isOk());
@@ -129,6 +129,10 @@ class DuesTest {
             var expected = transfer.get("toName").asString().equals("민지") ? 170_000 : 10_000;
             assertThat(transfer.get("amount").asInt()).isEqualTo(expected);
         }
+
+        mvc.perform(post("/api/trips/1/payments/all").session(TestLogin.as(mvc, "도윤"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"sending\": true, \"total\": 230000 }"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.transfers.length()").value(0));
     }
 
     private void spend(String name, String kind, int amount) throws Exception {

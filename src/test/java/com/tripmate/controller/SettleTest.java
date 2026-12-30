@@ -380,6 +380,40 @@ class SettleTest {
         }
     }
 
+    // total 은 화면에서 본 합
+    private ResultActions markAllPaid(String who, boolean sending, int total) throws Exception {
+        return mvc.perform(post("/api/trips/1/payments/all").session(TestLogin.as(mvc, who))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"sending\": " + sending + ", \"total\": " + total + " }"));
+    }
+
+    @Test
+    void 모두_받았어요는_내_줄만_한_번에_끝낸다() throws Exception {
+        // 재현은 도윤 40,000·서연 30,000 을, 민지는 서연과 나머지 넷에게 10,000 씩을 받는다
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 80000 }").andExpect(status().isCreated());
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 60000, \"sharerIds\": [3, 4] }").andExpect(status().isCreated());
+        assertThat(board("재현").get("transfers").size()).isEqualTo(7);
+
+        var settlement = JSON.readTree(markAllPaid("재현", false, 70_000)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+
+        assertThat(settlement.get("payments").size()).isEqualTo(2);
+        assertThat(settlement.get("transfers").size()).isEqualTo(5);
+        for (var transfer : settlement.get("transfers")) assertThat(transfer.get("toName").asString()).isEqualTo("민지");
+    }
+
+    @Test
+    void 모두_받았어요를_두_번_누르거나_본_합이_바뀌었으면_하나도_안_적는다() throws Exception {
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 80000 }").andExpect(status().isCreated());
+        markPaid("민지", 2, 1, 10_000).andExpect(status().isCreated());   // 내가 화면을 보는 사이 민지가 먼저 눌렀다
+
+        markAllPaid("재현", false, 70_000).andExpect(status().isConflict());
+        assertThat(board("재현").get("payments").size()).isEqualTo(1);
+        markAllPaid("재현", false, 60_000).andExpect(status().isCreated());
+        markAllPaid("재현", false, 60_000).andExpect(status().isConflict());
+        assertThat(board("재현").get("payments").size()).isEqualTo(7);
+    }
+
     // 화면에 뜬 "누가 누구에게" 줄의 금액. 줄이 없으면 0
     private int leftToSend(int fromId, int toId) throws Exception {
         for (var transfer : board("재현").get("transfers")) {

@@ -73,6 +73,11 @@ public final class SettleDto {
             Long lastPaymentId) {
     }
 
+    // POST /api/trips/1/payments/all  { "sending": true, "total": 1673500 }   내가 보낼(sending) 줄이나 받을 줄 모두
+    // total 은 화면에서 본 합. 그새 금액이 바뀌었으면 하나도 적지 않는다
+    public record AllPaidRequest(@NotNull Boolean sending, @Positive int total) {
+    }
+
     public record Paid(Long id, Long fromId, String fromName, Long toId, String toName, int amount,
             Long markedById, String markedByName, boolean dues) {
     }

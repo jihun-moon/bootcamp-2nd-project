@@ -3,7 +3,9 @@ package com.tripmate.controller;
 import com.tripmate.TestLogin;
 import com.tripmate.entity.Expense;
 import com.tripmate.entity.ExpenseKind;
+import com.tripmate.entity.Payment;
 import com.tripmate.repository.ExpenseRepository;
+import com.tripmate.repository.PaymentRepository;
 import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Set;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -37,6 +40,9 @@ class TripLimitTest {
 
     @Autowired
     ExpenseRepository expenseRepository;
+
+    @Autowired
+    PaymentRepository paymentRepository;
 
     @Test
     void 진행_중인_방은_한_사람이_20개까지_만든다() throws Exception {
@@ -79,6 +85,21 @@ class TripLimitTest {
         pay("민지", "{ \"kind\": \"FUEL\", \"amount\": 2000 }", 201);
         // 방장은 도윤이 낸 돈도 대신 적는다
         pay("재현", "{ \"kind\": \"FUEL\", \"amount\": 2000, \"payerId\": 3 }", 201);
+    }
+
+    @Test
+    void 모두_받았어요도_한_사람이_적는_100줄_안에서만_된다() throws Exception {
+        var trip = tripRepository.findWithMembersById(1L).orElseThrow();
+        var host = trip.getMembers().get(0);
+        var minji = trip.getMembers().get(1);
+        for (int i = 0; i < 95; i++) paymentRepository.save(new Payment(trip, minji, host, minji, 100));
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 80000 }", 201);
+
+        // 재현은 19,500(받은 9,500 을 더 돌려준다), 나머지 여섯은 10,000 씩
+        mvc.perform(post("/api/trips/1/payments/all").session(TestLogin.as(mvc, "민지"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{ \"sending\": false, \"total\": 79500 }"))
+                .andExpect(status().isBadRequest());
+        assertThat(paymentRepository.countByTripId(1L)).isEqualTo(95);
     }
 
     private void pay(String who, String body, int expected) throws Exception {

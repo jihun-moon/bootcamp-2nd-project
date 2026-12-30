@@ -285,17 +285,11 @@ public class SettleService {
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
         lockTrip(tripId);
-        if (paymentRepository.countByTripId(tripId) >= MAX_PAYMENTS) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 방에 " + MAX_PAYMENTS + "번까지 누를 수 있어요");
-        }
-        if (!me.isHost() && paymentRepository.countByTripIdAndMarkedByIdAndDuesNull(tripId, me.getId()) >= MAX_EACH) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 사람이 " + MAX_EACH + "번까지 누를 수 있어요");
-        }
+        checkPaymentLimit(tripId, me, 1);
         var trip = findTrip(tripId);
         var allowed = me.isHost() || me.getId().equals(req.fromId()) || me.getId().equals(req.toId());
         if (!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        // 나간 사람도 보낼·받을 줄에 나오니 그 줄도 끝낼 수 있게 나간 사람까지 찾는다
-        var memberById = trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
+        var memberById = everyoneById(trip);
         var from = memberById.get(req.fromId());
         var to = memberById.get(req.toId());
         if (from == null || to == null || from == to) {
@@ -308,11 +302,50 @@ public class SettleService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝났거나 금액이 바뀐 송금이에요");
         }
         paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
+        return boardAfterPayment(tripId, Set.of(from.getId()));
+    }
+
+    // 총무는 보내고 받을 줄이 사람 수만큼이라 하나씩 누르기 힘들다. 내 줄만 되고, 하나라도 못 적으면 모두 안 적는다.
+    // 화면에서 본 합과 다르면 그새 누가 돈을 적었거나 상대가 먼저 누른 것이라 다시 보게 한다
+    @Transactional
+    public SettleDto.Board markAllPaid(Long tripId, Member me, SettleDto.AllPaidRequest req) {
+        lockTrip(tripId);
+        var myLines = board(tripId).transfers().stream()
+                .filter(line -> me.getId().equals(req.sending() ? line.fromId() : line.toId())).toList();
+        if (myLines.stream().mapToInt(SettleDto.Transfer::amount).sum() != req.total()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝났거나 금액이 바뀐 송금이에요");
+        }
+        checkPaymentLimit(tripId, me, myLines.size());
+        var trip = findTrip(tripId);
+        var memberById = everyoneById(trip);
+        var markedBy = memberById.get(me.getId());
+        paymentRepository.saveAll(myLines.stream().map(line -> new Payment(trip, memberById.get(line.fromId()),
+                memberById.get(line.toId()), markedBy, line.amount())).toList());
+        return boardAfterPayment(tripId, myLines.stream().map(SettleDto.Transfer::fromId).collect(Collectors.toSet()));
+    }
+
+    private void checkPaymentLimit(Long tripId, Member me, int adding) {
+        if (paymentRepository.countByTripId(tripId) + adding > MAX_PAYMENTS) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 방에 " + MAX_PAYMENTS + "번까지 누를 수 있어요");
+        }
+        if (me.isHost()) return;
+        if (paymentRepository.countByTripIdAndMarkedByIdAndDuesNull(tripId, me.getId()) + adding > MAX_EACH) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "보냈어요는 한 사람이 " + MAX_EACH + "번까지 누를 수 있어요");
+        }
+    }
+
+    // 나간 사람도 보낼·받을 줄에 나오니 그 줄도 끝낼 수 있게 나간 사람까지 찾는다
+    private static Map<Long, Member> everyoneById(Trip trip) {
+        return trip.getEveryone().stream().collect(Collectors.toMap(Member::getId, m -> m));
+    }
+
+    // 두 사람에게 보낼 돈이 있으면 다 보냈을 때만 할 일이 끝난다
+    private SettleDto.Board boardAfterPayment(Long tripId, Set<Long> senderIds) {
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         var board = board(tripId);
-        // 두 사람에게 보낼 돈이 있으면 다 보냈을 때만
-        var allSent = board.transfers().stream().noneMatch(transfer -> transfer.fromId().equals(from.getId()));
-        if (allSent) events.publishEvent(new TodoDone(tripId, from.getId(), Nudge.Kind.SETTLE));
+        var stillSending = board.transfers().stream().map(SettleDto.Transfer::fromId).collect(Collectors.toSet());
+        senderIds.stream().filter(id -> !stillSending.contains(id))
+                .forEach(id -> events.publishEvent(new TodoDone(tripId, id, Nudge.Kind.SETTLE)));
         return board;
     }
 

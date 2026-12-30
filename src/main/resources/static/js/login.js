@@ -43,7 +43,7 @@ var ROLES = [
 var stage = $('.login-stage');
 var view = stage.find('.stage-scroll');
 var stopped = false;
-var friday = tripFriday();
+var friday = exampleFriday();
 
 async function playStage() {
   fillTrip();
@@ -56,17 +56,6 @@ async function playStage() {
     await closeWindow();
     view.html(firstScreen).scrollTop(0);
   }
-}
-
-// 두 주 뒤부터 보아, 일요일까지 한 달 안에 드는 첫 금요일. 언제 열어도 달력 한 장에 여행이 다 보인다
-function tripFriday() {
-  var day = addDays(isoDate(today()), 14);
-  while (weekday(day) !== 5 || day.slice(0, 7) !== addDays(day, 2).slice(0, 7)) day = addDays(day, 1);
-  return day;
-}
-
-function weekday(date) {
-  return new Date(date + 'T00:00:00').getDay();
 }
 
 // 오늘에 맞춰 날짜를 채운다. 달력은 실제 방의 것(dates.js)을 그대로 그린다

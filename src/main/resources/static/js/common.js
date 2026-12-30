@@ -261,6 +261,26 @@ function isoDate(day) {
   return day.getFullYear() + '-' + month + '-' + String(day.getDate()).padStart(2, '0');
 }
 
+// "2027-01-15" 에서 며칠 뒤. addDays("2027-01-15", 2) -> "2027-01-17"
+function addDays(iso, days) {
+  var day = new Date(iso + 'T00:00:00');
+  day.setDate(day.getDate() + days);
+  return isoDate(day);
+}
+
+// 일요일 0, 토요일 6
+function weekday(iso) {
+  return new Date(iso + 'T00:00:00').getDay();
+}
+
+// 로그인 장면·체험 방·소개 페이지에 나오는 예시 여행의 첫날. 날짜를 박아 두면 몇 주 뒤에는 지난 여행으로 보인다.
+// 두 주 뒤부터 보아, 일요일까지 한 달 안에 드는 첫 금요일이라 달력 한 장에 여행이 다 보인다
+function exampleFriday() {
+  var day = addDays(isoDate(today()), 14);
+  while (weekday(day) !== 5 || day.slice(0, 7) !== addDays(day, 2).slice(0, 7)) day = addDays(day, 1);
+  return day;
+}
+
 // "2027-01-16" -> "16일(토)"
 function dayLabel(iso) {
   var day = new Date(iso + 'T00:00:00');

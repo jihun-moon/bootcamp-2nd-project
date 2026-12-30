@@ -20,8 +20,8 @@ function shortDday(startDate, endDate) {
   return daysFromToday(endDate || startDate) >= 0 ? '여행 중' : '다녀왔어요';
 }
 
-// GET: /api/me/trips  -> [{ "id": 1, "title": "겨울 펜션 2박 3일", "destination": "가평", "startDate": "2027-01-15",
-//                           "memberId": 7, "memberCount": 8, "surveyDone": 3, "host": true, "todo": ["survey"] }]
+// GET: /api/me/trips  -> [{ "id": 1, "title": "강릉 동기모임", "destination": "강릉", "startDate": "2027-01-15",
+//                           "memberId": 7, "memberCount": 6, "surveyDone": 3, "host": true, "todo": ["survey"] }]
 // 할 일 있는 방을 앞에 둔다(들어온 김에 바로 하게).
 // api() 는 401 이면 로그인 화면으로 보낸다. 첫 화면은 그사이 로그인이 풀려도 그대로 보여야 해서 $.ajax 를 직접 쓴다
 var TRIPS_SHOWN = 3;
@@ -168,7 +168,7 @@ function tripCard(trip) {
     .append(thumb, body, button);
 }
 
-// 휴대폰 장면: 겨울 펜션 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
+// 휴대폰 장면: 강릉 여행 계획으로 시끄러운 단톡방. 메시지가 "…"(입력 중) 뒤에 하나씩, 마지막에 방장이 TripMate 링크를 던지고 끝 → 처음부터.
 // 앱 화면은 바로 아래 영상 띠와 이야기 절이 보여 주니 여기서는 단톡방만 보인다.
 // 화면 밖이면 멈춘다(보지도 않는데 계속 돌지 않게). 움직임 줄이기면 재생하지 않고 결과 화면만 둔다
 // 줄마다 똑같이 2초씩 쉬면 초대 카드가 나오기 전에 다들 내려가 버린다. 짧은 말은 짧게 쉰다
@@ -196,7 +196,7 @@ function playPhone(phone) {
   (async function loop() {
     for (;;) {
       $(chatSteps).removeClass('shown');
-      if (unread) unread.textContent = '7';
+      if (unread) unread.textContent = '5';
       // 첫 바퀴는 앞 네 줄을 바로 띄운다. 들어오자마자 빈 휴대폰이면 고장 난 것처럼 보이고,
       // 말풍선 하나로는 "우리 단톡방 얘기네"가 안 된다
       if (!firstRound) await wait(600);
@@ -226,8 +226,8 @@ async function showChatLine(line, typing, unread) {
     typing.detach();
   }
   line.classList.add('shown');
-  // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(7 → 1). 다 읽기 전에 민지가 답한다
-  if (mine && unread) readOneByOne(unread, [6, 5, 3, 2, 1]);
+  // 카톡처럼 친구들이 읽을 때마다 노란 숫자가 줄어든다(5 → 1). 다 읽기 전에 서연이 답한다
+  if (mine && unread) readOneByOne(unread, [4, 3, 2, 1]);
   await wait(mine ? INVITE_READ_MS : readMs(line));
 }
 
@@ -273,17 +273,19 @@ function onceSeen(el, part, run) {
 
 // 물어보기 예시 대화. 말풍선과 저장 칸은 실제 물어보기 창(assistant.js)과 같은 모양·같은 말이다
 var AI_TALKS = {
-  todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 숲속 독채 펜션이 4표로 앞서요.',
-    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표하기' },
+  todo: { question: '나 지금 뭐 하면 돼?', answer: '숙소 투표만 하면 돼요. 회비는 이미 냈어요.\n지금은 사천진 오션뷰 독채가 4표로 앞서요.',
+    title: '사천진 오션뷰 독채', detail: '내 표를 여기에 넣어요', button: '투표하기' },
   stay: { question: '숙소 못 고르겠어. 네가 골라 줘',
-    answer: '숲속 독채 펜션을 권해요. 다들 원한 독채에 바베큐장이 있고 1인 8만 원이에요.\n물놀이가 먼저면 강변 온수풀 풀빌라예요.',
-    title: '숲속 독채 펜션', detail: '내 표를 여기에 넣어요', button: '투표하기' },
+    answer: '사천진 오션뷰 독채를 권해요. 다들 원한 독채에 바베큐장이 있고 1인 7만 8천 원이에요.\n'
+      + '값이 먼저면 1인 6만 5천 원인 솔숲 복층 펜션이에요.',
+    title: '사천진 오션뷰 독채', detail: '내 표를 여기에 넣어요', button: '투표하기' },
   paid: { question: '숯 1만 8천 원 내가 냈어', answer: '이렇게 적을까요? 맞으면 눌러 주세요.',
-    title: '쓴 돈 18,000원', detail: '식비 · 숯 · 하준 님이 냄', button: '저장' },
-  many: { question: '모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 보드게임은 내가 챙길게. 아 맞다 기름값 5만 2천 원 내가 냈어',
-    answer: '네 가지 챙겼어요. 맞는지 보고 저장해 주세요.', title: '8시 30분에 모이기 외 3개',
-    detail: '어머니 · 보드게임 · 기름값 52,000원', button: '모두 저장' },
-  memo: { question: '우리 뭐 빠졌어?', answer: '메모랑 목록을 봤어요. 고기는 있는데 집게와 가위가 없어요.\n예린 님 새우 알레르기도 적혀 있으니 해산물은 따로 구워요.',
+    title: '쓴 돈 18,000원', detail: '식비 · 숯 · 지원 님이 냄', button: '저장' },
+  many: { question: '나 토요일 밤에 먼저 가야 돼. 보드게임은 내가 챙길게, 마시멜로도 사자. 아 맞다 휴게소에서 3만 2천 원 내가 냈어',
+    answer: '네 가지 챙겼어요. 맞는지 보고 저장해 주세요.', title: '토요일까지 있기 외 3개',
+    detail: '보드게임 챙기기 · 마시멜로 사기 · 쓴 돈 32,000원', button: '모두 저장' },
+  memo: { question: '우리 뭐 빠졌어?',
+    answer: '메모랑 목록을 봤어요. 고기는 있는데 집게와 가위가 없어요.\n준호 님 땅콩 알레르기도 적혀 있으니 땅콩 든 과자는 빼요.',
     title: '챙겨 갈 것에 추가', detail: '집게 1개 · 가위 1개', button: '추가' }
 };
 var aiTalkRound = 0;  // 도중에 다른 말을 누르면 앞 대화는 이 번호가 달라져 멈춘다
@@ -392,7 +394,7 @@ var SCENES = {
   dues: { panel: 'overview', from: '.dues-count', next: '[data-goto]', play: [
     { tap: '[data-poke]' },
     { tap: '.push-open' }] },
-  eve: { panel: 'overview', from: '.ov-cars', next: '[data-ride="jaehyun"]', talk: true, play: [
+  eve: { panel: 'overview', from: '.ov-cars', next: '[data-ride="taeyun"]', talk: true, play: [
     { tap: '.push-open' },
     { point: '.car.mine' }] },
   duty: { panel: 'overview', from: '#duty-draw', next: '#duty-kinds .toggle:nth-child(2)', play: [
@@ -545,7 +547,7 @@ function scrollInPhone(view, distance, behavior) {
   view.querySelector('.live-scroll').scrollBy({ top: distance * LIVE_WIDTH / view.clientWidth, behavior: behavior });
 }
 
-// 휴대폰 안 아래에 잠깐 뜨는 소식("시우가 방금 회비를 냈어요.")
+// 휴대폰 안 아래에 잠깐 뜨는 소식("태윤이가 방금 회비를 냈어요.")
 function showLiveNews(view, message) {
   var news = $(view).find('.live-news').text(message);
   restartAnimation(news[0], 'on');
@@ -901,6 +903,9 @@ $(function () {
   });
   countVisit('HOME');
   loadMyTrips();
+  // 단톡방 날짜는 어제. 박아 두면 몇 달 뒤에 옛날 대화로 보인다. 카톡처럼 "2026년 12월 29일 화요일"
+  var yesterday = addDays(isoDate(today()), -1);
+  $('#chat-day').text(yesterday.slice(0, 4) + '년 ' + longDay(yesterday));
   stickyAfterHero();
   rotateHero();
   backgroundVideos();

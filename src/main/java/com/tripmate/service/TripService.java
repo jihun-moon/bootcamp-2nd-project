@@ -40,9 +40,9 @@ public class TripService {
     private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
     private static final String DUO_INVITE = "둘이 가는 여행 · 앱 설치 없이 링크만 누르면 들어와요";
-    // 카톡 초대 미리보기 그림. 방 머리 사진과 같은 여행지 사진이라 받은 친구가 "우리 가평 여행"을 바로 알아본다.
-    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/share/invite-지역.jpg(1200x630)
-    private static final Map<String, String> INVITE_IMAGE_BY_REGION = Map.ofEntries(
+    // 초대 화면과 카톡 미리보기에 쓰는 여행지 사진 이름. 방 머리 사진과 같아서 받은 친구가 "우리 강릉 여행"을 바로 알아본다.
+    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 사진은 static/img/region, 카톡 그림은 static/img/share/invite-지역.jpg
+    private static final Map<String, String> PHOTO_BY_REGION = Map.ofEntries(
             Map.entry("가평", "gapyeong"), Map.entry("강릉", "gangneung"), Map.entry("양양", "yangyang"),
             Map.entry("속초", "sokcho"), Map.entry("춘천", "chuncheon"), Map.entry("태안", "taean"),
             Map.entry("부산", "busan"), Map.entry("경주", "gyeongju"), Map.entry("여수", "yeosu"),
@@ -379,22 +379,26 @@ public class TripService {
             var joinedLine = done > 0
                     ? members.size() + "명 중 " + done + "명이 벌써 설문했어요" + INVITE_PITCH
                     : "지금 " + members.size() + "명 들어와 있어요" + INVITE_PITCH;
-            return new TripDto.InvitePreview("'" + ShareText.cardTitle(trip.getTitle()) + "' 여행에 초대받았어요",
-                    surveyNeeded ? joinedLine : DUO_INVITE,
-                    inviteImage(trip.getDestination(), trip.getStartDate()), surveyNeeded);
+            var title = "'" + ShareText.cardTitle(trip.getTitle()) + "' 여행에 초대받았어요";
+            var description = surveyNeeded ? joinedLine : DUO_INVITE;
+            var photo = photoName(trip.getDestination(), trip.getStartDate());
+            if (photo == null) {
+                return new TripDto.InvitePreview(title, description, "/img/share/invite.jpg", "/img/photo/sea.jpg",
+                        surveyNeeded);
+            }
+            return new TripDto.InvitePreview(title, description, "/img/share/invite-" + photo + ".jpg",
+                    "/img/region/" + photo + ".jpg", surveyNeeded);
         });
     }
 
-    // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진(여름·날짜 없음은 바다 사진). 방 머리 사진 고르는 차례와 같다
-    private String inviteImage(String destination, LocalDate startDate) {
-        var region = INVITE_IMAGE_BY_REGION.get(destination);
-        if (region != null) return "/img/share/invite-" + region + ".jpg";
-        if (startDate == null) return "/img/share/invite.jpg";
+    // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진. 여름이거나 날짜가 없으면 null(바다). 방 머리 사진 고르는 차례와 같다
+    private String photoName(String destination, LocalDate startDate) {
+        var region = PHOTO_BY_REGION.get(destination);
+        if (region != null || startDate == null) return region;
         int month = startDate.getMonthValue();
-        if (month == 12 || month <= 2) return "/img/share/invite-winter.jpg";
-        if (month <= 5) return "/img/share/invite-spring.jpg";
-        if (month >= 9) return "/img/share/invite-autumn.jpg";
-        return "/img/share/invite.jpg";
+        if (month == 12 || month <= 2) return "winter";
+        if (month <= 5) return "spring";
+        return month >= 9 ? "autumn" : null;
     }
 
     // 손님 참여 전에 방이 있는지, 손님 상한을 넘지 않는지 먼저 본다. 계정을 만든 뒤에 막히면 빈 손님 계정이 남는다.

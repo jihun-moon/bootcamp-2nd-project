@@ -789,7 +789,7 @@ function dateSteps(me) {
     done: picked, href: picked ? '#btn-rename' : '#dates-card' };
   if (picked) return [step];
   step.headline = '되는 날을 눌러 주세요';
-  step.why = '모두의 되는 날이 겹치면 좋은 날짜를 골라 드려요.';
+  step.why = '친구마다 되는 날을 누르면 다 같이 되는 날짜를 골라 드려요.';
   step.button = '되는 날 누르기';
   if (!me.host) {
     step.done = !!myDates && myDates.size > 0;

@@ -1,26 +1,26 @@
-// 체험 방: 탭 바꾸기와, 하준이 되어 다섯 가지를 해 보는 아래 안내. 방 안의 단추는 demo-room.js
+// 체험 방: 탭 바꾸기와, 지원이 되어 다섯 가지를 해 보는 아래 안내. 방 안의 단추는 demo-room.js
 // 안내 차례. target 은 그 일을 하는 단추, did 는 demo-room.js 가 알려 주는 이름
 var MISSIONS = [
   { did: 'vote', tab: 'stays', target: '[data-vote]', ask: '마음에 드는 숙소에 한 표 던져 보세요', go: '숙소 보기' },
   { did: 'claim', tab: 'shopping', list: 'bring', target: '[data-claim]', ask: '같이 쓸 것 하나만 챙겨 보세요', go: '챙겨 갈 것 보기' },
-  { did: 'poke', tab: 'overview', target: '[data-poke]', ask: '회비 안 낸 시우를 콕 찔러 보세요', go: '시우 찌르기' },
+  { did: 'poke', tab: 'overview', target: '[data-poke]', ask: '회비 안 낸 태윤이를 콕 찔러 보세요', go: '태윤이 찌르기' },
   { did: 'eve', tab: 'overview', target: '.ov-cars', ask: '출발 전날 저녁이에요. 카톡이 왔네요', go: '카톡 보기' },
-  { did: 'received', tab: 'receipt', target: '[data-received]', ask: '다녀왔어요. 도윤이한테 돈 받았으면 눌러요', go: '정산 보기' }
+  { did: 'received', tab: 'receipt', target: '[data-received]', ask: '다녀왔어요. 서연이한테 돈 받았으면 눌러요', go: '정산 보기' }
 ];
 var missionsDone = [];
 
-// 예시 숙소 자리(가평 안 아무 데나 고른 곳). 이름표는 실제 방처럼 1인 값이다
+// 예시 숙소 자리(그 동네 안 아무 데나 고른 곳). 이름표는 실제 방처럼 1인 값이다
 var DEMO_STAYS = [
-  { card: 'stay-forest', title: '숲속 독채 펜션', label: '1인 8만원', x: 127.4302, y: 37.8016 },
-  { card: 'stay-river', title: '강변 온수풀 풀빌라', label: '1인 10.3만원', x: 127.5231, y: 37.7624 },
-  { card: 'stay-valley', title: '계곡 앞 민박', label: '1인 4.5만원', x: 127.4875, y: 37.9147 }
+  { card: 'stay-ocean', title: '사천진 오션뷰 독채', label: '1인 7.8만원', x: 128.8776, y: 37.8367 },
+  { card: 'stay-hanok', title: '초당 한옥 독채', label: '1인 6.6만원', x: 128.9130, y: 37.7905 },
+  { card: 'stay-forest', title: '솔숲 복층 펜션', label: '1인 6.5만원', x: 128.8480, y: 37.8570 }
 ];
 // 차 지도도 실제 방처럼 태우는 곳과 도착지를 찍는다. 길 선은 서버가 재 줘야 나와서 여기서는 그리지 않는다
 var DEMO_STOPS = [
-  { label: '재현 차', x: 126.9139, y: 37.5496 },
-  { label: '민지 차', x: 126.9999, y: 37.2660 }
+  { label: '준호 차', x: 126.9156, y: 37.5511 },
+  { label: '태윤 차', x: 127.1284, y: 37.4120 }
 ];
-var DEMO_GOAL = { label: '가평', x: 127.5096, y: 37.8315 };
+var DEMO_GOAL = { label: '강릉', x: 128.8759, y: 37.7521 };
 var mapDrawn = false;
 
 function drawDemoCars() {
@@ -30,7 +30,6 @@ function drawDemoCars() {
     drawPlaces(box[0], DEMO_STOPS, DEMO_GOAL);
   });
 }
-
 
 // 숨은 탭에서 그리면 지도 크기가 0 이라 숙소 탭을 처음 열 때 그린다. 지도를 못 받으면 카드만 남는다
 function drawDemoMap() {

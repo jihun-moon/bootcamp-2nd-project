@@ -123,8 +123,8 @@ public final class TripDto {
     }
 
     // GET /join/{inviteCode} 화면의 og 태그. 카톡 미리보기에 방 이름·참여 수와 여행지 사진 그림(image, /img/share/...)이 뜬다.
-    // surveyNeeded 가 false 면 둘이 가는 방이라 "설문 1분" 안내를 그리지 않는다
-    public record InvitePreview(String title, String description, String image, boolean surveyNeeded) {
+    // photo 는 초대 화면 맨 위에 까는 글 없는 여행지 사진. surveyNeeded 가 false 면 둘이 가는 방이라 "설문 1분" 안내를 안 그린다
+    public record InvitePreview(String title, String description, String image, String photo, boolean surveyNeeded) {
     }
 
     public record MemberResponse(Long id, String name, boolean host, boolean surveyDone, String imageUrl,

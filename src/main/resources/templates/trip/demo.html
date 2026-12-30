@@ -2,7 +2,7 @@
 <html lang="ko" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/common :: head('체험 방')}"></head>
 <body th:data-map-key="${mapKey}">
-<!-- 로그인 없이 눌러 보는 체험 방. DB·API 를 쓰지 않고 실제 화면과 같은 부품(클래스)으로 예시 여행 하나를 보여 준다. 나는 하준이다.
+<!-- 로그인 없이 눌러 보는 체험 방. DB·API 를 쓰지 않고 실제 화면과 같은 부품(클래스)으로 예시 여행 하나를 보여 준다. 나는 지원이다.
      누르면 이 화면에서만 바뀐다(demo-room.js). 소개 페이지의 휴대폰도 아래 tabs·room 조각을 그대로 끼워 쓴다 -->
 <div class="page">
   <header class="trip-header" th:with="inDemo=true">
@@ -10,9 +10,9 @@
       <a th:replace="~{fragments/common :: logo}"></a>
       <a th:href="@{/trips/new}" class="btn">우리 방 만들기</a>
     </div>
-    <p class="hint demo-banner">체험 방이에요. 여기서는 내가 <b>하준</b>이에요. 마음껏 눌러 보세요. 저장은 안 돼요.</p>
-    <h1 id="trip-title">겨울 펜션 2박 3일</h1>
-    <p class="muted">가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</p>
+    <p class="hint demo-banner">체험 방이에요. 여기서는 내가 <b>지원</b>이에요. 마음껏 눌러 보세요. 저장은 안 돼요.</p>
+    <h1 id="trip-title">강릉 동기모임</h1>
+    <p class="muted trip-when">강릉 · 2박 3일 · 6명</p>
     <nav class="tabs" role="tablist" th:fragment="tabs">
       <button type="button" class="tab active" data-tab="overview" role="tab" aria-selected="true">개요</button>
       <button type="button" class="tab" data-tab="survey" role="tab" aria-selected="false">설문</button>
@@ -29,14 +29,14 @@
   <main>
     <div class="demo-room" th:fragment="room">
     <!-- 개요: 실제 방 개요와 같은 칸·배치(휴대폰은 위아래 한 줄, PC 는 왼쪽 할 일 / 오른쪽 사람·규칙·차·회비).
-         값은 실제 방에서 8명이 끝까지 정했을 때 나오는 것(재현 마포·민지 수원 두 차, 회비 10만 원) -->
+         값은 실제 방에서 6명이 끝까지 정했을 때 나오는 것(준호 마포·태윤 성남 두 차, 회비 10만 원). 날짜는 demo-room.js 가 채운다 -->
     <section class="stack ov-grid brief" data-panel="overview" data-phase="before">
       <div class="ov-cover cover-wrap">
-        <img class="cover thin" th:src="@{/img/region/gapyeong.jpg}" alt="안개 낀 북한강과 소나무" width="1200" height="600">
-        <span class="dday">가평까지 D-21</span>
+        <img class="cover thin" th:src="@{/img/region/gangneung.jpg}" alt="파도치는 강릉 앞바다와 정자" width="1000" height="667">
+        <span class="dday"></span>
       </div>
       <div class="ov-main">
-        <!-- 지금 나에게 맞는 할 일 하나와 내가 할 일 전부. 하준은 투표만 남은 참여자다. 투표하면 글이 바뀐다(demo-room.js drawNext) -->
+        <!-- 지금 나에게 맞는 할 일 하나와 내가 할 일 전부. 지원은 투표만 남은 참여자다. 투표하면 글이 바뀐다(demo-room.js drawNext) -->
         <div class="ov-next box stack">
           <h2 class="next-title">숙소만 한 표 눌러 주세요</h2>
           <p class="muted next-text">올라온 숙소 중에 마음에 드는 곳을 누르면 끝이에요.</p>
@@ -48,30 +48,47 @@
             <li><a href="#" class="progress-row done" data-goto="overview"><span class="progress-mark" aria-hidden="true">✓</span><span class="strong">회비</span><span class="muted small">냈어요</span></a></li>
           </ol>
         </div>
-        <!-- 여행 코스: 방장이 추천받아 정한 뒤의 꼴(course.js). 여기서는 첫날만 보인다 -->
+        <!-- 여행 코스: 방장이 추천받아 정한 뒤의 꼴(course.js). 떠나기 전에는 첫날만 펴 둔다 -->
         <div class="box stack">
           <h2>여행 코스</h2>
-          <h3>첫날 15일(금)</h3>
-          <ol class="place-list">
-            <li><span class="place-no" aria-hidden="true">1</span><div><span class="strong">OO막국수</span><p class="muted small">점심</p></div></li>
-            <li><span class="place-no" aria-hidden="true">2</span><div><span class="strong">OO수목원</span><p class="muted small">구경</p></div></li>
-            <li><span class="place-no" aria-hidden="true">3</span><div><span class="strong">가평 OO마트</span><p class="muted small">장보기</p></div></li>
-          </ol>
-          <button type="button" class="link small" data-in-room="진짜 방에서는 날마다 갈 곳이 지도에 번호로 나와요. 이름을 누르면 카카오맵이 열려요.">다른 날도 보기</button>
+          <p class="muted small">영업 시간과 쉬는 날은 이름을 눌러 확인해 주세요.</p>
+          <section class="stack"><h3 data-day="0">첫날</h3><ol class="place-list">
+            <li><span class="place-no" aria-hidden="true">1</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/초당순두부마을">초당순두부마을&nbsp;↗</a><p class="muted small">점심</p></div></li>
+            <li><span class="place-no" aria-hidden="true">2</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/경포호">경포호&nbsp;↗</a><p class="muted small">구경</p></div></li>
+            <li><span class="place-no" aria-hidden="true">3</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/사천농협 하나로마트">사천농협 하나로마트&nbsp;↗</a><p class="muted small">장보기</p><a href="#" class="link small" data-goto="shopping">메모 보기</a></div></li>
+          </ol></section>
+          <section class="stack" hidden><h3 data-day="1">2일째</h3><ol class="place-list">
+            <li><span class="place-no" aria-hidden="true">4</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/정동진">정동진&nbsp;↗</a><p class="muted small">구경</p></div></li>
+            <li><span class="place-no" aria-hidden="true">5</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/주문진항">주문진항&nbsp;↗</a><p class="muted small">점심</p></div></li>
+            <li><span class="place-no" aria-hidden="true">6</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/안목해변 커피거리">안목해변 커피거리&nbsp;↗</a><p class="muted small">카페</p></div></li>
+          </ol></section>
+          <section class="stack" hidden><h3 data-day="2">3일째</h3><ol class="place-list">
+            <li><span class="place-no" aria-hidden="true">7</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/오죽헌">오죽헌&nbsp;↗</a><p class="muted small">구경</p></div></li>
+            <li><span class="place-no" aria-hidden="true">8</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/강릉중앙시장">강릉중앙시장&nbsp;↗</a><p class="muted small">점심</p></div></li>
+          </ol></section>
+          <button type="button" class="link small" data-other-days>다른 날도 보기</button>
         </div>
         <div class="ov-dues box stack">
           <h2>회비</h2>
-          <p class="strong">1인 100,000원 · 도윤에게</p>
-          <p class="small dues-count">6/7명 냈어요</p>
-          <div class="bar thin" aria-hidden="true"><div class="fill dues-bar" style="width:86%"></div></div>
-          <p class="muted small dues-pot">회비 700,000원 모이는 중 (총무 몫 포함)</p>
+          <p class="strong">1인 100,000원 · 서연에게</p>
+          <p class="small dues-count">4/5명 냈어요</p>
+          <div class="bar thin" aria-hidden="true"><div class="fill dues-bar" style="width:80%"></div></div>
+          <p class="muted small dues-pot">회비 500,000원 모이는 중 (총무 몫 포함)</p>
           <p class="between small"><span>✓ 나는 냈어요</span><button type="button" class="link small" data-in-room="진짜 방에서는 잘못 눌렀을 때 냈다는 표시를 되돌려요.">되돌리기</button></p>
-          <p class="nudge"><span class="muted small">시우 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
+          <p class="nudge"><span class="muted small">태윤 님이 아직 회비를 안 냈어요</span><button type="button" class="btn small" data-poke>콕 찌르기</button></p>
         </div>
         <!-- 저장할 것이 없어 체험 방에서도 진짜로 뽑힌다(demo.js) -->
         <div id="duty-draw" class="box stack">
           <div class="between"><h2>당번 뽑기</h2><span class="muted small">여행 가서 써요</span></div>
-          <p id="duty-result" class="duty-result" aria-live="polite"><span class="muted">설거지</span><b>도윤</b></p>
+          <p id="duty-result" class="duty-result" aria-live="polite"><span class="muted">설거지</span><b>준호</b></p>
           <div id="duty-kinds" class="toggles" role="group" aria-label="무슨 당번을 뽑을까요">
             <button type="button" class="toggle">설거지</button><button type="button" class="toggle">고기 굽기</button><button type="button" class="toggle">커피 사기</button><button type="button" class="toggle">심부름</button>
           </div>
@@ -92,74 +109,73 @@
           <h2>차·모이는 곳</h2>
           <div id="car-map" class="car-map" hidden></div>
           <p class="muted small">차마다 가까운 곳에서 태워요. 기름값은 그 차에 탄 사람끼리 나눠요.</p>
+          <!-- 실제 방의 가는 길 지도 아래 줄(trip.js wayRow)과 같은 말 -->
           <ul class="map-ways">
-            <li><div><b>재현 차</b> 약 2시간 8분 · 77km</div><a class="btn small" target="_blank" rel="noopener"
-              href="https://map.kakao.com/link/from/합정역,37.5496,126.9139/to/가평,37.8315,127.5096">길찾기 ↗</a></li>
-            <li><div><b>민지 차</b> 약 1시간 53분 · 76km</div><a class="btn small" target="_blank" rel="noopener"
-              href="https://map.kakao.com/link/from/수원역,37.2660,126.9999/to/가평,37.8315,127.5096">길찾기 ↗</a></li>
+            <li><div><b>준호 차</b> 약 3시간 7분 · 231km<p class="small muted">올림픽대로 → 광주원주고속도로 → 영동고속도로</p>
+              <p class="small">사천농협 하나로마트 지나는 길이에요.</p></div><a class="btn small" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/from/합정역,37.5511,126.9156/to/강릉,37.7521,128.8759">길찾기 ↗</a></li>
+            <li><div><b>태윤 차</b> 약 2시간 25분 · 191km<p class="small muted">성남이천로 → 광주원주고속도로 → 영동고속도로</p></div>
+              <a class="btn small" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/from/야탑역,37.4120,127.1284/to/강릉,37.7521,128.8759">길찾기 ↗</a></li>
           </ul>
           <div class="route"><div class="route-stops">
-          <div class="car stack" data-car="jaehyun">
-            <div class="between"><span><b class="strong">재현 차</b> <span class="small muted seat-count">4명</span></span></div>
-            <p class="small">오전 9시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
-              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구 ↗</a></p>
-            <div class="row wrap riders"><span class="chip">도윤</span><span class="chip">예린</span><span class="chip">시우</span></div>
-            <button type="button" class="btn small" data-ride="jaehyun">이 차 탈래요</button>
+          <div class="car stack mine" data-car="junho">
+            <div class="between"><span><b class="strong">준호 차</b> <span class="small muted seat-count">3명</span></span></div>
+            <p class="small">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="합정역 2번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/합정역 2번 출구">합정역 2번 출구&nbsp;↗</a></p>
+            <p class="small">가는 길에 사천농협 하나로마트 들러요.</p>
+            <div class="row wrap riders"><span class="chip">민지</span><span class="chip on my-seat">지원</span></div>
+            <button type="button" class="btn small" data-ride="junho" hidden>이 차 탈래요</button>
           </div>
-          <div class="car stack mine" data-car="minji">
-            <div class="between"><span><b class="strong">민지 차</b> <span class="small muted seat-count">4명</span></span></div>
-            <p class="small">오전 8시 · <a class="place-link" target="_blank" rel="noopener" aria-label="수원역 4번 출구 지도 보기"
-              href="https://map.kakao.com/link/search/수원역 4번 출구">수원역 4번 출구 ↗</a></p>
-            <div class="row wrap riders"><span class="chip">서연</span><span class="chip">지우</span><span class="chip on my-seat">하준</span></div>
-            <button type="button" class="btn small" data-ride="minji" hidden>이 차 탈래요</button>
+          <div class="car stack" data-car="taeyun">
+            <div class="between"><span><b class="strong">태윤 차</b> <span class="small muted seat-count">3명</span></span></div>
+            <p class="small">오전 8:30 · <a class="place-link" target="_blank" rel="noopener" aria-label="야탑역 4번 출구 지도 보기"
+              href="https://map.kakao.com/link/search/야탑역 4번 출구">야탑역 4번 출구&nbsp;↗</a></p>
+            <div class="row wrap riders"><span class="chip">서연</span><span class="chip">하은</span></div>
+            <button type="button" class="btn small" data-ride="taeyun">이 차 탈래요</button>
           </div>
           </div>
           <div class="route-lines" aria-hidden="true"><svg class="demo-lines" viewBox="0 0 44 100" preserveAspectRatio="none">
-            <path data-car="jaehyun" d="M0 25 C22 25 22 50 44 50"/><path data-car="minji" class="mine" d="M0 75 C22 75 22 50 44 50"/></svg></div>
-          <div class="route-end"><span class="route-pin" aria-hidden="true"></span><b>가평</b></div>
+            <path data-car="junho" class="mine" d="M0 25 C22 25 22 50 44 50"/><path data-car="taeyun" d="M0 75 C22 75 22 50 44 50"/></svg></div>
+          <div class="route-end"><span class="route-pin" aria-hidden="true"></span><b>강릉</b></div>
           </div>
-          <!-- 실제 방의 가는 길 지도 아래 줄(trip.js wayRow)과 같은 말 -->
-          <p class="mart-stop small"><b>가평 OO마트</b> 들르면 6분 더 걸려요. <span class="muted">장은 여기서 봐요.</span></p>
           <button type="button" class="btn small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
         </div>
         <div class="ov-people box stack">
-          <div class="between"><h2>함께하는 사람</h2><span class="muted small">설문 8/8명</span></div>
+          <div class="between"><h2>함께하는 사람</h2><span class="muted small">설문 6/6명</span></div>
           <div class="bar"><div class="fill" style="width:100%"></div></div>
           <ul class="grid4">
-            <li class="row"><span class="avatar">재</span><div><div class="strong">재현<span class="tag">방장</span></div></div></li>
-            <li class="row"><span class="avatar">민</span><div><div class="strong">민지</div></div></li>
-            <li class="row"><span class="avatar">도</span><div><div class="strong">도윤</div></div></li>
+            <li class="row"><span class="avatar">민</span><div><div class="strong">민지<span class="tag">방장</span></div></div></li>
+            <li class="row"><span class="avatar">준</span><div><div class="strong">준호</div></div></li>
             <li class="row"><span class="avatar">서</span><div><div class="strong">서연</div></div></li>
-            <li class="row me-row"><span class="avatar">하</span><div><div class="strong">하준<span class="tag me">나</span></div></div></li>
-            <li class="row" hidden><span class="avatar">지</span><div><div class="strong">지우</div></div></li>
-            <li class="row" hidden><span class="avatar">예</span><div><div class="strong">예린</div></div></li>
-            <li class="row" hidden><span class="avatar">시</span><div><div class="strong">시우</div></div></li>
-            <li><button type="button" class="row people-more" data-demo-more aria-label="3명 더 보기"><span class="avatar">+3</span><span class="strong">더 보기</span></button></li>
+            <li class="row"><span class="avatar">태</span><div><div class="strong">태윤</div></div></li>
+            <li class="row me-row"><span class="avatar">지</span><div><div class="strong">지원<span class="tag me">나</span></div></div></li>
+            <li class="row"><span class="avatar">하</span><div><div class="strong">하은</div></div></li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- 설문: 답을 다 하고 나면 보이는 화면. 여행 유형은 설문 답(쉬기 좋아함·대충 계획)으로 나오는 꼴 -->
+    <!-- 설문: 답을 다 하고 나면 보이는 화면. 여행 유형은 설문 답(반반·즉흥)과 하고 싶은 것(밤바다 산책)으로 나오는 꼴 -->
     <section class="stack" data-panel="survey" hidden>
       <div class="bar thin"><div class="fill" style="width:100%"></div></div>
       <div class="box stack">
-        <h2>하준 님 설문을 저장했어요</h2>
+        <h2>지원 님 설문을 저장했어요</h2>
         <p class="muted">답은 언제든 다시 고칠 수 있어요.</p>
         <div class="type-card stack tight">
           <p class="muted small">나의 여행 유형</p>
-          <h3>온수풀 독채 지킴이</h3>
-          <p>따뜻한 온수풀에 몸 담그고 숙소에서 느긋하게 분위기를 데워 주는 사람이에요.</p>
-          <p class="type-tags">#온수풀 러버 #독채 집순이 #바베큐 대기</p>
+          <h3>밤바다 즉흥 산책러</h3>
+          <p>계획은 맡겨 두고, 바다가 보이면 제일 먼저 걸으러 나가는 사람이에요.</p>
+          <p class="type-tags">#즉흥파 #밤바다 산책 #바베큐 대기</p>
           <div class="row wrap"><button type="button" class="btn" data-in-room="진짜 방에서는 카톡에서 단톡방을 골라 바로 보내요.">유형 공유하기</button>
             <button type="button" class="link" data-in-room="진짜 방에서는 AI가 다른 이름을 지어 줘요.">다른 이름으로 다시 짓기</button></div>
           <p class="muted small">AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.</p>
         </div>
-        <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="roles">역할 보기</button>
+        <div class="row wrap action-row"><button type="button" class="btn primary" data-goto="stays">숙소 투표하기</button>
+          <button type="button" class="btn" data-goto="roles">역할 보기</button>
           <button type="button" class="btn plain" data-in-room="진짜 방에서는 1분짜리 설문이 다시 열려요.">답 수정</button></div>
       </div>
     </section>
-
     <!-- 역할: 실제 역할 보드와 같은 칸. 근거는 RoleScorer 점수 규칙대로 적었다 -->
     <section class="stack" data-panel="roles" hidden>
       <div class="between wrap">
@@ -169,86 +185,82 @@
       </div>
       <div class="board">
         <section class="column" data-role="총무·일정" data-capacity="1"><h3>총무·일정<span class="tag">필수</span><span class="tag role-count">1/1</span></h3><p class="muted small">회비 걷기 · 일정표 공유</p>
-          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">도윤</div><div class="muted small">하고 싶다고 해서</div></button></li></ul></section>
+          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">서연</div><div class="muted small">계획형이라서, 하고 싶다고 해서</div></button></li></ul></section>
         <section class="column" data-role="운전" data-capacity="2"><h3>운전<span class="tag">필수</span><span class="tag role-count">2/2</span></h3><p class="muted small">차량 픽업 · 주유</p>
-          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">재현</div><div class="muted small">차가 있어서</div></button></li>
-            <li class="card"><button type="button" class="member-card"><div class="strong">민지</div><div class="muted small">차가 있어서</div></button></li></ul></section>
+          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">준호</div><div class="muted small">차가 있어서</div></button></li>
+            <li class="card"><button type="button" class="member-card"><div class="strong">태윤</div><div class="muted small">차가 있어서</div><div class="small wish">“일출 보기”</div></button></li></ul></section>
         <!-- 새 방의 역할은 총무와 운전 둘뿐이라 나머지는 역할이 없다 -->
         <section class="column unassigned" data-role="역할 없는 친구"><h3>역할 없는 친구</h3>
-          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">서연</div></button></li>
-            <li class="card"><button type="button" class="member-card"><div class="strong">하준<span class="tag me">나</span></div></button></li>
-            <li class="card"><button type="button" class="member-card"><div class="strong">지우</div><div class="small wish">“새벽에 별 보기”</div></button></li>
-            <li class="card"><button type="button" class="member-card"><div class="strong">예린</div></button></li>
-            <li class="card"><button type="button" class="member-card"><div class="strong">시우</div><div class="small wish">“고기는 내가 굽기”</div></button></li></ul></section>
+          <ul class="stack"><li class="card"><button type="button" class="member-card"><div class="strong">민지</div></button></li>
+            <li class="card"><button type="button" class="member-card"><div class="strong">지원<span class="tag me">나</span></div><div class="small wish">“밤바다 산책”</div></button></li>
+            <li class="card"><button type="button" class="member-card"><div class="strong">하은</div><div class="small wish">“조개구이는 꼭”</div></button></li></ul></section>
       </div>
       <div class="box stack">
-        <div class="between wrap"><div class="with-help"><h2>교통비 계산</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
+        <div class="with-help"><h2>교통비 계산</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
           <p class="help-text" hidden>운전하는 친구 동네에서 여행지까지 왕복 기름값과 통행료를 계산해서 사람 수대로 나눠 드려요.</p></div>
-          <button type="button" class="btn" data-in-room="진짜 방에서는 오늘 기름값으로 다시 계산해요.">다시 계산</button></div>
         <ul class="stack">
-          <li class="card"><div class="strong">재현<span class="tag">운전</span></div><div class="leg-line small"><span>출발</span><b>77km · 2시간 8분</b><span>가평</span></div><div class="muted small">편도 기름 11,000원 · 통행료 0원</div><div class="small">이 차 4명 · 1인 7,400원 (운전자 빼고)</div></li>
-          <li class="card"><div class="strong">민지<span class="tag">운전</span></div><div class="leg-line small"><span>출발</span><b>76km · 1시간 53분</b><span>가평</span></div><div class="muted small">편도 기름 10,900원 · 통행료 4,200원</div><div class="small">이 차 4명 · 1인 10,100원 (운전자 빼고)</div></li>
+          <li class="card"><div class="strong">준호<span class="tag">운전</span></div><div class="leg-line small"><span>출발</span><b>229km · 3시간 6분</b><span>강릉</span></div><div class="muted small">편도 기름 34,500원 · 통행료 11,700원</div><div class="small">이 차 3명 · 왕복 1인 46,200원 (운전자 빼고)</div></li>
+          <li class="card"><div class="strong">태윤<span class="tag">운전</span></div><div class="leg-line small"><span>출발</span><b>191km · 2시간 20분</b><span>강릉</span></div><div class="muted small">편도 기름 28,700원 · 통행료 9,800원</div><div class="small">이 차 3명 · 왕복 1인 38,500원 (운전자 빼고)</div></li>
         </ul>
         <p class="muted small">차마다 거리가 달라서 1인 교통비도 달라요. 같은 차에 탄 사람끼리 나눠요.</p>
-        <p class="notice">재현 차는 편도 2시간 8분이에요. 교대할 사람을 정해 두세요.</p>
-        <p class="muted small">실제 방에서는 카카오모빌리티 길찾기와 오피넷 그날 기름값으로 계산해요.</p>
+        <p class="notice">준호·태윤 차는 편도 2시간 넘게 걸려요. 교대할 사람을 정해 두세요.</p>
+        <p class="muted small">강릉까지 잰 값 · 길·통행료: 카카오모빌리티 · 휘발유 1,804원/L(오피넷 전국 평균) · 연비 12km/L로 계산</p>
       </div>
     </section>
-
-    <!-- 숙소: 실제 숙소 화면과 같은 칸. 꼭 원하는 사람 수는 예시 설문 8명 기준.
-         실제 방은 링크의 og:image 사진이 붙는다. 체험 방 사진은 Unsplash 무료 사진(Unsplash License, 상업 사용 가능)을 960×540 으로 받아 둔 것:
-         unsplash.com/photos/PYkX4ruvXXs, unsplash.com/photos/jetnF4Xv4h8, unsplash.com/photos/lHwRHlzzCTg -->
+    <!-- 숙소: 실제 숙소 화면과 같은 칸. 꼭 원하는 사람 수는 예시 설문 6명 기준.
+         실제 방은 링크의 og:image 사진이 붙는다. 체험 방 사진은 Unsplash 무료 사진(Unsplash License, 상업 사용 가능):
+         바다와 한옥은 지역 사진(img/region)에서 잘랐고, 통나무집은 unsplash.com/photos/PYkX4ruvXXs -->
     <section class="stack" data-panel="stays" hidden>
       <div class="box stack">
         <h2>우리가 숙소에서 중요하게 보는 것</h2>
-        <p class="row wrap"><span class="muted small">끌리는 숙소</span><span class="strong">독채 6명</span><span class="strong">풀빌라 2명</span></p>
-        <p class="muted small">설문한 8명이 없으면 아쉽다고 고른 거예요.</p>
+        <p class="row wrap"><span class="muted small">끌리는 숙소</span><span class="strong">독채 4명</span><span class="strong">풀빌라 1명</span></p>
+        <p class="muted small">설문한 6명이 없으면 아쉽다고 고른 거예요.</p>
         <div id="pref-view" class="row wrap">
           <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
             style="flex:1 1 260px; width:100%; max-width:360px; height:auto; display:block; margin:0 auto">
-            <g fill="none" stroke="var(--line)"><polygon points="180.0,116.4 193.5,124.2 193.5,139.8 180.0,147.6 166.5,139.8 166.5,124.2"/><polygon points="180.0,100.8 207.0,116.4 207.0,147.6 180.0,163.2 153.0,147.6 153.0,116.4"/><polygon points="180.0,85.2 220.5,108.6 220.5,155.4 180.0,178.8 139.5,155.4 139.5,108.6"/><polygon points="180.0,69.6 234.0,100.8 234.0,163.2 180.0,194.4 126.0,163.2 126.0,100.8"/><polygon points="180.0,54.0 247.5,93.0 247.5,171.0 180.0,210.0 112.5,171.0 112.5,93.0"/></g>
-            <g fill="var(--ink)" font-size="11.5"><text x="180.0" y="44.7" text-anchor="middle">개별 바베큐</text><text x="259.0" y="90.4" text-anchor="start">온수풀</text><text x="259.0" y="181.6" text-anchor="start">노래방</text><text x="180.0" y="227.3" text-anchor="middle">방 3개 이상</text><text x="101.0" y="181.6" text-anchor="end">화장실 2개</text><text x="101.0" y="90.4" text-anchor="end">1층·엘리베이터</text></g>
-            <polygon points="180.0,93.0 205.3,117.4 180.0,132.0 180.0,161.2 180.0,132.0 180.0,132.0" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>
+            <g fill="none" stroke="var(--line)"><polygon points="180.0,116.4 195.6,132.0 180.0,147.6 164.4,132.0"/><polygon points="180.0,100.8 211.2,132.0 180.0,163.2 148.8,132.0"/><polygon points="180.0,85.2 226.8,132.0 180.0,178.8 133.2,132.0"/><polygon points="180.0,69.6 242.4,132.0 180.0,194.4 117.6,132.0"/><polygon points="180.0,54.0 258.0,132.0 180.0,210.0 102.0,132.0"/><path d="M180 54V210M102 132H258"/></g>
+            <g fill="var(--ink)" font-size="11.5"><text x="180.0" y="44.7" text-anchor="middle">개별 바베큐</text><text x="271.3" y="136.0" text-anchor="start">온수풀</text><text x="180.0" y="227.3" text-anchor="middle">방 3개 이상</text><text x="88.7" y="136.0" text-anchor="end">화장실 2개</text></g>
+            <polygon points="180.0,80.0 193.0,132.0 180.0,171.0 167.0,132.0" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>
           </svg>
         <ul id="pref-bars" class="stack" style="flex: 1 1 260px; min-width: 0;">
-          <li class="pref-row"><span>개별 바베큐</span><div class="bar"><div class="fill" style="width:50%"></div></div><span class="small">4명</span></li>
-          <li class="pref-row"><span>온수풀</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명</span></li>
-          <li class="pref-row"><span>방 3개 이상</span><div class="bar"><div class="fill" style="width:38%"></div></div><span class="small">3명</span></li>
+          <li class="pref-row"><span>개별 바베큐</span><div class="bar"><div class="fill" style="width:67%"></div></div><span class="small">4명</span></li>
+          <li class="pref-row"><span>온수풀</span><div class="bar"><div class="fill" style="width:17%"></div></div><span class="small">1명</span></li>
+          <li class="pref-row"><span>방 3개 이상</span><div class="bar"><div class="fill" style="width:50%"></div></div><span class="small">3명</span></li>
+          <li class="pref-row"><span>화장실 2개</span><div class="bar"><div class="fill" style="width:17%"></div></div><span class="small">1명</span></li>
         </ul></div>
       </div>
       <div class="between"><div class="row"><h2>숙소 후보</h2><span class="muted small my-vote">3곳 · 내 표 0/1</span></div>
         <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">숙소 추가</button></div>
-      <p class="muted small">1월 15일(금) ~ 17일(일) · 2박 3일 · 8명으로 셈했어요</p>
+      <p class="muted small trip-basis">2박 3일 · 6명으로 셈했어요</p>
       <!-- 지도는 체험 방에서만 그린다(demo.js). 이름표를 누르면 아래 그 숙소 카드로 간다 -->
       <div id="stay-map" class="car-map" hidden></div>
       <ul class="stay-list">
-        <li id="stay-forest" class="box stay best">
+        <li id="stay-ocean" class="box stay best">
+          <img class="photo" th:src="@{/img/demo/stay-ocean.jpg}" alt="등대가 보이는 바닷가 파도" width="960" height="540" loading="lazy">
+          <p class="rank">우리 취향 1위</p><span class="strong">사천진 오션뷰 독채</span>
+          <p class="price">1박 23.4만원 <small>2박 46.8만원 · 1인 약 7.8만원</small></p>
+          <p class="small">우리 차로 평균 2시간 47분</p>
+          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">4표 · 민지, 준호, 서연, 하은</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
+        </li>
+        <li id="stay-hanok" class="box stay">
+          <img class="photo" th:src="@{/img/demo/stay-hanok.jpg}" alt="마당을 둘러싼 한옥 기와지붕" width="960" height="540" loading="lazy">
+          <p class="rank">우리 취향 2위</p><span class="strong">초당 한옥 독채</span>
+          <p class="price">1박 19.8만원 <small>2박 39.6만원 · 1인 약 6.6만원</small></p>
+          <p class="small">우리 차로 평균 2시간 56분</p>
+          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">방 3개 이상</span><span class="chip warn">개별 바베큐 없음</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">아직 표 없음</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
+        </li>
+        <li id="stay-forest" class="box stay">
           <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 1위</p><span class="strong">숲속 독채 펜션</span>
-          <p class="price">1박 32만원 <small>2박 64만원 · 1인 약 8만원</small></p>
-          <p class="small">우리 차로 평균 2시간 1분<span class="tag">제일 가까워요</span></p>
-          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span></div>
-          <div class="between"><span class="muted small voters">4표 · 재현, 도윤, 서연, 예린</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
-        </li>
-        <li id="stay-river" class="box stay">
-          <img class="photo" th:src="@{/img/demo/stay-sea.jpg}" alt="야외 수영장이 있는 빌라" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 2위</p><span class="strong">강변 온수풀 풀빌라</span>
-          <p class="price">1박 41만원 <small>2박 82만원 · 1인 약 10.3만원</small><small>기준 6명에 2명 추가 요금까지 더했어요</small></p>
-          <p class="small">우리 차로 평균 2시간 25분</p>
-          <div class="row wrap"><span class="chip on">온수풀</span><span class="chip on">방 3개 이상</span></div>
-          <div class="between"><span class="muted small voters">2표 · 민지, 지우</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
-        </li>
-        <li id="stay-valley" class="box stay">
-          <img class="photo" th:src="@{/img/demo/stay-valley.jpg}" alt="계곡 개울가의 작은 집" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 3위</p><span class="strong">계곡 앞 민박</span>
-          <p class="price">1박 18만원 <span class="tag">제일 싸요</span> <small>2박 36만원 · 1인 약 4.5만원</small></p>
-          <p class="small">우리 차로 평균 2시간 14분</p>
-          <div class="row wrap"><span class="chip on">개별 바베큐</span></div>
-          <div class="between"><span class="muted small voters">1표 · 시우</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
+          <p class="rank">우리 취향 3위</p><span class="strong">솔숲 복층 펜션</span>
+          <p class="price">1박 19.5만원 <small>2박 39만원 · 1인 약 6.5만원</small><small>기준 4명에 2명 추가 요금까지 더했어요</small></p>
+          <p class="small">우리 차로 평균 2시간 43분</p>
+          <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">온수풀 없음</span><span class="chip warn">방 3개 이상 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">1표 · 태윤</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
         </li>
       </ul>
     </section>
-
     <!-- 메모: 실제 메모 화면(shopping.html)과 같은 칸. 글과 목록은 demo-room.js 가 그리고, 양은 서버와 같은 셈으로 다시 센다 -->
     <section class="stack" data-panel="shopping" hidden>
       <div class="box stack tight">
@@ -260,18 +272,20 @@
           <button type="submit" class="btn">추가</button>
         </form>
         <textarea class="memo" maxlength="1000" rows="5" aria-label="우리 메모" hidden>살 것
-- 삼겹살 1.7kg
-- 목살 700g
+- 삼겹살 1.3kg
+- 목살 500g
 - 쌈채소 2봉
-- 소주 5병
-- 맥주 500ml 14캔
-- 라면 8개
-- 생수 2L 8병
-- 마시멜로 2봉 (예린)
+- 버섯 2팩
+- 라면 6개
+- 햇반 6개
+- 생수 2L 6병
+- 과자랑 음료수
+- 마시멜로 2봉 (하은)
 
 알아 둘 것
-숯은 펜션에서 빌려준대요
-예린 새우 알레르기</textarea>
+체크인 3시, 바베큐는 8시까지
+술은 태윤이가 챙겨 온대요
+준호 땅콩 알레르기</textarea>
         <p class="muted small">계좌번호나 문 비밀번호는 적지 마세요.</p>
         <div class="row wrap action-row">
           <button type="button" class="btn" data-in-room="진짜 방에서는 물어보기 창이 열리고, AI가 메모를 살 것과 알아 둘 것으로 정리하고 빠진 것도 찾아 줘요.">AI로 메모 정리</button>
@@ -285,13 +299,13 @@
 
       <div class="stack" data-list-view="buy">
         <div class="box stack">
-          <div class="between"><h2>우리 인원이면 이만큼</h2><span class="muted small">8명 · 2박 기준</span></div>
+          <div class="between"><h2>우리 인원이면 이만큼</h2><span class="muted small">6명 · 2박 기준</span></div>
           <div class="shop-plan">
             <div class="between"><span>고기 굽기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="고기 굽기 줄이기">−</button><b class="plan-bbq">1번</b><button type="button" class="btn" data-step="1" aria-label="고기 굽기 늘리기">+</button></div></div>
             <div class="between"><span>아침 해 먹기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="아침 해 먹기 줄이기">−</button><b class="plan-breakfast">1번</b><button type="button" class="btn" data-step="1" aria-label="아침 해 먹기 늘리기">+</button></div></div>
             <div class="between"><span>1인 고기</span><div class="stepper"><button type="button" class="btn" data-step="-50" aria-label="1인 고기 줄이기">−</button><b class="plan-meat">300g</b><button type="button" class="btn" data-step="50" aria-label="1인 고기 늘리기">+</button></div></div>
             <div class="between"><span>고기 종류</span><div class="segmented plan-choice plan-kind" role="group" aria-label="고기 종류"><button type="button" aria-pressed="true">삼겹살·목살</button><button type="button" aria-pressed="false">삼겹살만</button></div></div>
-            <div class="between"><span>술 마시는 사람</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="술 마시는 사람 줄이기">−</button><b class="plan-drinkers">7명</b><button type="button" class="btn" data-step="1" aria-label="술 마시는 사람 늘리기">+</button></div></div>
+            <div class="between"><span>술 마시는 사람</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="술 마시는 사람 줄이기">−</button><b class="plan-drinkers">5명</b><button type="button" class="btn" data-step="1" aria-label="술 마시는 사람 늘리기">+</button></div></div>
             <div class="between"><span>술 양</span><div class="segmented plan-choice plan-drink" role="group" aria-label="술 양"><button type="button" aria-pressed="false">가볍게</button><button type="button" aria-pressed="true">보통</button><button type="button" aria-pressed="false">많이</button></div></div>
           </div>
           <dl class="amounts"></dl>
@@ -299,11 +313,13 @@
         </div>
         <div class="box stack">
           <h2>어느 마트에서 살까요?</h2>
-          <p class="muted small">가평까지 가는 길에 덜 돌아가는 순이에요.</p>
+          <p class="muted small">강릉까지 가는 길에 덜 돌아가는 순이에요.</p>
           <ul class="place-list">
-            <li><span class="place-no" aria-hidden="true">1</span><div><span class="strong">가평 OO마트</span><p class="muted small">들르면 6분 더 걸려요</p></div>
-              <div class="mart-on"><span class="chip on">민지 차가 들러요</span></div></li>
-            <li><span class="place-no" aria-hidden="true">2</span><div><span class="strong">청평 OO마트</span><p class="muted small">들르면 9분 더 걸려요</p></div></li>
+            <li><span class="place-no" aria-hidden="true">1</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/사천농협 하나로마트">사천농협 하나로마트&nbsp;↗</a><p class="muted small">지나는 길이에요 · 강릉시 사천면</p></div>
+              <div class="mart-on"><span class="chip on">준호 차가 들러요</span></div></li>
+            <li><span class="place-no" aria-hidden="true">2</span><div><a class="strong" target="_blank" rel="noopener"
+              href="https://map.kakao.com/link/search/북강릉농협하나로마트 연곡점">북강릉농협하나로마트 연곡점&nbsp;↗</a><p class="muted small">들르면 3분 더 걸려요 · 강릉시 연곡면</p></div></li>
           </ul>
         </div>
         <div class="box stack tight">
@@ -340,38 +356,36 @@
       </div>
     </section>
 
-    <!-- 영수증: 실제 방의 receipt.js 가 그리는 것과 같은 꼴. 값은 위 예시(역할·숲속 독채 1박 32만원·운전자 빼고 교통비)에서 셈 -->
+    <!-- 정산과 영수증: 다녀온 뒤 실제 방의 settle.js·receipt.js 가 그리는 것과 같은 꼴.
+         금액은 실제 방에 회비 10만 원씩과 아래 아홉 줄을 적었을 때 서버가 낸 값. 나는 지원 -->
     <section class="stack loose" data-panel="receipt" hidden>
-      <!-- 다녀와서 정산(settle.js 와 같은 꼴). 도윤이 회비로 숙소 640,000원과 맥주 21,000원, 재현·민지가 기름값, 서연이 고기 96,000원,
-           하준이 18,000원을 냈을 때 실제 방이 낸 값. 나는 하준 -->
       <div class="settle box stack">
+        <p class="muted small">여행을 다녀온 뒤의 모습이에요.</p>
         <div class="between wrap"><div class="with-help"><h2>누가 누구에게 얼마</h2><button type="button" class="help" data-demo-help aria-expanded="false" aria-label="설명 보기">?</button>
-          <p class="help-text" hidden>낸 돈을 적으면 누가 누구에게 보낼지 계산해요. 보낼 돈은 100원 단위로 맞춰요.</p></div><span class="muted small">모두 827,200원</span></div>
+          <p class="help-text" hidden>낸 돈을 적으면 누가 누구에게 보낼지 계산해요. 보낼 돈은 100원 단위로 맞춰요.</p></div><span class="muted small">모두 1,024,150원</span></div>
         <div class="hint stack tight" id="settle-mine">
-          <p class="strong settle-head">나는 10,600원 받아요</p>
-          <p class="between small"><span class="muted">내 몫</span><span>107,317원</span></p>
-          <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 18,000원</span></p>
+          <p class="strong settle-head">나는 30,200원 받아요</p>
+          <p class="between small"><span class="muted">내 몫</span><span>188,392원</span></p>
+          <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 118,650원</span></p>
           <p class="between small"><span class="muted">보낸 돈(회비 포함)</span><span>- 100,000원</span></p>
+          <p class="between small"><span class="muted">100원 단위로 맞춘 돈</span><span>+ 58원</span></p>
           <details class="small"><summary>내 몫 풀어 보기</summary><table class="share-table">
             <tr><th></th><th>모두</th><th>내 몫</th></tr>
-            <tr><th scope="row">숙소</th><td class="muted">640,000원</td><td>80,000원</td></tr>
-            <tr><th scope="row">교통</th><td class="muted">52,200원</td><td>10,067원</td></tr>
-            <tr><th scope="row">식비</th><td class="muted">114,000원</td><td>14,250원</td></tr>
-            <tr><th scope="row">술</th><td class="muted">21,000원</td><td>3,000원</td></tr>
+            <tr><th scope="row">숙소</th><td class="muted">468,000원</td><td>78,000원</td></tr>
+            <tr><th scope="row">교통</th><td class="muted">168,000원</td><td>45,700원</td></tr>
+            <tr><th scope="row">식비</th><td class="muted">388,150원</td><td>64,692원</td></tr>
           </table></details>
         </div>
         <div class="stack tight">
-          <div class="kind-bar" aria-hidden="true"><i class="STAY" style="flex-grow:640"></i><i class="FUEL" style="flex-grow:52"></i><i class="FOOD" style="flex-grow:114"></i><i class="DRINK" style="flex-grow:21"></i></div>
-          <p class="kind-names muted small"><span class="STAY">숙소 640,000원</span><span class="FUEL">교통 52,200원</span><span class="FOOD">식비 114,000원</span><span class="DRINK">술 21,000원</span></p>
+          <div class="kind-bar" aria-hidden="true"><i class="STAY" style="flex-grow:468"></i><i class="FUEL" style="flex-grow:168"></i><i class="FOOD" style="flex-grow:388"></i></div>
+          <p class="kind-names muted small"><span class="STAY">숙소 468,000원</span><span class="FUEL">교통 168,000원</span><span class="FOOD">식비 388,150원</span></p>
         </div>
         <ol class="settle-list">
-          <li class="settle-row mine"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>하준</b></span><span class="settle-right"><b class="settle-amount">10,600원</b><button type="button" class="btn small" data-received aria-pressed="false">받았어요</button></span></li>
-          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>재현</b></span><b class="settle-amount">24,700원</b></li>
-          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>민지</b></span><b class="settle-amount">32,900원</b></li>
-          <li class="settle-row"><span><b>도윤</b><span class="arrow" aria-hidden="true"> → </span><b>서연</b></span><b class="settle-amount">88,600원</b></li>
-          <li class="settle-row"><span><b>지우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">7,400원</b></li>
-          <li class="settle-row"><span><b>예린</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">4,600원</b></li>
-          <li class="settle-row"><span><b>시우</b><span class="arrow" aria-hidden="true"> → </span><b>도윤</b></span><b class="settle-amount">1,600원</b></li>
+          <li class="settle-row mine"><span><b>서연</b><span class="arrow" aria-hidden="true"> → </span><b>지원</b></span><span class="settle-right"><b class="settle-amount">30,200원</b><button type="button" class="btn small primary" data-received aria-pressed="false">받았어요</button></span></li>
+          <li class="settle-row"><span><b>민지</b><span class="arrow" aria-hidden="true"> → </span><b>서연</b></span><span class="settle-right"><b class="settle-amount">54,900원</b></span></li>
+          <li class="settle-row"><span><b>서연</b><span class="arrow" aria-hidden="true"> → </span><b>준호</b></span><span class="settle-right"><b class="settle-amount">48,700원</b></span></li>
+          <li class="settle-row"><span><b>서연</b><span class="arrow" aria-hidden="true"> → </span><b>태윤</b></span><span class="settle-right"><b class="settle-amount">33,900원</b></span></li>
+          <li class="settle-row"><span><b>서연</b><span class="arrow" aria-hidden="true"> → </span><b>하은</b></span><span class="settle-right"><b class="settle-amount">83,000원</b></span></li>
         </ol>
         <div class="stack settle-form">
           <p class="strong">쓴 돈 적기</p>
@@ -382,32 +396,46 @@
           </div>
         </div>
         <ul class="stack small settle-lines">
-          <li class="between"><span>도윤 · 숙소 · 숲속 독채 펜션</span><span>640,000원</span></li>
-          <li class="between"><span>재현 · 교통 · 왕복 기름 · 3명만</span><span>22,000원</span></li>
-          <li class="between"><span>민지 · 교통 · 왕복 기름·톨비 · 3명만</span><span>30,200원</span></li>
-          <li class="between"><details class="line-detail"><summary>서연 · 식비 · 장본 것</summary><p class="muted keep-lines">삼겹살 1.7kg 34,000원
-목살 700g 14,000원
-쌈채소·숯·라면 48,000원</p></details><span>96,000원</span></li>
-          <li class="between"><span>도윤 · 술 · 맥주 · 7명만</span><span>21,000원</span></li>
-          <li class="between"><span>하준 · 식비 · 숯</span><button type="button" class="icon-btn remove-btn" title="삭제" aria-label="숯 삭제" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>18,000원</span></li>
+          <li class="between"><span>하은 · 식비 · 조개구이</span><span>164,000원</span></li>
+          <li class="between"><span>서연 · 식비 · 초당순두부</span><span>72,000원</span></li>
+          <li class="between"><span>민지 · 식비 · 카페</span><span>33,500원</span></li>
+          <li class="between"><details class="line-detail"><summary>지원 · 식비 · 마트 장보기</summary><p class="muted keep-lines">삼겹살 1.3kg 31,200원
+목살 500g 11,900원
+쌈채소·버섯 13,450원
+라면·햇반 21,700원
+음료·과자 40,400원</p></details><button type="button" class="icon-btn remove-btn" title="삭제" aria-label="마트 장보기 삭제" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>118,650원</span></li>
+          <li class="between"><span>태윤 · 기름값·톨비 · 톨비 · 2명만</span><span>19,600원</span></li>
+          <li class="between"><span>태윤 · 기름값·톨비 · 주유소 · 2명만</span><span>57,000원</span></li>
+          <li class="between"><span>준호 · 기름값·톨비 · 톨비 · 2명만</span><span>23,400원</span></li>
+          <li class="between"><span>준호 · 기름값·톨비 · 주유소 · 2명만</span><span>68,000원</span></li>
+          <li class="between"><span>서연 · 숙소 · 사천진 오션뷰 독채</span><span>468,000원</span></li>
         </ul>
         <p class="muted small">우리 규칙: 기름값·톨비는 운전한 사람 빼고, 술은 마신 사람끼리, 숙소값은 빠진 사람도 똑같이 나눠요. 보낼 돈은 100원 단위로 맞춰요.</p>
+        <ul class="stack small settle-paid">
+          <li class="muted">끝난 송금</li>
+          <li class="between"><span>✓ 회비 민지 → 서연 100,000원</span></li>
+          <li class="between"><span>✓ 회비 준호 → 서연 100,000원</span></li>
+          <li class="between"><span>✓ 회비 지원 → 서연 100,000원</span><button type="button" class="link small" data-in-room="진짜 방에서는 잘못 눌렀을 때 냈다는 표시를 되돌려요.">되돌리기</button></li>
+          <li class="between"><span>✓ 회비 하은 → 서연 100,000원</span></li>
+          <li class="between"><span>✓ 회비 태윤 → 서연 100,000원</span></li>
+        </ul>
       </div>
       <div class="receipt-left stack">
       <div class="receipt-box"><div class="receipt-printer" aria-hidden="true"></div>
       <div class="receipt-feed"><article class="receipt printing">
         <p class="r-title"><span>TripMate 여행 영수증</span></p>
-        <p class="r-meta"><span>겨울 펜션 2박 3일</span></p>
-        <p class="r-meta"><span>가평 · 1월 15일(금) ~ 17일(일) · 2박 3일 · 8명</span></p>
+        <p class="r-meta"><span>강릉 동기모임</span></p>
+        <p class="r-meta"><span class="trip-when">강릉 · 2박 3일 · 6명</span></p>
         <hr class="receipt-cut">
-        <p class="r-row"><span>총무·일정  도윤</span><b>하고 싶다고 해서</b></p>
-        <p class="r-row"><span>운전  재현·민지</span><b>차가 있어서</b></p>
+        <p class="r-row"><span>총무·일정  서연</span><b>계획형이라서</b></p>
+        <p class="r-row"><span>운전  준호·태윤</span><b>차가 있어서</b></p>
         <hr class="receipt-cut">
-        <p class="r-row"><span>숙소  숲속 독채 펜션</span><b>80,000원</b></p>
-        <p class="r-row"><span>교통  민지 차 4명 · 운전자 빼고 나눔</span><b>10,100원</b></p>
-        <p class="r-row"><span>장보기·식비</span><b>16,900원</b></p>
-        <p class="r-total"><span>하준 님 예상</span><b>107,000원</b></p>
-        <p class="r-note"><span>미리 보는 금액이에요. 실제로 보낼 돈은 다녀와서 정산에 나와요</span></p>
+        <p class="r-row"><span>숙소</span><b>468,000원</b></p>
+        <p class="r-row"><span>교통</span><b>168,000원</b></p>
+        <p class="r-row"><span>식비</span><b>388,150원</b></p>
+        <p class="r-row"><span>모두 쓴 돈</span><b>1,024,150원</b></p>
+        <p class="r-total"><span>지원 님 몫</span><b>188,392원</b></p>
+        <p class="r-note"><span>먼저 낸 돈과 회비를 뺀 금액은 정산에 있어요</span></p>
         <hr class="receipt-cut">
         <p class="r-note"><span>규칙 · 운전한 사람 기름값 빼 줘요 · 전날 빠지면 예약금 안 돌려줘요 · 술값 마신 사람만</span></p>
         <hr class="receipt-cut">

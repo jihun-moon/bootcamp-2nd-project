@@ -500,7 +500,7 @@ function legItem(leg) {
 
 // 이 차에 탄 사람끼리 나눈 값. 방 규칙이 "운전한 사람은 빼고"면 운전자 뺀 값 하나만
 function perRiderText(leg) {
-  var head = '이 차 ' + (leg.riderIds.length + 1) + '명 · 1인 ';
+  var head = '이 차 ' + (leg.riderIds.length + 1) + '명 · 왕복 1인 ';
   var exempt = trip.rules.driverPaysFuel === false && leg.perPassenger !== null;
   if (exempt) return head + won(leg.perPassenger) + ' (운전자 빼고)';
   if (leg.perPassenger !== null) return head + won(leg.perRider) + ' · 운전자 빼면 ' + won(leg.perPassenger);

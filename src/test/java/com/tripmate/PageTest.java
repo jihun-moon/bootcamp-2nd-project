@@ -34,7 +34,10 @@ class PageTest {
                 .andExpect(content().string(containsString("/img/share/home.jpg")))
                 // 로그인 전이면 내 여행방을 부르지 않는다(home.js). 부르면 손님마다 401 이 쌓인다
                 .andExpect(content().string(containsString("data-logged-in=\"false\"")));
-        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"))
+                // 왼쪽 장면은 보기용이라 화면 읽기와 탭 키가 건너뛰고, 멈추는 단추만 누를 수 있다
+                .andExpect(content().string(containsString("class=\"stage-show\" aria-hidden=\"true\" inert")))
+                .andExpect(content().string(containsString("aria-label=\"움직임 멈추기\"")));
         mvc.perform(get("/login").param("error", "")).andExpect(content().string(containsString("카카오 로그인에 실패")));
         mvc.perform(get("/login/done")).andExpect(status().isOk());
         mvc.perform(get("/trips/new")).andExpect(status().isOk()).andExpect(view().name("trip/new"));

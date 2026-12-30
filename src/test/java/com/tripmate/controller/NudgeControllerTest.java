@@ -77,6 +77,20 @@ class NudgeControllerTest {
     }
 
     @Test
+    void 콕_한도는_방을_여럿_만들어도_한_사람_것이다() throws Exception {
+        var api = new TestApi(mvc);
+        var noisy = TestLogin.as(mvc, "방 많은 사람");
+        for (int i = 0; i < 2; i++) {
+            var trip = api.call(post("/api/trips").session(noisy), "{ \"title\": \"방 " + i + "\" }", 201);
+            var friend = api.join("친구 " + i, trip);
+            var news = "{ \"memberIds\": [" + friend.memberId() + "], \"kind\": \"STAY_SET\" }";
+            var url = "/api/trips/" + trip.get("id").asLong() + "/nudges";
+            for (int j = 0; j < 30; j++) api.call(post(url).session(noisy), news, 200);
+            if (i == 1) api.call(post(url).session(noisy), news, 429);
+        }
+    }
+
+    @Test
     void 같은_사람을_같은_일로_한_시간_안에_다시_찌르면_쌓이지_않는다() throws Exception {
         nudge(minji, "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }").andExpect(jsonPath("$.sent").value(1));
         nudge(TestLogin.as(mvc, "서연"), "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }")

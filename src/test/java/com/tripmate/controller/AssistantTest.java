@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.component.ClaudeClient;
+import com.tripmate.repository.TripRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -48,6 +49,8 @@ class AssistantTest {
 
     @Autowired
     MockMvc mvc;
+    @Autowired
+    TripRepository tripRepository;
 
     @MockitoBean
     ClaudeClient claude;
@@ -139,6 +142,22 @@ class AssistantTest {
         assertThat(settlement.path("transfers")).isEmpty();
         assertThat(settlement.path("balances")).isEmpty();
         assertThat(settlement.path("dues").path("pending").asBoolean()).isTrue();
+    }
+
+    @Test
+    void 정산_도구는_보낼_돈을_먼저_쓴_돈은_새것부터_맨_뒤에_준다() throws Exception {
+        for (var amount : new int[]{30_000, 50_000}) {
+            mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                    .content("{ \"kind\": \"FOOD\", \"amount\": " + amount + " }")).andExpect(status().isCreated());
+        }
+        claudeCalls("settlement", "{}", "민지에게 1만 원이요.");
+
+        ask("{ \"question\": \"누가 누구한테 보내?\" }").andExpect(status().isOk());
+
+        // 쓴 돈이 많아 2만 자에서 잘려도 보낼 돈과 요즘 쓴 돈은 남는다
+        var settlement = JSON.readTree(toolResult());
+        assertThat(settlement.propertyNames()).last().isEqualTo("lines");
+        assertThat(settlement.path("lines").get(0).path("amount").asInt()).isEqualTo(50_000);
     }
 
     @Test
@@ -263,6 +282,7 @@ class AssistantTest {
         var system = bodies.getValue().path("system").get(0);
         assertThat(system.path("text").asString()).contains("방 비서");
         assertThat(system.path("cache_control").path("type").asString()).isEqualTo("ephemeral");
+        assertThat(system.path("cache_control").path("ttl").asString()).isEqualTo("1h");
         assertThat(bodies.getValue().path("cache_control").path("type").asString()).isEqualTo("ephemeral");
     }
 
@@ -287,7 +307,15 @@ class AssistantTest {
 
         mvc.perform(get("/api/trips/1/assistant").session(minji))
                 .andExpect(jsonPath("$.left").value(7))
-                .andExpect(jsonPath("$.perHour").value(20));
+                .andExpect(jsonPath("$.perHour").value(20))
+                .andExpect(jsonPath("$.doneToday").value(false));
+    }
+
+    @Test
+    void 오늘_몫을_다_썼으면_화면이_내일이라고_말하게_알려_준다() throws Exception {
+        when(claude.isDoneToday(any())).thenReturn(true);
+
+        mvc.perform(get("/api/trips/1/assistant").session(minji)).andExpect(jsonPath("$.doneToday").value(true));
     }
 
     @Test
@@ -634,6 +662,18 @@ class AssistantTest {
         ask("{ \"question\": \"바베큐 역할 지워 줘\" }")
                 .andExpect(jsonPath("$.actions[0].method").value("DELETE"))
                 .andExpect(jsonPath("$.actions[0].path").value("/roles/4"));
+    }
+
+    @Test
+    void 다녀온_뒤에_역할을_바꿔_달라고_하면_방장이_아니면_까닭만_AI_에_알린다() throws Exception {
+        tripRepository.findById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        claudeCalls("set_role", "{ \"roleId\": 4 }", "방장만 바꿔요.");
+
+        ask("{ \"question\": \"바베큐 내가 할게\" }").andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions").isEmpty());
+
+        assertThat(toolResult()).contains("방장만");
     }
 
     @Test

@@ -34,6 +34,7 @@ class LinkPreviewTest {
             "http://100.100.100.200/latest/meta-data", "http://8.8.8.8:6379/", "http://[64:ff9b::a00:1]/",
             "http://192.0.0.192/latest/meta-data", "http://0.0.0.1/", "http://240.0.0.1/", "http://[fd12::10]/",
             "http://[::127.0.0.1]/", "http://[2002:7f00:1::]/", "http://[2001:0:7f00:1::]/",
+            "http://198.18.0.1/", "http://198.19.255.254/",
     })
     void 내부_주소와_http_아닌_주소는_막는다(String url) {
         assertThatThrownBy(() -> LinkPreview.requirePublic(URI.create(url)))
@@ -41,7 +42,7 @@ class LinkPreviewTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"http://1.1.1.1/", "https://100.128.0.1/", "https://192.0.1.1/",
+    @ValueSource(strings = {"http://1.1.1.1/", "https://100.128.0.1/", "https://192.0.1.1/", "https://198.20.0.1/",
             "https://[2606:4700:4700::1111]/", "https://[2001:4860:4860::8888]/"})
     void 공인_주소는_지나간다(String url) throws IOException {
         assertThat(LinkPreview.requirePublic(URI.create(url))).isNotNull();

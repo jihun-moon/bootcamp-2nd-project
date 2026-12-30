@@ -73,6 +73,18 @@ class SettleLinkTest {
     }
 
     @Test
+    void 회비를_걷는_중에는_미리보기에_정산이_나왔다고_안_쓴다() throws Exception {
+        stay();
+        mvc.perform(get("/s/" + code("민지"))).andExpect(content().string(containsString("정산 나왔어요")));
+
+        mvc.perform(put("/api/trips/1/dues").session(TestLogin.as(mvc, "재현")).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"amount\": 100000, \"collectorId\": 3 }")).andExpect(status().isOk());
+        mvc.perform(get("/s/" + code("민지")))
+                .andExpect(content().string(containsString("content=\"회비를 걷는 중이에요\"")))
+                .andExpect(content().string(not(containsString("정산 나왔어요"))));
+    }
+
+    @Test
     void 날짜는_다른_화면처럼_요일과_박_수까지() {
         assertThat(shared(LocalDate.of(2027, 1, 15), LocalDate.of(2027, 1, 17)).period())
                 .isEqualTo("1월 15일(금) ~ 17일(일) · 2박 3일");

@@ -415,6 +415,7 @@ function showVoteButton() {
 // AI 가 쓰는 동안 몇 초 걸려서 카드 자리를 먼저 열어 둔다
 var travelType = null;
 function loadTravelType(again) {
+  var before = travelType;
   $('#travel-type').prop('hidden', false);
   $('#type-name').text('유형 짓는 중…');
   $('#type-line, #type-tags, #type-note').text('');
@@ -428,6 +429,8 @@ function loadTravelType(again) {
     $('#type-note').text(type.ai ? 'AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
         : '쉬는 편인지 노는 편인지, 계획을 얼마나 짜는지 보고 9가지 중에서 골랐어요.');
     $('#btn-type-again').prop('hidden', !type.ai);
+    // 한도에 걸리면 서버가 전에 지은 이름을 그대로 준다. 누른 것이 안 먹은 줄 알지 않게 알린다
+    if (before && before.name === type.name) showToast('지금은 새로 짓지 못했어요. 나중에 다시 눌러 주세요.');
   }).fail(function () {
     $('#type-name').text('유형을 못 지었어요');
     $('#type-note').text('조금 뒤 "다른 이름으로 다시 짓기"를 눌러 주세요.');

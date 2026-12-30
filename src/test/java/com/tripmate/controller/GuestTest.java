@@ -147,6 +147,29 @@ class GuestTest {
     }
 
     @Test
+    void 세션이_끝난_뒤_쿠키만_들고_로그아웃해도_그_쿠키로_다시_못_들어온다() throws Exception {
+        var remember = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        mvc.perform(post("/api/logout").cookie(remember)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/me").cookie(remember)).andExpect(status().isUnauthorized());
+
+        // 쿠키가 없거나 엉터리여도 로그아웃은 된다
+        mvc.perform(post("/api/logout")).andExpect(status().isNoContent());
+        mvc.perform(post("/api/logout").cookie(new Cookie("tm_remember", "abc"))).andExpect(status().isNoContent());
+    }
+
+    @Test
+    void 카카오_로그인을_취소해도_손님_자리는_기억한다() throws Exception {
+        var remember = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        var canceled = mvc.perform(get("/login/oauth2/code/kakao").cookie(remember)
+                .param("error", "access_denied").param("state", "x")).andReturn().getResponse();
+
+        // 지우라는 쿠키(수명 0)를 안 보내고, 들고 있던 쿠키로 그대로 들어온다
+        var changed = canceled.getCookie("tm_remember");
+        assertThat(changed == null || changed.getMaxAge() > 0).isTrue();
+        mvc.perform(get("/api/me").cookie(remember)).andExpect(jsonPath("$.nickname").value("예진"));
+    }
+
+    @Test
     void 두_번_전에_쓴_쿠키가_오면_도둑맞은_것으로_보고_모두_끊는다() throws Exception {
         var stolen = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
         var second = rememberAgain(stolen);

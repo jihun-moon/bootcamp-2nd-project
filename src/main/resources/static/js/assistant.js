@@ -20,7 +20,6 @@ var ASSISTANT_TAB_SUGGESTIONS = {
 
 var assistantTurns = [];
 var assistantBusy = false;
-var assistantLeft = null;
 
 function assistantTripId() {
   return $('body').data('trip-id');
@@ -108,7 +107,6 @@ function fadeAssistantContent(show) {
   });
 }
 
-// GET: /api/trips/1/assistant  -> { "enabled": true, "left": 18, "perHour": 20 }
 function openAssistant() {
   if (isAssistantOpen()) return;
   $('#assistant, #assistant-scrim').removeClass('closing').prop('hidden', false);
@@ -123,11 +121,10 @@ function openAssistant() {
   scrollAssistantToEnd();
   focusAssistantInput();
   if ($('#assistant').data('checked')) return;
-  api('GET', '/api/trips/' + assistantTripId() + '/assistant').done(function (res) {
+  loadAssistantLeft().done(function (res) {
     $('#assistant').data('checked', true);   // 실패했으면 다음에 열 때 다시 묻는다
     $('#assistant-off').prop('hidden', res.enabled);
     $('#assistant-form, #assistant-chips').prop('hidden', !res.enabled);
-    if (res.enabled) showAssistantLeft(res.left);
     focusAssistantInput();   // 입력칸이 이제 보인다
   });
 }
@@ -176,13 +173,21 @@ function stopWatchingBack() {
   backWatcher = null;
 }
 
+// GET: /api/trips/1/assistant  -> { "enabled": true, "left": 18, "perHour": 20, "doneToday": false }
+// 영수증 사진과 여행 유형도 같은 횟수를 쓴다. 화면이 하나씩 빼지 않고 물을 때마다 서버에 다시 물어본다
+function loadAssistantLeft() {
+  return api('GET', '/api/trips/' + assistantTripId() + '/assistant').done(function (res) {
+    if (res.enabled) showAssistantLeft(res);
+  });
+}
+
 // 몇 번 남았는지 미리 보이면 한도에 걸려 놀라는 일이 준다. 많이 남았을 때는 굳이 숫자를 안 보인다
-function showAssistantLeft(left) {
-  assistantLeft = left;
-  var text = left > 5 ? '단추를 누르기 전에는 저장 안 돼요'
-      : left > 0 ? '이번 한 시간에 ' + left + '번 더 물을 수 있어요'
-      : '이번 한 시간은 다 물었어요. 조금 뒤 다시 열려요';
-  $('#assistant-left').text(text).toggleClass('few', left <= 5);
+function showAssistantLeft(status) {
+  var text = '단추를 누르기 전에는 저장 안 돼요';
+  if (status.left <= 5) text = '이번 한 시간에 ' + status.left + '번 더 물을 수 있어요';
+  if (status.left <= 0) text = '이번 한 시간은 다 물었어요. 조금 뒤 다시 열려요';
+  if (status.doneToday) text = '오늘은 다 물었어요. 내일 다시 열려요';
+  $('#assistant-left').text(text).toggleClass('few', status.left <= 5 || status.doneToday);
 }
 
 function scrollAssistantToEnd() {
@@ -264,13 +269,16 @@ function runAssistantAction(action, card) {
     })
     .fail(function (xhr) {
       button.prop('disabled', false);
-      card.find('[role=status]').text(whyNotSaved(xhr));
+      card.find('[role=status]').text(whyNotSaved(xhr, action.path));
     });
 }
 
-function whyNotSaved(xhr) {
+function whyNotSaved(xhr, path) {
   if (!xhr) return '이미 적힌 돈이 있어서 적지 않았어요.';   // 확인창에서 취소
+  if (xhr.status === 400 && path === '/expenses') return EXPENSES_FULL;
+  if (xhr.status === 403) return '지금은 할 수 없는 일이에요. 방장에게 말해 주세요.';
   if (xhr.status === 409) return '이미 되어 있거나 그새 친구가 바꿨어요. 화면을 확인해 주세요.';
+  if (xhr.status === 429 && path === '/members') return NAME_ONLY_FULL;
   if (xhr.status === 429) return '너무 자주 눌렀어요. 잠시 뒤에 다시 눌러 주세요.';
   return '저장하지 못했어요. 다시 눌러 주세요.';
 }
@@ -288,7 +296,7 @@ function offerSaveAll(actions) {
     .click(function () {
       askBeforeUndoing(waiting).done(function () {
         saveAll.remove();
-        saveInOrder(waiting, 0);
+        saveInOrder(waiting.slice(), 0);
       });
     }).insertBefore(cards.first());  // 아래에 두면 휴대폰에서 넷을 다 내려야 보인다
 
@@ -305,11 +313,16 @@ function offerSaveAll(actions) {
   });
 }
 
-// 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다
+// 방 설정은 같은 방 한 줄을 고쳐서 한꺼번에 보내면 부딪친다(409). 앞의 것이 끝나면 다음 것을 보낸다.
+// 그사이 × 로 뺐거나 따로 눌러 저장 중인 것은 건너뛴다
 function saveInOrder(items, i) {
   if (i === items.length) return;
-  if (items[i].action.done) saveInOrder(items, i + 1);
-  else runAssistantAction(items[i].action, items[i].card).always(function () { saveInOrder(items, i + 1); });
+  var item = items[i];
+  var saveNext = function () { saveInOrder(items, i + 1); };
+  var removed = !document.contains(item.card[0]);
+  var saving = item.card.find('.btn').prop('disabled');
+  if (item.action.done || removed || saving) saveNext();
+  else runAssistantAction(item.action, item.card).always(saveNext);
 }
 
 // 여러 단추 사이에 지우거나 되돌리는 것이 섞이면 못 보고 누르기 쉽다. 무엇인지 보이고 한 번 묻는다
@@ -370,14 +383,16 @@ function startNewAssistantChat() {
   focusAssistantInput();
 }
 
-// 429 는 둘이다. 한 사람의 한 시간 한도면 남은 수가 0, 아니면 서버 전체의 하루 한도
-function assistantErrorText(xhr) {
-  if (xhr.status !== 429) return '지금은 답하지 못했어요. 조금 뒤 다시 물어봐 주세요.';
-  if (assistantLeft !== null && assistantLeft <= 1) {
-    showAssistantLeft(0);
-    return '이번 한 시간은 다 물었어요. 조금 뒤 다시 물어봐 주세요.';
+// 429 는 한 시간 한도이거나 하루 한도다. 어느 쪽인지 서버에 물어 "조금 뒤"와 "내일"을 가려 말한다
+function showAssistantError(xhr) {
+  if (xhr.status !== 429) {
+    addAssistantBubble('wait', '지금은 답하지 못했어요. 조금 뒤 다시 물어봐 주세요.');
+    return;
   }
-  return '오늘 물어볼 수 있는 양을 다 썼어요. 내일 다시 물어봐 주세요.';
+  loadAssistantLeft().done(function (res) {
+    addAssistantBubble('wait', res.doneToday ? '오늘 물어볼 수 있는 양을 다 썼어요. 내일 다시 물어봐 주세요.'
+      : '이번 한 시간은 다 물었어요. 조금 뒤 다시 물어봐 주세요.');
+  });
 }
 
 // 서버에는 말과, 단추를 눌렀는지만 보낸다
@@ -422,18 +437,21 @@ function endAssistantTurn() {
   focusAssistantInput();
 }
 
-function sendAssistantQuestion(question, waiting) {
+// showInstead 는 답을 못 받았을 때 오류 대신 보일 것(벌써 읽어 둔 영수증)
+function sendAssistantQuestion(question, waiting, showInstead) {
   api('POST', '/api/trips/' + assistantTripId() + '/assistant',
       { question: question, history: assistantHistory() })
     .done(function (res) {
       waiting.remove();
-      if (!res.answer) { addAssistantBubble('wait', res.message); return; }
-      showAssistantAnswer(question, res.answer, res.actions);
-      if (assistantLeft !== null) showAssistantLeft(assistantLeft - 1);
+      if (res.answer) showAssistantAnswer(question, res.answer, res.actions);
+      else if (showInstead) showInstead();
+      else addAssistantBubble('wait', res.message);
+      loadAssistantLeft();
     })
     .fail(function (xhr) {
       waiting.remove();
-      addAssistantBubble('wait', assistantErrorText(xhr));
+      if (showInstead) showInstead();
+      else showAssistantError(xhr);
     })
     .always(endAssistantTurn);
 }
@@ -485,12 +503,16 @@ async function readAssistantPhotos(files) {
   var readCount = reads.filter(function (read) { return read.amount; }).length;
   if (words && actions.length) {
     var lines = actions.map(function (action) { return action.title + '(' + action.detail + ')'; });
-    sendAssistantQuestion(('내 영수증에서 읽은 돈: ' + lines.join(', ') + '. ' + words).slice(0, 1000), waiting);
+    var question = ('내 영수증에서 읽은 돈: ' + lines.join(', ') + '. ' + words).slice(0, 1000);
+    sendAssistantQuestion(question, waiting, function () {
+      showAssistantAnswer(label, '금액은 읽었어요. 같이 적은 말은 아직 못 봐서, 지금 누르면 다 같이 나눠요.', actions);
+    });
     return;
   }
   waiting.remove();
   var limited = reads.some(function (read) { return read.limited; });
   showAssistantAnswer(label, photoAnswer(readCount, photos.length, limited), actions);
+  loadAssistantLeft();
   endAssistantTurn();
 }
 
@@ -503,7 +525,7 @@ function readAssistantPhoto(file) {
 }
 
 function photoAnswer(readCount, photoCount, limited) {
-  if (!readCount && limited) return '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 말해 주세요.';
+  if (!readCount && limited) return '지금은 사진을 더 못 읽어요. 나중에 다시 올리거나 금액을 말해 주세요.';
   if (!readCount) return '사진에서 금액을 못 읽었어요. "고기 9만 원 내가 냈어"처럼 말해 주시면 적어 드릴게요.';
   var missed = photoCount - readCount;
   return (missed ? missed + '장은 못 읽었어요. 나머지 금액이' : '금액이') + ' 맞는지 보고 눌러 주세요. '

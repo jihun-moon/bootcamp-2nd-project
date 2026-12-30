@@ -161,6 +161,21 @@ class DuesTest {
     }
 
     @Test
+    void 회비를_걷어_둔_총무는_쓴_돈을_안_적었어도_떠난_뒤에는_못_나간다() throws Exception {
+        setDues("재현", 100_000, 3).andExpect(status().isOk());
+        paid("민지", 2).andExpect(status().isOk());
+        tripRepository.findWithMembersById(1L).orElseThrow()
+                .updatePeriod(LocalDate.now().minusDays(1), LocalDate.now().plusDays(1));
+
+        // 쓴 돈이 없으면 보낼 줄이 비어 있다. 그래도 민지에게 돌려줄 10만 원을 들고 있다
+        assertThat(board().get("transfers").size()).isZero();
+        mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
+                .andExpect(status().isConflict());
+        mvc.perform(delete("/api/trips/1/members/2").session(TestLogin.as(mvc, "민지")))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
     void 모자라서_더_걷으면_이미_낸_사람은_더_낼_돈만_남는다() throws Exception {
         setDues("재현", 100_000, 3).andExpect(status().isOk());
         paid("민지", 2).andExpect(status().isOk());

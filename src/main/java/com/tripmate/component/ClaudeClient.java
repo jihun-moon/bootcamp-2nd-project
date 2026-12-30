@@ -22,6 +22,7 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 // Claude 메시지 API(https://api.anthropic.com/v1/messages)를 부른다.
 // 스택 표에 없는 SDK 를 들이지 않고 카카오·오피넷처럼 RestTemplate 으로 JSON 을 주고받는다.
@@ -48,6 +49,10 @@ public class ClaudeClient {
     private static final int GUEST_SHARE = 2;
     // 답을 기다리는 요청은 서버의 일꾼(스레드)을 하나씩 붙잡는다. 이보다 많으면 다른 화면까지 느려져 조금 뒤에 묻게 한다
     public static final int MAX_WAITING = 30;
+    private static final int SEAT_WAIT_SECONDS = 2;
+    private static final String TOO_BUSY = "지금 묻는 사람이 많아요. 조금 뒤에 다시 해 주세요";
+    private static final String ROOM_FULL =
+            "이 방은 한 시간에 " + ROOM_PER_HOUR + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요";
     private static final ZoneId KOREA = ZoneId.of("Asia/Seoul");
 
     private final RestTemplate restTemplate;
@@ -89,10 +94,16 @@ public class ClaudeClient {
     // 방은 그 방 전체로 센다(손님을 여럿 만들어도 방 한도를 넘지 못하게). 실패하면 RestClientException 이 그대로 올라간다
     public JsonNode send(Member me, ObjectNode body) {
         checkDailyTokens(me);
+        // 어차피 못 보낼 질문이면 그 사람의 횟수를 쓰기 전에 돌려보낸다
+        if (hourly.used(tripKey(me)) >= ROOM_PER_HOUR) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, ROOM_FULL);
+        }
+        if (waiting.availablePermits() == 0) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, TOO_BUSY);
+        }
         var perHour = perHour();
         hourly.count(userKey(me), perHour, "한 시간에 " + perHour + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
-        hourly.count(tripKey(me), ROOM_PER_HOUR,
-                "이 방은 한 시간에 " + ROOM_PER_HOUR + "번까지 물을 수 있어요. 조금 뒤에 다시 물어봐 주세요");
+        hourly.count(tripKey(me), ROOM_PER_HOUR, ROOM_FULL);
         return sendMore(me, body);
     }
 
@@ -110,15 +121,23 @@ public class ClaudeClient {
     // 같은 질문 안에서 이어 보내는 것(방 비서가 도구 결과를 붙여 다시 묻는 차례). 한 시간 한도는 안 세고 하루 토큰만 본다
     public JsonNode sendMore(Member me, ObjectNode body) {
         checkDailyTokens(me);
-        if (!waiting.tryAcquire()) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "지금 묻는 사람이 많아요. 조금 뒤에 다시 해 주세요");
-        }
+        if (!takeSeat()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, TOO_BUSY);
         try {
             var reply = post(body);
             addUsage(me, reply.path("usage"));
             return reply;
         } finally {
             waiting.release();
+        }
+    }
+
+    // 답하던 중에 자리가 없다고 그만두면 앞에서 쓴 토큰이 버려진다. 서른 자리는 금방금방 나서 잠깐 기다려 본다
+    private boolean takeSeat() {
+        try {
+            return waiting.tryAcquire(SEAT_WAIT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
         }
     }
 
@@ -148,11 +167,16 @@ public class ClaudeClient {
         return "trip:" + me.getTrip().getId();
     }
 
-    private synchronized void checkDailyTokens(Member me) {
+    // 오늘 몫을 다 써서 내일까지 못 묻나. 화면이 "조금 뒤에"와 "내일"을 가려 말한다
+    public synchronized boolean isDoneToday(Member me) {
         resetIfNewDay();
         var mine = usedByPerson.getOrDefault(me.getUser().getId(), 0L);
         var guestsDone = isGuest() && usedByGuests >= dailyTokens / GUEST_SHARE;
-        if (usedTokens >= dailyTokens || mine >= dailyTokens / PERSON_SHARE || guestsDone) {
+        return usedTokens >= dailyTokens || mine >= dailyTokens / PERSON_SHARE || guestsDone;
+    }
+
+    private void checkDailyTokens(Member me) {
+        if (isDoneToday(me)) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "오늘 AI를 쓸 수 있는 양을 다 썼어요. 내일 다시 열려요");
         }
     }

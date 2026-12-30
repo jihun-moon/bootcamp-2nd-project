@@ -44,10 +44,15 @@ public final class SettleDto {
     // { "total": 612000, "lines": [...], "balances": [...],
     //   "transfers": [ { "fromName": "민지", "toName": "준호", "amount": 32000 } ] }
     // transfers 는 아직 남은 보낼 줄, payments 는 "보냈어요/받았어요"로 끝난 줄
-    // dues 는 미리 걷는 회비(없으면 null), recorderIds 는 남이 낸 돈도 대신 적을 수 있는 사람(방장·총무)
+    // dues 는 미리 걷는 회비(없으면 null), recorderIds 는 남이 낸 돈도 대신 적을 수 있는 사람(방장·총무).
+    // leftMembers 는 떠난 뒤에 나간 사람. 이 사람이 나가기 전에 적은 돈은 그때 나눈 대로 굳어서 규칙을 바꿔도 그대로다
     public record Board(int total, List<Line> lines, List<Balance> balances, List<Transfer> transfers,
             List<Paid> payments, Boolean driverPaysFuel, Boolean drinksSeparate, Boolean refundNoShow,
-            Dues dues, List<Long> recorderIds) {
+            Dues dues, List<Long> recorderIds, List<LeftMember> leftMembers) {
+    }
+
+    // { "id": 3, "name": "도윤(나감)" }   칸 이름은 방 사람(TripDto.MemberResponse)과 같다. 화면이 둘을 이어 붙여 고르게 한다
+    public record LeftMember(Long id, String name) {
     }
 
     // 회비: 1인 얼마를 누구에게, 다 낸 사람 id, 아직 더 낼 돈(사람 id -> 원, 다 낸 사람은 없다),

@@ -268,6 +268,11 @@ function dayChips(days, chosen, onPick) {
   return row;
 }
 
+// "정했어요. 없는 날 쓴 밥·술값은 빼고 나눠요."처럼 돈이 어떻게 바뀌는지 붙인다. 나간 사람이 있으면 앞서 적은 돈은 안 바뀐다
+function withMoneyNote(done, note) {
+  return done + ' ' + (boards && boards.settle.leftMembers.length ? LEFT_KEEPS : note);
+}
+
 // PUT: /api/trips/1/members/2/days  { "arriveOn": "2027-01-16", "leaveOn": null }
 // 첫날 오고 끝날 가는 것은 "처음부터 끝까지"라 null 로 보낸다(날짜가 바뀌어도 그대로 맞게)
 function saveDays(member, arrive, leave, days) {
@@ -277,7 +282,8 @@ function saveDays(member, arrive, leave, days) {
   };
   api('PUT', '/api/trips/' + tripId + '/members/' + member.id + '/days', body).done(function (res) {
     var whole = !body.arriveOn && !body.leaveOn;
-    showToast(whole ? '처음부터 끝까지 함께로 바꿨어요.' : '정했어요. 없는 날 쓴 밥·술값은 빼고 나눠요.');
+    showToast(whole ? '처음부터 끝까지 함께로 바꿨어요.'
+      : withMoneyNote('정했어요.', '없는 날 쓴 밥·술값은 빼고 나눠요.'));
     render(res);
   });
 }
@@ -293,14 +299,15 @@ function addNameOnly(e) {
     render(res);
   }).fail(function (xhr) {
     if (xhr.status === 400) showToast('이름을 1~20자로 적어 주세요.');
-    if (xhr.status === 429) showToast('이름만 넣는 사람은 한 방에 10명까지예요.');
+    if (xhr.status === 429) showToast(NAME_ONLY_FULL);
   });
 }
 
 // POST: /api/trips/1/members/9/merge  { "intoId": 2 }   방장만. 새 자리는 빠지고 그 브라우저가 원래 자리로 들어간다
 function mergeMember(copy, original) {
   var ask = copy.name + ' 님이 ' + original.name + ' 님과 같은 사람인가요? 합치면 ' + copy.name
-    + ' 자리는 빠지고, 그 휴대폰은 ' + original.name + ' 님 설문·표·챙길 것을 그대로 이어 써요.';
+    + ' 자리는 빠지고, 그 휴대폰은 ' + original.name + ' 님 설문·표·챙길 것을 그대로 이어 써요.'
+    + ' 적어 둔 내 짐과 받은 콕도 넘어가요.';
   askConfirm(ask, '합치기').done(function () {
     api('POST', '/api/trips/' + tripId + '/members/' + copy.id + '/merge', { intoId: original.id })
       .done(function (res) {
@@ -1240,7 +1247,10 @@ function saveRule(key, value) {
   });
   delight(pressed);
   api('PUT', '/api/trips/' + tripId + '/rules', next)
-    .done(render)
+    .done(function (res) {
+      render(res);
+      if (boards && boards.settle.leftMembers.length) showToast('규칙을 바꿨어요. ' + LEFT_KEEPS);
+    })
     .fail(function (xhr) {
       if (xhr.status === 401) return;
       showToast('규칙을 저장하지 못했어요. 다시 눌러 주세요.');
@@ -1557,7 +1567,8 @@ function chooseCar(me, driverId) {
   api('PUT', '/api/trips/' + tripId + '/cars/rides/' + me.id, { driverId: driverId }).done(function (res) {
     carBoard = res;
     render(trip);
-    var message = driverId === null ? '따로 가는 걸로 바꿨어요. 기름값은 안 내요.' : '이 차로 옮겼어요.';
+    var message = driverId === null ? withMoneyNote('따로 가는 걸로 바꿨어요.', '기름값은 안 내요.')
+      : '이 차로 옮겼어요.';
     if (car || wasSeparate) showToast(message, function () { chooseCar(me, before); });
     else showToast(message);
   });
@@ -1752,10 +1763,12 @@ function saveDues(button, amount, collectorId) {
 
 // PUT·DELETE: /api/trips/1/dues/paid/2   본인·총무·방장. 회비가 바뀌면 SSE(settle)로 모두 다시 그린다
 function markDues(me, memberId, on) {
+  // 답이 올 때까지 잠근다. 두 번 누르면 방금 한 표시가 되돌아간다
+  var buttons = $('#dues-card button').prop('disabled', true);
   api(on ? 'PUT' : 'DELETE', '/api/trips/' + tripId + '/dues/paid/' + memberId).done(function (res) {
     drawDues(me, res.dues);
     if (on && memberId === me.id) showToast('냈어요. 남은 회비는 다녀와서 정산에서 돌려받아요.');
-  });
+  }).always(function () { buttons.prop('disabled', false); });
 }
 
 // 방·침대 뽑기. 방 수는 처음에 넷에 한 방꼴, 2~6개(사람 수보다 많지 않게)
@@ -1932,6 +1945,10 @@ function saveRename(e) {
 // DELETE: /api/trips/1   방장만. 되돌릴 수 없으니 무엇이 사라지는지 적어 한 번 더 묻는다
 function deleteTrip() {
   var ask = '"' + trip.title + '" 방을 삭제할까요? 모두의 설문·역할·숙소·메모·정산이 함께 사라지고 되돌릴 수 없어요.';
+  // 돈 기록까지 사라지면 누가 얼마 보냈는지 다시 볼 곳이 없다
+  var left = boards ? boards.settle.transfers.length : 0;
+  if (left) ask += ' 아직 안 끝난 송금이 ' + left + '건 있어요.';
+  if (boards && boards.settle.dues) ask += ' 누가 회비를 냈는지 적은 것도 사라져요.';
   askConfirm(ask, '방 삭제', true).done(function () {
     api('DELETE', '/api/trips/' + tripId)
       .done(function () { goWithToast('/', '방을 삭제했어요.'); })
@@ -1954,8 +1971,9 @@ function renewInvite() {
 // DELETE: /api/trips/1/members/7   방장이 뺀다. 설문·숙소 표·장보기 맡은 것도 같이 빠진다
 function removeMember(member) {
   var started = tripPhase() === 'during' || tripPhase() === 'after';
-  var share = started ? ' 지금까지 쓴 돈의 몫은 정산에 남아요(떠난 뒤에 들어온 사람은 빼고).'
-    : ' 1인 금액은 남은 사람끼리 다시 나눠요.';
+  var share = ' 1인 금액은 남은 사람끼리 다시 나눠요.';
+  if (trip.rules.refundNoShow === false) share += ' 예약금은 안 돌려주기로 해서 숙소 몫은 남아요.';
+  if (started) share = ' 지금까지 쓴 돈의 몫은 정산에 남아요(떠난 뒤에 들어온 사람은 빼고).';
   var ask = member.name + ' 님을 방에서 내보낼까요? 설문·숙소 표·챙기기로 한 것이 같이 빠져요.' + share
     + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
     + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
@@ -1964,7 +1982,9 @@ function removeMember(member) {
       showToast(member.name + ' 님을 내보냈어요.');
       reloadSmoothly();
     }).fail(function (xhr) {
-      if (xhr.status === 409) showToast(member.name + ' 님이 보낼 돈을 다 보낸 뒤에 내보낼 수 있어요.');
+      if (xhr.status === 409) {
+        showToast(member.name + ' 님이 보낼 돈과 걷은 회비를 다 정리한 뒤에 내보낼 수 있어요.');
+      }
     });
   });
 }

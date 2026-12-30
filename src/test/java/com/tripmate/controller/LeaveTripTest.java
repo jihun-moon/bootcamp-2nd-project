@@ -241,6 +241,96 @@ class LeaveTripTest {
     }
 
     @Test
+    void 떠난_뒤에_들어온_사람을_빼면_숙소_몫도_안_남는다() throws Exception {
+        depositIsNotRefunded();
+        tripHasStarted();
+        pay("민지", "STAY", 720_000);
+        var stranger = joinNow("낯선이");
+        assertThat(shares()).containsEntry("서연", 80_000);   // 720,000 ÷ 9
+
+        leave("재현", stranger.memberId()).andExpect(status().isNoContent());
+
+        assertThat(shares()).containsEntry("서연", 90_000).doesNotContainKey("낯선이(나감)");
+    }
+
+    @Test
+    void 못_간다고_나갔다가_떠난_뒤에_다시_들어온_사람도_방장이_몫까지_뺀다() throws Exception {
+        leave("시우", 8).andExpect(status().isNoContent());
+        tripHasStarted();
+        pay("민지", "FOOD", 70_000);
+        joinNow("시우");
+        assertThat(shares()).containsEntry("서연", 8_750);    // 70,000 ÷ 8
+
+        leave("재현", 8).andExpect(status().isNoContent());
+
+        assertThat(shares()).containsEntry("서연", 10_000).doesNotContainKey("시우(나감)");
+    }
+
+    @Test
+    void 여행_중에_나갔다_온_친구는_보낼_돈이_남으면_못_뺀다() throws Exception {
+        tripHasStarted();
+        leave("시우", 8).andExpect(status().isNoContent());
+        joinNow("시우");
+        pay("민지", "FOOD", 80_000);
+
+        leave("재현", 8).andExpect(status().isConflict());
+    }
+
+    @Test
+    void 예약금을_안_돌려주는_방은_떠나기_전에_나간_사람의_숙소_몫이_남이_나가도_그대로다() throws Exception {
+        depositIsNotRefunded();
+        leave("서연", 4).andExpect(status().isNoContent());
+        tripHasStarted();
+        pay("민지", "STAY", 800_000);
+        sendAll("도윤");
+
+        leave("도윤", 3).andExpect(status().isNoContent());
+
+        assertThat(shares()).containsEntry("재현", 100_000)
+                .containsEntry("서연(나감)", 100_000).containsEntry("도윤(나감)", 100_000);
+    }
+
+    @Test
+    void 고른_사람이_다_빠진_줄도_나갈_때_굳는다() throws Exception {
+        var body = "{ \"kind\": \"FOOD\", \"amount\": 60000, \"sharerIds\": [4, 5] }";
+        send(TestLogin.as(mvc, "민지"), "POST", "/api/trips/1/expenses", body).andExpect(status().isCreated());
+        leave("서연", 4).andExpect(status().isNoContent());
+        leave("하준", 5).andExpect(status().isNoContent());
+        tripHasStarted();
+        assertThat(shares()).containsEntry("재현", 10_000);   // 남은 여섯이 나눈다
+
+        sendAll("도윤");
+        leave("도윤", 3).andExpect(status().isNoContent());
+
+        assertThat(shares()).containsEntry("재현", 10_000).containsEntry("도윤(나감)", 10_000);
+    }
+
+    @Test
+    void 떠난_뒤_나간_사람은_낸_사람과_나눌_사람으로_고를_수_있다() throws Exception {
+        leave("시우", 8).andExpect(status().isNoContent());
+        tripHasStarted();
+        leave("도윤", 3).andExpect(status().isNoContent());
+
+        var left = settlement().get("leftMembers");
+        assertThat(left).hasSize(1);
+        assertThat(left.get(0).get("name").asString()).isEqualTo("도윤(나감)");
+        var host = TestLogin.as(mvc, "재현");
+        var lunch = "{ \"kind\": \"FOOD\", \"amount\": 20000, \"payerId\": 3, \"sharerIds\": [3, 4] }";
+        send(host, "POST", "/api/trips/1/expenses", lunch).andExpect(status().isCreated());
+        assertThat(shares()).containsEntry("도윤(나감)", 10_000).containsEntry("서연", 10_000);
+
+        // 떠나기 전에 나간 사람은 같이 쓴 돈이 없다
+        var wrong = "{ \"kind\": \"FOOD\", \"amount\": 30000, \"sharerIds\": [4, 8] }";
+        send(host, "POST", "/api/trips/1/expenses", wrong).andExpect(status().isBadRequest());
+    }
+
+    // 규칙 "예약금 안 돌려줘요": 못 오게 된 사람도 숙소값은 같이 낸다
+    private void depositIsNotRefunded() throws Exception {
+        var rules = "{ \"driverPaysFuel\": false, \"refundNoShow\": false, \"drinksSeparate\": false }";
+        send(TestLogin.as(mvc, "재현"), "PUT", "/api/trips/1/rules", rules).andExpect(status().isOk());
+    }
+
+    @Test
     void 떠나는_날_들어온_친구는_보낼_돈이_남으면_방장도_못_뺀다() throws Exception {
         var today = LocalDate.now();
         tripRepository.findWithMembersById(1L).orElseThrow().updatePeriod(today, today.plusDays(1));

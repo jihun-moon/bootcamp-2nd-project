@@ -45,9 +45,7 @@ public class GuestService {
     // 방이 있는지 보기 전에 센다. 그래야 없는 초대 코드를 끝없이 넣어 보며 방을 찾는 것도 한도에 걸린다.
     // 방장·서버 전체 한도는 방이 있을 때만 센다(signIn). 여기서 세면 없는 코드만 넣어도 모든 방의 손님 참여를 막을 수 있다
     public void countAttempt(HttpServletRequest request) {
-        // Railway 앞단이 손님의 진짜 주소를 X-Real-IP 에 넣는다. 손님이 꾸며 보낸 값은 앞단이 덮어쓴다. 로컬에는 이 머리글이 없다
-        var realIp = request.getHeader("X-Real-IP");
-        hourly.count(realIp == null ? request.getRemoteAddr() : realIp, PER_IP_PER_HOUR, TOO_MANY);
+        hourly.count(HourlyLimit.addressOf(request), PER_IP_PER_HOUR, TOO_MANY);
     }
 
     @Transactional

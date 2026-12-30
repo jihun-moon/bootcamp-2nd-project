@@ -22,8 +22,12 @@ public record ShareText(String url, String name) {
     private static final Pattern PHONE = Pattern.compile("^[\\d\\s()+-]{8,}$");
     private static final String TRAILING_PUNCTUATION = "[).,!]+$";
     private static final int MAX_NAME = 60;
-    // "https://a.com/x", "bit.ly/3AbCdE", "a.example.com". 점 뒤가 영문 두 글자 이상일 때만이라 "8.30"이나 "카페.봄"은 그대로 둔다
-    private static final Pattern ANY_LINK = Pattern.compile("(?i)https?://\\S+|\\S+\\.[a-z]{2,}(/\\S*)?(?=\\s|$)");
+    // "https://a.com/x", "bit.ly/3AbCdE", "(a.com)에서". 카톡이 누르는 링크로 바꿔 주는 글자들이다.
+    // "J.Kim 님"이나 "제주.zip"을 링크로 보지 않게, 점 뒤가 흔한 도메인 끝이거나 / 가 이어질 때만
+    private static final String DOMAIN_END = "com|net|org|kr|co|io|me|ly|to|gl|app|dev|site|shop|xyz|info|link|click"
+            + "|top|store|online|biz|cc|vip|icu|club|page|tk|cn|ru|한국";
+    private static final Pattern ANY_LINK = Pattern.compile("(?i)https?://\\S+|(?:[a-z0-9가-힣-]+\\.)+"
+            + "(?:(?:" + DOMAIN_END + ")(?![a-z0-9])|[a-z]{2,}/)[^\\s)\\]]*");
     private static final int MAX_CARD_TITLE = 40;
 
     public static ShareText of(String pasted) {
@@ -51,7 +55,10 @@ public record ShareText(String url, String name) {
     // 카톡 미리보기 카드에 넣는 방 이름. 방 이름에 "환급금 신청 ..." 같은 긴 글을 적어 우리 카드로 뿌리지 못하게 짧게 자른다
     public static String cardTitle(String tripTitle) {
         var title = withoutLinks(tripTitle).replaceAll("\\s+", " ").strip();
-        return title.length() > MAX_CARD_TITLE ? title.substring(0, MAX_CARD_TITLE) + "…" : title;
+        if (title.length() <= MAX_CARD_TITLE) return title;
+        // 이모지는 글자 두 칸이라 그 사이를 자르면 깨진 글자가 남는다
+        var end = Character.isHighSurrogate(title.charAt(MAX_CARD_TITLE - 1)) ? MAX_CARD_TITLE - 1 : MAX_CARD_TITLE;
+        return title.substring(0, end) + "…";
     }
 
     // 이름이 아닌 줄: 빈 줄, 주소, 전화번호, 앱이 붙이는 안내 글

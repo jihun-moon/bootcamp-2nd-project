@@ -82,10 +82,13 @@ function renderWait(isHost) {
   var text = '';
   if (board.assignments.length) {
     if (left.length) {
-      text = '설문 ' + answered + '/' + people.length + '명으로 나눈 거예요. ' + names + ' 님이 답하면 저절로 다시 맞춰요.';
+      text = '설문 ' + answered + '/' + people.length + '명으로 나눈 거예요.';
+      // 다녀온 뒤에 온 답으로는 다시 나누지 않는다
+      if (!isOver()) text += ' ' + names + ' 님이 답하면 저절로 다시 맞춰요.';
     }
   } else if (answered < MIN_ANSWERS) {
-    text = '설문 ' + answered + '/' + people.length + '명. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
+    text = '설문 ' + answered + '/' + people.length + '명';
+    text += isOver() ? '이라 역할을 안 나눴어요.' : '. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
   } else if (isHost) {
     text = '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.';
   } else {
@@ -122,6 +125,8 @@ function columnSection(col, isHost) {
   if (!col.cards.length && role.id !== UNASSIGNED) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
     if (role.required && everyoneBusy()) emptyText = '사람이 모자라요. 다 같이 해요';
+    // 총무는 맡길 만한 사람이 손님뿐이면 저절로 안 채운다. 누가 채우는지 알려 준다
+    if (role.hostOnly) emptyText = isHost ? '친구 카드를 눌러 맡겨 주세요' : '방장이 맡길 사람을 골라요';
     // 배정 전에는 맨 위 안내 한 줄로 충분하다. 칸마다 같은 말을 되풀이하지 않는다
     if (board.assignments.length) list.append($('<li class="muted small">').text(emptyText));
   }
@@ -220,8 +225,12 @@ function isHostOnly(roleId) {
 
 // 다녀온 뒤에는 방장만 바꾼다. 운전이 바뀌면 끝난 기름값 정산이 달라진다. 서버도 막는다(403)
 var AFTER_TRIP_HOST_ONLY = '다녀온 뒤에는 방장만 역할을 바꿔요.';
+function isOver() {
+  return !!trip.endDate && daysFromToday(trip.endDate) < 0;
+}
+
 function isClosed() {
-  return !!trip.endDate && daysFromToday(trip.endDate) < 0 && !findMe(trip).host;
+  return isOver() && !findMe(trip).host;
 }
 
 // 역할 고르기 창. 정원이 찬 칸도 고를 수 있게 둔다(서버도 막지 않는다). 손으로 한 명 더 넣는 건 사람 판단이다
@@ -413,6 +422,8 @@ function recommend() {
     .done(function (res) {
       board = res;
       render();
+      // 차가 없고 돈 관리는 다들 쉬겠다는 방은 눌러도 빈 칸 그대로다. 고장 난 줄 알지 않게 다음에 할 일을 말한다
+      if (!res.assignments.length) showToast('저절로 맡길 사람을 못 찾았어요. 친구 카드를 눌러 정해 주세요.');
     })
     // 되면 render 가 단추 글을 새로 쓴다. 안 되면 '계산 중…'이 남지 않게 누르기 전 글로 돌린다
     .fail(function () { button.text(label); })

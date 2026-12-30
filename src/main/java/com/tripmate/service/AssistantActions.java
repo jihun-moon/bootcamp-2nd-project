@@ -493,6 +493,7 @@ public class AssistantActions {
 
     // 그 사이 누가 내 카드를 옮겼으면 저장 API 가 409 를 주도록 지금 본 version 을 같이 넣는다
     private Action setRole(JsonNode input, Long tripId, Member me) {
+        roleService.requireHostAfterTrip(tripId, me);
         var memberId = idOrMine(input, "memberId", me);
         var name = nameOrMe(memberId, tripId, me);
         var board = roleService.board(tripId);

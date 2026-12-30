@@ -578,9 +578,9 @@ function previewLink() {
     });
     if (!$('#stay-title').val()) showDetails(true);
     $('#preview-status').text(previewMessage(preview));
-  }).fail(function () {
+  }).fail(function (xhr) {
     previewedKey = null;
-    $('#preview-status').text('링크를 읽지 못했어요. 그래도 올릴 수 있어요.');
+    $('#preview-status').text(xhr.status === 429 ? TOO_OFTEN : '링크를 읽지 못했어요. 그래도 올릴 수 있어요.');
     showDetails(true);
   });
 }
@@ -729,14 +729,16 @@ function pickType(type) {
 // POST: /api/trips/1/stays/search  { "wish": "바베큐 되는 조용한 독채" }
 // -> { "words": ["독채펜션"], "places": [{ "name", "address", "url", "x", "y", "minutes": 70 }] }
 var ALREADY_ADDED = '이미 올라와 있는 숙소예요. 목록에서 찾아보세요.';
-var FOUND_FAILS = { 400: '숙소는 30곳까지 추가할 수 있어요.', 409: ALREADY_ADDED };
+var TOO_OFTEN = '너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.';
+var FOUND_FAILS = { 400: '숙소는 30곳까지 추가할 수 있어요.', 409: ALREADY_ADDED, 429: TOO_OFTEN };
 var ADD_FAILS = {
   400: '공유 글에서 링크를 못 찾았어요. 링크를 다시 붙여 주세요. (숙소는 30곳까지 추가할 수 있어요)',
-  409: ALREADY_ADDED
+  409: ALREADY_ADDED,
+  429: TOO_OFTEN
 };
 var SEARCH_FAILS = {
   400: '방 지역이 비어 있어요. 방장이 지역을 넣으면 찾을 수 있어요.',
-  429: '너무 자주 찾았어요. 잠시 뒤에 다시 해 주세요.',
+  429: TOO_OFTEN,
   503: '지금은 지도에서 찾을 수 없어요. 링크를 붙여 주세요.'
 };
 

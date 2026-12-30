@@ -64,6 +64,9 @@ function keepExpense(key, body) {
   localStorage.setItem(key, JSON.stringify(waitingExpenses(key).concat(body)));
 }
 
+// 서버가 더 받지 않는 수(400). 정산 화면과 물어보기가 같이 쓴다
+var EXPENSES_FULL = '더 적을 수 없어요. 한 사람이 100줄, 한 방에 300줄·10억 원까지예요.';
+
 // 쓴 돈 적기. 같은 사람이 낸 같은 금액이 이미 있으면(409) 그 줄을 보여 주고 한 번 묻는다. 취소하면 적지 않고 fail 로 끝난다
 // POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
 function saveExpense(tripId, body) {
@@ -84,13 +87,19 @@ function sendWaitingExpenses(tripId, memberId) {
   var waiting = waitingExpenses(key);
   if (!waiting.length || !navigator.onLine) return;
   localStorage.removeItem(key);
-  var sent = waiting.map(function (body) {
-    return saveExpense(tripId, body).fail(function (xhr) {
+  var saved = 0;
+  var refused = [];
+  var calls = waiting.map(function (body) {
+    return saveExpense(tripId, body).then(function () { saved += 1; }, function (xhr) {
       if (xhr && (xhr.status === 0 || xhr.status >= 500)) keepExpense(key, body);
+      else if (xhr) refused.push(won(body.amount));   // 줄 수 한도처럼 다시 보내도 안 되는 것
+      return $.Deferred().resolve();   // 하나가 막혀도 나머지 결과는 알린다
     });
   });
-  $.when.apply($, sent).done(function () {
-    showToast('인터넷이 이어져서 적어 둔 돈 ' + waiting.length + '건을 저장했어요.');
+  $.when.apply($, calls).done(function () {
+    var text = saved ? '인터넷이 이어져서 적어 둔 돈 ' + saved + '건을 저장했어요.' : '';
+    if (refused.length) text += ' ' + refused.join(', ') + '은 저장하지 못했어요. 정산에서 다시 적어 주세요.';
+    if (text) showToast(text.trim());
   });
 }
 
@@ -422,7 +431,7 @@ function sendNudges(tripId, groups, shareTextForChat, message) {
     }
     offerShare(result, shareTextForChat);
   }).fail(function (xhr) {
-    if (xhr.status === 429) showToast('알림을 너무 자주 보냈어요. 잠시 뒤에 다시 보내 주세요.');
+    if (xhr.status === 429) showToast(lead + '알림은 너무 자주 보내서 못 보냈어요. 잠시 뒤에 다시 보내 주세요.');
   });
 }
 
@@ -1295,8 +1304,15 @@ function bindLeave(trip, me) {
     });
 }
 
-// 다녀와서 보낼 돈이 남았으면 나가기도 방 삭제도 서버가 막는다(409)
-var MONEY_LEFT = '보낼 돈이 남아 있어요. 정산에서 다 보낸 뒤에 다시 눌러 주세요.';
+// 다녀와서 보낼 돈이나 걷어 둔 회비가 남았으면 나가기도 방 삭제도 서버가 막는다(409)
+var MONEY_LEFT = '정산할 돈이 남아 있어요. 보낼 돈과 걷은 회비를 다 정리한 뒤에 다시 눌러 주세요.';
+
+// 여행 중에 누가 나가면 그때까지 적은 돈은 나눈 사람이 굳는다(서버 SettleService.keepSharers).
+// 규칙·탄 차·술 표시를 바꿔도 그 줄은 그대로라, 다시 나눈다고 말하지 않는다
+var LEFT_KEEPS = '나간 사람이 있어서 그 전에 적은 돈은 그대로 나눠요.';
+
+// 이름만 넣는 사람의 한도(429). 개요와 물어보기가 같이 쓴다
+var NAME_ONLY_FULL = '이름만 넣는 사람은 한 방에 10명까지예요.';
 
 // 나가면 무엇이 사라지는지. 방 하나든 여럿이든 같은 말로 묻는다
 // rooms: [{ id: 1, title: '부산 여행', startDate: '2026-12-26', memberId: 7, host: true, alone: false }]
@@ -1313,7 +1329,9 @@ function leaveWarning(rooms) {
   if (shared.length) lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠져요.');
   // 떠난 뒤에 나가면 그때까지 쓴 돈의 몫은 남는다(서버 SettleService.keepSharers)
   if (shared.some(isStarted)) lines.push('이미 떠난 여행은 지금까지 쓴 돈의 내 몫이 정산에 남아요.');
-  if (!shared.every(isStarted)) lines.push('1인 금액은 남은 사람끼리 다시 나눠요.');
+  if (!shared.every(isStarted)) {
+    lines.push('1인 금액은 남은 사람끼리 다시 나눠요(예약금을 안 돌려주기로 한 방이면 숙소 몫은 남아요).');
+  }
   if (shared.some(function (room) { return room.host; })) lines.push('방장은 남은 사람에게 넘어가요.');
   if (alone.length) lines.push('혼자 있는 방(' + titles(alone).replace(/^방 /, '') + ')은 방째 지워지고 되돌릴 수 없어요.');
   return lines.join(' ');

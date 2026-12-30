@@ -64,9 +64,9 @@ public class Expense {
         this.detail = detail;
     }
 
-    // 나눌 사람을 지금 사람들로 굳힌다. 직접 고른 줄은 그대로 둔다
+    // 나눌 사람을 지금 나눈 사람들로 굳힌다. 직접 고른 줄은 그대로 두되, 고른 사람이 다 빠져 기본대로 나누던 줄은 굳힌다
     public void keepSharers(List<Long> memberIds) {
-        if (sharerIds.isEmpty()) sharerIds.addAll(memberIds);
+        if (memberIds.stream().noneMatch(sharerIds::contains)) sharerIds.addAll(memberIds);
     }
 
     public String getDetail() { return detail; }

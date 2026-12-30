@@ -3,6 +3,7 @@ package com.tripmate.service;
 import com.tripmate.dto.RoleDto;
 import com.tripmate.dto.TravelDto;
 import com.tripmate.entity.Assignment;
+import com.tripmate.entity.Chore;
 import com.tripmate.entity.Member;
 import com.tripmate.entity.Role;
 import com.tripmate.entity.RoleKind;
@@ -279,8 +280,9 @@ public class RoleService {
         return trip.getEndDate() != null && trip.getEndDate().isBefore(LocalDate.now());
     }
 
-    // 다녀온 뒤에는 방장만 역할을 바꾼다. 운전을 남에게 넘겨 기름값 몫을 옮기지 못하게
-    private void requireHostAfterTrip(Long tripId, Member me) {
+    // 다녀온 뒤에는 방장만 역할을 바꾼다. 운전을 남에게 넘겨 기름값 몫을 옮기지 못하게.
+    // 방 비서도 눌러 봐야 403 인 단추를 띄우지 않으려고 먼저 부른다(AssistantActions)
+    void requireHostAfterTrip(Long tripId, Member me) {
         if (!me.isHost() && isOver(findTrip(tripId))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "다녀온 뒤에는 방장만 바꿀 수 있어요");
         }
@@ -318,7 +320,9 @@ public class RoleService {
         var carsNeeded = (findTrip(tripId).getMembers().size() + PEOPLE_PER_CAR - 1) / PEOPLE_PER_CAR;
         var driving = cards.stream().filter(card -> card.getRole().getKind() == RoleKind.DRIVER).count();
         var maxDrivers = keep.drivers() ? Math.max(carsNeeded, (int) driving) : carsNeeded;
-        var picked = pickRoles(free, openSeats(roles, keep, maxDrivers), surveys, cardByMember);
+        var noTreasurer = keep.noNewTreasurer() || isTreasurerLeftToHost(free, surveys);
+        var seats = openSeats(roles, keep, maxDrivers, noTreasurer);
+        var picked = pickRoles(free, seats, surveys, cardByMember);
 
         for (var member : free) {
             var role = picked.get(member.getId());
@@ -363,11 +367,20 @@ public class RoleService {
         return picked;
     }
 
+    // 손님을 총무로 저절로 안 앉힌다고(pickRoles) 돈 관리는 쉬겠다던 사람을 대신 앉히지 않는다. 비워 두면 방장이 고른다.
+    // 손님이 없는 방은 고를 사람이 그 사람들뿐이라 "맡을 사람이 모자라서"로 앉힌다
+    private static boolean isTreasurerLeftToHost(List<Member> free, Map<Long, SurveyAnswer> surveys) {
+        return free.stream().anyMatch(Member::isGuest)
+                && free.stream().filter(member -> !member.isGuest())
+                .map(member -> surveys.get(member.getId()))
+                .allMatch(survey -> survey != null && survey.getAvoid().contains(Chore.MONEY));
+    }
+
     // 역할마다 남은 정원만큼 칸을 펼친다. 필수 역할은 첫 칸에만 보너스를 얹어 한 명은 먼저 차게 한다
-    private static List<Seat> openSeats(List<Role> roles, Keep keep, int maxDrivers) {
+    private static List<Seat> openSeats(List<Role> roles, Keep keep, int maxDrivers, boolean noTreasurer) {
         var seats = new ArrayList<Seat>();
         for (var role : roles) {
-            if (keep.noNewTreasurer() && role.getKind() == RoleKind.TREASURER) continue;
+            if (noTreasurer && role.getKind() == RoleKind.TREASURER) continue;
             var taken = (int) keep.fixed().stream().filter(card -> card.getRole() == role).count();
             var isDriver = role.getKind() == RoleKind.DRIVER;
             var capacity = isDriver ? Math.min(role.getCapacity(), maxDrivers) : role.getCapacity();

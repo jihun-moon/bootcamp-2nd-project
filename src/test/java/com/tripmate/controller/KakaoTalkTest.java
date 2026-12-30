@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.sun.net.httpserver.HttpServer;
 import com.tripmate.TestLogin;
+import com.tripmate.component.KakaoTalkClient;
 import com.tripmate.entity.AppUser;
 import com.tripmate.repository.AppUserRepository;
 import com.tripmate.repository.TripRepository;
@@ -32,6 +33,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -39,6 +41,7 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -136,6 +139,11 @@ class KakaoTalkTest {
         var start = mvc.perform(get("/oauth2/authorization/kakao-talk")).andReturn();
         assertThat(URLDecoder.decode(start.getResponse().getRedirectedUrl(), StandardCharsets.UTF_8))
                 .contains("friends talk_message", "/login/oauth2/code/kakao");
+        return comeBack(start);
+    }
+
+    // 카카오 화면에서 동의하고 돌아온다
+    private MockHttpSession comeBack(MvcResult start) throws Exception {
         var session = (MockHttpSession) start.getRequest().getSession();
         mvc.perform(get("/login/oauth2/code/kakao").session(session)
                         .param("code", "code")
@@ -180,8 +188,10 @@ class KakaoTalkTest {
     // 폼으로 보낸 글이 want 를 다 담고 있어야 한다
     private void sendAnswer(String... want) {
         kakao.expect(requestTo("https://kapi.kakao.com/v1/api/talk/friends/message/default/send"))
-                .andExpect(request -> assertThat(URLDecoder.decode(request.getBody().toString(), StandardCharsets.UTF_8))
-                        .contains(want).doesNotContain("uuid-stranger"))
+                .andExpect(request -> {
+                    var form = URLDecoder.decode(request.getBody().toString(), StandardCharsets.UTF_8);
+                    assertThat(form).contains(want).doesNotContain("uuid-stranger");
+                })
                 .andRespond(withSuccess("{ \"successful_receiver_uuids\": [\"uuid-jaehyun\"] }",
                         MediaType.APPLICATION_JSON));
     }
@@ -312,6 +322,25 @@ class KakaoTalkTest {
         kakao.verify();
         OAuth2AuthorizedClient left = authorizedClients.loadAuthorizedClient("kakao-talk", "kakao:" + HYUNSU);
         assertThat(left).isNull();
+    }
+
+    @Test
+    void 이름만_읽은_로그인_토큰은_메모리에_안_남긴다() throws Exception {
+        comeBack(mvc.perform(get("/oauth2/authorization/kakao")).andReturn());
+
+        OAuth2AuthorizedClient left = authorizedClients.loadAuthorizedClient("kakao", "kakao:" + HYUNSU);
+        assertThat(left).isNull();
+    }
+
+    @Test
+    void 어드민_키가_없거나_빈칸이면_연결_해제를_부르지_않는다() {
+        // 가짜 카카오에 준비한 답이 없어서, 부르면 시험이 깨진다
+        for (var noKey : List.of("unset", "")) {
+            var talk = new KakaoTalkClient(restTemplate, JsonMapper.builder().build(), authorizedClients,
+                    registrations, true, noKey);
+            talk.unlink("kakao:" + HYUNSU);
+        }
+        kakao.verify();
     }
 
     @Test

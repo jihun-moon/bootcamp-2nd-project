@@ -64,7 +64,8 @@ public class NudgeService {
 
     // 카카오 답을 기다리는 동안 DB 연결을 붙잡지 않게 저장을 먼저 끝내고 보낸다
     public NudgeDto.SendResult send(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
-        sends.count("member:" + me.getId(), SENDS_PER_HOUR, "알림을 너무 자주 보냈어요");
+        // 방 자리가 아니라 계정으로 센다. 방을 여럿 만들어 같은 친구에게 끝없이 보내지 못하게
+        sends.count("user:" + me.getUser().getId(), SENDS_PER_HOUR, "알림을 너무 자주 보냈어요");
         var saved = transaction.execute(status -> save(tripId, me, req, now));
         var talk = kakaoTalk.isAvailable() ? talk(tripId, me, req, saved) : null;
         return new NudgeDto.SendResult(saved.sent(), saved.skipped(), talk);

@@ -308,11 +308,48 @@ class SettleTest {
     @Test
     void 다_보내면_남은_줄이_없다_100원_올림_자투리는_끝난_것으로() throws Exception {
         pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 70000 }");   // 8명 → 8,750, 보낼 줄은 8,800
-        for (var transfer : board("재현").get("transfers")) {
-            markPaid("재현", transfer.get("fromId").asInt(), transfer.get("toId").asInt(),
-                    transfer.get("amount").asInt()).andExpect(status().isCreated());
+        // 화면처럼 하나를 누르면 새로 받은 금액으로 다음 줄을 누른다
+        for (var i = 0; i < 7; i++) {
+            var transfer = board("재현").get("transfers").get(0);
+            markPaid("재현", transfer.get("fromId").asInt(), 1, transfer.get("amount").asInt())
+                    .andExpect(status().isCreated());
         }
         assertThat(board("시우").get("transfers").size()).isZero();
+    }
+
+    @Test
+    void 올려_보낸_자투리만큼_줄어든_줄은_보낸_사람만_본_금액대로_누른다() throws Exception {
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 70000 }");
+        var names = new String[]{"민지", "도윤", "서연", "하준", "지우", "예린"};
+        for (var i = 0; i < names.length; i++) markPaid(names[i], i + 2, 1, 8_800).andExpect(status().isCreated());
+        assertThat(board("시우").get("transfers").get(0).get("amount").asInt()).isLessThan(8_800);
+
+        // 받는 사람에게도 자투리를 봐주면 "보냈어요"와 "받았어요"를 번갈아 눌러 남의 몫을 조금씩 지울 수 있다
+        markPaid("재현", 8, 1, 8_800).andExpect(status().isConflict());
+        markPaid("시우", 8, 1, 8_800).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 줄이_다시_짜여도_본_대로_보낸_돈은_적을_수_있고_두_번은_안_된다() throws Exception {
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 100000, \"sharerIds\": [3, 4] }");
+        assertThat(leftToSend(3, 2)).isEqualTo(50_000);
+        // 도윤이 민지에게 보내는 사이 재현이 돈을 적어서, 민지에게 2만 원·재현에게 3만 원으로 짝이 바뀌었다
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 60000, \"sharerIds\": [4, 5] }");
+        assertThat(leftToSend(3, 2)).isEqualTo(20_000);
+
+        markPaid("도윤", 3, 2, 50_000).andExpect(status().isCreated());
+        markPaid("도윤", 3, 2, 50_000).andExpect(status().isConflict());
+        var minji = board("재현").get("balances").get(1);
+        assertThat(minji.get("paid").asInt() - minji.get("share").asInt()).isEqualTo(50_000);
+    }
+
+    // 화면에 뜬 "누가 누구에게" 줄의 금액. 줄이 없으면 0
+    private int leftToSend(int fromId, int toId) throws Exception {
+        for (var transfer : board("재현").get("transfers")) {
+            var isThisLine = transfer.get("fromId").asInt() == fromId && transfer.get("toId").asInt() == toId;
+            if (isThisLine) return transfer.get("amount").asInt();
+        }
+        return 0;
     }
 
     @Test

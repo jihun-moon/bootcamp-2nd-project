@@ -19,6 +19,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -125,6 +130,26 @@ class ExternalClientTest {
         server.expect(ExpectedCount.times(2), requestTo(startsWith("https://dapi.kakao.com")))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
         assertThat(client.find("가평")).isEqualTo(Optional.empty());
+        server.verify();
+    }
+
+    @Test
+    void 길이_없다는_답은_기억하고_서버가_실패한_것은_다시_묻는다() {
+        var directions = "https://apis-navi.kakaomobility.com/v1/directions";
+        server.expect(ExpectedCount.once(), requestTo(startsWith(directions)))
+                .andRespond(withSuccess("{ \"routes\": [ { \"result_code\": 104 } ] }", MediaType.APPLICATION_JSON));
+        var client = new KakaoMapClient(restTemplate, "test-key");
+        var start = new KakaoMapClient.Point(127.0, 37.5);
+
+        // 섬처럼 길이 없는 곳은 화면을 열 때마다 하루 한도를 쓰지 않는다
+        for (int i = 0; i < 2; i++) assertThat(client.drive(start, start)).isEmpty();
+        server.verify();
+
+        server.reset();
+        server.expect(ExpectedCount.twice(), requestTo(startsWith(directions)))
+                .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+        var stay = new KakaoMapClient.Point(127.5, 37.8);
+        for (int i = 0; i < 2; i++) assertThat(client.drive(start, stay)).isEmpty();
         server.verify();
     }
 
@@ -255,6 +280,9 @@ class ExternalClientTest {
                 .isInstanceOf(ResponseStatusException.class);
         client.send(seat(1L, 3L), client.newRequest(100, "시험"));
         server.verify();
+        // 화면은 이것으로 "조금 뒤에"가 아니라 "내일" 다시 물어보라고 한다
+        assertThat(client.isDoneToday(MINJI)).isTrue();
+        assertThat(client.isDoneToday(seat(1L, 4L))).isFalse();
     }
 
     @Test
@@ -296,6 +324,52 @@ class ExternalClientTest {
     }
 
     @Test
+    void 빈자리가_없어_못_보낸_질문은_내_횟수에서_안_뺀다() {
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var friend = seat(2L, 14L);
+        var waiting = new AtomicInteger();
+        server.expect(ExpectedCount.times(ClaudeClient.MAX_WAITING), requestTo("https://api.anthropic.com/v1/messages"))
+                .andRespond(request -> {
+                    if (waiting.incrementAndGet() < ClaudeClient.MAX_WAITING) {
+                        client.sendMore(MINJI, client.newRequest(100, "시험"));
+                    } else {   // 서른 겹이 다 답을 기다리는 중
+                        assertThatThrownBy(() -> client.send(friend, client.newRequest(100, "시험")))
+                                .isInstanceOf(ResponseStatusException.class);
+                    }
+                    return withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON).createResponse(request);
+                });
+
+        client.sendMore(MINJI, client.newRequest(100, "시험"));
+
+        server.verify();
+        assertThat(client.left(friend)).isEqualTo(ClaudeClient.PER_HOUR);
+    }
+
+    @Test
+    void 답하던_중에_자리가_없으면_잠깐_기다렸다_이어_보낸다() throws InterruptedException {
+        var client = new ClaudeClient(restTemplate, JsonMapper.builder().build(), "test-key", "m", 1_000_000);
+        var started = new CountDownLatch(ClaudeClient.MAX_WAITING);
+        var finish = new CompletableFuture<Void>();
+        var oneMore = ExpectedCount.times(ClaudeClient.MAX_WAITING + 1);
+        server.expect(oneMore, requestTo("https://api.anthropic.com/v1/messages")).andRespond(request -> {
+            started.countDown();
+            finish.join();
+            return withSuccess("{ \"id\": \"답\" }", MediaType.APPLICATION_JSON).createResponse(request);
+        });
+        var pool = Executors.newFixedThreadPool(ClaudeClient.MAX_WAITING);
+        for (int i = 0; i < ClaudeClient.MAX_WAITING; i++) {
+            pool.submit(() -> client.sendMore(MINJI, client.newRequest(100, "시험")));
+        }
+        started.await();
+
+        CompletableFuture.delayedExecutor(300, TimeUnit.MILLISECONDS).execute(() -> finish.complete(null));
+        var reply = client.sendMore(MINJI, client.newRequest(100, "시험"));
+
+        assertThat(reply.path("id").asString()).isEqualTo("답");
+        pool.shutdown();
+    }
+
+    @Test
     void Claude_는_한_방이_사람이_달라도_한_시간에_60번까지() {
         server.expect(ExpectedCount.times(61), requestTo("https://api.anthropic.com/v1/messages"))
                 .andRespond(withSuccess("{ \"content\": [] }", MediaType.APPLICATION_JSON));
@@ -311,8 +385,10 @@ class ExternalClientTest {
         assertThatThrownBy(() -> client.send(fourth, client.newRequest(100, "시험")))
                 .isInstanceOf(ResponseStatusException.class);
 
-        // 다른 방은 따로 센다
-        client.send(seat(2L, 14L), client.newRequest(100, "시험"));
+        // 다른 방은 따로 세고, 꽉 찬 방에서 못 물은 것은 내 횟수에서 안 뺀다
+        var otherRoom = seat(2L, 14L);
+        assertThat(client.left(otherRoom)).isEqualTo(ClaudeClient.PER_HOUR);
+        client.send(otherRoom, client.newRequest(100, "시험"));
         server.verify();
     }
 

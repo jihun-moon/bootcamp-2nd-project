@@ -1,5 +1,6 @@
 package com.tripmate.component;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -16,9 +17,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public class HourlyLimit {
 
     private static final Duration WINDOW = Duration.ofHours(1);
-    private static final int FORGET_AT = 1000;
+    private static final Duration FORGET_EVERY = Duration.ofMinutes(1);
 
     private final Map<String, Deque<Instant>> timesByName = new ConcurrentHashMap<>();
+    private volatile Instant forgotAt = Instant.now();
+
+    // 부른 사람의 주소(IP). Railway 앞단이 진짜 주소를 X-Real-IP 에 넣고, 꾸며 보낸 값은 덮어쓴다. 로컬에는 이 머리글이 없다
+    public static String addressOf(HttpServletRequest request) {
+        var realIp = request.getHeader("X-Real-IP");
+        return realIp == null ? request.getRemoteAddr() : realIp;
+    }
 
     public void count(String name, int perHour, String message) {
         var now = Instant.now();
@@ -41,9 +49,11 @@ public class HourlyLimit {
         }
     }
 
-    // 한 번 부르고 다시 안 오는 사람 줄이 서버 메모리에 끝없이 쌓이지 않게, 줄이 많아지면 한 시간 넘게 조용한 줄을 지운다
+    // 한 시간 넘게 조용한 줄은 지운다. 다시 안 오는 사람 줄이 메모리에 쌓이지 않고 IP 도 오래 들고 있지 않는다.
+    // 부를 때마다 다 훑지는 않고 1분에 한 번만
     private void forgetOld(Instant now) {
-        if (timesByName.size() < FORGET_AT) return;
+        if (now.isBefore(forgotAt.plus(FORGET_EVERY))) return;
+        forgotAt = now;
         timesByName.values().removeIf(times -> {
             synchronized (times) {
                 return times.isEmpty() || times.peekLast().isBefore(now.minus(WINDOW));

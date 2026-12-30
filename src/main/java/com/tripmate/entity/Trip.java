@@ -223,7 +223,8 @@ public class Trip {
     // 오는 날이 빈 옛 방은 화면이 "당일"로 적는다. 셈도 그날 돌아온 것으로 해야 정산이 끝난다
     public LocalDate getEndDate() { return (endDate == null) ? startDate : endDate; }
 
-    // 떠난 날부터. 같이 쓴 돈이 생겼다고 보는 때라 나가기·정산이 이것으로 갈린다. 날짜를 안 정했으면 아직 떠나기 전이다
+    // 떠난 날부터. 같이 쓴 돈이 생겼다고 보는 때라 나가기·정산이 이것으로 갈린다.
+    // 알고 둔 한계: 날짜를 안 정한 방은 늘 떠나기 전이고, 방장이 날짜를 뒤로 미루면 다시 떠나기 전이 된다
     public boolean isStarted() { return startDate != null && !startDate.isAfter(LocalDate.now()); }
 
     public Boolean getDriverPaysFuel() { return driverPaysFuel; }

@@ -327,6 +327,27 @@ class RoleControllerTest {
     }
 
     @Test
+    void 돈_관리를_쉬겠다는_사람과_손님뿐이면_총무를_비워_둔다() throws Exception {
+        var noMoney = """
+                { "activity": "BOTH", "planning": "OUTLINE", "hasCar": false, "separateDeparture": false,
+                  "mobilityLimited": false, "avoid": ["MONEY"] }
+                """;
+        for (var id = 1; id <= 8; id++) survey(id, noMoney);
+        survey(3, "PLANNER", false);
+        var doyun = tripRepository.findWithMembersById(1L).orElseThrow().getMembers().get(2);
+        doyun.reassign(appUserRepository.save(AppUser.guest("도윤")));
+
+        recommend(host).andExpect(status().isOk());
+        assertThat(roleIds()).doesNotContainValue(1);
+
+        // 손님이 없으면 고를 사람이 그 사람들뿐이라 앉힌다
+        doyun.reassign(appUserRepository.findByLoginId("test:도윤").orElseThrow());
+        survey(3, noMoney);
+        recommend(host).andExpect(status().isOk());
+        assertThat(roleIds()).containsValue(1);
+    }
+
+    @Test
     void 나간_사람에게는_역할을_못_준다() throws Exception {
         mvc.perform(delete("/api/trips/1/members/3").session(TestLogin.as(mvc, "도윤")))
                 .andExpect(status().isNoContent());

@@ -123,9 +123,11 @@ public class SettleService {
         if (dues == null) transfers = transfers(parties, ledger, driverByRider(seating));
         // 회비로 낸 돈을 아직 하나도 안 적었으면 회비를 통째로 돌려주라는 줄이 나와서 비워 둔다
         else if (!lines.isEmpty()) transfers = transfersWithCollector(parties, ledger, dues.collectorId());
+        var leftMembers = trip.getSharers().stream().filter(Member::isDeparted)
+                .map(member -> new SettleDto.LeftMember(member.getId(), nameOf(member))).toList();
         return new SettleDto.Board(total, lines, balances, transfers, payments,
                 trip.getDriverPaysFuel(), trip.getDrinksSeparate(), trip.getRefundNoShow(), dues,
-                recorderIds(trip));
+                recorderIds(trip), leftMembers);
     }
 
     // 같은 사람이 낸 같은 금액이 이미 있으면 적지 않고 그 줄을 돌려준다(없으면 빈 값). 낸 사람과 총무가 같은 영수증을 따로 적으면 두 번 나뉜다. 장보기에서 적은 돈도 같이 본다.
@@ -162,9 +164,9 @@ public class SettleService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "쓴 돈은 한 사람이 " + MAX_EACH + "줄까지 적을 수 있어요");
         }
         var memo = req.memo() == null ? null : req.memo().strip();
-        // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400
-        var memberIds = trip.getMembers().stream().map(Member::getId).collect(Collectors.toSet());
-        if (req.sharerIds() != null && !memberIds.containsAll(req.sharerIds())) {
+        // 나눌 사람은 이 방 사람만. 남의 방 사람 id 를 넣으면 400. 떠난 뒤 나간 사람은 고를 수 있다.
+        // 금액을 고치려고 지우고 다시 적을 때 빠지면 다 보낸 사람 몫이 남에게 옮겨진다
+        if (req.sharerIds() != null && !idsOf(trip.getSharers()).containsAll(req.sharerIds())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요");
         }
         var payer = payerOf(trip, me, req.payerId());
@@ -189,6 +191,7 @@ public class SettleService {
     // 낸 사람 본인이나 방장·총무만 지운다. 총무가 대신 적은 줄을 총무가 고칠 수 있게
     @Transactional
     public SettleDto.Board removeExpense(Long tripId, Member me, Long expenseId) {
+        lockTrip(tripId);
         var expense = expenseRepository.findByIdAndTripId(expenseId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var allowed = expense.getPayer().getId().equals(me.getId())
@@ -264,6 +267,7 @@ public class SettleService {
     // 잘못 누른 회비 되돌리기: 같은 사람들(본인, 총무, 방장)
     @Transactional
     public SettleDto.Board unmarkDues(Long tripId, Member me, Long memberId) {
+        lockTrip(tripId);
         var dues = duesRepository.findByTripId(tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         checkCanMarkDues(me, memberId, dues.getCollector());
@@ -274,8 +278,7 @@ public class SettleService {
     }
 
     // 보냈어요/받았어요. 보낸 사람·받은 사람이 한 번 누르면 된다(방장은 대신 눌러 줄 수 있다).
-    // 두 사람이 같이 눌렀으면 늦은 쪽은 보낼 줄이 이미 없으니 409. 안 그러면 두 번 보낸 것이 된다.
-    // 보낼 줄보다 큰 금액도 409. 1억을 보냈다고 적으면 남들이 그 사람에게 돈을 보내라는 줄이 생긴다.
+    // 두 사람이 같이 눌렀으면 늦은 쪽은 409(canMark). 안 그러면 두 번 보낸 것이 된다.
     // 적은 금액은 받는다. 화면에 적힌 대로 보낸 사이 쓴 돈이 늘었어도 보낸 것은 사실이고, 모자란 몫은 줄로 남는다
     @Transactional
     public SettleDto.Board markPaid(Long tripId, Member me, SettleDto.PaymentRequest req) {
@@ -296,12 +299,12 @@ public class SettleService {
         if (from == null || to == null || from == to) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 두 사람 사이만 돼요");
         }
-        // 앞서 보낸 사람마다 100원 단위로 올린 만큼은 줄이 줄어 있어도 받는다
-        var rounding = WON_UNIT * trip.getEveryone().size();
-        var waiting = board(tripId).transfers().stream().anyMatch(transfer ->
-                transfer.fromId().equals(req.fromId()) && transfer.toId().equals(req.toId())
-                        && req.amount() <= transfer.amount() + rounding);
-        if (!waiting) throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝났거나 금액이 바뀐 송금이에요");
+        // 앞서 보낸 사람마다 100원 단위로 올린 만큼은 줄이 줄어 있어도 받는다. 보낸 사람이 누를 때만이다.
+        // 받는 사람에게도 주면 한 사람이 "보냈어요"와 "받았어요"를 번갈아 눌러 남의 빚을 조금씩 지운다
+        var rounding = me.getId().equals(req.fromId()) ? WON_UNIT * trip.getEveryone().size() : 0;
+        if (!canMark(board(tripId), req, rounding)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "이미 끝났거나 금액이 바뀐 송금이에요");
+        }
         paymentRepository.save(new Payment(trip, from, to, memberById.get(me.getId()), req.amount()));
         events.publishEvent(new TripChanged(tripId, TripChanged.SETTLE));
         var board = board(tripId);
@@ -311,9 +314,25 @@ public class SettleService {
         return board;
     }
 
+    // 둘 사이에 이만큼 보낼 줄이 있나. 누가 방을 나가면 "누가 누구에게"가 다시 짜여서, 이미 보낸 돈의 줄이 없어지기도 한다.
+    // 그때는 보낸 사람의 남은 돈 안이고 받은 사람도 아직 받을 돈이 있으면 받는다. 더 받은 만큼은 받은 사람이 넘길 줄로 나온다.
+    // 똑같은 송금이 벌써 적혀 있으면 두 번 누른 것이라 안 받는다
+    private static boolean canMark(SettleDto.Board board, SettleDto.PaymentRequest req, int rounding) {
+        var lines = board.transfers().stream().filter(line -> line.fromId().equals(req.fromId())).toList();
+        var hasLine = lines.stream()
+                .anyMatch(line -> line.toId().equals(req.toId()) && req.amount() <= line.amount() + rounding);
+        if (hasLine) return true;
+        var marked = board.payments().stream().anyMatch(paid -> !paid.dues() && paid.amount() == req.amount()
+                && paid.fromId().equals(req.fromId()) && paid.toId().equals(req.toId()));
+        var receives = board.transfers().stream().anyMatch(line -> line.toId().equals(req.toId()));
+        var toSend = lines.stream().mapToInt(SettleDto.Transfer::amount).sum();
+        return !marked && receives && toSend > 0 && req.amount() <= toSend + rounding;
+    }
+
     // 잘못 누른 것 되돌리기: 누른 사람, 보낸·받은 사람, 방장
     @Transactional
     public SettleDto.Board unmarkPaid(Long tripId, Member me, Long paymentId) {
+        lockTrip(tripId);
         var payment = paymentRepository.findByIdAndTripId(paymentId, tripId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         var mine = Stream.of(payment.getSender(), payment.getReceiver(), payment.getMarkedBy())
@@ -335,7 +354,7 @@ public class SettleService {
     private Member payerOf(Trip trip, Member me, Long payerId) {
         if (payerId == null || payerId.equals(me.getId())) return me;
         if (!recorderIds(trip).contains(me.getId())) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        return trip.getMembers().stream().filter(m -> m.getId().equals(payerId)).findFirst()
+        return trip.getSharers().stream().filter(m -> m.getId().equals(payerId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "이 방 사람만 고를 수 있어요"));
     }
 
@@ -356,8 +375,14 @@ public class SettleService {
         var trip = findTrip(tripId);
         if (!trip.isStarted()) return;
         if (byHost && memberIn(trip, memberId).filter(Member::isJoinedAfterStart).isPresent()) return;
-        var owes = board(tripId).transfers().stream().anyMatch(transfer -> transfer.fromId().equals(memberId));
-        if (owes) throw new ResponseStatusException(HttpStatus.CONFLICT, "보낼 돈을 다 보낸 뒤에 할 수 있어요");
+        var board = board(tripId);
+        var owes = board.transfers().stream().anyMatch(transfer -> transfer.fromId().equals(memberId));
+        // 회비만 걷고 쓴 돈을 안 적은 방은 보낼 줄을 일부러 비워 둔다(board). 그래도 회비를 받아 둔 사람은 돌려줄 돈이 있다
+        var holdsDues = board.dues() != null && board.lines().isEmpty()
+                && board.payments().stream().anyMatch(paid -> paid.dues() && paid.toId().equals(memberId));
+        if (owes || holdsDues) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "보낼 돈을 다 보낸 뒤에 할 수 있어요");
+        }
     }
 
     @EventListener
@@ -437,7 +462,7 @@ public class SettleService {
         var stayOwed = expense.getKind() == ExpenseKind.STAY && trip.isStayOwedAfterLeaving();
         return trip.getEveryone().stream()
                 .filter(member -> expense.getSharerIds().contains(member.getId()))
-                .filter(member -> member.isSharer() || (stayOwed && !member.isMerged()))
+                .filter(member -> member.isSharer() || (stayOwed && member.isStayOwed()))
                 .toList();
     }
 
@@ -486,7 +511,7 @@ public class SettleService {
     private static List<Member> staySharers(Trip trip) {
         var sharers = new ArrayList<>(trip.getMembers());
         if (trip.isStayOwedAfterLeaving()) {
-            trip.getEveryone().stream().filter(m -> m.isDeparted() && !m.isMerged()).forEach(sharers::add);
+            trip.getEveryone().stream().filter(Member::isStayOwed).forEach(sharers::add);
         }
         return sharers;
     }

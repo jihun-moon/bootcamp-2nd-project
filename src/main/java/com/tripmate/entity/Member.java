@@ -73,7 +73,12 @@ public class Member {
         this.user = user;
         this.name = name;
         this.host = host;
-        this.joinedAfterStart = trip.getStartDate() != null && trip.getStartDate().isBefore(LocalDate.now());
+        this.joinedAfterStart = isAfterStartDate();
+    }
+
+    // 떠나는 날 들어온 사람은 같이 가는 친구다. 그다음 날부터를 늦게 들어온 것으로 본다
+    private boolean isAfterStartDate() {
+        return trip.getStartDate() != null && trip.getStartDate().isBefore(LocalDate.now());
     }
 
     // 이름에서 안 보이는 글자를 뺀다. 그중 U+202E 는 뒤 글자를 거꾸로 그려서 "지민"이 "민지"로 보이고 옆의 금액도 뒤집힌다.
@@ -130,6 +135,8 @@ public class Member {
     }
 
     public void rejoin() {
+        // 못 간다고 나갔던 사람이 다녀온 뒤 옛 링크를 누르면 늦게 들어온 사람과 같다. 떠난 뒤에 나갔다 온 사람은 같이 갔던 친구다
+        if (!Boolean.TRUE.equals(leftAfterStart)) joinedAfterStart = isAfterStartDate();
         departed = null;
         merged = null;
         leftAfterStart = null;
@@ -139,10 +146,14 @@ public class Member {
 
     public boolean isJoinedAfterStart() { return Boolean.TRUE.equals(joinedAfterStart); }
 
-    // 지금 나가면 같이 쓴 돈의 몫이 남나. 원래 자리와 합친 자리는 남기지 않는다. 떠난 뒤에 들어온 사람을 방장이 뺄 때도 그렇다
-    public boolean isShareKept() {
-        return trip.isStarted() && !isMerged() && !(isKicked() && isJoinedAfterStart());
-    }
+    // 지금 나가면 같이 쓴 돈의 몫이 남나
+    public boolean isShareKept() { return trip.isStarted() && !isShareless(); }
+
+    // 나갔어도 숙소 몫을 지나(규칙 "예약금 안 돌려줘요"). 떠나기 전에 나간 사람도 진다
+    public boolean isStayOwed() { return isDeparted() && !isShareless(); }
+
+    // 나가면 몫이 하나도 안 남는 자리: 원래 자리와 합친 자리, 떠난 뒤에 들어와서 방장이 뺀 사람
+    private boolean isShareless() { return isMerged() || (isKicked() && isJoinedAfterStart()); }
 
     public boolean isSharer() { return !isDeparted() || Boolean.TRUE.equals(leftAfterStart); }
 

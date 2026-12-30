@@ -155,9 +155,11 @@ public class LinkPreview {
         var first = bytes[0] & 0xFF;
         var second = bytes[1] & 0xFF;
         if (bytes.length == 4) {
-            // 100.64.0.0/10 과 192.0.0.0/24 에는 메타데이터 서버를 두는 클라우드가 있다(100.100.100.200). 0.x 와 240.x 부터는 예약된 주소
+            // 100.64.0.0/10 과 192.0.0.0/24 에는 메타데이터 서버를 두는 클라우드가 있다(100.100.100.200).
+            // 198.18.0.0/15 는 장비 시험용 안쪽 주소, 0.x 와 240.x 부터는 예약된 주소다
             var metadata = (first == 100 && (second & 0xC0) == 64) || (first == 192 && second == 0 && bytes[2] == 0);
-            return first != 0 && first < 240 && !metadata;
+            var testNetwork = first == 198 && (second & 0xFE) == 18;
+            return first != 0 && first < 240 && !metadata && !testNetwork;
         }
         // IPv6 의 공인 주소는 2000::/3 뿐이다. 그 밖은 내부망(fc00::/7)이거나 IPv4 를 감싼 주소(::127.0.0.1, 64:ff9b::)다.
         // 그 안의 2002::/16 과 2001:0::/32 도 안쪽에 IPv4 가 들어 있어 뺀다

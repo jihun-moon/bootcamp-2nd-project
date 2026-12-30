@@ -3,6 +3,7 @@ package com.tripmate.config;
 import com.tripmate.service.GuestService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.web.authentication.rememberme.CookieTheftException;
@@ -35,6 +36,17 @@ class RememberLoginServices extends PersistentTokenBasedRememberMeServices {
     RememberLoginServices(String key, UserDetailsService userDetailsService, PersistentTokenRepository tokens) {
         super(key, userDetailsService, tokens);
         this.tokens = tokens;
+    }
+
+    // 세션이 끝난 뒤 쿠키만 들고 누른 로그아웃도 누구인지 찾아 토큰을 지운다. 안 지우면 베껴 둔 쿠키로 다시 들어올 수 있다
+    @Override
+    public void logout(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
+        super.logout(request, response, authentication != null ? authentication : autoLogin(request, response));
+    }
+
+    // 카카오 로그인을 취소하거나 실패해도 쿠키를 지우지 않는다. 지우면 손님은 세션이 끝난 뒤 자기 자리를 잃는다
+    @Override
+    public void loginFail(HttpServletRequest request, HttpServletResponse response) {
     }
 
     // 두 요청이 같은 값을 동시에 바꾸지 않게 한 줄로 세운다. 세션이 없는 요청만 여기로 온다

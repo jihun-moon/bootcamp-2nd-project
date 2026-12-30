@@ -7,10 +7,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import java.net.URI;
+import java.util.ArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -57,5 +60,37 @@ class ApiFromOurPagesTest {
                 .andExpect(status().isUnauthorized())
                 .andReturn();
         assertThat(result.getRequest().getSession(false)).isNull();
+    }
+
+    @Test
+    void 로그인_안_한_사람이_어느_주소를_열어도_세션이_안_생긴다() throws Exception {
+        var mapping = context.getBean("requestMappingHandlerMapping", RequestMappingHandlerMapping.class);
+        var withSession = new ArrayList<String>();
+        for (var address : mapping.getHandlerMethods().keySet()) {
+            for (var pattern : address.getPatternValues()) {
+                var url = pattern.replaceAll("\\{[^}]+}", "1");
+                var result = bare.perform(get(url).accept(MediaType.TEXT_HTML)).andReturn();
+                if (result.getRequest().getSession(false) != null) withSession.add(url);
+            }
+        }
+        assertThat(withSession).isEmpty();
+    }
+
+    @Test
+    void 세션을_만드는_카카오_로그인_단추는_한_주소에서_한_시간에_300번까지만_받는다() throws Exception {
+        var kakao = "https://kauth.kakao.com/oauth/authorize";
+        for (int i = 0; i < 300; i++) {
+            assertThat(kakaoLogin("10.9.0.1").getResponse().getRedirectedUrl()).startsWith(kakao);
+        }
+
+        var refused = kakaoLogin("10.9.0.1");
+        assertThat(refused.getResponse().getRedirectedUrl()).isEqualTo("/login?error");
+        assertThat(refused.getRequest().getSession(false)).isNull();
+        assertThat(kakaoLogin("10.9.0.2").getResponse().getRedirectedUrl()).startsWith(kakao);
+    }
+
+    // Railway 앞단이 진짜 주소를 X-Real-IP 에 넣어 준다
+    private MvcResult kakaoLogin(String ip) throws Exception {
+        return bare.perform(get("/oauth2/authorization/kakao").header("X-Real-IP", ip)).andReturn();
     }
 }

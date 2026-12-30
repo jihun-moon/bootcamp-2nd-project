@@ -31,37 +31,45 @@
     </div>
 
     <section id="buy-view" class="stack">
-      <div class="box stack">
-        <div class="between"><h2>우리 인원이면 이만큼</h2><span id="shop-basis" class="muted small"></span></div>
-        <div id="shop-plan" class="shop-plan"></div>
+      <div id="shop-need" class="box stack">
+        <!-- 무엇으로 셌는지는 한 줄로. 연필을 누르면 고치는 칸이 열린다 -->
+        <div class="stack tight">
+          <div class="between"><h2>우리 인원이면 이만큼</h2><button type="button" id="btn-plan"></button></div>
+          <p id="shop-basis" class="muted small"></p>
+        </div>
+        <div id="shop-plan" class="shop-plan" hidden></div>
         <dl id="shop-amounts" class="amounts"></dl>
-        <button type="button" id="btn-amounts" class="btn" hidden>이 양을 메모에 추가</button>
+        <button type="button" id="btn-amounts" class="btn block" hidden>이 양을 메모에 추가</button>
         <!-- 방을 막 만들면 한 사람 몫이라 왜 이렇게 적은지 알려 준다 -->
         <p id="shop-early" class="muted small" hidden>친구들이 들어오고 날짜가 정해지면 양도 저절로 바뀌어요.</p>
         <p class="muted small">나머지 끼니는 남은 걸 먹거나 사 먹는 걸로 셌어요. 숯은 빌려주는 숙소도 있으니 먼저 물어보세요.</p>
       </div>
-      <!-- 살 것을 줄마다 적던 때의 줄. 쓴 돈이 적혀 있을 수 있어 지우지 않고 있을 때만 보인다 -->
-      <ul id="buy-list" class="shop-list"></ul>
 
-      <!-- 가는 길에 덜 돌아가는 차례로 마트를 지도와 목록에. 숙소를 안 정했으면 방 지역까지로 잰다(places.js loadMarts) -->
-      <section id="nearby" class="box stack" hidden>
-        <h2>어느 마트에서 살까요?</h2>
-        <p id="nearby-note" class="muted small" aria-live="polite"></p>
-        <div id="nearby-map" class="car-map" hidden></div>
-        <ul id="nearby-list" class="place-list"></ul>
-      </section>
+      <!-- PC 에서는 오른쪽 칸 -->
+      <div class="stack">
+        <!-- 가는 길에 덜 돌아가는 차례로 마트를 지도와 목록에. 숙소를 안 정했으면 방 지역까지로 잰다(places.js loadMarts) -->
+        <section id="nearby" class="box stack" hidden>
+          <h2>어느 마트에서 살까요?</h2>
+          <p id="nearby-note" class="muted small" aria-live="polite"></p>
+          <div id="nearby-map" class="car-map" hidden></div>
+          <ul id="nearby-list" class="place-list"></ul>
+        </section>
 
-      <div class="box stack tight">
-        <div class="between"><h2>장 보고 나면</h2><span id="shop-spent" class="strong"></span></div>
-        <p class="muted small">영수증 사진 한 장이면 돼요. 산 물건도 같이 적혀서 나중에 뭐 샀는지 볼 수 있어요.</p>
-        <div class="row wrap action-row">
-          <a id="btn-receipt" class="btn primary">쓴 돈 적기</a>
+        <div id="shop-receipt" class="box stack tight" hidden>
+          <div class="between"><h2>장 보고 나면</h2><span id="shop-spent" class="strong"></span></div>
+          <p class="muted small">영수증 사진 한 장이면 돼요. 산 물건도 같이 적혀서 나중에 뭐 샀는지 볼 수 있어요.</p>
+          <div class="row wrap action-row">
+            <a id="btn-receipt" class="btn">쓴 돈 적기</a>
+          </div>
         </div>
+
+        <!-- 살 것을 줄마다 적던 때의 줄. 쓴 돈이 적혀 있을 수 있어 지우지 않고 있을 때만 보인다 -->
+        <ul id="buy-list" class="shop-list"></ul>
       </div>
     </section>
 
     <section id="bring-view" class="stack" hidden>
-      <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
+      <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 눌러 표시해요.</p>
       <ul id="bring-list" class="shop-list"></ul>
       <form id="bring-form" class="row add-line" data-bring="true">
         <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>

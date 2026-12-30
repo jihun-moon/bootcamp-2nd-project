@@ -101,10 +101,11 @@
 
             <div class="stage-page" data-tab="숙소" hidden>
               <div class="between">
-                <div class="row"><h2>숙소 후보</h2><span class="muted small stage-votes">3곳 · 내 표 0/1</span></div>
+                <div class="row"><h2>숙소 후보</h2><span class="muted small stage-voted">3곳 · 6명 중 3명 투표</span></div>
                 <span class="link small stage-add">숙소 추가</span>
               </div>
-              <p class="muted small stage-count-for"></p>
+              <p class="small stage-lead">지금 1등 3곳이 똑같이 1표씩</p>
+              <p class="muted small stage-count-for">2박 · 6명으로 셈했어요</p>
               <ul class="stay-list">
                 <li class="box stay best">
                   <img class="photo" th:src="@{/img/login/stay-ocean.jpg}" alt="">
@@ -113,9 +114,8 @@
                   <p class="price">1박 23.4만원 <small>2박 46.8만원 · 1인 약 7.8만원</small></p>
                   <p class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span
                     class="chip on">방 3개 이상</span></p>
-                  <p class="between stay-actions"><span class="muted small">하은 님이 올림</span><span
-                    class="link small">이 숙소로 정하기</span></p>
-                  <p class="between"><span class="muted small stage-voters">1표 · 하은</span><span class="btn">투표하기</span></p>
+                  <p class="between"><span class="muted small stage-voters">1표 · 하은</span><span class="btn vote">투표하기</span></p>
+                  <span class="btn primary block stage-decide" hidden>이 숙소로 정하기</span>
                 </li>
                 <li class="box stay">
                   <img class="photo" th:src="@{/img/login/stay-hanok.jpg}" alt="">
@@ -124,8 +124,6 @@
                   <p class="price">1박 19.8만원 <small>2박 39.6만원 · 1인 약 6.6만원</small></p>
                   <p class="row wrap"><span class="chip on">독채</span><span class="chip on">방 3개 이상</span><span
                     class="chip warn">개별 바베큐 없음</span></p>
-                  <p class="between stay-actions"><span class="muted small">하은 님이 올림</span><span
-                    class="link small">이 숙소로 정하기</span></p>
                   <p class="between"><span class="muted small">1표 · 지원</span><span class="btn">투표하기</span></p>
                 </li>
                 <li class="box stay">
@@ -160,7 +158,7 @@
                     class="settle-right"><b class="settle-amount">127,600원</b><span
                     class="btn small settle-done primary">보냈어요</span></span></li>
                   <li class="link small stage-others">다른 친구 송금 4건 더 보기</li>
-                  <li class="settled muted" hidden><span>다 보냈어요. 이번 여행 정산 끝!</span><b class="stamp keep">정산 끝</b></li>
+                  <li class="settled muted" hidden><span>다 주고받았어요.</span><b class="stamp keep">정산 끝</b></li>
                 </ol>
                 <div class="stack settle-form">
                   <p class="strong">쓴 돈 적기</p>

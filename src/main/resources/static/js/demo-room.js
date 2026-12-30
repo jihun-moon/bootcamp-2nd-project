@@ -36,6 +36,11 @@ function bindDemoRoom(room) {
   room.on('click', '[data-remove]', function () { demoRemove(room, $(this).closest('.shop-row')); });
   room.on('click', '.list-view button', function () { showDemoList(room, this.dataset.view); });
   room.on('click', '[data-step]', function () { demoStep(room, $(this)); });
+  room.on('click', '.plan-edit', function () {
+    var plan = room.find('.shop-plan');
+    plan.prop('hidden', !plan.prop('hidden'));
+    editButton($(this), '살 양 기준', plan.prop('hidden') ? null : '완료');
+  });
   room.on('click', '.plan-choice button', function () {
     $(this).attr('aria-pressed', true).siblings().attr('aria-pressed', false);
     countDemoPlan(room);
@@ -62,7 +67,7 @@ function bindDemoRoom(room) {
   room.on('click', '[data-ride]', function () { demoRide(room, this.dataset.ride); });
   room.on('click', '#duty-kinds .toggle', function () { drawDemoDuty(room, $(this).text(), DUTY_SPINS); });
   // 가방에 넣은 줄 표시
-  room.on('click', '.basket', function () {
+  room.on('click', '.shop-check', function () {
     var inBasket = $(this).attr('aria-pressed') !== 'true';
     $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
     $(this).find('.progress-mark').text(inBasket ? '✓' : '');
@@ -92,7 +97,6 @@ function bindDemoRoom(room) {
 function fillTripDays() {
   var period = formatPeriod(TRIP_START, addDays(TRIP_START, 2));   // 1월 15일(금) ~ 17일(일) · 2박 3일
   $('.trip-when').text('강릉 · ' + period + ' · ' + DEMO_NAMES.length + '명');
-  $('.trip-basis').text(period + ' · ' + DEMO_NAMES.length + '명으로 셈했어요');
   $('.dday').text(coverLine('강릉', TRIP_START));
   $('[data-day]').text(function () {
     var nth = Number(this.dataset.day);
@@ -124,9 +128,11 @@ function demoVote(room, button) {
     var names = DEMO_NAMES.filter(function (name) { return name !== DEMO_ME && voters.text().indexOf(name) >= 0; });
     if (mine) names.push(DEMO_ME);
     voters.text(names.length ? names.length + '표 · ' + names.join(', ') : '아직 표 없음');
-    $(this).toggleClass('primary', mine).attr('aria-pressed', mine).text(mine ? '내 표 ✓' : '투표하기');
+    $(this).attr('aria-pressed', mine).text(mine ? '내 표 ✓' : '투표하기');
   });
-  room.find('.my-vote').text('3곳 · 내 표 ' + (wasMine ? 0 : 1) + '/1');
+  var bestVotes = room.find('.stay.best .voters').text().split(' · ')[0];   // "5표 · 민지, 준호, …" 에서 5표
+  room.find('.vote-lead').text('지금 1등 사천진 오션뷰 독채 ' + bestVotes);
+  room.find('.vote-count').text('3곳 · 6명 중 ' + (wasMine ? 5 : 6) + '명 투표');
   drawNext(room, !wasMine);
   if (wasMine) return;
   delight(button);
@@ -174,13 +180,7 @@ function appendDemoRow(room, list, line) {
 function demoRow(list, line) {
   var row = $('<li class="shop-row">');
   var isMine = list === 'packing' || line[2] === DEMO_ME;
-  if (isMine) {
-    row.append($('<button type="button" class="basket" aria-pressed="false">').attr('aria-label', line[0] + ' 챙겼어요')
-      .append('<span class="progress-mark" aria-hidden="true"></span>'));
-  }
-  var name = $('<div class="shop-name">').append($('<span class="strong">').text(line[0]));
-  if (line[1]) name.append($('<b class="shop-qty">').text(line[1]));
-  row.append(name);
+  row.append(isMine ? shopCheck(line[0], line[1], false) : shopName(line[0], line[1]));
   if (list !== 'packing' && isMine) {
     return row.append('<button type="button" class="link small" data-release>취소</button>');
   }
@@ -317,6 +317,11 @@ function countDemoPlan(room) {
   add('일회용품', '나무젓가락', people * (bbqMeals + breakfasts), '벌');
   add('일회용품', '물티슈', 2, '팩');
   drawAmounts(room.find('.amounts'), items);
+  var basis = [people + '명', DEMO_NIGHTS + '박',
+    '고기 ' + bbqMeals + '번' + (bbqMeals ? '(1인 ' + room.find('.plan-meat').text() + ')' : '')];
+  if (breakfasts) basis.push('아침 ' + breakfasts + '번');
+  if (drinkers) basis.push('술 ' + drinkers + '명(' + room.find('.plan-drink [aria-pressed="true"]').text() + ')');
+  room.find('.plan-basis').text(basis.join(' · ') + '으로 셌어요.');
   room.find('.plan-meat, .plan-kind').closest('.shop-plan > .between').prop('hidden', !bbqMeals);
   room.find('.plan-drink').parent().prop('hidden', !drinkers);
 }
@@ -363,7 +368,7 @@ function withObject(row) {
 function demoRemove(room, row) {
   var name = rowName(row);
   var isPacking = row.closest('[data-list]').data('list') === 'packing';
-  var restored = $('<li class="shop-row">').append($('<div class="shop-name">').append($('<span>').text(name)));
+  var restored = $('<li class="shop-row">').append(shopName(name));
   var restore = function () {
     row.prop('hidden', false);
     restored.remove();

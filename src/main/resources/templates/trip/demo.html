@@ -139,7 +139,7 @@
             <path data-car="junho" class="mine" d="M0 25 C22 25 22 50 44 50"/><path data-car="taeyun" d="M0 75 C22 75 22 50 44 50"/></svg></div>
           <div class="route-end"><span class="route-pin" aria-hidden="true"></span><b>강릉</b></div>
           </div>
-          <button type="button" class="btn small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
+          <button type="button" class="link small" data-ride="alone">차 안 타고 따로 가요(기차·버스)</button>
         </div>
         <div class="ov-people box stack">
           <div class="between"><h2>함께하는 사람</h2><span class="muted small">설문 6/6명</span></div>
@@ -211,6 +211,38 @@
          실제 방은 링크의 og:image 사진이 붙는다. 체험 방 사진은 Unsplash 무료 사진(Unsplash License, 상업 사용 가능):
          바다와 한옥은 지역 사진(img/region)에서 잘랐고, 통나무집은 unsplash.com/photos/PYkX4ruvXXs -->
     <section class="stack" data-panel="stays" hidden>
+      <div class="between"><div class="row"><h2>숙소 후보</h2><span class="muted small vote-count">3곳 · 6명 중 5명 투표</span></div>
+        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">숙소 추가</button></div>
+      <p class="small vote-lead">지금 1등 사천진 오션뷰 독채 4표</p>
+      <p class="muted small">2박 · 6명으로 셈했어요</p>
+      <!-- 지도는 체험 방에서만 그린다(demo.js). 이름표를 누르면 아래 그 숙소 카드로 간다 -->
+      <div id="stay-map" class="car-map" hidden></div>
+      <ul class="stay-list">
+        <li id="stay-ocean" class="box stay best">
+          <img class="photo" th:src="@{/img/demo/stay-ocean.jpg}" alt="등대가 보이는 바닷가 파도" width="960" height="540" loading="lazy">
+          <p class="rank">우리 취향 1위</p><span class="strong">사천진 오션뷰 독채</span>
+          <p class="price">1박 23.4만원 <small>2박 46.8만원 · 1인 약 7.8만원</small></p>
+          <p class="small">우리 차로 평균 2시간 47분</p>
+          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">4표 · 민지, 준호, 서연, 하은</span><button type="button" class="btn vote" data-vote aria-pressed="false">투표하기</button></div>
+        </li>
+        <li id="stay-hanok" class="box stay">
+          <img class="photo" th:src="@{/img/demo/stay-hanok.jpg}" alt="마당을 둘러싼 한옥 기와지붕" width="960" height="540" loading="lazy">
+          <p class="rank">우리 취향 2위</p><span class="strong">초당 한옥 독채</span>
+          <p class="price">1박 19.8만원 <small>2박 39.6만원 · 1인 약 6.6만원</small></p>
+          <p class="small">우리 차로 평균 2시간 56분</p>
+          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">방 3개 이상</span><span class="chip warn">개별 바베큐 없음</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">아직 표 없음</span><button type="button" class="btn vote" data-vote aria-pressed="false">투표하기</button></div>
+        </li>
+        <li id="stay-forest" class="box stay">
+          <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
+          <p class="rank">우리 취향 3위</p><span class="strong">솔숲 복층 펜션</span>
+          <p class="price">1박 19.5만원 <small>2박 39만원 · 1인 약 6.5만원</small><small>기준 4명에 2명 추가 요금까지 더했어요</small></p>
+          <p class="small">우리 차로 평균 2시간 43분</p>
+          <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">온수풀 없음</span><span class="chip warn">방 3개 이상 없음</span><span class="chip warn">화장실 2개 없음</span></div>
+          <div class="between"><span class="muted small voters">1표 · 태윤</span><button type="button" class="btn vote" data-vote aria-pressed="false">투표하기</button></div>
+        </li>
+      </ul>
       <div class="box stack">
         <h2>우리가 숙소에서 중요하게 보는 것</h2>
         <p class="row wrap"><span class="muted small">끌리는 숙소</span><span class="strong">독채 4명</span><span class="strong">풀빌라 1명</span></p>
@@ -229,37 +261,6 @@
           <li class="pref-row"><span>화장실 2개</span><div class="bar"><div class="fill" style="width:17%"></div></div><span class="small">1명</span></li>
         </ul></div>
       </div>
-      <div class="between"><div class="row"><h2>숙소 후보</h2><span class="muted small my-vote">3곳 · 내 표 0/1</span></div>
-        <button type="button" class="link small" data-in-room="진짜 방에서는 링크를 붙이거나 원하는 숙소를 말로 적으면 찾아 줘요. 비워 두면 설문에 맞춰 골라 줘요.">숙소 추가</button></div>
-      <p class="muted small trip-basis">2박 3일 · 6명으로 셈했어요</p>
-      <!-- 지도는 체험 방에서만 그린다(demo.js). 이름표를 누르면 아래 그 숙소 카드로 간다 -->
-      <div id="stay-map" class="car-map" hidden></div>
-      <ul class="stay-list">
-        <li id="stay-ocean" class="box stay best">
-          <img class="photo" th:src="@{/img/demo/stay-ocean.jpg}" alt="등대가 보이는 바닷가 파도" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 1위</p><span class="strong">사천진 오션뷰 독채</span>
-          <p class="price">1박 23.4만원 <small>2박 46.8만원 · 1인 약 7.8만원</small></p>
-          <p class="small">우리 차로 평균 2시간 47분</p>
-          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span class="chip on">방 3개 이상</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
-          <div class="between"><span class="muted small voters">4표 · 민지, 준호, 서연, 하은</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
-        </li>
-        <li id="stay-hanok" class="box stay">
-          <img class="photo" th:src="@{/img/demo/stay-hanok.jpg}" alt="마당을 둘러싼 한옥 기와지붕" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 2위</p><span class="strong">초당 한옥 독채</span>
-          <p class="price">1박 19.8만원 <small>2박 39.6만원 · 1인 약 6.6만원</small></p>
-          <p class="small">우리 차로 평균 2시간 56분</p>
-          <div class="row wrap"><span class="chip on">독채</span><span class="chip on">방 3개 이상</span><span class="chip warn">개별 바베큐 없음</span><span class="chip warn">온수풀 없음</span><span class="chip warn">화장실 2개 없음</span></div>
-          <div class="between"><span class="muted small voters">아직 표 없음</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
-        </li>
-        <li id="stay-forest" class="box stay">
-          <img class="photo" th:src="@{/img/demo/stay-forest.jpg}" alt="해 질 녘 숲속 통나무집" width="960" height="540" loading="lazy">
-          <p class="rank">우리 취향 3위</p><span class="strong">솔숲 복층 펜션</span>
-          <p class="price">1박 19.5만원 <small>2박 39만원 · 1인 약 6.5만원</small><small>기준 4명에 2명 추가 요금까지 더했어요</small></p>
-          <p class="small">우리 차로 평균 2시간 43분</p>
-          <div class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">온수풀 없음</span><span class="chip warn">방 3개 이상 없음</span><span class="chip warn">화장실 2개 없음</span></div>
-          <div class="between"><span class="muted small voters">1표 · 태윤</span><button type="button" class="btn" data-vote aria-pressed="false">투표하기</button></div>
-        </li>
-      </ul>
     </section>
     <!-- 메모: 실제 메모 화면(shopping.html)과 같은 칸. 글과 목록은 demo-room.js 가 그리고, 양은 서버와 같은 셈으로 다시 센다 -->
     <section class="stack" data-panel="shopping" hidden>
@@ -299,8 +300,11 @@
 
       <div class="stack" data-list-view="buy">
         <div class="box stack">
-          <div class="between"><h2>우리 인원이면 이만큼</h2><span class="muted small">6명 · 2박 기준</span></div>
-          <div class="shop-plan">
+          <div class="stack tight">
+            <div class="between"><h2>우리 인원이면 이만큼</h2><button type="button" class="plan-edit icon-btn edit-btn" title="수정" aria-label="살 양 기준 수정"></button></div>
+            <p class="plan-basis muted small"></p>
+          </div>
+          <div class="shop-plan" hidden>
             <div class="between"><span>고기 굽기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="고기 굽기 줄이기">−</button><b class="plan-bbq">1번</b><button type="button" class="btn" data-step="1" aria-label="고기 굽기 늘리기">+</button></div></div>
             <div class="between"><span>아침 해 먹기</span><div class="stepper"><button type="button" class="btn" data-step="-1" aria-label="아침 해 먹기 줄이기">−</button><b class="plan-breakfast">1번</b><button type="button" class="btn" data-step="1" aria-label="아침 해 먹기 늘리기">+</button></div></div>
             <div class="between"><span>1인 고기</span><div class="stepper"><button type="button" class="btn" data-step="-50" aria-label="1인 고기 줄이기">−</button><b class="plan-meat">300g</b><button type="button" class="btn" data-step="50" aria-label="1인 고기 늘리기">+</button></div></div>
@@ -322,17 +326,10 @@
               href="https://map.kakao.com/link/search/북강릉농협하나로마트 연곡점">북강릉농협하나로마트 연곡점&nbsp;↗</a><p class="muted small">들르면 3분 더 걸려요 · 강릉시 연곡면</p></div></li>
           </ul>
         </div>
-        <div class="box stack tight">
-          <h2>장 보고 나면</h2>
-          <p class="muted small">영수증 사진 한 장이면 돼요. 산 물건도 같이 적혀서 나중에 뭐 샀는지 볼 수 있어요.</p>
-          <div class="row wrap action-row">
-            <button type="button" class="btn primary" data-goto="receipt">쓴 돈 적기</button>
-          </div>
-        </div>
       </div>
 
       <div class="stack" data-list-view="bring" hidden>
-        <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 동그라미를 눌러요.</p>
+        <p class="muted small">같이 쓸 것이라 한 명만 챙기면 돼요. 내가 맡은 것은 가방에 넣고 눌러 표시해요.</p>
         <ul class="shop-list" data-list="bring"></ul>
         <form class="row add-line" data-add="bring">
           <input type="text" name="label" autocomplete="off" maxlength="20" placeholder="추가할 것 (예: 튜브)" aria-label="더 챙겨 갈 것" required>
@@ -403,7 +400,7 @@
 목살 500g 11,900원
 쌈채소·버섯 13,450원
 라면·햇반 21,700원
-음료·과자 40,400원</p></details><button type="button" class="icon-btn remove-btn" title="삭제" aria-label="마트 장보기 삭제" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button><span>118,650원</span></li>
+음료·과자 40,400원</p></details><span>118,650원</span><button type="button" class="icon-btn remove-btn" title="삭제" aria-label="마트 장보기 삭제" data-in-room="진짜 방에서는 한 번 물어본 뒤 지우고, 모두의 보낼 돈을 다시 계산해요."></button></li>
           <li class="between"><span>태윤 · 기름값·톨비 · 톨비 · 2명만</span><span>19,600원</span></li>
           <li class="between"><span>태윤 · 기름값·톨비 · 주유소 · 2명만</span><span>57,000원</span></li>
           <li class="between"><span>준호 · 기름값·톨비 · 톨비 · 2명만</span><span>23,400원</span></li>

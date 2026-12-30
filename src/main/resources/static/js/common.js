@@ -196,7 +196,7 @@ function pickChat(text) {
 function copyAndTell(text, copiedMessage) {
   return copyText(text).then(
     function () { showToast(copiedMessage || '복사했어요. 단톡방에 붙여 넣어 주세요.'); },
-    function () { showToast('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
+    function () { showToast('복사가 막혀 있어요. 크롬이나 사파리에서 열어 다시 눌러 주세요.'); });
 }
 
 // 우리 인원이 묵을 때 1박 값. 기준 인원을 넘는 사람마다 추가 요금을 더한다. 추가 요금을 모르면 1박 가격 그대로
@@ -312,13 +312,14 @@ function shortNames(names, shown) {
 }
 
 // 목록이 길면 앞의 shown 줄만 두고 나머지는 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
-// foldList(list, 6, '숙소', '곳') -> 숙소 24곳 더 보기
+// foldList(list, 6, '숙소', '곳') -> 숙소 24곳 더 보기. 앞에 남기는 줄이 없으면(0) "끝난 송금 48건 보기"
 // 한 번 펼친 목록은 다시 그려도 펼친 채로 둔다
 function foldList(list, shown, name, counter) {
   var more = list.children().slice(shown);
   if (!more.length || list.data('unfolded')) return;
   more.prop('hidden', true);
-  var open = $('<button type="button" class="link small">').text(name + ' ' + more.length + counter + ' 더 보기')
+  var label = name + ' ' + more.length + counter + (shown ? ' 더 보기' : ' 보기');
+  var open = $('<button type="button" class="link small">').text(label)
     .click(function () {
       list.data('unfolded', true);
       more.prop('hidden', false).addClass('shown-now');
@@ -643,6 +644,18 @@ function showMemoCount(title, items) {
   if (done) title.append($('<span class="muted small">').text(done + '/' + items.children().length + ' 담음'));
 }
 
+// 챙길 것 한 줄. 내가 챙기는 줄은 글자까지 통째로 단추라 가방을 싸면서도 누르기 쉽다
+function shopName(label, quantity) {
+  return $('<span class="shop-name">').append($('<span class="strong">').text(label),
+    $('<b class="shop-qty">').text(quantity || ''));
+}
+
+function shopCheck(label, quantity, checked) {
+  var mark = $('<span class="progress-mark" aria-hidden="true">').text(checked ? '✓' : '');
+  return $('<button type="button" class="shop-check">').attr('aria-pressed', checked)
+    .append(mark, shopName(label, quantity)).click(function () { delight(mark); });
+}
+
 // 우리 인원이면 살 양. 묶음마다 한 줄로: 고기  삼겹살 1.7kg · 목살 700g
 function drawAmounts(box, items) {
   box.empty();
@@ -775,7 +788,7 @@ function unfold(box, button) {
   var height = button ? button.outerHeight() : 0;
   if (button) button.prop('hidden', true);
   box.removeClass('folding').prop('hidden', false);
-  if (!REDUCE_MOTION) animateFold(box[0], height, UNFOLD_MS, 'normal');
+  if (!REDUCE_MOTION) animateFold(box[0], height, UNFOLD_MS);
 }
 
 function fold(box, button) {
@@ -785,14 +798,15 @@ function fold(box, button) {
   };
   if (REDUCE_MOTION || isFolded(box)) { finish(); return; }
   box.addClass('folding');
-  animateFold(box[0], button ? button.outerHeight() : 0, FOLD_MS, 'reverse').onfinish = finish;
+  animateFold(box[0], button ? button.outerHeight() : 0, FOLD_MS, true).onfinish = finish;
 }
 
-function animateFold(node, height, duration, direction) {
+// 접을 때도 빠르게 시작해 천천히 멈춘다. 펴는 움직임을 거꾸로 돌리면(reverse) 끝에서 툭 끊긴다
+function animateFold(node, height, duration, closing) {
   node.getAnimations().forEach(function (running) { running.cancel(); });
   var closed = { height: height + 'px', marginTop: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, overflow: 'clip' };
   var opened = { height: node.offsetHeight + 'px', overflow: 'clip' };
-  return node.animate([closed, opened], { duration: duration, direction: direction, easing: MOVE_EASE });
+  return node.animate(closing ? [opened, closed] : [closed, opened], { duration: duration, easing: MOVE_EASE });
 }
 
 // 화면을 다시 그리는 일을 감싸면 앞뒤가 겹쳐 바뀌고, view-transition-name 이 같은 카드는 새 자리로 미끄러진다.
@@ -816,25 +830,66 @@ function rollText(node, text) {
 }
 
 // 누른 단추 위쪽에 줄이 생기거나 없어져도 누른 자리가 밀리지 않게 그만큼 스크롤을 옮긴다.
-// 크롬은 스스로 하는데(overflow-anchor) 아이폰 사파리는 안 해서, 투표만 눌러도 보던 카드가 아래로 내려갔다.
-// 단추는 다시 그려질 수 있어 이름(id)이 붙은 바깥 칸의 자리를 잰다. 손으로 스크롤하면 그만둔다
+// 크롬은 스스로 하는데(overflow-anchor) 맨 위에서는 안 하고, 아이폰 사파리는 아예 안 해서
+// 투표만 눌러도 보던 카드가 아래로 내려갔다.
+// 단추도 카드도 새로 그려지니 이름(id)으로 다시 찾아 자리를 잰다. 손으로 스크롤하면 그만둔다
+var BROWSER_KEEPS_PLACE = CSS.supports('overflow-anchor', 'auto');
 function keepPressedPlace() {
-  var pressed = null;
-  var lastTop = 0;
-  var topInPage = function () { return pressed.getBoundingClientRect().top + window.scrollY; };
+  var boxId = null;
+  var lastTop = null;
+  var topInPage = function () {
+    var box = document.getElementById(boxId);
+    return box && box.getClientRects().length ? box.getBoundingClientRect().top + window.scrollY : null;
+  };
   document.addEventListener('click', function (e) {
-    pressed = window.scrollY > 0 ? e.target.closest('main [id]:not(button, input)') : null;
-    if (pressed) lastTop = topInPage();
+    var keptByBrowser = BROWSER_KEEPS_PLACE && window.scrollY > 0;
+    var box = keptByBrowser ? null : e.target.closest('main [id]:not(button, input)');
+    boxId = box && box.id;
+    lastTop = topInPage();
   }, true);
-  $(window).on('touchmove wheel', function () { pressed = null; });
+  $(window).on('touchmove wheel', function () { boxId = null; });
   new ResizeObserver(function () {
-    if (!pressed || !pressed.getClientRects().length) return;
-    var moved = topInPage() - lastTop;
-    lastTop += moved;
-    if (moved) window.scrollBy({ top: moved, behavior: 'instant' });
+    var top = topInPage();
+    if (top === null || top === lastTop) return;
+    window.scrollBy({ top: top - lastTop, behavior: 'instant' });
+    lastTop = top;
   }).observe(document.body);
 }
-if (!CSS.supports('overflow-anchor', 'auto')) $(keepPressedPlace);
+$(keepPressedPlace);
+
+// 화면을 다시 그리면 누르던 단추가 새것으로 바뀌어 초점이 사라진다. 그러면 키보드로 "+"를 두 번 누를 수 없고
+// 화면을 읽어 주는 프로그램도 자리를 잃는다. 이름(id)이 붙은 칸과 그 안의 차례를 적어 두었다가 새 단추로 돌려준다
+var FOCUS_KEPT = 'button, a, summary';
+function keepFocus() {
+  var pressed = null;
+  var boxId = null;
+  var place = 0;
+  $('main').on('focusin', FOCUS_KEPT, function () {
+    pressed = this;
+    boxId = $(this).parent().closest('[id]').attr('id');
+    place = $(document.getElementById(boxId)).find(FOCUS_KEPT).index(this);
+  }).on('focusout', function () {
+    // 다른 데로 옮겨 간 것이면 잊는다. 다시 그려 사라진 단추만 돌려준다
+    setTimeout(function () {
+      if (pressed && pressed.isConnected && pressed !== document.activeElement) pressed = null;
+    });
+  });
+  var watcher = new MutationObserver(function () {
+    if (!pressed || pressed.isConnected || document.activeElement !== document.body) return;
+    pressed = null;
+    var again = $(document.getElementById(boxId)).find(FOCUS_KEPT)[place];
+    if (again) again.focus({ preventScroll: true });
+  });
+  $('main').each(function () { watcher.observe(this, { childList: true, subtree: true }); });
+}
+$(keepFocus);
+
+// 누른 단추와 떨어진 자리를 보여 줄 때 거기까지 부드럽게 굴린다. smoothly() 안에서 부르면
+// 화면이 겹쳐 바뀌는 사이에 자리까지 옮겨져 어디로 왔는지 놓치므로, 다 그린 다음에 부른다
+// 예) glideTo($('#draw-card')), glideTo($('#stay-form'), 'start')
+function glideTo(box, block) {
+  box[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: block || 'center' });
+}
 
 // 접은 상자를 편 뒤 맨 앞 상자가 화면 위로 숨어 있으면 보이는 데까지만 옮긴다
 // 예) showFirst($('.ov-rules'))
@@ -994,7 +1049,7 @@ function showToast(message, action, actionLabel) {
   toast.removeClass('closing').empty().append($('<span>').text(message)).prop('hidden', false);
   if (action) {
     $('<button type="button">').text(actionLabel || '되돌리기').appendTo(toast).click(function () {
-      toast.prop('hidden', true);
+      hideToast();
       action();
     });
   }
@@ -1002,6 +1057,11 @@ function showToast(message, action, actionLabel) {
   toastTimer = setTimeout(function () {
     leave(toast, function () { toast.prop('hidden', true); });
   }, action ? ACTION_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
+}
+
+// 띠에 적힌 일을 다른 자리에서 되돌렸으면 띠도 치운다. 남겨 두면 안 한 일을 했다고 말한다
+function hideToast() {
+  $('#toast').prop('hidden', true);
 }
 
 // 날짜·숙소·코스를 정하면 단추를 더 누르지 않아도 방 친구 모두에게 저절로 간다. 다시 정하면 새 소식으로 또 간다
@@ -1288,10 +1348,6 @@ function inviteImage(trip) {
   var region = REGION_PHOTO[trip.destination];
   var name = region ? region[0] : trip.startDate && seasonOf(Number(trip.startDate.slice(5, 7)));
   return '/img/share/invite' + (name ? '-' + name : '') + '.jpg';
-}
-
-function copyInviteLink(trip) {
-  return copyAndTell(location.origin + '/join/' + trip.inviteCode, '초대 링크를 복사했어요.');
 }
 
 // 링크만 던지면 무슨 링크인지 몰라 안 누른다. 할 일(1분 설문)과 까닭을 한 줄 붙인다

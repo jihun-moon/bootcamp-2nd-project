@@ -5,18 +5,6 @@
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
   <main class="stack" aria-busy="true">
-    <!-- 설문이 하나도 없으면 빈 상자가 맨 위를 차지해서 통째로 숨긴다(stays.js) -->
-    <section id="pref-box" class="box" hidden>
-      <h2>우리가 숙소에서 중요하게 보는 것</h2>
-      <p id="pref-types" class="row wrap" hidden></p>
-      <p id="pref-note" class="muted small"></p>
-      <div id="pref-view" class="row wrap" hidden>
-        <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
-             style="flex:1 1 260px; width:100%; max-width:360px; height:auto; display:block; margin:0 auto"></svg>
-        <ul id="pref-bars" class="stack" style="flex: 1 1 260px; min-width: 0;"></ul>
-      </div>
-    </section>
-
     <section id="chosen-banner" class="box between wrap" hidden>
       <div>
         <span class="muted small">우리가 갈 숙소로 정했어요</span>
@@ -28,7 +16,7 @@
         <p id="stay-memo" class="small keep-lines" hidden></p>
         <button type="button" id="btn-memo" class="link small" aria-expanded="false"></button>
       </div>
-      <button type="button" id="btn-reopen" class="btn" hidden>다시 투표하기</button>
+      <button type="button" id="btn-reopen" class="link small" hidden>다시 투표하기</button>
       <form id="memo-form" class="stack tight wide" hidden>
         <label for="memo-text">체크인 시간, 문 비밀번호, 와이파이</label>
         <textarea id="memo-text" class="paste-box" rows="3" maxlength="200" placeholder="예: 체크인 3시, 문 비밀번호 1234*, 와이파이 pension5g"></textarea>
@@ -53,12 +41,26 @@
         <!-- 찾기 칸은 후보 아래에 있어, 하나 더 올리려고 카드를 다 지나가지 않게 -->
         <button type="button" id="btn-find" class="link small" hidden>숙소 추가</button>
       </div>
-      <p id="vote-nudge" class="nudge" hidden></p>
-      <p id="stay-empty" class="hint" hidden>아직 없어요. 후보를 추가하면 여기에서 다 같이 투표해요.</p>
+      <p id="vote-lead" class="small" aria-live="polite" hidden></p>
+      <p id="stay-empty" class="hint" hidden></p>
       <p id="price-basis" class="muted small" hidden></p>
       <!-- 후보가 어디쯤인지 한 지도에. 이름표를 누르면 그 카드로(stays.js renderStayMap) -->
       <div id="stay-map" class="car-map" hidden></div>
       <ul id="stay-list" class="stay-list"></ul>
+      <!-- 내 표를 내면 생긴다. 후보 위에 두면 누르던 카드가 손가락 밑에서 내려간다 -->
+      <p id="vote-nudge" class="nudge" hidden></p>
+    </section>
+
+    <!-- 이 화면의 할 일은 고르기라 후보 아래에 둔다. 아무도 설문하지 않았으면 숨긴다(stays.js) -->
+    <section id="pref-box" class="box" hidden>
+      <h2>우리가 숙소에서 중요하게 보는 것</h2>
+      <p id="pref-types" class="row wrap" hidden></p>
+      <p id="pref-note" class="muted small"></p>
+      <div id="pref-view" class="row wrap" hidden>
+        <svg id="pref-radar" viewBox="0 0 360 260" role="img" aria-label="그룹 숙소 취향 방사형 차트"
+             style="flex:1 1 260px; width:100%; max-width:360px; height:auto; display:block; margin:0 auto"></svg>
+        <ul id="pref-bars" class="stack" style="flex: 1 1 260px; min-width: 0;"></ul>
+      </div>
     </section>
 
     <form id="stay-form" class="box dashed stack">

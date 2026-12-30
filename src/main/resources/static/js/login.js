@@ -79,7 +79,6 @@ function fillTrip() {
   var period = formatPeriod(friday, addDays(friday, 2));   // 1월 15일(금) ~ 17일(일) · 2박 3일
   view.find('.stage-days').text(period.split(' · ')[0]);
   view.find('.stage-trip').text('강릉 · ' + period + ' · 6명');
-  view.find('.stage-count-for').text(period + ' · 6명으로 셈했어요');
   view.find('.dday').text(coverLine('강릉', friday));
   changeTab('개요');
 }
@@ -199,24 +198,27 @@ async function playStays() {
   setTitle('숙소 어디로 해?', '여기서 정해요');
   await wait(400);
   var best = view.find('.stay.best');
-  var vote = best.find('.btn');
-  var voters = best.find('.stage-voters');
-  await press('서연', vote);
-  rollText(voters, '2표 · 하은, 서연');
-  await press('준호', vote);
-  rollText(voters, '3표 · 하은, 서연, 준호');
-  await press('민지', vote);
-  rollText(voters, '4표 · 하은, 서연, 준호, 민지');
-  vote.addClass('primary').text('내 표 ✓');
-  view.find('.stage-votes').text('3곳 · 내 표 1/1');
+  var vote = best.find('.vote');
+  var voters = ['하은'];
+  for (var name of ['서연', '준호', '민지']) {
+    await press(name, vote);
+    voters.push(name);
+    rollText(best.find('.stage-voters'), voters.length + '표 · ' + voters.join(', '));
+    rollText(view.find('.stage-lead'), '지금 1등 사천진 오션뷰 독채 ' + voters.length + '표');
+    // 지원과 태윤은 다른 곳에 이미 한 표씩 냈다
+    rollText(view.find('.stage-voted'), '3곳 · 6명 중 ' + (voters.length + 2) + '명 투표');
+  }
+  vote.attr('aria-pressed', true).text('내 표 ✓');
+  var decide = best.find('.stage-decide').prop('hidden', false);   // 방장이 표를 내면 정하는 단추가 뜬다
+  await scrollUntilSeen(decide);
   await wait(600);
 
-  await press('민지', best.find('.stay-actions .link'));
-  view.find('.stay-list').addClass('chosen');   // 투표 단추와 숙소 추가는 여기서 사라진다
-  view.find('.stage-add').prop('hidden', true);
+  await press('민지', decide);
+  view.find('.stay-list').addClass('chosen');   // 투표 단추는 여기서 사라진다
+  view.find('.stage-add, .stage-lead').prop('hidden', true);
   rollText(best.find('.rank'), '여기로 정했어요 · 우리 취향 1위');
-  voters.text('하은, 서연, 준호, 민지 투표');
-  view.find('.stage-votes').text('3곳');
+  best.find('.stage-voters').text(voters.join(', ') + ' 투표');
+  view.find('.stage-voted').text('3곳');
   say('숙소를 정했어요. 투표는 여기까지예요.');
   await wait(1500);
 }

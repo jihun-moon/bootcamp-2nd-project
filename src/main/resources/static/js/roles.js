@@ -503,8 +503,9 @@ function perRiderText(leg) {
   var head = '이 차 ' + (leg.riderIds.length + 1) + '명 · 왕복 1인 ';
   var exempt = trip.rules.driverPaysFuel === false && leg.perPassenger !== null;
   if (exempt) return head + won(leg.perPassenger) + ' (운전자 빼고)';
-  if (leg.perPassenger !== null) return head + won(leg.perRider) + ' · 운전자 빼면 ' + won(leg.perPassenger);
-  return head + won(leg.perRider);
+  if (leg.perPassenger === null) return head + won(leg.perRider);
+  // 줄이 바뀌면 괄호째 넘어가게 안쪽은 끊기지 않는 빈칸(\u00a0)으로 잇는다
+  return head + won(leg.perRider) + ' (운전자\u00a0빼면\u00a0' + won(leg.perPassenger) + ')';
 }
 
 // "운전한 사람도 기름값 내?"를 단톡방에서 따지지 않게 두 기준을 나란히 둔다. 고르는 건 그룹 몫.

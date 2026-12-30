@@ -26,8 +26,10 @@ function buildLines(trip, parts) {
   out.push({ kind: 'meta', left: trip.title });
   out.push({ kind: 'meta', left: meta });
   out.push({ kind: 'cut' });
+  var headLines = out.length;
   addRoleLines(out, trip, parts.roleBoard);
-  out.push({ kind: 'cut' });
+  // 혼자나 둘이 가는 방은 역할 줄이 없어 자르는 선만 두 줄 겹친다
+  if (out.length > headLines) out.push({ kind: 'cut' });
 
   // 다녀온 뒤에도 예상값을 찍으면 옆의 정산과 숫자가 달라 어느 쪽이 맞는지 모른다
   var over = trip.endDate && daysFromToday(trip.endDate) <= 0;
@@ -294,7 +296,7 @@ function loadReceipt(trip, settlement) {
       $('#btn-receipt-share').prop({ disabled: false, hidden: blank });
       // "영수증 뽑기"로 왔으면 정산 아래에 있는 영수증까지 내려 준다(휴대폰은 정산이 먼저다)
       if (location.hash === '#receipt') {
-        $('.receipt-left')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'start' });
+        glideTo($('.receipt-left'), 'start');
       }
     })
     .fail(function () { $('#receipt .muted').text('영수증을 못 불러왔어요. 새로 고쳐 주세요.'); });

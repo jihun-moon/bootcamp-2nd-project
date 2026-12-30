@@ -46,7 +46,7 @@ function drawDemoMap() {
 function showDemoStay(cardId) {
   var show = function () {
     var card = $('#' + cardId);
-    card[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
+    glideTo(card);
     delight(card);
   };
   if (!$('#stay-map').hasClass('big')) return show();
@@ -89,7 +89,7 @@ function goToMission() {
   if (mission.list) showDemoList($('.demo-room'), mission.list);
   var target = $('.demo-room').find(mission.target).filter(':visible').first();
   if (!target.length) return;
-  target[0].scrollIntoView({ block: 'center', behavior: SCROLL_BEHAVIOR });
+  glideTo(target);
   if (mission.did === 'eve') demoEve($('.demo-room'));
   else target.addClass('guide-target');
 }

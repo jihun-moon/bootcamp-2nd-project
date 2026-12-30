@@ -134,6 +134,19 @@ class NudgeControllerTest {
     }
 
     @Test
+    void 받은_사람이_모두_받았어요를_누르면_보낸_사람들의_콕이_사라진다() throws Exception {
+        mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"amount\": 80000 }")).andExpect(status().isCreated());
+        nudge(minji, "{ \"memberIds\": [3, 4], \"kind\": \"SETTLE\" }").andExpect(jsonPath("$.sent").value(2));
+
+        mvc.perform(post("/api/trips/1/payments/all").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"sending\": false, \"total\": 70000 }")).andExpect(status().isCreated());
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(0)));
+        mine(TestLogin.as(mvc, "서연")).andExpect(jsonPath("$", hasSize(0)));
+    }
+
+    @Test
     void 정해진_할_일이_아니면_400() throws Exception {
         nudge(minji, "{ \"memberIds\": [3], \"kind\": \"HELLO\" }").andExpect(status().isBadRequest());
         nudge(minji, "{ \"memberIds\": [], \"kind\": \"VOTE\" }").andExpect(status().isBadRequest());

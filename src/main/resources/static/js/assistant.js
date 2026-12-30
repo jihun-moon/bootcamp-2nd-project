@@ -6,6 +6,7 @@ var ASSISTANT_HISTORY = 3;
 var ASSISTANT_KEEP = 20;
 var ASSISTANT_PHOTOS = 5;  // 한 번에 읽는 영수증 수
 var LABEL_UNTIL = 40;      // 이만큼 내려가면 "물어보기" 글자를 접는다(px)
+var LABEL_WIDTH = 160;     // 글자까지 편 폭(px)
 // 지금 보는 탭에서 할 만한 말이 앞에 온다. start 가 있으면 바로 묻지 않고 입력칸에 첫마디만 넣어 이어 쓰게 한다
 // 할 일은 어느 탭에서나 맨 앞이다. 답에 바로 끝내는 단추가 같이 온다. 그다음은 처음 온 사람이 찾는 쓰는 법
 var ASSISTANT_TODO = '나 지금 뭐 하면 돼?';
@@ -78,6 +79,20 @@ var PANEL_SHAPE = 'inset(-48px round 16px)';  // 다 열린 모양. 그림자가
 
 function isAssistantOpen() {
   return $('#btn-assistant').attr('aria-expanded') === 'true';
+}
+
+// 글자는 맨 위에서만 편다. 내려가면 동그라미로 줄고, 맨 위라도 글자 자리에 누를 것이 있으면 펴지 않는다.
+// 휴대폰은 처음 보는 개요에서만 편다. 다른 탭은 목록 글이 오른쪽 끝까지 와서 글을 덮는다
+function foldLabel() {
+  var button = $('#btn-assistant');
+  var place = button[0].getBoundingClientRect();
+  var atTop = window.scrollY <= LABEL_UNTIL;
+  var covers = atTop && $('main :is(a, button, input, select)').toArray().some(function (control) {
+    var rect = control.getBoundingClientRect();
+    return rect.width && rect.right > place.right - LABEL_WIDTH && rect.top < place.bottom && rect.bottom > place.top;
+  });
+  var onList = PHONE_SHEET.matches && assistantTab() !== 'overview';
+  button.toggleClass('compact', !atTop || covers || onList);
 }
 
 // 창 안에서 단추가 있는 자리. 예) 'inset(560px 0px 0px 300px round 22px)'
@@ -598,8 +613,9 @@ $(function () {
   bindSwipeDown($('#assistant'), dropAssistant);
   // 뒤의 어두운 바탕을 밀어도 뒤 화면이 따라 움직이지 않게
   $('#assistant-scrim').on('touchmove', function (e) { e.preventDefault(); });
-  // 글자는 맨 위에서만 보인다. 내려가면 동그라미로 줄어 옆 단추를 덜 가리고, 휴대폰은 아래로 읽는 동안 아예 비킨다
-  $(window).on('scroll', function () { $('#btn-assistant').toggleClass('compact', window.scrollY > LABEL_UNTIL); });
+  // 휴대폰은 아래로 읽는 동안 아예 비킨다
+  $(window).on('scroll resize', foldLabel);
+  $(document).on('ajaxStop', foldLabel);   // 화면이 다 그려져야 아래에 무엇이 있는지 안다
   onReading(function (reading) { $('#btn-assistant').toggleClass('reading', reading); });
   $('#assistant-new').click(startNewAssistantChat);
   $('#assistant-input').on('input', onAssistantInput).on('keydown', function (e) {

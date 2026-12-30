@@ -626,6 +626,7 @@ function loadBoards(me, notYet) {
     renderNextAction(me, notYet);
     var mySend = myTransfers('fromId')[0];
     if (tripPhase() === 'after' && mySend && !trip.nextTripId) putSendFirst(mySend);
+    showDriverNews();  // 바로 위에서 상자를 새로 그려 운전자 단추가 지워졌다
     followNextAction();
     drawDues(me, boards.settle.dues);
     renderNextStay(boards.stays);

@@ -3,21 +3,221 @@
 <head th:replace="~{fragments/common :: head('로그인')}"></head>
 <body>
 <header th:replace="~{fragments/common :: siteHeader(false)}"></header>
-<main class="page narrow stack loose with-photo">
-  <!-- 로고 선을 따라 빛이 지나고 색이 찬 뒤, 단톡방 질문이 하나씩 정해진다. 보기용 예시라 화면 읽기에서는 뺀다 -->
-  <div class="login-scene night" aria-hidden="true">
-    <div class="scene-head">
-      <svg class="scene-logo" viewBox="11 16 42 34">
+<main class="login-page">
+  <!-- 친구들이 한 방에서 날짜·역할·숙소·정산을 차례로 정하는 모습(login.js 가 되풀이한다). 방 화면과 같은 클래스로 그려서 실제 화면 그대로다.
+       보기용이라 화면 읽기에서 빼고, 누르는 것도 단추가 아니라 글로 둔다 -->
+  <div class="login-stage night">
+    <div class="stage-show" aria-hidden="true" inert>
+      <p class="stage-title"><span>언제 갈까?</span><br><span>여기서 정해요</span></p>
+      <div class="stage-window">
+        <div class="stage-screen">
+          <div class="stage-scroll">
+            <div class="between stage-top">
+              <span class="logo"><img th:src="@{/img/logo-mark.svg}" width="28" height="28" alt=""><span
+                class="wordmark">Trip<span>Mate</span></span></span>
+              <span class="me-button"><img class="avatar" th:src="@{/img/login/friend-minji.jpg}" alt="">민지<svg
+                viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+            </div>
+            <p class="stage-room">강릉 동기모임</p>
+            <p class="muted stage-when">강릉 · 날짜 미정 · 6명</p>
+            <div class="tabs">
+              <span class="tab" th:each="tab : ${ {'개요', '설문', '역할', '숙소', '메모', '정산'} }" th:text="${tab}"></span>
+              <i class="stage-line"></i>
+            </div>
+
+            <div class="stage-page" data-tab="개요">
+              <div class="cover-wrap">
+                <img class="cover thin" th:src="@{/img/login/cover.jpg}" alt=""><span class="dday" hidden></span>
+              </div>
+              <div class="box stack stage-next">
+                <h2>언제 갈지 정해요</h2>
+                <p class="muted">친구마다 되는 날을 누르면 다 같이 되는 날짜를 골라 드려요.</p>
+                <p><span class="btn primary block">날짜 정하기</span></p>
+                <ol class="progress-list">
+                  <li class="progress-fold small strong">✓ 초대·설문·규칙 끝냈어요</li>
+                  <li class="progress-row"><i class="progress-mark"></i><b class="strong">날짜</b><span
+                    class="muted small">겹치는 날 보고 정하기</span></li>
+                  <li class="progress-row"><i class="progress-mark"></i><b class="strong">숙소</b><span
+                    class="muted small">숙소 추가</span></li>
+                </ol>
+              </div>
+              <div class="box stack stage-dates">
+                <div class="between"><h2>날짜 맞추기</h2><span class="muted small stage-answered">4/6명 답함</span></div>
+                <p class="muted small">되는 날을 모두 눌러 주세요. 진할수록 많이 겹친 날이에요.</p>
+                <div class="stage-calendar"></div>
+                <div class="between best-date">
+                  <div>
+                    <p class="strong"><span class="stage-days"></span><span class="tag me">추천</span></p>
+                    <p class="muted small"><span class="stage-nights">2박 3일 · </span><span class="stage-who">6명 중 4명 (서연, 준호 안 됨)</span></p>
+                  </div>
+                  <span class="btn">이 날짜로 정하기</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-page" data-tab="역할" hidden>
+              <div class="between"><h2>누가 뭐 할까요?</h2><span class="btn primary stage-recommend">설문으로 추천받기</span></div>
+              <div class="board">
+                <div class="column empty-required" data-role="총무·일정">
+                  <h3>총무·일정<span class="tag">필수</span><span class="tag stage-count">0/1</span></h3>
+                  <p class="muted small">회비 걷기 · 일정표 공유</p>
+                  <ul class="stack"></ul>
+                  <span class="btn small take-role">내가 할게</span>
+                </div>
+                <div class="column empty-required" data-role="운전">
+                  <h3>운전<span class="tag">필수</span><span class="tag stage-count">0/2</span></h3>
+                  <p class="muted small">차량 픽업 · 주유</p>
+                  <ul class="stack"></ul>
+                  <span class="btn small take-role">내가 할게</span>
+                </div>
+                <div class="column unassigned">
+                  <h3>역할 없는 친구</h3>
+                  <ul class="stack">
+                    <li class="card" th:each="name : ${ {'민지', '준호', '서연', '태윤', '지원', '하은'} }" th:data-name="${name}">
+                      <div class="member-card"><p class="strong">[[${name}]]<span class="tag me" th:if="${name == '민지'}">나</span></p></div>
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div class="box stack stage-travel" hidden>
+                <h2>교통비 계산</h2>
+                <ul class="stack">
+                  <li class="card">
+                    <p class="strong">준호<span class="tag">운전</span></p>
+                    <p class="leg-line small"><span>출발</span><b>229km · 3시간 6분</b><span>강릉</span></p>
+                    <p class="muted small">편도 기름 34,500원 · 통행료 11,700원</p>
+                    <p class="small">이 차 3명 · 왕복 1인 46,200원 (운전자 빼고)</p>
+                  </li>
+                  <li class="card">
+                    <p class="strong">태윤<span class="tag">운전</span></p>
+                    <p class="leg-line small"><span>출발</span><b>191km · 2시간 20분</b><span>강릉</span></p>
+                    <p class="muted small">편도 기름 28,700원 · 통행료 9,800원</p>
+                    <p class="small">이 차 3명 · 왕복 1인 38,500원 (운전자 빼고)</p>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="stage-page" data-tab="숙소" hidden>
+              <div class="between">
+                <div class="row"><h2>숙소 후보</h2><span class="muted small stage-votes">3곳 · 내 표 0/1</span></div>
+                <span class="link small stage-add">숙소 추가</span>
+              </div>
+              <p class="muted small stage-count-for"></p>
+              <ul class="stay-list">
+                <li class="box stay best">
+                  <img class="photo" th:src="@{/img/login/stay-ocean.jpg}" alt="">
+                  <p class="rank">우리 취향 1위</p>
+                  <p class="strong">사천진 오션뷰 독채 ↗</p>
+                  <p class="price">1박 23.4만원 <small>2박 46.8만원 · 1인 약 7.8만원</small></p>
+                  <p class="row wrap"><span class="chip on">독채</span><span class="chip on">개별 바베큐</span><span
+                    class="chip on">방 3개 이상</span></p>
+                  <p class="between stay-actions"><span class="muted small">하은 님이 올림</span><span
+                    class="link small">이 숙소로 정하기</span></p>
+                  <p class="between"><span class="muted small stage-voters">1표 · 하은</span><span class="btn">투표하기</span></p>
+                </li>
+                <li class="box stay">
+                  <img class="photo" th:src="@{/img/login/stay-hanok.jpg}" alt="">
+                  <p class="rank">우리 취향 2위</p>
+                  <p class="strong">초당 한옥 독채 ↗</p>
+                  <p class="price">1박 19.8만원 <small>2박 39.6만원 · 1인 약 6.6만원</small></p>
+                  <p class="row wrap"><span class="chip on">독채</span><span class="chip on">방 3개 이상</span><span
+                    class="chip warn">개별 바베큐 없음</span></p>
+                  <p class="between stay-actions"><span class="muted small">하은 님이 올림</span><span
+                    class="link small">이 숙소로 정하기</span></p>
+                  <p class="between"><span class="muted small">1표 · 지원</span><span class="btn">투표하기</span></p>
+                </li>
+                <li class="box stay">
+                  <img class="photo" th:src="@{/img/login/stay-cabin.jpg}" alt="">
+                  <p class="rank">우리 취향 3위</p>
+                  <p class="strong">솔숲 복층 펜션 ↗</p>
+                  <p class="price">1박 19.5만원 <small>2박 39만원 · 1인 약 6.5만원</small></p>
+                  <p class="row wrap"><span class="chip on">개별 바베큐</span><span class="chip warn">독채 없음</span></p>
+                  <p class="between"><span class="muted small">1표 · 태윤</span><span class="btn">투표하기</span></p>
+                </li>
+              </ul>
+            </div>
+
+            <div class="stage-page" data-tab="정산" hidden>
+              <div class="box stack">
+                <div class="between"><h2>누가 누구에게 얼마</h2><span class="muted small stage-total">모두 860,150원</span></div>
+                <div class="hint stack tight">
+                  <p class="strong stage-mine">나는 127,600원 보내면 돼요</p>
+                  <p class="between small"><span class="muted">내 몫</span><span class="stage-share">161,058원</span></p>
+                  <p class="between small"><span class="muted">내가 먼저 낸 돈</span><span>- 33,500원</span></p>
+                  <p class="between small"><span class="muted stage-rest">100원 단위로 맞춘 돈</span><span
+                    class="stage-rest-won">+ 42원</span></p>
+                </div>
+                <div class="stack tight">
+                  <p class="kind-bar"><i class="STAY" style="flex-grow: 468000"></i><i class="FUEL" style="flex-grow: 168000"></i><i
+                    class="FOOD" style="flex-grow: 224150"></i></p>
+                  <p class="kind-names muted small"><span class="STAY">숙소 468,000원</span><span class="FUEL">교통 168,000원</span><span
+                    class="FOOD">식비 224,150원</span></p>
+                </div>
+                <ol class="settle-list">
+                  <li class="settle-row mine"><span><b>민지</b><span class="arrow"> → </span><b>서연</b></span><span
+                    class="settle-right"><b class="settle-amount">127,600원</b><span
+                    class="btn small settle-done primary">보냈어요</span></span></li>
+                  <li class="link small stage-others">다른 친구 송금 4건 더 보기</li>
+                  <li class="settled muted" hidden><span>다 보냈어요. 이번 여행 정산 끝!</span><b class="stamp keep">정산 끝</b></li>
+                </ol>
+                <div class="stack settle-form">
+                  <p class="strong">쓴 돈 적기</p>
+                  <p class="settle-ways"><span class="btn stage-photo">영수증 사진</span><span class="btn">AI로 적기</span><span
+                    class="btn">직접 적기</span></p>
+                  <div class="stage-read" hidden>
+                    <p class="small">금액 (원)</p><p class="small">메모</p>
+                    <p class="stage-input">164,000</p><p class="stage-input">조개구이</p>
+                    <p class="btn primary">저장</p>
+                  </div>
+                  <ul class="stack small settle-lines">
+                    <li class="between"><span>서연 · 식비 · 초당순두부</span><span>72,000원</span></li>
+                    <li class="between"><span>민지 · 식비 · 카페</span><span>33,500원</span></li>
+                    <li class="between"><span>지원 · 식비 · 마트 장보기</span><span>118,650원</span></li>
+                    <li class="between"><span>태윤 · 기름값·톨비 · 2명만</span><span>76,600원</span></li>
+                    <li class="between"><span>준호 · 기름값·톨비 · 2명만</span><span>91,400원</span></li>
+                    <li class="between"><span>서연 · 숙소 · 사천진 오션뷰 독채</span><span>468,000원</span></li>
+                  </ul>
+                </div>
+              </div>
+              <div class="stage-paper" hidden>
+                <div class="receipt-printer"></div>
+                <div class="receipt-feed">
+                  <div class="receipt">
+                    <p class="r-title"><span>TripMate 여행 영수증</span></p>
+                    <p class="r-meta"><span>강릉 동기모임</span></p>
+                    <p class="r-meta"><span class="stage-trip"></span></p>
+                    <hr class="receipt-cut">
+                    <p class="r-row"><span>총무·일정 서연</span><b>계획형이라서</b></p>
+                    <p class="r-row"><span>운전 준호·태윤</span><b>차가 있어서</b></p>
+                    <hr class="receipt-cut">
+                    <p class="r-row"><span>숙소</span><b>468,000원</b></p>
+                    <p class="r-row"><span>교통</span><b>168,000원</b></p>
+                    <p class="r-row"><span>식비</span><b>388,150원</b></p>
+                    <p class="r-row"><span>모두 쓴 돈</span><b>1,024,150원</b></p>
+                    <p class="r-total"><span>민지 님 몫</span><b>188,392원</b></p>
+                    <hr class="receipt-cut">
+                    <p class="r-note"><span>단톡방 싸움 0회 · TripMate로 같이 정했어요</span></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="toast" hidden></p>
+          <span class="stage-hand" th:each="name : ${ {'민지', '서연', '준호', '하은'} }" th:data-name="${name}"><svg
+            viewBox="0 0 20 20" width="20" height="20"><path d="M3 2.5l14 6.2-6 2.1-2.6 6z"/></svg><b th:text="${name}"></b></span>
+        </div>
+      </div>
+      <!-- 창이 뜨기 전 가운데에 그려지는 로고. 창 왼쪽 위 로고 자리로 줄어들며 들어간다 -->
+      <svg class="stage-logo" viewBox="0 0 64 64">
+        <rect width="64" height="64" rx="16"/>
         <path pathLength="1" d="M11 16H34a3 3 0 0 1 3 3V50H27V26H11Z"/>
         <path pathLength="1" class="friend" d="M40 16H53A13 13 0 0 1 40 29Z"/>
       </svg>
-      <p class="scene-title">"운전 누가 해?"<br>여기서 정해요</p>
     </div>
-    <ul class="scene-list">
-      <li><span>운전</span><b>재현 · 민지</b></li>
-      <li><span>총무</span><b>도윤</b></li>
-      <li><span>숙소</span><b>숲속 독채 펜션</b></li>
-    </ul>
+    <!-- 저절로 움직이는 것은 누구나 멈출 수 있어야 한다 -->
+    <button type="button" class="film-toggle stage-toggle" aria-label="움직임 멈추기"></button>
   </div>
   <div class="stack loose login-side">
     <div class="stack">
@@ -37,6 +237,7 @@
     <p class="muted small">로그인 전에 둘러보고 싶다면 <a th:href="@{/demo}" class="link">체험 방</a>을 눌러 보세요.</p>
   </div>
 </main>
+<script th:src="@{/js/dates.js}"></script>
 <script th:src="@{/js/login.js}"></script>
 </body>
 </html>

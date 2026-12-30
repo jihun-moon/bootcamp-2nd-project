@@ -46,6 +46,13 @@ public class Payment {
         this.amount = amount;
     }
 
+    // 같은 사람의 남는 자리로 옮긴다(합치기)
+    public void moveMember(Member from, Member to) {
+        if (sender.getId().equals(from.getId())) sender = to;
+        if (receiver.getId().equals(from.getId())) receiver = to;
+        if (markedBy.getId().equals(from.getId())) markedBy = to;
+    }
+
     public Long getId() { return id; }
     public Member getSender() { return sender; }
     public Member getReceiver() { return receiver; }

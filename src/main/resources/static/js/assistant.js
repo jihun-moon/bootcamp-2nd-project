@@ -452,6 +452,7 @@ function sendAssistantQuestion(question, waiting, showInstead) {
       waiting.remove();
       if (showInstead) showInstead();
       else showAssistantError(xhr);
+      loadAssistantLeft();   // 답을 못 받은 질문도 한 번으로 센다
     })
     .always(endAssistantTurn);
 }
@@ -525,7 +526,7 @@ function readAssistantPhoto(file) {
 }
 
 function photoAnswer(readCount, photoCount, limited) {
-  if (!readCount && limited) return '지금은 사진을 더 못 읽어요. 나중에 다시 올리거나 금액을 말해 주세요.';
+  if (!readCount && limited) return '지금은 사진을 더 못 읽어요. 나중에 다시 올리거나 정산에 직접 적어 주세요.';
   if (!readCount) return '사진에서 금액을 못 읽었어요. "고기 9만 원 내가 냈어"처럼 말해 주시면 적어 드릴게요.';
   var missed = photoCount - readCount;
   return (missed ? missed + '장은 못 읽었어요. 나머지 금액이' : '금액이') + ' 맞는지 보고 눌러 주세요. '

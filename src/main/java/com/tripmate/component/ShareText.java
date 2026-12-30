@@ -24,10 +24,12 @@ public record ShareText(String url, String name) {
     private static final int MAX_NAME = 60;
     // "https://a.com/x", "bit.ly/3AbCdE", "(a.com)에서". 카톡이 누르는 링크로 바꿔 주는 글자들이다.
     // "J.Kim 님"이나 "제주.zip"을 링크로 보지 않게, 점 뒤가 흔한 도메인 끝이거나 / 가 이어질 때만
-    private static final String DOMAIN_END = "com|net|org|kr|co|io|me|ly|to|gl|app|dev|site|shop|xyz|info|link|click"
-            + "|top|store|online|biz|cc|vip|icu|club|page|tk|cn|ru|한국";
+    private static final String DOMAIN_END = "com|net|org|kr|co|io|me|ly|gl|app|dev|site|shop|xyz|info|link|click"
+            + "|store|online|biz|cc|icu|club|page|tk|cn|ru|cash|sbs";
+    // 보통 낱말이기도 한 끝은 바로 앞이 영문·숫자 두 글자 이상일 때만. "가평.VIP룸"과 "A.to.Z"를 지우지 않게
+    private static final String WORD_END = "to|top|vip|live|life|support|help|today|world|fun|pro|tv|us|ai|uk|jp";
     private static final Pattern ANY_LINK = Pattern.compile("(?i)https?://\\S+|(?:[a-z0-9가-힣-]+\\.)+"
-            + "(?:(?:" + DOMAIN_END + ")(?![a-z0-9])|[a-z]{2,}/)[^\\s)\\]]*");
+            + "(?:(?:" + DOMAIN_END + "|(?<=[a-z0-9-]{2}\\.)(?:" + WORD_END + "))(?![a-z0-9])|[a-z]{2,}/)[^\\s)\\]]*");
     private static final int MAX_CARD_TITLE = 40;
 
     public static ShareText of(String pasted) {

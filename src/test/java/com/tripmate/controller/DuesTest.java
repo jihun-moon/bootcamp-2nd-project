@@ -78,6 +78,12 @@ class DuesTest {
     }
 
     @Test
+    void 회비는_1_000원부터_정한다() throws Exception {
+        setDues("재현", 999, 3).andExpect(status().isBadRequest());
+        setDues("재현", 1_000, 3).andExpect(status().isOk());
+    }
+
+    @Test
     void 다녀오면_남은_회비를_총무가_나눠_돌려준다() throws Exception {
         tripRepository.findWithMembersById(1L).orElseThrow()
                 .updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));

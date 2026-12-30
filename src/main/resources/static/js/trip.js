@@ -270,7 +270,7 @@ function dayChips(days, chosen, onPick) {
 
 // "정했어요. 없는 날 쓴 밥·술값은 빼고 나눠요."처럼 돈이 어떻게 바뀌는지 붙인다. 나간 사람이 있으면 앞서 적은 돈은 안 바뀐다
 function withMoneyNote(done, note) {
-  return done + ' ' + (boards && boards.settle.leftMembers.length ? LEFT_KEEPS : note);
+  return done + ' ' + (boards && boards.settle.sharersKept ? LEFT_KEEPS : note);
 }
 
 // PUT: /api/trips/1/members/2/days  { "arriveOn": "2027-01-16", "leaveOn": null }
@@ -1249,7 +1249,9 @@ function saveRule(key, value) {
   api('PUT', '/api/trips/' + tripId + '/rules', next)
     .done(function (res) {
       render(res);
-      if (boards && boards.settle.leftMembers.length) showToast('규칙을 바꿨어요. ' + LEFT_KEEPS);
+      // 숙소 규칙은 떠나기 전에 나간 사람의 몫을 바꾸므로 앞서 적은 숙소값도 다시 나뉜다
+      var isKept = key !== 'refundNoShow' && boards && boards.settle.sharersKept;
+      if (isKept) showToast('규칙을 바꿨어요. ' + LEFT_KEEPS);
     })
     .fail(function (xhr) {
       if (xhr.status === 401) return;
@@ -1946,7 +1948,7 @@ function saveRename(e) {
 function deleteTrip() {
   var ask = '"' + trip.title + '" 방을 삭제할까요? 모두의 설문·역할·숙소·메모·정산이 함께 사라지고 되돌릴 수 없어요.';
   // 돈 기록까지 사라지면 누가 얼마 보냈는지 다시 볼 곳이 없다
-  var left = boards ? boards.settle.transfers.length : 0;
+  var left = boards && !(boards.settle.dues && boards.settle.dues.pending) ? boards.settle.transfers.length : 0;
   if (left) ask += ' 아직 안 끝난 송금이 ' + left + '건 있어요.';
   if (boards && boards.settle.dues) ask += ' 누가 회비를 냈는지 적은 것도 사라져요.';
   askConfirm(ask, '방 삭제', true).done(function () {
@@ -1973,7 +1975,7 @@ function removeMember(member) {
   var started = tripPhase() === 'during' || tripPhase() === 'after';
   var share = ' 1인 금액은 남은 사람끼리 다시 나눠요.';
   if (trip.rules.refundNoShow === false) share += ' 예약금은 안 돌려주기로 해서 숙소 몫은 남아요.';
-  if (started) share = ' 지금까지 쓴 돈의 몫은 정산에 남아요(떠난 뒤에 들어온 사람은 빼고).';
+  if (started) share = ' 지금까지 쓴 돈의 몫은 정산에 남아요(떠난 다음 날부터 들어온 사람은 빼고).';
   var ask = member.name + ' 님을 방에서 내보낼까요? 설문·숙소 표·챙기기로 한 것이 같이 빠져요.' + share
     + ' 보내 둔 정산 링크는 안 열리니 정산은 다시 보내 주세요.'
     + ' 이름을 바꿔 다시 들어올까 걱정되면 초대 링크도 새로 만들어 주세요.';
@@ -1983,7 +1985,7 @@ function removeMember(member) {
       reloadSmoothly();
     }).fail(function (xhr) {
       if (xhr.status === 409) {
-        showToast(member.name + ' 님이 보낼 돈과 걷은 회비를 다 정리한 뒤에 내보낼 수 있어요.');
+        showToast(member.name + ' 님이 보낼 돈과 걷은 회비를 다 정리한 뒤에 내보낼 수 있어요.' + DUES_LATER);
       }
     });
   });

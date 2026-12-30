@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
@@ -56,6 +57,8 @@ public class KakaoMapClient {
     private static final int CACHE_SIZE = 500;
     // 길찾기는 하루 호출 수가 정해져 있고(1만 번) 방 하나가 숙소 후보·마트까지 스무 줄쯤 써서 더 많이 기억한다
     private static final int DRIVE_CACHE_SIZE = 5_000;
+    // 출발지(105)나 도착지(106) 앞 도로가 사고나 공사로 지금만 막혔다. 풀리면 길이 다시 나온다
+    private static final Set<Integer> CLOSED_NOW = Set.of(105, 106);
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Point(double x, double y) {
@@ -270,7 +273,7 @@ public class KakaoMapClient {
     }
 
     // 카카오가 "길 없음"이라고 한 것도 기억한다. 안 그러면 화면을 열 때마다 다시 물어 하루 호출 한도를 쓴다.
-    // 카카오에 못 닿은 것은 기억하지 않는다
+    // 카카오에 못 닿은 것과 지금만 막힌 길은 기억하지 않는다
     public Optional<Drive> drive(Point from, Point to) {
         var key = from.param() + ">" + to.param();
         var cached = drives.get(key);
@@ -278,7 +281,9 @@ public class KakaoMapClient {
         var answer = get(DIRECTIONS_URL, Directions.class, from.param(), to.param());
         var found = foundRoute(answer).map(Route::summary)
                 .map(s -> new Drive(s.distance(), s.duration(), s.fare() == null ? 0 : s.fare().toll()));
-        if (answer.isPresent()) {
+        var closedNow = answer.map(Directions::routes).stream().flatMap(List::stream)
+                .anyMatch(route -> CLOSED_NOW.contains(route.resultCode()));
+        if (answer.isPresent() && !closedNow) {
             if (drives.size() >= DRIVE_CACHE_SIZE) drives.clear();
             drives.put(key, found);
         }

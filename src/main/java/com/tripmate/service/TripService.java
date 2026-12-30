@@ -354,6 +354,7 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "합칠 수 없는 자리예요");
         }
         var account = copy.getUser();
+        events.publishEvent(new MembersMerging(tripId, copy, original));
         copy.markMerged();
         events.publishEvent(new MemberLeaving(tripId, copyId));
         trip.departMember(copy);
@@ -425,6 +426,7 @@ public class TripService {
                 events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
             } else if (!guestMember.isDeparted()) {
                 if (existing.isDeparted() && !existing.isKicked()) existing.rejoin();
+                events.publishEvent(new MembersMerging(trip.getId(), guestMember, existing));
                 guestMember.markMerged();
                 departAndTell(trip, guestMember);
             }

@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -120,6 +121,20 @@ class PageTest {
             }
         }
         return text.toString();
+    }
+
+    // 이름이 같으면 뒤의 함수가 앞의 것을 조용히 덮는다. 그래서 다녀온 뒤 영수증에 내 몫이 안 나온 적이 있다
+    @Test
+    void 스크립트_한_파일에_이름이_같은_함수가_없다() throws Exception {
+        var functionStart = Pattern.compile("(?m)^function \\w+\\(");
+        var names = new ArrayList<String>();
+        try (var files = Files.list(Path.of("src/main/resources/static/js"))) {
+            for (var file : files.toList()) {
+                functionStart.matcher(Files.readString(file)).results()
+                        .forEach(found -> names.add(file.getFileName() + " " + found.group()));
+            }
+        }
+        assertThat(names).isNotEmpty().doesNotHaveDuplicates();
     }
 
     @Test

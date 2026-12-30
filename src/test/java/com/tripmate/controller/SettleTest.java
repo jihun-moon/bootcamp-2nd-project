@@ -265,7 +265,10 @@ class SettleTest {
     }
 
     private ResultActions markPaid(String who, int from, int to, int amount) throws Exception {
-        var body = "{ \"fromId\": " + from + ", \"toId\": " + to + ", \"amount\": " + amount + " }";
+        return sendPayment(who, "{ \"fromId\": " + from + ", \"toId\": " + to + ", \"amount\": " + amount + " }");
+    }
+
+    private ResultActions sendPayment(String who, String body) throws Exception {
         return mvc.perform(post("/api/trips/1/payments").session(TestLogin.as(mvc, who))
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
@@ -341,6 +344,40 @@ class SettleTest {
         markPaid("도윤", 3, 2, 50_000).andExpect(status().isConflict());
         var minji = board("재현").get("balances").get(1);
         assertThat(minji.get("paid").asInt() - minji.get("share").asInt()).isEqualTo(50_000);
+    }
+
+    @Test
+    void 상대가_먼저_누른_송금은_돈이_더_적혀도_옛_화면으로_또_적지_못한다() throws Exception {
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 80000 }").andExpect(status().isCreated());
+        markPaid("민지", 3, 2, 10_000).andExpect(status().isCreated());   // 받은 민지가 먼저 "받았어요"
+        pay("민지", "{ \"kind\": \"OTHER\", \"amount\": 160000 }").andExpect(status().isCreated());
+        assertThat(leftToSend(3, 2)).isEqualTo(20_000);
+
+        // 도윤의 화면은 송금이 하나도 없던 때 것이다. 받아 주면 한 번 보낸 10,000원이 두 번 적힌다
+        var seenBefore = "{ \"fromId\": 3, \"toId\": 2, \"amount\": 10000, \"lastPaymentId\": 0 }";
+        sendPayment("도윤", seenBefore).andExpect(status().isConflict());
+        assertThat(leftToSend(3, 2)).isEqualTo(20_000);
+
+        var last = board("도윤").get("payments").get(0).get("id");
+        var seenNow = "{ \"fromId\": 3, \"toId\": 2, \"amount\": 20000, \"lastPaymentId\": " + last + " }";
+        sendPayment("도윤", seenNow).andExpect(status().isCreated());
+    }
+
+    @Test
+    void 한_줄을_눌러도_남은_줄의_받을_사람은_그대로다() throws Exception {
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 40000, \"sharerIds\": [3] }").andExpect(status().isCreated());
+        pay("재현", "{ \"kind\": \"FOOD\", \"amount\": 10000, \"sharerIds\": [4] }").andExpect(status().isCreated());
+        pay("민지", "{ \"kind\": \"FOOD\", \"amount\": 40000, \"sharerIds\": [4, 5] }").andExpect(status().isCreated());
+        assertThat(leftToSend(3, 1)).isEqualTo(40_000);
+
+        // 도윤이 누르면 재현이 받을 돈이 민지보다 적어진다. 그때마다 큰 금액끼리 다시 짝지으면
+        // 화면을 보고 벌써 보낸 서연의 줄이 바뀐다
+        for (var isPressed : new boolean[]{false, true}) {
+            if (isPressed) markPaid("도윤", 3, 1, 40_000).andExpect(status().isCreated());
+            assertThat(leftToSend(4, 1)).isEqualTo(10_000);
+            assertThat(leftToSend(4, 2)).isEqualTo(20_000);
+            assertThat(leftToSend(5, 2)).isEqualTo(20_000);
+        }
     }
 
     // 화면에 뜬 "누가 누구에게" 줄의 금액. 줄이 없으면 0

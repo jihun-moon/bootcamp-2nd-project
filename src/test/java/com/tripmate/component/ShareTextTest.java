@@ -1,6 +1,8 @@
 package com.tripmate.component;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
@@ -88,6 +90,16 @@ class ShareTextTest {
     void 점이_든_이름은_링크가_아니다() {
         var names = "J.Kim 님에게 3만 원, Mr.Kim 생일, J.Park · 제주.zip · stay.oreum · 1.5L";
         assertThat(ShareText.withoutLinks(names)).isEqualTo(names);
+        var plans = "2026.한국여행 · 10.한국시리즈 · 가평.VIP룸 · 가평.Top펜션 · A.to.Z · 1.한국 2.일본";
+        assertThat(ShareText.withoutLinks(plans)).isEqualTo(plans);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pay-refund.live", "tax-kr.support", "gift-event.tv", "gift-event.us", "gift-event.ai",
+            "refund.world", "refund.today", "refund.jp", "pay.help", "gift.fun", "kt.vip", "event.top", "bit.to"})
+    void 새로_나온_도메인도_링크로_보고_뺀다(String link) {
+        assertThat(ShareText.withoutLinks("환급은 " + link + " 에서")).isEqualTo("환급은 (링크는 방에서) 에서");
+        assertThat(ShareText.withoutLinks("환급은 " + link + "/a?b=1 에서")).isEqualTo("환급은 (링크는 방에서) 에서");
     }
 
     @Test

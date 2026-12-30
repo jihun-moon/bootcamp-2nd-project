@@ -178,6 +178,13 @@ class GuestTest {
         mvc.perform(get("/api/me").cookie(third)).andExpect(status().isUnauthorized());
     }
 
+    @Test
+    void 새_쿠키가_든_답을_못_받은_휴대폰이_다시_부르면_그_쿠키를_또_준다() throws Exception {
+        var old = guest(inviteCode(), "예진", freshIp()).getResponse().getCookie("tm_remember");
+        var lost = rememberAgain(old);
+        assertThat(rememberAgain(old).getValue()).isEqualTo(lost.getValue());
+    }
+
     private Cookie rememberAgain(Cookie cookie) throws Exception {
         return mvc.perform(get("/api/me").cookie(cookie)).andExpect(status().isOk())
                 .andReturn().getResponse().getCookie("tm_remember");
@@ -310,6 +317,28 @@ class GuestTest {
         var returned = mvc.perform(get("/api/me").cookie(joined.getResponse().getCookie("tm_remember")))
                 .andExpect(status().isOk()).andReturn();
         assertThat(returned.getRequest().getSession().getAttribute(GuestService.GUEST_SESSION_KEY)).isEqualTo(loginId);
+    }
+
+    @Test
+    void 세션이_끝난_손님이_카카오_단추부터_눌러도_자리가_옮겨지게_세션에_남는다() throws Exception {
+        var joined = guest(inviteCode(), "예진", freshIp());
+        var loginId = joined.getRequest().getSession().getAttribute(GuestService.GUEST_SESSION_KEY);
+        var toKakao = mvc.perform(get("/oauth2/authorization/kakao")
+                .cookie(joined.getResponse().getCookie("tm_remember"))).andExpect(status().isFound()).andReturn();
+        assertThat(toKakao.getRequest().getSession().getAttribute(GuestService.GUEST_SESSION_KEY)).isEqualTo(loginId);
+    }
+
+    @Test
+    void 카카오_계정이_이미_방에_있으면_손님으로_낸_돈도_그_자리로_간다() throws Exception {
+        var session = (MockHttpSession) guest(inviteCode(), "민지폰", freshIp()).getRequest().getSession();
+        mvc.perform(post("/api/trips/1/expenses").session(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"amount\": 30000 }")).andExpect(status().isCreated());
+
+        var guestLoginId = (String) session.getAttribute(GuestService.GUEST_SESSION_KEY);
+        events.publishEvent(new GuestUpgraded(guestLoginId, "test:민지"));
+
+        mvc.perform(get("/api/trips/1/settlement").session(TestLogin.as(mvc, "민지")))
+                .andExpect(jsonPath("$.lines[0].payerId").value(2));
     }
 
     @Test

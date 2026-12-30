@@ -174,9 +174,9 @@ public class AssistantActions {
             throw new NotPossible("남이 낸 돈은 방장이나 총무만 적는다. 낸 사람이 직접 적으면 된다");
         }
         var memo = request.memo() == null ? "" : " · " + request.memo();
-        var detail = request.kind().getLabel() + memo + " · " + names(tripId, me, List.of(payerId)) + " 님이 냄";
+        var detail = request.kind().getLabel() + memo + " · " + moneyNames(tripId, me, List.of(payerId)) + " 님이 냄";
         if (request.sharerIds() != null && !request.sharerIds().isEmpty()) {
-            detail += " · " + names(tripId, me, request.sharerIds()) + "만 나눔";
+            detail += " · " + moneyNames(tripId, me, request.sharerIds()) + "만 나눔";
         }
         var spentOn = request.spentOn() == null ? spentToday(request.kind(), tripId, me) : request.spentOn();
         if (spentOn != null) detail += " · " + KOREAN_DAY.format(spentOn);
@@ -618,12 +618,15 @@ public class AssistantActions {
         if (!me.isHost() && !List.of(fromId, toId).contains(me.getId())) {
             throw new NotPossible("보낸 사람, 받은 사람, 방장만 적는다");
         }
-        var transfer = settleService.board(tripId).transfers().stream()
+        var board = settleService.board(tripId);
+        var transfer = board.transfers().stream()
                 .filter(each -> each.fromId().equals(fromId) && each.toId().equals(toId)).findFirst()
                 .orElseThrow(() -> new NotPossible("정산에 그 두 사람 사이 보낼 돈이 없다"));
-        var detail = nameOrMe(fromId, tripId, me) + " · 보냈다고 적어요";
+        var from = fromId.equals(me.getId()) ? "나" : transfer.fromName() + " 님";
+        var detail = from + " · 보냈다고 적어요";
         return new Action(transfer.toName() + " 님께 " + won(transfer.amount()), detail, "보냈어요", "POST",
-                "/payments", new SettleDto.PaymentRequest(fromId, toId, transfer.amount()));
+                "/payments", new SettleDto.PaymentRequest(fromId, toId, transfer.amount(),
+                board.payments().stream().mapToLong(SettleDto.Paid::id).max().orElse(0)));
     }
 
     private enum Screen {
@@ -669,6 +672,17 @@ public class AssistantActions {
     private String names(Long tripId, Member me, Collection<Long> memberIds) {
         var found = tripService.find(tripId, me).members().stream()
                 .filter(member -> memberIds.contains(member.id())).map(TripDto.MemberResponse::name).toList();
+        if (found.size() != memberIds.size()) throw new NotPossible("이 방에 없는 사람이다");
+        return String.join(", ", found);
+    }
+
+    // 쓴 돈에는 떠난 뒤에 나간 사람도 넣는다. 빼면 줄을 고칠 때 그 사람 몫이 남은 사람에게 옮겨진다
+    private String moneyNames(Long tripId, Member me, Collection<Long> memberIds) {
+        var members = tripService.find(tripId, me).members().stream()
+                .filter(member -> memberIds.contains(member.id())).map(TripDto.MemberResponse::name);
+        var left = settleService.board(tripId).leftMembers().stream()
+                .filter(member -> memberIds.contains(member.id())).map(SettleDto.LeftMember::name);
+        var found = Stream.concat(members, left).toList();
         if (found.size() != memberIds.size()) throw new NotPossible("이 방에 없는 사람이다");
         return String.join(", ", found);
     }

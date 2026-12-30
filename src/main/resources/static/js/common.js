@@ -64,8 +64,8 @@ function keepExpense(key, body) {
   localStorage.setItem(key, JSON.stringify(waitingExpenses(key).concat(body)));
 }
 
-// 서버가 더 받지 않는 수(400). 정산 화면과 물어보기가 같이 쓴다
-var EXPENSES_FULL = '더 적을 수 없어요. 한 사람이 100줄, 한 방에 300줄·10억 원까지예요.';
+// 서버가 안 받았다(400). 까닭은 답에 안 실려 와서 둘을 다 말한다. 정산 화면과 물어보기가 같이 쓴다
+var EXPENSES_FULL = '저장하지 못했어요. 그사이 나간 사람이 있거나, 한 사람 100줄·한 방 300줄·10억 원을 넘었어요.';
 
 // 쓴 돈 적기. 같은 사람이 낸 같은 금액이 이미 있으면(409) 그 줄을 보여 주고 한 번 묻는다. 취소하면 적지 않고 fail 로 끝난다
 // POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
@@ -91,7 +91,8 @@ function sendWaitingExpenses(tripId, memberId) {
   var refused = [];
   var calls = waiting.map(function (body) {
     return saveExpense(tripId, body).then(function () { saved += 1; }, function (xhr) {
-      if (xhr && (xhr.status === 0 || xhr.status >= 500)) keepExpense(key, body);
+      // 401 이면 로그인하고 돌아왔을 때 다시 보낸다
+      if (xhr && (xhr.status === 0 || xhr.status === 401 || xhr.status >= 500)) keepExpense(key, body);
       else if (xhr) refused.push(won(body.amount));   // 줄 수 한도처럼 다시 보내도 안 되는 것
       return $.Deferred().resolve();   // 하나가 막혀도 나머지 결과는 알린다
     });
@@ -1304,12 +1305,14 @@ function bindLeave(trip, me) {
     });
 }
 
-// 다녀와서 보낼 돈이나 걷어 둔 회비가 남았으면 나가기도 방 삭제도 서버가 막는다(409)
-var MONEY_LEFT = '정산할 돈이 남아 있어요. 보낼 돈과 걷은 회비를 다 정리한 뒤에 다시 눌러 주세요.';
+// 다녀와서 보낼 돈이나 걷어 둔 회비가 남았으면 나가기도 방 삭제도 내보내기도 서버가 막는다(409).
+// 회비를 걷는 중에는 보낼 줄이 아직 안 보여서 언제 되는지까지 말한다
+var DUES_LATER = ' 회비를 걷는 중이면 다녀온 뒤에 할 수 있어요.';
+var MONEY_LEFT = '정산할 돈이 남아 있어요. 보낼 돈과 걷은 회비를 다 정리한 뒤에 다시 눌러 주세요.' + DUES_LATER;
 
 // 여행 중에 누가 나가면 그때까지 적은 돈은 나눈 사람이 굳는다(서버 SettleService.keepSharers).
 // 규칙·탄 차·술 표시를 바꿔도 그 줄은 그대로라, 다시 나눈다고 말하지 않는다
-var LEFT_KEEPS = '나간 사람이 있어서 그 전에 적은 돈은 그대로 나눠요.';
+var LEFT_KEEPS = '나갔던 사람이 있어서 그 전에 적은 돈은 그대로 나눠요.';
 
 // 이름만 넣는 사람의 한도(429). 개요와 물어보기가 같이 쓴다
 var NAME_ONLY_FULL = '이름만 넣는 사람은 한 방에 10명까지예요.';

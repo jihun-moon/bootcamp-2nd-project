@@ -3,6 +3,7 @@ package com.tripmate.dto;
 import com.tripmate.entity.Expense;
 import com.tripmate.entity.ExpenseKind;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -48,7 +49,7 @@ public final class SettleDto {
     // leftMembers 는 떠난 뒤에 나간 사람. 이 사람이 나가기 전에 적은 돈은 그때 나눈 대로 굳어서 규칙을 바꿔도 그대로다
     public record Board(int total, List<Line> lines, List<Balance> balances, List<Transfer> transfers,
             List<Paid> payments, Boolean driverPaysFuel, Boolean drinksSeparate, Boolean refundNoShow,
-            Dues dues, List<Long> recorderIds, List<LeftMember> leftMembers) {
+            Dues dues, List<Long> recorderIds, List<LeftMember> leftMembers, boolean sharersKept) {
     }
 
     // { "id": 3, "name": "도윤(나감)" }   칸 이름은 방 사람(TripDto.MemberResponse)과 같다. 화면이 둘을 이어 붙여 고르게 한다
@@ -63,11 +64,13 @@ public final class SettleDto {
     }
 
     // PUT /api/trips/1/dues  { "amount": 100000, "collectorId": 3 }   방장이나 지금 총무
-    public record DuesRequest(@Positive @Max(10_000_000) int amount, @NotNull Long collectorId) {
+    public record DuesRequest(@Min(1000) @Max(10_000_000) int amount, @NotNull Long collectorId) {
     }
 
     // POST /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }   보낸 사람·받은 사람·방장만
-    public record PaymentRequest(@NotNull Long fromId, @NotNull Long toId, @Positive @Max(100_000_000) int amount) {
+    // lastPaymentId 는 화면이 본 마지막 송금(없으면 0)
+    public record PaymentRequest(@NotNull Long fromId, @NotNull Long toId, @Positive @Max(100_000_000) int amount,
+            Long lastPaymentId) {
     }
 
     public record Paid(Long id, Long fromId, String fromName, Long toId, String toName, int amount,

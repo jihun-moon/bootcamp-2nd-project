@@ -8,8 +8,9 @@ $(function () {
     $('#kakao-off').prop('hidden', options.kakao);
   }).fail(function () { showToast('지금 연결이 안 돼요. 잠시 뒤 새로 고쳐 주세요.'); });
 
-  // 카카오에서 취소하고 돌아온 화면(/login?error)이면 처음에 맡겨 둔 곳(초대·방)을 그대로 둔다
-  $('#btn-kakao').click(function () { if (location.search !== '?error') rememberReturnPath(next); });
+  // 카카오에서 취소하고 돌아온 화면(?error)에는 next 가 없다. 처음에 맡긴 초대 방 주소를 '/' 로 덮지 않는다
+  var cancelled = new URLSearchParams(location.search).has('error');
+  $('#btn-kakao').click(function () { if (!cancelled) rememberReturnPath(next); });
 
   $('.stage-toggle').click(function () { stopStage(!stopped); });
   $(window).on('resize', drawTabLine);
@@ -24,8 +25,9 @@ $(function () {
 
 var PEOPLE = 6;
 var TICK_MS = 50;
-var TAB_SPACE = 64;      // 위에 붙는 탭 줄과 그 아래 여백
-var TOAST_SPACE = 72;    // 아래에서 뜨는 알림 자리
+var TAB_SPACE = 6;       // 위에 붙는 탭 줄 아래에 남길 자리
+var BOTTOM_SPACE = 4;    // 보여 줄 것 아래에 남길 자리
+var TOAST_SPACE = 72;    // 알림이 뜰 때는 더 남긴다
 // 친구마다 되는 날. 여행 첫날(금요일)에서 며칠 떨어졌는지. 서연과 준호는 장면에서 고른다
 var PICKED = {
   '민지': [-7, -6, 0, 1, 2],
@@ -39,6 +41,7 @@ var ROLES = [
   { name: '준호', role: '운전', reason: '차가 있어서' },
   { name: '태윤', role: '운전', reason: '차가 있어서' }
 ];
+var SENDERS = ['하은', '준호', '태윤', '지원'];   // 민지 다음에 서연에게 보내는 친구들
 
 var stage = $('.login-stage');
 var view = stage.find('.stage-scroll');
@@ -55,6 +58,7 @@ async function playStage() {
     await playSettle();
     await closeWindow();
     view.html(firstScreen).scrollTop(0);
+    drawTabLine();   // 그사이 창 폭이 바뀌었을 수 있다
   }
 }
 
@@ -86,18 +90,20 @@ async function playDates() {
   await openWindow();
   await wait(600);
   await press('민지', view.find('.stage-next .btn'));
-  await scrollToBox(view.find('.stage-dates'));
+  // 달력과 추천 줄이 한눈에 들어오게 한 번만 굴린다. 창이 낮으면 서연이 누를 줄까지만
+  await scrollView(Math.min(topToSee(view.find('.best-date .btn')), topOf(tripDay(0))));
 
   await pickThreeDays();
   rollText(view.find('.stage-answered'), '5/6명 답함');
+  rollText(view.find('.stage-who'), '6명 중 5명 (준호 안 됨)');
   await pickWeekends();
   rollText(view.find('.stage-answered'), '6/6명 답함');
-  rollText(view.find('.stage-who'), '2박 3일 · 6명 모두 돼요');
-  await wait(500);
+  rollText(view.find('.stage-who'), '6명 모두 돼요');
+  await wait(1100);
 
   await press('민지', view.find('.best-date .btn'));
-  say('날짜를 정했어요.');
   await scrollToBox();
+  say('날짜를 정했어요.');
   rollText(view.find('.stage-when'), view.find('.stage-trip').text());
   view.find('.dday').prop('hidden', false);
   view.find('.stage-dates').prop('hidden', true);
@@ -109,9 +115,14 @@ async function playDates() {
   await wait(1200);
 }
 
+// 여행 첫날부터 몇째 날의 달력 칸
+function tripDay(i) {
+  return view.find('.cal-day[data-date="' + addDays(friday, i) + '"]');
+}
+
 async function pickThreeDays() {
   for (var i = 0; i < 3; i++) {
-    var cell = view.find('.cal-day[data-date="' + addDays(friday, i) + '"]');
+    var cell = tripDay(i);
     await press('서연', cell, i ? 240 : 600);
     addPick(cell);
   }
@@ -168,20 +179,18 @@ function giveRoles() {
 // 바꾸기 전 자리에서 새 자리까지 미끄러지게 한다. 남은 카드도 빈자리로 같이 움직인다
 function moveCards(change) {
   var cards = view.find('.column .card');
-  var before = cards.get().map(middleOf);
+  var before = cards.get().map(function (card) { return card.getBoundingClientRect(); });
   change();
   if (REDUCE_MOTION) return;
   cards.each(function (i) {
-    var after = middleOf(this);
-    var start = 'translate(' + (before[i].x - after.x) + 'px, ' + (before[i].y - after.y) + 'px)';
-    this.animate([{ transform: start }, { transform: 'none' }],
+    var from = before[i];
+    var to = this.getBoundingClientRect();
+    var start = 'translate(' + (from.left - to.left) + 'px, ' + (from.top - to.top) + 'px)';
+    // 옮겨 간 칸이 더 넓다. 크기도 같이 바꿔야 떠날 때 옆 카드를 덮지 않는다
+    this.animate([{ transform: start, width: from.width + 'px', height: from.height + 'px' },
+      { transform: 'none', width: to.width + 'px', height: to.height + 'px' }],
       { duration: 600, delay: i * 60, easing: MOVE_EASE, fill: 'backwards' });
   });
-}
-
-function middleOf(card) {
-  var box = card.getBoundingClientRect();
-  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
 }
 
 // 3. 숙소: 셋이 같은 곳에 투표하고 민지가 정한다
@@ -203,8 +212,11 @@ async function playStays() {
   await wait(600);
 
   await press('민지', best.find('.stay-actions .link'));
-  view.find('.stay-list').addClass('chosen');
+  view.find('.stay-list').addClass('chosen');   // 투표 단추와 숙소 추가는 여기서 사라진다
+  view.find('.stage-add').prop('hidden', true);
   rollText(best.find('.rank'), '여기로 정했어요 · 우리 취향 1위');
+  voters.text('하은, 서연, 준호, 민지 투표');
+  view.find('.stage-votes').text('3곳');
   say('숙소를 정했어요. 투표는 여기까지예요.');
   await wait(1500);
 }
@@ -223,7 +235,9 @@ async function playSettle() {
   await sendMoney();
   view.find('.stage-paper').prop('hidden', false).find('.receipt').addClass('printing');
   await scrollToBox(view.find('.stage-paper'));
-  await wait(3400);
+  await wait(2300);
+  await scrollUntilSeen(view.find('.receipt .r-note'));   // 휴대폰은 창이 낮아 내 몫까지 마저 내린다
+  await wait(2000);
 }
 
 async function uploadReceipt() {
@@ -235,7 +249,7 @@ async function uploadReceipt() {
   photo.text('영수증 사진');
   view.find('.stage-read').prop('hidden', false);
   var save = view.find('.stage-read .btn');
-  await scrollToButton(save);
+  await scrollUntilSeen(save, TOAST_SPACE);
   say('164,000원 읽었어요. 맞으면 "저장"을 눌러 주세요.');
   await wait(900);
   await press('하은', save);
@@ -263,14 +277,19 @@ async function sendMoney() {
   leave(row, function () { row.prop('hidden', true); });
   say('민지 → 서연 송금 끝! 목록에서 뺐어요.');
   rollText(view.find('.stage-mine'), '나는 더 보내거나 받을 돈이 없어요');
-  view.find('.stage-rest').text('보낸 돈');
+  view.find('.stage-rest').text('보낸 돈(회비 포함)');
   rollText(view.find('.stage-rest-won'), '- 154,900원');
+  await wait(600);
+
   var others = view.find('.stage-others');
-  for (var left = 3; left > 0; left--) {
-    await wait(450);
-    rollText(others, '다른 친구 송금 ' + left + '건 더 보기');
+  for (var i = 0; i < SENDERS.length; i++) {
+    await wait(700);
+    say(SENDERS[i] + ' → 서연 송금 끝!');
+    var left = SENDERS.length - 1 - i;
+    if (left) rollText(others, '다른 친구 송금 ' + left + '건 더 보기');
   }
-  await wait(450);
+  await wait(700);
+  stage.find('.toast').prop('hidden', true);   // 끝났다는 글을 가리지 않게
   others.prop('hidden', true).next().prop('hidden', false);
   await wait(1300);
 }
@@ -358,18 +377,47 @@ function drawTabLine() {
 
 // 그 상자가 탭 줄 바로 밑에 오게. 안 주면 맨 위로
 function scrollToBox(box) {
-  return scrollView(box ? view.scrollTop() + box.offset().top - view.offset().top - TAB_SPACE : 0);
+  return scrollView(box ? topOf(box) : 0);
 }
 
-// 그 단추가 아래에서 뜨는 알림에 안 가리고 다 보이게 모자란 만큼만
-async function scrollToButton(button) {
-  var below = button[0].getBoundingClientRect().bottom + TOAST_SPACE - view[0].getBoundingClientRect().bottom;
-  if (below > 0) await scrollView(view.scrollTop() + below);
+function topOf(box) {
+  var top = view.scrollTop() + box.offset().top - tabBottom() - TAB_SPACE;
+  return top > lowestTop() ? rowTop(top) : top;
+}
+
+// 그 자리가 아래에서 잘리지 않게 모자란 만큼만
+function scrollUntilSeen(target, space) {
+  return scrollView(topToSee(target, space));
+}
+
+function topToSee(target, space) {
+  var bottom = target[0].getBoundingClientRect().bottom + (space || BOTTOM_SPACE);
+  var below = bottom - view[0].getBoundingClientRect().bottom;
+  var least = view.scrollTop() + below;
+  return below > 0 ? Math.max(least, rowTop(least)) : view.scrollTop();
+}
+
+function lowestTop() {
+  return view[0].scrollHeight - view[0].clientHeight;
+}
+
+function tabBottom() {
+  return view.offset().top + view.find('.tabs').outerHeight();
+}
+
+// 탭 줄에 글이 반쯤 걸린 채 서지 않게, least 만큼 내려간 뒤 처음 오는 줄의 머리에 맞춘다. 더 내려갈 데가 없으면 그 앞 줄
+function rowTop(least) {
+  var page = view.find('.stage-page:visible');
+  var tops = page.add(page.find('h2, h3, p, li, img, .btn, .cal-head, .cal-week, .cal-day')).filter(':visible').get()
+    .map(function (row) { return view.scrollTop() + $(row).offset().top - tabBottom() - 4; })
+    .filter(function (top) { return top <= lowestTop(); })
+    .sort(function (a, b) { return a - b; });
+  return tops.find(function (top) { return top >= least; }) || tops.pop() || 0;
 }
 
 // 창 안만 굴린다(scrollIntoView 는 바깥 페이지까지 굴린다). 손가락이 엉뚱한 글 위에 남지 않게 먼저 치운다
 async function scrollView(top) {
-  top = Math.min(top, view[0].scrollHeight - view[0].clientHeight);
+  top = Math.min(top, lowestTop());
   if (Math.abs(top - view.scrollTop()) < 2) return;
   stage.find('.stage-hand').removeClass('on');
   view[0].scrollTo({ top: top, behavior: SCROLL_BEHAVIOR });
@@ -378,7 +426,7 @@ async function scrollView(top) {
 
 // 그 사람의 손가락을 옮겨 누른다
 async function press(name, target, moveMs) {
-  await scrollToButton(target);
+  await scrollUntilSeen(target);
   var frame = view[0].getBoundingClientRect();
   var box = target[0].getBoundingClientRect();
   var hand = stage.find('.stage-hand[data-name="' + name + '"]');

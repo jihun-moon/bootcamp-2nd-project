@@ -134,10 +134,10 @@ public final class StayDto {
     public record Board(List<AmenityView> amenities, List<StayTypeView> stayTypes,
             Map<Amenity, Preference> preferences, int surveyed, List<StayView> stays) {
 
-        // 문 비밀번호가 적혀 있을 수 있어 AI 에게 줄 때는 메모를 뺀다
-        public Board withoutMemo() {
+        // AI 에게 줄 판. 문 비밀번호가 적혀 있을 수 있는 메모와, 답에 쓸 일이 없는 사진 주소를 뺀다
+        public Board forAi() {
             return new Board(amenities, stayTypes, preferences, surveyed,
-                    stays.stream().map(StayView::withoutMemo).toList());
+                    stays.stream().map(StayView::forAi).toList());
         }
     }
 
@@ -162,8 +162,8 @@ public final class StayDto {
                     Set.copyOf(stay.getAmenities()), voterIds, stay.getMemo());
         }
 
-        StayView withoutMemo() {
-            return new StayView(id, addedById, title, url, imageUrl, price, basePeople, extraPrice, chosen, amenities,
+        StayView forAi() {
+            return new StayView(id, addedById, title, url, null, price, basePeople, extraPrice, chosen, amenities,
                     voterIds, null);
         }
     }

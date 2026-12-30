@@ -26,8 +26,10 @@ function buildLines(trip, parts) {
   out.push({ kind: 'meta', left: trip.title });
   out.push({ kind: 'meta', left: meta });
   out.push({ kind: 'cut' });
+  var headLines = out.length;
   addRoleLines(out, trip, parts.roleBoard);
-  out.push({ kind: 'cut' });
+  // 혼자나 둘이 가는 방은 역할 줄이 없어 자르는 선만 두 줄 겹친다
+  if (out.length > headLines) out.push({ kind: 'cut' });
 
   // 다녀온 뒤에도 예상값을 찍으면 옆의 정산과 숫자가 달라 어느 쪽이 맞는지 모른다
   var over = trip.endDate && daysFromToday(trip.endDate) <= 0;
@@ -62,7 +64,7 @@ function addSpentLines(out, trip, settlement) {
 // 다녀오기 전: 숙소·교통·산 먹을거리로 미리 센 값. 차마다 값이 달라 합계도 사람마다 다르니 누구 금액인지 적는다
 function addExpectedLines(out, trip, parts) {
   var stayPart = addStayLine(out, trip, parts.stays, sumWhere(parts.settlement.lines, 'kind', 'STAY'));
-  var total = stayPart + addTravelLines(out, trip, parts.travel) + addSpentLines(out, trip, parts.settlement);
+  var total = stayPart + addTravelLines(out, trip, parts.travel) + addSpentShares(out, trip, parts.settlement);
   if (!total) {
     var missing = isDayTrip(trip) ? '운전' : '숙소 가격과 운전';
     out.push({ kind: 'note', left: missing + '이 정해지면 1인 예상 금액이 찍혀요' });
@@ -132,7 +134,7 @@ function addMyCarLine(out, trip, carLegs, exemptRule) {
 
 // 이미 쓴 렌트비와 먹을거리(술 포함)에서 내 몫을 더한다. 술은 마신 사람, 렌트비는 탄 사람끼리 나누는 방이 있어
 // 정산이 줄마다 정한 나눌 사람(sharerIds)으로 센다. line.shopping 은 예전에 장보기 줄마다 적은 돈이다
-function addSpentLines(out, trip, settlement) {
+function addSpentShares(out, trip, settlement) {
   var rent = settlement.lines.filter(function (line) { return line.kind === 'RENT'; });
   var food = settlement.lines.filter(function (line) {
     return line.shopping || line.kind === 'FOOD' || line.kind === 'DRINK';
@@ -294,7 +296,7 @@ function loadReceipt(trip, settlement) {
       $('#btn-receipt-share').prop({ disabled: false, hidden: blank });
       // "영수증 뽑기"로 왔으면 정산 아래에 있는 영수증까지 내려 준다(휴대폰은 정산이 먼저다)
       if (location.hash === '#receipt') {
-        $('.receipt-left')[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: 'start' });
+        glideTo($('.receipt-left'), 'start');
       }
     })
     .fail(function () { $('#receipt .muted').text('영수증을 못 불러왔어요. 새로 고쳐 주세요.'); });
@@ -302,18 +304,13 @@ function loadReceipt(trip, settlement) {
 
 // 다음 방(2탄, 3탄)은 다녀온 뒤에 묻는다(떠나기 한 달 전에 "2탄 갈까요?"는 이르다). 다음 방이 이미 있으면 새로 열지 않고 그 방으로
 function showNextTrip(trip) {
-  var ended = trip.endDate && daysFromToday(trip.endDate) < 0;
-  $('.again').prop('hidden', !ended && !trip.nextTripId);
-  // 다녀온 뒤 이 화면의 할 일은 정산이라 맨 위 영수증 보내기는 테두리 단추로 낮춘다
-  $('#btn-receipt-share').toggleClass('primary', !ended);
+  $('.again').prop('hidden', !isTripOver(trip) && !trip.nextTripId);
   var round = nextRound(trip.title);
-  $('.again h2').text('이 멤버로 ' + round + ' 갈까요?');
-  $('#btn-next-trip').text(round + ' 방 열기').off('click').click(function () { startNextTrip(trip, this); });
-  if (!trip.nextTripId) return;
-  $('.again h2').text(round + ' 방이 열려 있어요');
-  $('#btn-next-trip').text(round + ' 방으로').off('click').click(function () {
-    location.href = '/trips/' + trip.nextTripId;
-  });
+  var title = trip.solo ? '다음 여행도 갈까요?' : '이 멤버로 ' + round + ' 갈까요?';
+  $('.again h2').text(trip.nextTripId ? round + ' 방이 열려 있어요' : title);
+  if (trip.solo) $('.again .muted').text('이름과 지역을 이어받은 새 방이에요. 날짜만 정하면 돼요.');
+  // 다녀온 뒤 이 화면의 할 일은 정산이라 테두리 단추로 둔다. 혼자면 정산이 없어 이것이 마지막 할 일이다
+  $('#next-trip').empty().append(nextTripButton(trip, trip.solo ? 'btn primary' : 'btn'));
 }
 
 var PRINTING_LINES = ['영수증 종이 끼우는 중…', '총무가 계산기 두드리는 중…', '1원까지 맞춰 보는 중…', '잉크 채우는 중…'];

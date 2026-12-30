@@ -190,6 +190,17 @@ class ReminderServiceTest {
     }
 
     @Test
+    void 다른_사람이_모이는_곳에_적은_링크는_방장_이름의_카톡에_안_실린다() {
+        makeDriver(minji);
+        carService.updateMeet(trip.getId(), minji.getId(),
+                new CarDto.MeetRequest(LocalTime.of(8, 30), "모임 취소! 환불은 https://bit.ly/3AbCdE"));
+
+        reminderService.sendBeforeDeparture(trip.getId(), START.minusDays(1));
+
+        assertThat(textTo("uuid-doyun")).contains("환불은 (링크는 방에서)", "/trips/" + trip.getId()).doesNotContain("bit.ly");
+    }
+
+    @Test
     void 차에_태우는_곳만_적었으면_방_전체가_모이는_시간을_섞지_않는다() {
         makeDriver(minji);
         carService.updateMeet(trip.getId(), minji.getId(), new CarDto.MeetRequest(null, "수원역 4번 출구"));

@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -64,6 +65,32 @@ class NudgeControllerTest {
     }
 
     @Test
+    void 소식은_다시_보내도_되지만_한_사람이_한_시간에_60번까지다() throws Exception {
+        var trip = JsonMapper.builder().build().readTree(mvc.perform(get("/api/trips/1").session(minji))
+                .andReturn().getResponse().getContentAsString());
+        var noisy = new TestApi(mvc).join("시끄러운 사람", trip).session();
+        var news = "{ \"memberIds\": [3], \"kind\": \"STAY_SET\" }";
+        for (int i = 0; i < 60; i++) nudge(noisy, news).andExpect(status().isOk());
+
+        nudge(noisy, news).andExpect(status().isTooManyRequests());
+        nudge(minji, news).andExpect(status().isOk());
+    }
+
+    @Test
+    void 콕_한도는_방을_여럿_만들어도_한_사람_것이다() throws Exception {
+        var api = new TestApi(mvc);
+        var noisy = TestLogin.as(mvc, "방 많은 사람");
+        for (int i = 0; i < 2; i++) {
+            var trip = api.call(post("/api/trips").session(noisy), "{ \"title\": \"방 " + i + "\" }", 201);
+            var friend = api.join("친구 " + i, trip);
+            var news = "{ \"memberIds\": [" + friend.memberId() + "], \"kind\": \"STAY_SET\" }";
+            var url = "/api/trips/" + trip.get("id").asLong() + "/nudges";
+            for (int j = 0; j < 30; j++) api.call(post(url).session(noisy), news, 200);
+            if (i == 1) api.call(post(url).session(noisy), news, 429);
+        }
+    }
+
+    @Test
     void 같은_사람을_같은_일로_한_시간_안에_다시_찌르면_쌓이지_않는다() throws Exception {
         nudge(minji, "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }").andExpect(jsonPath("$.sent").value(1));
         nudge(TestLogin.as(mvc, "서연"), "{ \"memberIds\": [3], \"kind\": \"SURVEY\" }")
@@ -104,6 +131,19 @@ class NudgeControllerTest {
 
         mine(doyun).andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[?(@.kind == 'SHOPPING')]", hasSize(0)));
+    }
+
+    @Test
+    void 받은_사람이_모두_받았어요를_누르면_보낸_사람들의_콕이_사라진다() throws Exception {
+        mvc.perform(post("/api/trips/1/expenses").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"amount\": 80000 }")).andExpect(status().isCreated());
+        nudge(minji, "{ \"memberIds\": [3, 4], \"kind\": \"SETTLE\" }").andExpect(jsonPath("$.sent").value(2));
+
+        mvc.perform(post("/api/trips/1/payments/all").session(minji).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"sending\": false, \"total\": 70000 }")).andExpect(status().isCreated());
+
+        mine(doyun).andExpect(jsonPath("$", hasSize(0)));
+        mine(TestLogin.as(mvc, "서연")).andExpect(jsonPath("$", hasSize(0)));
     }
 
     @Test

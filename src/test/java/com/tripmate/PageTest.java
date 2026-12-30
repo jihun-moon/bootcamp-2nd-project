@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -34,7 +35,10 @@ class PageTest {
                 .andExpect(content().string(containsString("/img/share/home.jpg")))
                 // 로그인 전이면 내 여행방을 부르지 않는다(home.js). 부르면 손님마다 401 이 쌓인다
                 .andExpect(content().string(containsString("data-logged-in=\"false\"")));
-        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"));
+        mvc.perform(get("/login")).andExpect(status().isOk()).andExpect(view().name("user/login"))
+                // 왼쪽 장면은 보기용이라 화면 읽기와 탭 키가 건너뛰고, 멈추는 단추만 누를 수 있다
+                .andExpect(content().string(containsString("class=\"stage-show\" aria-hidden=\"true\" inert")))
+                .andExpect(content().string(containsString("aria-label=\"움직임 멈추기\"")));
         mvc.perform(get("/login").param("error", "")).andExpect(content().string(containsString("카카오 로그인에 실패")));
         mvc.perform(get("/login/done")).andExpect(status().isOk());
         mvc.perform(get("/trips/new")).andExpect(status().isOk()).andExpect(view().name("trip/new"));
@@ -94,8 +98,8 @@ class PageTest {
 
         // demo-room.js 가 그리는 단추
         var demoScript = Files.readString(Path.of("src/main/resources/static/js/demo-room.js"));
-        for (var name : new String[]{"내가 챙길 것", "친구들에게 알리기", "다시 추가", "내가 할게",
-                "나와 역할 바꾸기", "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
+        for (var name : new String[]{"내가 챙길 것", "다시 추가", "내가 할게", "나와 역할 바꾸기",
+                "내가 대신 할게", "내 역할 넘기기", "투표하기"}) {
             assertThat(demoScript + demo).contains(name);
             assertThat(realRoom).contains(name);
         }
@@ -120,6 +124,20 @@ class PageTest {
             }
         }
         return text.toString();
+    }
+
+    // 이름이 같으면 뒤의 함수가 앞의 것을 조용히 덮는다. 그래서 다녀온 뒤 영수증에 내 몫이 안 나온 적이 있다
+    @Test
+    void 스크립트_한_파일에_이름이_같은_함수가_없다() throws Exception {
+        var functionStart = Pattern.compile("(?m)^function \\w+\\(");
+        var names = new ArrayList<String>();
+        try (var files = Files.list(Path.of("src/main/resources/static/js"))) {
+            for (var file : files.toList()) {
+                functionStart.matcher(Files.readString(file)).results()
+                        .forEach(found -> names.add(file.getFileName() + " " + found.group()));
+            }
+        }
+        assertThat(names).isNotEmpty().doesNotHaveDuplicates();
     }
 
     @Test

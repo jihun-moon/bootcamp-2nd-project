@@ -66,7 +66,7 @@ function drawCourseDays(stops, action) {
     }
     var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', stop.url)
       .text(stop.name + PAGE_ARROW);
-    var facts = [stop.label, stop.why, stop.address].filter(Boolean).join(' · ');
+    var facts = [stop.label, stop.why, shortAddress(stop.address)].filter(Boolean).join(' · ');
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
     if (stop.kind === 'MART') {
       words.append($('<a class="link small">').attr('href', '/trips/' + tripId + '/shopping')
@@ -111,7 +111,7 @@ function recommendCourse() {
     $('#course-note').text(found.base + ' 둘레에서 골랐어요. 마음에 안 드는 곳만 바꾸고 정해 주세요.'
       + ' 영업 시간은 이름을 눌러 확인해 주세요.');
     drawDraft();
-    $('#course-card')[0].scrollIntoView({ behavior: REDUCE_MOTION ? 'auto' : 'smooth', block: 'nearest' });
+    glideTo($('#course-card'), 'nearest');
   }).fail(function (xhr) {
     closeDraft(xhr.status === 401 ? '' : COURSE_FAILS[xhr.status] || '코스를 못 짰어요. 다시 눌러 주세요.');
   });

@@ -1,6 +1,7 @@
 // 다녀와서 "누가 누구에게 얼마". 먼저 낸 돈을 적으면 보낼 줄이 바로 나온다. 예전 방에서 장보기 줄마다 적은 돈도 같이 센다.
 // 영수증 화면(receipt.js)이 방을 읽은 뒤 initSettle(trip) 을 부른다. tripId 는 receipt.js 가 정한 것을 같이 쓴다
 var SETTLED_KEY_PREFIX = 'tripmate.settled.';  // "정산 끝" 도장을 이 휴대폰에서 봤는지(localStorage, 뒤에 방 번호)
+var MAX_AMOUNT = 100000000;  // 한 번에 적는 금액. 서버(SettleDto.ExpenseRequest)와 같다
 var settle = null;
 var settleDay = null;   // 고른 쓴 날("2027-01-16"). 비면 날짜 모름이라 모두 나눈다
 var settleTrip = null; // 지금 방. 술 표시·사람 들고 남으로 방이 바뀌면 새 방으로 바꾼다
@@ -10,6 +11,19 @@ var photoDrink = 0;     // 영수증 사진에서 읽은 술값. 술값은 마�
 var KIND_BAR_KINDS = SETTLE_KINDS.concat([['SHOPPING', '장보기']]);
 // 나눌 사람: null 이면 모두(규칙대로). 펼치면 모두 눌린 채로 시작하고, 뺄 사람만 누른다
 var settleSharers = null;
+
+// 낸 사람·나눌 사람으로 고를 수 있는 사람. 여행 중에 나간 사람도 같이 쓴 돈은 있어서 끝에 넣는다
+// 예) [{ id: 1, name: '재현', … }, …, { id: 7, name: '예린(나감)' }]
+function settlePeople() {
+  return settleTrip.members.concat(settle ? settle.leftMembers : []);
+}
+
+// 고르지 않았거나 지금 방 사람만 모두 눌렀으면 "모두"다. 서버가 규칙대로 나눈다
+function isEveryoneSharing() {
+  return !settleSharers || settleSharers.size === settleTrip.members.length
+    && settleTrip.members.every(function (member) { return settleSharers.has(member.id); });
+}
+
 // 끝의 주소는 정산 받는 링크(/s/코드). 처음 응답 전이면 null
 var settleCode = null;
 
@@ -18,16 +32,34 @@ function renderSettle(board) {
   var me = findMe(settleTrip);
   // 회비를 걷는 중(여행 전·중)이면 "총무가 돌려줄 줄"이 미리 뜨지 않게 안내만. 보낼 글도 숨긴다
   var duesPending = board.dues && board.dues.pending;
+  // 혼자면 주고받을 사람이 없다. 쓴 돈만 적고 본다(내 몫·규칙·정산 끝은 style.css 가 숨긴다)
+  $('.settle').toggleClass('solo', settleTrip.solo);
+  $('#settle-title').text(settleTrip.solo ? '쓴 돈' : '누가 누구에게 얼마');
   rollText($('#settle-total'), board.total ? '모두 ' + won(board.total) : '');
   renderMySettle(board, duesPending);
   renderKindBar(board);
   renderTransfers(board, me, duesPending);
   renderPaid(board, me);
-  $('#btn-settle-share').prop('hidden', duesPending || !board.transfers.length);
-  renderLines(board, me);
+  renderShare(board, duesPending);
+  foldSpent(board);
+  renderLines(board);
   renderPayerPicker(board);
+  updateSharersLabel();
   $('#settle-rule').text(settleRulesText(board));
   renderDrinkers(board);
+}
+
+// 다녀와서 다 주고받았다. 혼자면 주고받을 것이 없어 쓴 돈이 늘 볼 것이다
+function isSettled(board) {
+  return isTripOver(settleTrip) && !settleTrip.solo && board.lines.length > 0 && !board.transfers.length;
+}
+
+// 다 끝난 방에서 볼 것은 "정산 끝"과 영수증이다. 적는 칸과 쓴 돈은 접고, 빠뜨린 돈이 나오면 펴서 적는다
+var spentOpen = false;
+function foldSpent(board) {
+  var folded = isSettled(board) && !spentOpen;
+  $('.settle').toggleClass('done', folded);
+  $('#btn-spent').prop('hidden', !folded).text('쓴 돈 ' + board.lines.length + '건 보기');
 }
 
 // 내 차례 한 줄과 까닭. 보낼 금액만 보이면 왜 그만큼인지 몰라 단톡에서 다시 묻는다
@@ -48,6 +80,7 @@ function renderMySettle(board, duesPending) {
   var headline = '더 보내거나 받을 돈이 없어요';
   if (toSend) headline = won(toSend) + ' 보내면 돼요';
   if (toReceive) headline = won(toReceive) + ' 받아요';
+  if (toSend && toReceive) headline = won(toSend) + ' 보내고 ' + won(toReceive) + ' 받아요';
   headline = '나는 ' + headline;
   // 회비를 쓰는 중에는 보낼 돈이 아직 없다. 지금까지 쓴 돈에서 내 몫만 알린다
   if (duesPending) headline = '지금까지 내 몫은 ' + won(mine.share - received);
@@ -99,12 +132,15 @@ function fillFuelNote(note) {
   var meId = settleTrip.meId;
   note.text('교통비는 0원이에요.');
   api('GET', '/api/trips/' + tripId + '/cars').done(function (data) {
-    if (data.cars.some(function (car) { return car.driverId === meId; })) {
+    // 차를 안 나눈 방은 기름값을 낸 사람을 운전자로 본다(서버 fuelSharers)
+    var isDriver = data.cars.length ? data.cars.some(function (car) { return car.driverId === meId; })
+      : settle.lines.some(function (line) { return line.kind === 'FUEL' && line.payerId === meId; });
+    if (isDriver && settle.driverPaysFuel === false) {
       note.text('교통비는 0원이에요. 운전한 사람은 빼 주기로 했어요.');
       return;
     }
     if (data.separateIds.indexOf(meId) < 0) {
-      note.text('교통비는 0원이에요. 내가 탄 차에서 낸 돈이 아직 없어요.');
+      note.text('교통비는 0원이에요. 내가 나눠 낼 기름값·톨비가 아직 없어요.');
       return;
     }
     note.text('교통비는 0원이에요. 따로 가는 걸로 되어 있어요. 차에 탔으면 눌러 주세요.');
@@ -119,7 +155,7 @@ function fillFuelNote(note) {
 // PUT: /api/trips/1/cars/rides/3  { "driverId": 1 }
 function rideAfterAll(driverId) {
   api('PUT', '/api/trips/' + tripId + '/cars/rides/' + settleTrip.meId, { driverId: driverId }).done(function () {
-    showToast('교통비를 같이 나눠요.');
+    showToast(settle.sharersKept ? '바꿨어요. ' + LEFT_KEEPS : '교통비를 같이 나눠요.');
     loadSettle();
   });
 }
@@ -159,6 +195,10 @@ function settleRulesText(board) {
   if (board.drinksSeparate === true) rules.push('술은 마신 사람끼리');
   if (board.refundNoShow === false) rules.push('숙소값은 빠진 사람도 똑같이');
   var text = rules.length ? '우리 규칙: ' + rules.join(', ') + ' 나눠요. ' : '';
+  if (board.sharersKept) {
+    text += LEFT_KEEPS + ' 다시 나누려면 그 줄을 지우고'
+      + (board.leftMembers.length ? ', 나눌 사람에 나간 사람까지 골라' : '') + ' 새로 적어요. ';
+  }
   return text + '보낼 돈은 100원 단위로 맞춰요.';
 }
 
@@ -172,21 +212,72 @@ function renderTransfers(board, me, duesPending) {
       $('<li class="muted">').text('보낼 돈은 다녀오면 여기에 나와요. ' + (board.dues.collectorId === me.id
         ? '회비로 낸 돈은 아래에 적어 주세요.' : '회비로 낸 돈은 총무 ' + board.dues.collectorName + ' 님이 적어요.')));
   } else if (!board.lines.length) {
-    list.append($('<li class="muted">').text(board.dues
-      ? '총무 ' + board.dues.collectorName + ' 님이 회비로 낸 돈을 적으면 얼마씩 돌려받는지 바로 나와요.'
-      : '먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지 바로 나와요.'));
-  } else if (!board.transfers.length) {
+    var guide = '먼저 낸 돈을 적으면 누가 누구에게 얼마 보낼지 바로 나와요.';
+    if (settleTrip.solo) guide = '쓴 돈을 적으면 모두 얼마인지 바로 나와요.';
+    if (board.dues) guide = '총무 ' + board.dues.collectorName + ' 님이 회비로 낸 돈을 적으면 얼마씩 돌려받는지 바로 나와요.';
+    list.append($('<li class="muted">').text(guide));
+  } else if (!board.transfers.length && !settleTrip.solo) {
     list.append($('<li class="settled muted">').append($('<span>').text(board.payments.length
-      ? '다 보냈어요. 이번 여행 정산 끝!' : '모두 딱 맞게 냈어요. 보낼 돈이 없어요.')));
+      ? '다 주고받았어요.' : '모두 딱 맞게 냈어요. 보낼 돈이 없어요.')));
   }
   settledStamp(board.lines.length > 0 && !board.transfers.length);
   renderOwedNudge(duesPending ? [] : board.transfers);
   if (duesPending) return;
-  // 내가 보내거나 받을 줄이 맨 위
-  var isMine = function (transfer) { return transfer.fromId === me.id || transfer.toId === me.id; };
-  board.transfers.filter(isMine).forEach(function (t) { list.append(transferRow(t, me)); });
-  board.transfers.filter(function (t) { return !isMine(t); })
-    .forEach(function (t) { list.append(transferRow(t, me)); });
+  // 내가 보내거나 받을 돈이 맨 위
+  var mine = myTransferRows(board, me, true).concat(myTransferRows(board, me, false));
+  var others = board.transfers.filter(function (transfer) {
+    return transfer.fromId !== me.id && transfer.toId !== me.id;
+  });
+  list.append(mine, others.map(function (transfer) { return transferRow(transfer, me); }));
+  // 다녀온 뒤 이 화면에서 할 일은 내 송금이다. 초록 단추는 내 첫 것 하나만
+  if (isTripOver(settleTrip)) list.find('.mine .settle-done').first().addClass('primary');
+  // 남의 송금은 셋부터 접는다. 내 줄이 없으면 상자가 비어 보이지 않게 둘은 남긴다
+  if (others.length >= OTHERS_FOLD) foldList(list, mine.length || 2, '다른 친구 송금', '건');
+}
+var OTHERS_FOLD = 3;
+
+// 내가 보낼 줄(sending)이나 받을 줄. 총무는 사람 수만큼이라 줄마다 단추를 두면 화면이 단추로 덮인다.
+// 끝낸 것까지 다섯이 넘으면 이름 한 판으로 모은다. 끝낸 것을 빼고 세면 몇 명 누르다가 판이 줄로 바뀐다
+var MANY_TRANSFERS = 5;
+function myTransferRows(board, me, sending) {
+  var isMine = function (row) { return (sending ? row.fromId : row.toId) === me.id && !row.dues; };
+  var left = board.transfers.filter(isMine);
+  var done = board.payments.filter(isMine);
+  if (left.length && left.length + done.length >= MANY_TRANSFERS) return [transferGrid(left, done, sending)];
+  return left.map(function (transfer) { return transferRow(transfer, me); });
+}
+
+// 누른 이름은 ✓ 로 제자리에 남아 은행 앱을 오가도 어디까지 보냈는지 보인다. 한 번 더 누르면 되돌린다
+function transferGrid(left, done, sending) {
+  var ids = settlePeople().map(function (person) { return person.id; });
+  var place = function (row) { return ids.indexOf(sending ? row.toId : row.fromId); };
+  var chips = left.concat(done).sort(function (a, b) { return place(a) - place(b); }).map(function (row) {
+    var isDone = done.indexOf(row) >= 0;
+    return $('<button type="button" class="toggle">').attr('aria-pressed', isDone)
+      .append($('<b>').text(sending ? row.toName : row.fromName), $('<span>').text(won(row.amount)))
+      .click(function () {
+        if (isDone) undoPayment(row);
+        else markPaid(row, $(this)).done(function (board) { if (left.length === 1) tellPaid(board, row); });
+      });
+  });
+  var count = (done.length ? '남은 ' : '') + left.length + '명 모두 ';
+  var all = $('<button type="button" class="btn settle-done">').text(count + (sending ? '보냈어요' : '받았어요'))
+    .click(function () { markAllPaid(left, sending); });
+  var total = left.reduce(function (sum, row) { return sum + row.amount; }, 0);
+  return $('<li class="settle-many mine stack tight">').append(
+    $('<p class="between">').append($('<b>').text((sending ? '보낼 돈 ' : '받을 돈 ') + left.length + '명'),
+      $('<b class="settle-amount">').text(won(total))),
+    $('<p class="muted small">').text((sending ? '보냈으면' : '돈이 들어오면') + ' 이름을 눌러 주세요.'),
+    $('<div class="toggle-grid">').append(chips), all);
+}
+
+// 모두에게 알리는 일은 돈을 모으는 방장·총무가 한다. 내 송금이 남아 있으면 그것이 먼저라 테두리로 둔다.
+// 둘이면 앱에 들어온 상대는 자기 화면에서 보니 알릴 것이 없다
+function renderShare(board, duesPending) {
+  var partnerInApp = settleTrip.duo && appMembersOf(settleTrip).length > 1;
+  var needless = duesPending || !board.transfers.length || !isRecorder(board) || partnerInApp;
+  var filled = isTripOver(settleTrip) && !$('#settle-transfers .mine').length;
+  $('#btn-settle-share').prop('hidden', needless).toggleClass('primary', filled);
 }
 
 // 내가 받을 돈이 남았으면 아직 안 보낸 사람을 콕. 돈 얘기를 단톡에서 직접 꺼내지 않아도 된다
@@ -208,7 +299,7 @@ function transferRow(transfer, me) {
   var right = $('<span class="settle-right">').append($('<b class="settle-amount">').text(won(transfer.amount)));
   if (label) {
     right.append($('<button type="button" class="btn small settle-done">').text(label).click(function () {
-      markPaid(transfer, $(this));
+      markPaid(transfer, $(this)).done(function (board) { tellPaid(board, transfer); });
     }));
   }
   var mine = transfer.fromId === meId || transfer.toId === meId;
@@ -220,24 +311,49 @@ function transferRow(transfer, me) {
 // POST: /api/trips/1/payments  { "fromId": 2, "toId": 1, "amount": 20000 }
 function markPaid(transfer, button) {
   button.prop('disabled', true);
-  var body = { fromId: transfer.fromId, toId: transfer.toId, amount: transfer.amount };
-  api('POST', '/api/trips/' + tripId + '/payments', body)
-    .done(function (board) {
-      renderSettle(board);
-      showToast(transfer.fromName + ' → ' + transfer.toName + ' 송금 끝! 목록에서 뺐어요.');
-    })
-    .fail(function (xhr) {
-      button.prop('disabled', false);
-      if (xhr.status !== 409) return;
-      showToast('방금 다른 사람이 눌러서 이미 끝난 송금이에요.');
-      loadSettle();
-    });
+  // 내가 본 마지막 송금. 그 뒤에 상대가 같은 송금을 눌렀으면 409 가 온다
+  var last = settle.payments[settle.payments.length - 1];
+  var body = { fromId: transfer.fromId, toId: transfer.toId, amount: transfer.amount,
+    lastPaymentId: last ? last.id : 0 };
+  return api('POST', '/api/trips/' + tripId + '/payments', body).done(renderSettle).fail(paymentFailed)
+    .fail(function () { button.prop('disabled', false); });
 }
 
-// 끝난 송금: 누가 눌렀는지와 되돌리기(누른 사람, 보낸·받은 사람, 방장)
+// 방금 적힌 송금은 같은 사람·같은 금액 가운데 맨 끝 줄이다
+function tellPaid(board, transfer) {
+  var payment = board.payments.filter(function (each) {
+    return each.fromId === transfer.fromId && each.toId === transfer.toId && each.amount === transfer.amount;
+  }).pop();
+  showToast(transfer.fromName + ' → ' + transfer.toName + ' 송금 끝! 목록에서 뺐어요.',
+    payment && function () { undoPayment(payment); });
+}
+
+// POST: /api/trips/1/payments/all  { "sending": true, "total": 1673500 }   한 번에 여럿이라 누구에게 얼마인지 묻는다
+function markAllPaid(rows, sending) {
+  var total = rows.reduce(function (sum, row) { return sum + row.amount; }, 0);
+  var names = shortNames(rows.map(function (row) { return sending ? row.toName : row.fromName; }), 3);
+  var ask = names + (sending ? '에게 모두 ' : '에게서 모두 ') + won(total) + '을 ' + (sending ? '보냈나요?' : '받았나요?');
+  askConfirm(ask, sending ? '모두 보냈어요' : '모두 받았어요').done(function () {
+    api('POST', '/api/trips/' + tripId + '/payments/all', { sending: sending, total: total }).done(function (board) {
+      renderSettle(board);
+      showToast(rows.length + '명 송금 끝! 잘못 눌렀으면 아래에서 되돌려요.');
+    }).fail(paymentFailed);
+  });
+}
+
+// 그사이 상대가 먼저 눌렀거나 돈이 더 적혔으면 새 금액을 보고 다시 누르게 한다
+function paymentFailed(xhr) {
+  if ([400, 403, 409].indexOf(xhr.status) < 0) return;
+  showToast(xhr.status === 409 ? '그사이 끝났거나 금액이 바뀐 송금이에요. 새로 불러온 금액을 봐 주세요.'
+    : '지금은 표시할 수 없는 송금이에요. 새로 불러온 목록을 봐 주세요.');
+  loadSettle();
+}
+
+// 끝난 송금: 누가 눌렀는지와 되돌리기(누른 사람, 보낸·받은 사람, 방장). 다 끝난 방에서는 한 줄로 접는다
 function renderPaid(board, me) {
+  var settled = isSettled(board);
   var paid = $('#settle-paid').empty().prop('hidden', !board.payments.length);
-  if (board.payments.length) paid.append($('<li class="muted">').text('끝난 송금'));
+  if (board.payments.length && !settled) paid.append($('<li class="muted">').text('끝난 송금'));
   board.payments.forEach(function (payment) {
     // 보낸 사람이 스스로 눌렀으면 누가 눌렀는지 또 적지 않는다
     var markedByOther = payment.markedById !== payment.fromId;
@@ -252,7 +368,7 @@ function renderPaid(board, me) {
     paid.append(row);
   });
   // 첫 줄은 "끝난 송금" 머리라 그 아래 두 줄까지. 끝난 일이 남은 일보다 길면 안 된다
-  foldList(paid, PAID_SHOWN + 1, '송금', '건');
+  foldList(paid, settled ? 0 : PAID_SHOWN + 1, settled ? '끝난 송금' : '송금', '건');
 }
 var PAID_SHOWN = 2;
 
@@ -263,6 +379,7 @@ function markedHow(payment) {
 // DELETE: /api/trips/1/payments/4
 function undoPayment(payment) {
   api('DELETE', '/api/trips/' + tripId + '/payments/' + payment.id).done(function (res) {
+    hideToast();
     smoothly(function () { renderSettle(res); });
   });
 }
@@ -270,7 +387,7 @@ function undoPayment(payment) {
 // 먼저 낸 돈. 예전 방에서 장보기 줄마다 적은 돈은 메모 화면에서 고친다. 내가 적은 줄과 방장은 지울 수 있다
 // 새로 적은 줄이 맨 위에 오게 뒤집고, 열 줄 넘으면 접는다(한 방에 300줄까지 쌓인다)
 var LINES_SHOWN = 10;
-function renderLines(board, me) {
+function renderLines(board) {
   var list = $('#settle-lines').empty();
   board.lines.slice().reverse().forEach(function (line) {
     var sharedBy = line.sharedBy ? ' · ' + line.sharedBy + '명만' : '';
@@ -281,12 +398,11 @@ function renderLines(board, me) {
       label = $('<details class="line-detail">').append($('<summary>').text(label.text()),
         $('<p class="muted keep-lines">').text(line.detail));
     }
-    var row = $('<li class="between">').append(label);
+    var row = $('<li class="between">').append(label, $('<span>').text(won(line.amount))).appendTo(list);
     if (!line.shopping && (line.payerId === settleTrip.meId || isRecorder(board))) {
       $('<button type="button" class="icon-btn remove-btn" title="삭제">').attr('aria-label', line.label + ' 삭제')
         .click(function () { deleteExpense(line); }).appendTo(row);
     }
-    list.append(row.append($('<span>').text(won(line.amount))));
   });
   foldList(list, LINES_SHOWN, '쓴 돈', '건');
 }
@@ -302,7 +418,7 @@ function renderPayerPicker(board) {
   var select = $('#settle-payer');
   var picked = Number(select.val()) || settleTrip.meId;
   select.empty();
-  settleTrip.members.forEach(function (member) {
+  settlePeople().forEach(function (member) {
     var name = member.id === settleTrip.meId ? member.name + ' (나)' : member.name;
     select.append($('<option>').val(member.id).text(name));
   });
@@ -320,20 +436,27 @@ function deleteExpense(line) {
   });
 }
 
-// 규칙 "술값은 마신 사람만"일 때만 보인다. 누를 때마다 바로 저장하고 보낼 줄을 다시 센다.
+// 규칙이 "술값은 마신 사람만"이고 술값을 적은 뒤에만 보인다. 누를 때마다 바로 저장하고 보낼 줄을 다시 센다.
 // 내 것 하나만 보이고, 방장은 못 온 사람 대신 고칠 때만 모두의 이름을 편다
 var drinkersOpen = false;
 function renderDrinkers(board) {
-  var box = $('#settle-drinkers').prop('hidden', board.drinksSeparate !== true);
-  if (board.drinksSeparate !== true) return;
+  // 술값을 적기 전에는 고를 까닭이 없다
+  var needed = board.drinksSeparate === true && board.lines.some(function (line) { return line.kind === 'DRINK'; });
+  var box = $('#settle-drinkers').prop('hidden', !needed);
+  if (!needed) return;
   var me = findMe(settleTrip);
-  // 나 하나만 보일 때는 한 줄을 다 쓴다
-  var list = $('#settle-drinkers-list').empty().attr('class', 'toggle-grid ' + (drinkersOpen ? 'names' : 'one-row'));
-  (drinkersOpen ? settleTrip.members : [me]).forEach(function (member) {
-    $('<button type="button" class="toggle">').text(member.id === me.id ? '나는 마셔요' : member.name)
-      .attr('aria-pressed', member.drinks).click(function () { toggleDrinks(member, $(this)); })
-      .appendTo(list);
-  });
+  var list = $('#settle-drinkers-list').empty().attr('class', drinkersOpen ? 'toggle-grid names' : 'segmented');
+  if (drinkersOpen) {
+    settleTrip.members.forEach(function (member) {
+      $('<button type="button" class="toggle">').text(member.name).attr('aria-pressed', member.drinks)
+        .click(function () { saveDrinks(member, !member.drinks, $(this)); }).appendTo(list);
+    });
+  } else {
+    [['마셨어요', true], ['안 마셨어요', false]].forEach(function (choice) {
+      $('<button type="button">').text(choice[0]).attr('aria-pressed', me.drinks === choice[1])
+        .click(function () { if (me.drinks !== choice[1]) saveDrinks(me, choice[1], $(this)); }).appendTo(list);
+    });
+  }
   var sober = settleTrip.members.filter(function (m) { return !m.drinks; }).map(function (m) { return m.name; });
   box.find('.muted').text(sober.length ? '안 마신 사람: ' + shortNames(sober) : '지금은 모두 마신 걸로 나눠요.');
   $('#btn-drinkers').prop('hidden', !me.host || drinkersOpen).off('click').click(function () {
@@ -343,11 +466,12 @@ function renderDrinkers(board) {
 }
 
 // PUT: /api/trips/1/members/2/drinks  { "drinks": false }  -> 바뀐 방(TripDto.Response)
-function toggleDrinks(member, button) {
+function saveDrinks(member, drinks, button) {
   button.prop('disabled', true);
   var url = '/api/trips/' + tripId + '/members/' + member.id + '/drinks';
-  api('PUT', url, { drinks: !member.drinks }).done(function (trip) {
+  api('PUT', url, { drinks: drinks }).done(function (trip) {
     delight(button[0]);
+    if (settle.sharersKept) showToast('바꿨어요. ' + LEFT_KEEPS);
     settleTripChanged(trip);
   }).always(function () { button.prop('disabled', false); });
 }
@@ -409,8 +533,9 @@ function drawSettleKinds() {
 }
 
 function updateSharersLabel() {
-  var all = !settleSharers || settleSharers.size === settleTrip.members.length;
-  $('#settle-who').text('나눌 사람: ' + (all ? '모두' : settleSharers.size + '명만'));
+  // 나간 사람은 골라야 들어간다. "모두"라고 하면 같이 쓴 나간 사람도 나누는 줄 안다
+  var everyone = settle && settle.leftMembers.length ? '지금 있는 ' + settleTrip.members.length + '명' : '모두';
+  $('#settle-who').text('나눌 사람: ' + (isEveryoneSharing() ? everyone : settleSharers.size + '명만'));
 }
 
 function resetSharers() {
@@ -422,7 +547,7 @@ function resetSharers() {
 
 function drawSharers() {
   var box = $('#settle-sharers').empty();
-  settleTrip.members.forEach(function (member) {
+  settlePeople().forEach(function (member) {
     var pressed = settleSharers.has(member.id);
     $('<button type="button" class="toggle">').text(member.name).attr('aria-pressed', pressed).click(function () {
       // 한 명은 남겨 둔다(나눌 사람이 0명이면 돈이 갈 곳이 없다)
@@ -460,8 +585,12 @@ function addExpense(e) {
     $('#settle-amount').focus();
     return;
   }
+  if (amount > MAX_AMOUNT) {
+    showToast('한 번에 1억 원까지 적을 수 있어요. 금액을 다시 봐 주세요.');
+    return;
+  }
   var button = $(this).find('button[type="submit"]').prop('disabled', true);
-  var picked = settleSharers && settleSharers.size < settleTrip.members.length ? Array.from(settleSharers) : null;
+  var picked = isEveryoneSharing() ? null : Array.from(settleSharers);
   var payerId = isRecorder(settle) ? Number($('#settle-payer').val()) : null;
   var spentOn = $('#settle-day-box').prop('hidden') ? null : settleDay;
   var body = { kind: settleKind, memo: $('#settle-memo').val() || null, amount: amount, sharerIds: picked,
@@ -491,6 +620,10 @@ function addExpense(e) {
       delight($('#settle-transfers')[0]);
       showToast(kind[1] + ' ' + won(amount) + ' 저장했어요. 보낼 돈을 다시 계산했어요.');
     })
+    // "그래도 저장"을 안 누르고 닫으면 xhr 없이 온다
+    .fail(function (xhr) {
+      if (xhr && xhr.status === 400) showToast(EXPENSES_FULL);
+    })
     .always(function () { button.prop('disabled', false); });
 }
 
@@ -510,7 +643,7 @@ function readReceiptPhoto() {
       if (xhr && xhr.status === 401) return;
       var tooMany = xhr && xhr.status === 429;
       openSettleFields(true);
-      showToast(tooMany ? '지금은 사진을 더 못 읽어요. 한 시간 뒤에 다시 올리거나 금액을 직접 적어 주세요.'
+      showToast(tooMany ? '지금은 사진을 더 못 읽어요. 나중에 다시 올리거나 금액을 직접 적어 주세요.'
         : '이 사진은 읽지 못했어요. 금액을 직접 적어 주세요.');
     })
     .always(function () { button.prop('disabled', false).text('영수증 사진'); });
@@ -576,9 +709,15 @@ function initSettle(trip) {
     openSettleFields(opening);
     if (opening) $('#settle-amount').focus();
   });
-  if (location.hash === '#settle-form') openSettleFields(true);   // "쓴 돈 적기"를 누르고 온 사람
+  $('#btn-spent').click(function () {
+    spentOpen = true;
+    $('#settle-lines').data('unfolded', true);
+    renderSettle(settle);
+  });
   // 메모의 "쓴 돈 적기"(FOOD), 개요의 "렌트비 적기"(RENT)에서 왔으면 무엇에 냈나까지 골라 둔다
   var asked = new URLSearchParams(location.search).get('kind');
+  spentOpen = !!asked || location.hash === '#settle-form';   // "쓴 돈 적기"를 누르고 온 사람
+  if (location.hash === '#settle-form') openSettleFields(true);
   if (SETTLE_KINDS.some(function (kind) { return kind[0] === asked; })) {
     settleKind = asked;
     drawSettleKinds();
@@ -593,10 +732,11 @@ function initSettle(trip) {
   var settlement = loadSettle();
   // 공유 단추를 누른 뒤 서버를 기다리면 휴대폰 공유 창이 "사용자가 누른 것"으로 안 쳐져 막힌다. 그래서 미리 받아 둔다
   loadSettleCode(false);
-  // 누가 돈을 적거나 장보기 금액을 고치면 모두의 화면이 다시 센다. 사람·규칙이 바뀌면(술 표시, 나가기) 방부터 다시 읽는다
+  // 누가 돈을 적거나 장보기 금액을 고치면 모두의 화면이 다시 센다. 역할도 본다(운전은 기름값 몫, 총무는 남의 돈 적기).
+  // 사람·규칙이 바뀌면(술 표시, 나가기) 방부터 다시 읽는다
   listen(tripId, function (changed) {
     if (changed === 'members' || changed === 'trip' || changed === 'all') loadTrip(tripId).done(settleTripChanged);
-    else if (changed !== 'roles' && changed !== 'stays') loadSettle();
+    else if (changed !== 'stays') loadSettle();
   });
   return settlement;
 }

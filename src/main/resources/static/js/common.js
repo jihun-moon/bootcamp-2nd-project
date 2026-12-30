@@ -7,12 +7,13 @@ var TOAST_KEY = 'tripmate.toast';  // 화면을 옮긴 뒤 띄울 알림 한 줄
 
 // 로그인 뒤 돌아올 곳. 다른 사이트로 튀지 않게 우리 주소만 받는다.
 // "/\evil.com" 이나 "/<탭>/evil.com" 은 / 로 시작해도 브라우저가 "//evil.com" 으로 읽는다. 그래서 글자로 보지 않고
-// 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다
+// 브라우저와 같은 방식(URL)으로 풀어 본 뒤 origin 이 우리 것인지 본다.
+// 돌려줄 때도 경로만 떼지 않는다. "/.//evil.com" 은 우리 주소로 풀리지만 경로만 떼면 "//evil.com" 이 되어 밖으로 나간다
 function safeReturnPath(path) {
   if (!path) return '/';
   try {
     var url = new URL(path, location.origin);
-    return url.origin === location.origin ? url.pathname + url.search + url.hash : '/';
+    return url.origin === location.origin ? url.href : '/';
   } catch (e) {
     return '/';
   }
@@ -63,6 +64,9 @@ function keepExpense(key, body) {
   localStorage.setItem(key, JSON.stringify(waitingExpenses(key).concat(body)));
 }
 
+// 서버가 안 받았다(400). 까닭은 답에 안 실려 와서 둘을 다 말한다. 정산 화면과 물어보기가 같이 쓴다
+var EXPENSES_FULL = '저장하지 못했어요. 그사이 나간 사람이 있거나, 한 사람 100줄·한 방 300줄·10억 원을 넘었어요.';
+
 // 쓴 돈 적기. 같은 사람이 낸 같은 금액이 이미 있으면(409) 그 줄을 보여 주고 한 번 묻는다. 취소하면 적지 않고 fail 로 끝난다
 // POST: /api/trips/1/expenses  { "kind": "FOOD", "memo": "고기", "amount": 96000 }
 function saveExpense(tripId, body) {
@@ -83,13 +87,20 @@ function sendWaitingExpenses(tripId, memberId) {
   var waiting = waitingExpenses(key);
   if (!waiting.length || !navigator.onLine) return;
   localStorage.removeItem(key);
-  var sent = waiting.map(function (body) {
-    return saveExpense(tripId, body).fail(function (xhr) {
-      if (xhr && (xhr.status === 0 || xhr.status >= 500)) keepExpense(key, body);
+  var saved = 0;
+  var refused = [];
+  var calls = waiting.map(function (body) {
+    return saveExpense(tripId, body).then(function () { saved += 1; }, function (xhr) {
+      // 401 이면 로그인하고 돌아왔을 때 다시 보낸다
+      if (xhr && (xhr.status === 0 || xhr.status === 401 || xhr.status >= 500)) keepExpense(key, body);
+      else if (xhr) refused.push(won(body.amount));   // 줄 수 한도처럼 다시 보내도 안 되는 것
+      return $.Deferred().resolve();   // 하나가 막혀도 나머지 결과는 알린다
     });
   });
-  $.when.apply($, sent).done(function () {
-    showToast('인터넷이 이어져서 적어 둔 돈 ' + waiting.length + '건을 저장했어요.');
+  $.when.apply($, calls).done(function () {
+    var text = saved ? '인터넷이 이어져서 적어 둔 돈 ' + saved + '건을 저장했어요.' : '';
+    if (refused.length) text += ' ' + refused.join(', ') + '은 저장하지 못했어요. 정산에서 다시 적어 주세요.';
+    if (text) showToast(text.trim());
   });
 }
 
@@ -185,7 +196,7 @@ function pickChat(text) {
 function copyAndTell(text, copiedMessage) {
   return copyText(text).then(
     function () { showToast(copiedMessage || '복사했어요. 단톡방에 붙여 넣어 주세요.'); },
-    function () { showToast('복사가 막혀 있어요. 화면의 링크를 길게 눌러 복사해 주세요.'); });
+    function () { showToast('복사가 막혀 있어요. 크롬이나 사파리에서 열어 다시 눌러 주세요.'); });
 }
 
 // 우리 인원이 묵을 때 1박 값. 기준 인원을 넘는 사람마다 추가 요금을 더한다. 추가 요금을 모르면 1박 가격 그대로
@@ -211,6 +222,11 @@ function nightsBetween(start, end) {
 // 오늘부터 그날까지 며칠. 지난 날이면 음수
 function daysFromToday(date) {
   return Math.round((new Date(date + 'T00:00:00') - today()) / DAY_MS);
+}
+
+// 다녀온 뒤인가. 끝나는 날까지는 여행 중이다
+function isTripOver(trip) {
+  return !!trip.endDate && daysFromToday(trip.endDate) < 0;
 }
 
 // "2027-01-15", "2027-01-17" -> "1월 15일(금) ~ 17일(일) · 2박 3일". 날짜 글자(ISO)를 그대로 보이면 읽는 데 한 번 더 걸린다
@@ -245,6 +261,26 @@ function isoDate(day) {
   return day.getFullYear() + '-' + month + '-' + String(day.getDate()).padStart(2, '0');
 }
 
+// "2027-01-15" 에서 며칠 뒤. addDays("2027-01-15", 2) -> "2027-01-17"
+function addDays(iso, days) {
+  var day = new Date(iso + 'T00:00:00');
+  day.setDate(day.getDate() + days);
+  return isoDate(day);
+}
+
+// 일요일 0, 토요일 6
+function weekday(iso) {
+  return new Date(iso + 'T00:00:00').getDay();
+}
+
+// 로그인 장면·체험 방·소개 페이지에 나오는 예시 여행의 첫날. 날짜를 박아 두면 몇 주 뒤에는 지난 여행으로 보인다.
+// 두 주 뒤부터 보아, 일요일까지 한 달 안에 드는 첫 금요일이라 달력 한 장에 여행이 다 보인다
+function exampleFriday() {
+  var day = addDays(isoDate(today()), 14);
+  while (weekday(day) !== 5 || day.slice(0, 7) !== addDays(day, 2).slice(0, 7)) day = addDays(day, 1);
+  return day;
+}
+
 // "2027-01-16" -> "16일(토)"
 function dayLabel(iso) {
   var day = new Date(iso + 'T00:00:00');
@@ -276,13 +312,14 @@ function shortNames(names, shown) {
 }
 
 // 목록이 길면 앞의 shown 줄만 두고 나머지는 한 줄로 접는다(쓴 돈 300줄, 숙소 30곳 같은 방)
-// foldList(list, 6, '숙소', '곳') -> 숙소 24곳 더 보기
+// foldList(list, 6, '숙소', '곳') -> 숙소 24곳 더 보기. 앞에 남기는 줄이 없으면(0) "끝난 송금 48건 보기"
 // 한 번 펼친 목록은 다시 그려도 펼친 채로 둔다
 function foldList(list, shown, name, counter) {
   var more = list.children().slice(shown);
   if (!more.length || list.data('unfolded')) return;
   more.prop('hidden', true);
-  var open = $('<button type="button" class="link small">').text(name + ' ' + more.length + counter + ' 더 보기')
+  var label = name + ' ' + more.length + counter + (shown ? ' 더 보기' : ' 보기');
+  var open = $('<button type="button" class="link small">').text(label)
     .click(function () {
       list.data('unfolded', true);
       more.prop('hidden', false).addClass('shown-now');
@@ -420,6 +457,8 @@ function sendNudges(tripId, groups, shareTextForChat, message) {
       return;
     }
     offerShare(result, shareTextForChat);
+  }).fail(function (xhr) {
+    if (xhr.status === 429) showToast(lead + '알림은 너무 자주 보내서 못 보냈어요. 잠시 뒤에 다시 보내 주세요.');
   });
 }
 
@@ -485,8 +524,8 @@ function resumeTalk() {
   } catch (e) { /* 저장이 막힌 브라우저면 이어서 보낼 것도 없다 */ }
 }
 
-// 내가 받은 콕을 화면 맨 위 띠 하나에. 셋을 받아도 줄이 쌓이지 않고 단추만 는다.
-// 단추는 그 화면으로 가며 같은 일로 받은 콕을 지우고, 닫기는 다 지운다
+// 내가 받은 콕을 화면 맨 위 띠 하나에. 셋을 받아도 단추는 하나다. 그 일을 하러 가면 지워지고 다음 것이 뜬다.
+// 할 일이 소식보다 먼저다. 닫기는 다 지운다
 // GET: /api/trips/1/nudges  -> [{ "id": 7, "fromName": "민지", "kind": "VOTE", "label": "숙소 한 표", "path": "/stays" }]
 function loadNudges(tripId) {
   var dismiss = function (nudge) { return api('DELETE', '/api/trips/' + tripId + '/nudges/' + nudge.id); };
@@ -500,24 +539,25 @@ function loadNudges(tripId) {
     bar.empty().prop('hidden', !nudges.length);
     if (!nudges.length) return;
 
-    var actions = $('<span class="nudge-actions">');
-    nudges.forEach(function (nudge, i) {
-      var only = nudge.news ? '보기' : '바로 하기';
-      $('<a class="btn small">').toggleClass('primary', i === 0).text(nudges.length === 1 ? only : nudge.label)
-        .attr('href', '/trips/' + tripId + nudge.path)
-        .click(function (e) {
-          e.preventDefault();
-          var href = this.href;
-          dismiss(nudge).always(function () { location.href = href; });
-        }).appendTo(actions);
-    });
-    actions.append(talkInvite());
+    var first = nudges.find(function (nudge) { return !nudge.news; }) || nudges[0];
+    var go = $('<a class="btn small">').text(first.news ? '보기' : '바로 하기').attr('href', nudgeUrl(tripId, first))
+      .click(function (e) {
+        e.preventDefault();
+        dismiss(first).always(function () { location.href = nudgeUrl(tripId, first); });
+      });
+    var actions = $('<span class="nudge-actions">').append(go, talkInvite());
     var close = closeIcon().click(function () {
       // 다른 창에서 먼저 닫았으면 404 지만 그때도 다시 읽어 치운다
       $.when.apply($, nudges.map(dismiss)).always(function () { loadNudges(tripId); });
     });
-    bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges), close, actions));
+    bar.append($('<div class="nudge-row">').append(nudgeSentence(nudges, first), close, actions));
   });
+}
+
+// 되는 날은 설문 안에서도 고른다. 설문 전이면 설문으로 보내 한 번에 끝낸다
+function nudgeUrl(tripId, nudge) {
+  var inSurvey = nudge.kind === 'DATES' && $('body').hasClass('before-survey');
+  return '/trips/' + tripId + (inSurvey ? '/survey' : nudge.path);
 }
 
 function closeIcon() {
@@ -525,16 +565,12 @@ function closeIcon() {
     .append($('#assistant-close svg').clone());
 }
 
-// 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 할 일 3개 남았어요"(무엇인지는 단추에)
-function nudgeSentence(nudges) {
+// 하나면 "민지 님이 콕: 숙소 한 표 남았어요", 여럿이면 "민지, 도윤 님이 콕: 숙소 한 표 외 2가지 남았어요"
+function nudgeSentence(nudges, first) {
   var names = nudges.map(function (nudge) { return nudge.fromName; })
     .filter(function (name, i, all) { return all.indexOf(name) === i; });
-  var todoCount = nudges.filter(function (nudge) { return !nudge.news; }).length;
-  var said = ' 님이 콕: 할 일 ' + todoCount + '개 남았어요';
-  if (todoCount < nudges.length) said = ' 님이 ' + nudges.length + '가지를 알렸어요';
-  if (nudges.length === 1) {
-    said = nudges[0].news ? ' 님: ' + nudges[0].label : ' 님이 콕: ' + nudges[0].label + ' 남았어요';
-  }
+  var what = first.label + (nudges.length > 1 ? ' 외 ' + (nudges.length - 1) + '가지' : '');
+  var said = first.news ? ' 님: ' + what : ' 님이 콕: ' + what + ' 남았어요';
   return $('<span>').append($('<b>').text(names.join(', ')), document.createTextNode(said));
 }
 
@@ -606,6 +642,18 @@ function showMemoCount(title, items) {
   var done = items.find('[aria-pressed="true"]').length;
   title.children('.muted').remove();
   if (done) title.append($('<span class="muted small">').text(done + '/' + items.children().length + ' 담음'));
+}
+
+// 챙길 것 한 줄. 내가 챙기는 줄은 글자까지 통째로 단추라 가방을 싸면서도 누르기 쉽다
+function shopName(label, quantity) {
+  return $('<span class="shop-name">').append($('<span class="strong">').text(label),
+    $('<b class="shop-qty">').text(quantity || ''));
+}
+
+function shopCheck(label, quantity, checked) {
+  var mark = $('<span class="progress-mark" aria-hidden="true">').text(checked ? '✓' : '');
+  return $('<button type="button" class="shop-check">').attr('aria-pressed', checked)
+    .append(mark, shopName(label, quantity)).click(function () { delight(mark); });
 }
 
 // 우리 인원이면 살 양. 묶음마다 한 줄로: 고기  삼겹살 1.7kg · 목살 700g
@@ -740,7 +788,7 @@ function unfold(box, button) {
   var height = button ? button.outerHeight() : 0;
   if (button) button.prop('hidden', true);
   box.removeClass('folding').prop('hidden', false);
-  if (!REDUCE_MOTION) animateFold(box[0], height, UNFOLD_MS, 'normal');
+  if (!REDUCE_MOTION) animateFold(box[0], height, UNFOLD_MS);
 }
 
 function fold(box, button) {
@@ -750,14 +798,15 @@ function fold(box, button) {
   };
   if (REDUCE_MOTION || isFolded(box)) { finish(); return; }
   box.addClass('folding');
-  animateFold(box[0], button ? button.outerHeight() : 0, FOLD_MS, 'reverse').onfinish = finish;
+  animateFold(box[0], button ? button.outerHeight() : 0, FOLD_MS, true).onfinish = finish;
 }
 
-function animateFold(node, height, duration, direction) {
+// 접을 때도 빠르게 시작해 천천히 멈춘다. 펴는 움직임을 거꾸로 돌리면(reverse) 끝에서 툭 끊긴다
+function animateFold(node, height, duration, closing) {
   node.getAnimations().forEach(function (running) { running.cancel(); });
   var closed = { height: height + 'px', marginTop: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, overflow: 'clip' };
   var opened = { height: node.offsetHeight + 'px', overflow: 'clip' };
-  return node.animate([closed, opened], { duration: duration, direction: direction, easing: MOVE_EASE });
+  return node.animate(closing ? [opened, closed] : [closed, opened], { duration: duration, easing: MOVE_EASE });
 }
 
 // 화면을 다시 그리는 일을 감싸면 앞뒤가 겹쳐 바뀌고, view-transition-name 이 같은 카드는 새 자리로 미끄러진다.
@@ -781,25 +830,66 @@ function rollText(node, text) {
 }
 
 // 누른 단추 위쪽에 줄이 생기거나 없어져도 누른 자리가 밀리지 않게 그만큼 스크롤을 옮긴다.
-// 크롬은 스스로 하는데(overflow-anchor) 아이폰 사파리는 안 해서, 투표만 눌러도 보던 카드가 아래로 내려갔다.
-// 단추는 다시 그려질 수 있어 이름(id)이 붙은 바깥 칸의 자리를 잰다. 손으로 스크롤하면 그만둔다
+// 크롬은 스스로 하는데(overflow-anchor) 맨 위에서는 안 하고, 아이폰 사파리는 아예 안 해서
+// 투표만 눌러도 보던 카드가 아래로 내려갔다.
+// 단추도 카드도 새로 그려지니 이름(id)으로 다시 찾아 자리를 잰다. 손으로 스크롤하면 그만둔다
+var BROWSER_KEEPS_PLACE = CSS.supports('overflow-anchor', 'auto');
 function keepPressedPlace() {
-  var pressed = null;
-  var lastTop = 0;
-  var topInPage = function () { return pressed.getBoundingClientRect().top + window.scrollY; };
+  var boxId = null;
+  var lastTop = null;
+  var topInPage = function () {
+    var box = document.getElementById(boxId);
+    return box && box.getClientRects().length ? box.getBoundingClientRect().top + window.scrollY : null;
+  };
   document.addEventListener('click', function (e) {
-    pressed = window.scrollY > 0 ? e.target.closest('main [id]:not(button, input)') : null;
-    if (pressed) lastTop = topInPage();
+    var keptByBrowser = BROWSER_KEEPS_PLACE && window.scrollY > 0;
+    var box = keptByBrowser ? null : e.target.closest('main [id]:not(button, input)');
+    boxId = box && box.id;
+    lastTop = topInPage();
   }, true);
-  $(window).on('touchmove wheel', function () { pressed = null; });
+  $(window).on('touchmove wheel', function () { boxId = null; });
   new ResizeObserver(function () {
-    if (!pressed || !pressed.getClientRects().length) return;
-    var moved = topInPage() - lastTop;
-    lastTop += moved;
-    if (moved) window.scrollBy({ top: moved, behavior: 'instant' });
+    var top = topInPage();
+    if (top === null || top === lastTop) return;
+    window.scrollBy({ top: top - lastTop, behavior: 'instant' });
+    lastTop = top;
   }).observe(document.body);
 }
-if (!CSS.supports('overflow-anchor', 'auto')) $(keepPressedPlace);
+$(keepPressedPlace);
+
+// 화면을 다시 그리면 누르던 단추가 새것으로 바뀌어 초점이 사라진다. 그러면 키보드로 "+"를 두 번 누를 수 없고
+// 화면을 읽어 주는 프로그램도 자리를 잃는다. 이름(id)이 붙은 칸과 그 안의 차례를 적어 두었다가 새 단추로 돌려준다
+var FOCUS_KEPT = 'button, a, summary';
+function keepFocus() {
+  var pressed = null;
+  var boxId = null;
+  var place = 0;
+  $('main').on('focusin', FOCUS_KEPT, function () {
+    pressed = this;
+    boxId = $(this).parent().closest('[id]').attr('id');
+    place = $(document.getElementById(boxId)).find(FOCUS_KEPT).index(this);
+  }).on('focusout', function () {
+    // 다른 데로 옮겨 간 것이면 잊는다. 다시 그려 사라진 단추만 돌려준다
+    setTimeout(function () {
+      if (pressed && pressed.isConnected && pressed !== document.activeElement) pressed = null;
+    });
+  });
+  var watcher = new MutationObserver(function () {
+    if (!pressed || pressed.isConnected || document.activeElement !== document.body) return;
+    pressed = null;
+    var again = $(document.getElementById(boxId)).find(FOCUS_KEPT)[place];
+    if (again) again.focus({ preventScroll: true });
+  });
+  $('main').each(function () { watcher.observe(this, { childList: true, subtree: true }); });
+}
+$(keepFocus);
+
+// 누른 단추와 떨어진 자리를 보여 줄 때 거기까지 부드럽게 굴린다. smoothly() 안에서 부르면
+// 화면이 겹쳐 바뀌는 사이에 자리까지 옮겨져 어디로 왔는지 놓치므로, 다 그린 다음에 부른다
+// 예) glideTo($('#draw-card')), glideTo($('#stay-form'), 'start')
+function glideTo(box, block) {
+  box[0].scrollIntoView({ behavior: SCROLL_BEHAVIOR, block: block || 'center' });
+}
 
 // 접은 상자를 편 뒤 맨 앞 상자가 화면 위로 숨어 있으면 보이는 데까지만 옮긴다
 // 예) showFirst($('.ov-rules'))
@@ -808,7 +898,7 @@ function showFirst(box) {
 }
 
 // 화면에 떠 있는 것을 읽는 동안만 치운다. 아래로 내리면 fold(true), 위로 올리거나 맨 위·맨 아래면 fold(false)
-// 예) onReading(function (reading) { $('#btn-assistant').toggleClass('compact', reading); })
+// 예) onReading(function (reading) { $('#btn-assistant').toggleClass('reading', reading); })
 var READING_AFTER = 160;
 function onReading(fold) {
   var lastY = window.scrollY;
@@ -959,7 +1049,7 @@ function showToast(message, action, actionLabel) {
   toast.removeClass('closing').empty().append($('<span>').text(message)).prop('hidden', false);
   if (action) {
     $('<button type="button">').text(actionLabel || '되돌리기').appendTo(toast).click(function () {
-      toast.prop('hidden', true);
+      hideToast();
       action();
     });
   }
@@ -967,6 +1057,11 @@ function showToast(message, action, actionLabel) {
   toastTimer = setTimeout(function () {
     leave(toast, function () { toast.prop('hidden', true); });
   }, action ? ACTION_TOAST_MS : TOAST_MS + message.length * TOAST_LETTER_MS);
+}
+
+// 띠에 적힌 일을 다른 자리에서 되돌렸으면 띠도 치운다. 남겨 두면 안 한 일을 했다고 말한다
+function hideToast() {
+  $('#toast').prop('hidden', true);
 }
 
 // 날짜·숙소·코스를 정하면 단추를 더 누르지 않아도 방 친구 모두에게 저절로 간다. 다시 정하면 새 소식으로 또 간다
@@ -1201,6 +1296,9 @@ function loadTrip(tripId) {
     $('#trip-meta').text((trip.destination || '지역 미정') + ' · ' + period + ' · ' + trip.members.length + '명');
     showMyName(me);
     bindLeave(trip, me);
+    // 방장에게만 보이는 단추(.host-only)와 설문 전 사람에게 접는 상자를 style.css 가 이 이름으로 가른다
+    $('body').toggleClass('is-host', me.host).toggleClass('before-survey', !me.surveyDone && isSurveyNeeded(trip));
+    $('#me-login').prop('hidden', !me.guest);
     loadKakaoShare();
     $('#btn-share-invite').text('친구 초대하기').off('click').click(function () { sendInvite(trip); });
     var sendWaiting = function () { sendWaitingExpenses(tripId, me.id); };
@@ -1252,10 +1350,6 @@ function inviteImage(trip) {
   return '/img/share/invite' + (name ? '-' + name : '') + '.jpg';
 }
 
-function copyInviteLink(trip) {
-  return copyAndTell(location.origin + '/join/' + trip.inviteCode, '초대 링크를 복사했어요.');
-}
-
 // 링크만 던지면 무슨 링크인지 몰라 안 누른다. 할 일(1분 설문)과 까닭을 한 줄 붙인다
 function sendInvite(trip) {
   var rules = rulesText(trip.rules);
@@ -1280,19 +1374,32 @@ function sendInvite(trip) {
 
 // 어느 탭에서든 내 이름 메뉴에서 방을 나간다. 혼자 남은 방은 나갈 사람이 없으니 삭제로 바뀐다
 function bindLeave(trip, me) {
-  var room = { id: trip.id, title: trip.title, memberId: me.id, host: me.host, alone: appMembersOf(trip).length < 2 };
+  var room = { id: trip.id, title: trip.title, startDate: trip.startDate, memberId: me.id, host: me.host,
+    alone: appMembersOf(trip).length < 2 };
   $('#btn-leave').prop('hidden', false).text(room.alone ? '방 삭제' : '방 나가기').off('click')
     .click(function () {
       askConfirm(leaveWarning([room]), room.alone ? '방 삭제' : '방 나가기', true).done(function () {
         leaveRoom(room)
           .done(function () { goWithToast('/', room.alone ? '방을 삭제했어요.' : '방에서 나왔어요.'); })
-          .fail(function (xhr) { if (xhr.status === 409) showToast('보낼 돈을 다 보낸 뒤에 나갈 수 있어요.'); });
+          .fail(function (xhr) { if (xhr.status === 409) showToast(MONEY_LEFT); });
       });
     });
 }
 
+// 다녀와서 보낼 돈이나 걷어 둔 회비가 남았으면 나가기도 방 삭제도 내보내기도 서버가 막는다(409).
+// 회비를 걷는 중에는 보낼 줄이 아직 안 보여서 언제 되는지까지 말한다
+var DUES_LATER = ' 회비를 걷는 중이면 다녀온 뒤에 할 수 있어요.';
+var MONEY_LEFT = '정산할 돈이 남아 있어요. 보낼 돈과 걷은 회비를 다 정리한 뒤에 다시 눌러 주세요.' + DUES_LATER;
+
+// 여행 중에 누가 나가면 그때까지 적은 돈은 나눈 사람이 굳는다(서버 SettleService.keepSharers).
+// 규칙·탄 차·술 표시를 바꿔도 그 줄은 그대로라, 다시 나눈다고 말하지 않는다
+var LEFT_KEEPS = '나갔던 사람이 있어서 그 전에 적은 돈은 그대로 나눠요.';
+
+// 이름만 넣는 사람의 한도(429). 개요와 물어보기가 같이 쓴다
+var NAME_ONLY_FULL = '이름만 넣는 사람은 한 방에 10명까지예요.';
+
 // 나가면 무엇이 사라지는지. 방 하나든 여럿이든 같은 말로 묻는다
-// rooms: [{ id: 1, title: '부산 여행', memberId: 7, host: true, alone: false }]
+// rooms: [{ id: 1, title: '부산 여행', startDate: '2026-12-26', memberId: 7, host: true, alone: false }]
 function leaveWarning(rooms) {
   // 셋부터는 이름을 늘어놓지 않고 몇 개인지만
   var titles = function (list) {
@@ -1301,9 +1408,13 @@ function leaveWarning(rooms) {
   };
   var shared = rooms.filter(function (room) { return !room.alone; });
   var alone = rooms.filter(function (room) { return room.alone; });
+  var isStarted = function (room) { return !!room.startDate && daysFromToday(room.startDate) <= 0; };
   var lines = [];
-  if (shared.length) {
-    lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠지고, 1인 금액은 남은 사람끼리 다시 나눠요.');
+  if (shared.length) lines.push(titles(shared) + '에서 나갈까요? 내 설문·숙소 표·챙기기로 한 것이 빠져요.');
+  // 떠난 뒤에 나가면 그때까지 쓴 돈의 몫은 남는다(서버 SettleService.keepSharers)
+  if (shared.some(isStarted)) lines.push('이미 떠난 여행은 지금까지 쓴 돈의 내 몫이 정산에 남아요.');
+  if (!shared.every(isStarted)) {
+    lines.push('1인 금액은 남은 사람끼리 다시 나눠요(예약금을 안 돌려주기로 한 방이면 숙소 몫은 남아요).');
   }
   if (shared.some(function (room) { return room.host; })) lines.push('방장은 남은 사람에게 넘어가요.');
   if (alone.length) lines.push('혼자 있는 방(' + titles(alone).replace(/^방 /, '') + ')은 방째 지워지고 되돌릴 수 없어요.');
@@ -1454,6 +1565,24 @@ function startNextTrip(trip, button) {
   }).fail(function () { $(button).prop('disabled', false); });
 }
 
+// 다음 방으로 가는 단추 하나. 이미 열렸으면 그 방으로, 손님은 방을 못 만들어(서버도 403) 카카오 로그인부터
+// 예) nextTripButton(trip, 'btn primary')
+function nextTripButton(trip, className) {
+  var room = nextRound(trip.title) + ' 방';
+  if (trip.nextTripId) return $('<a>').addClass(className).text(room + '으로').attr('href', '/trips/' + trip.nextTripId);
+  if (findMe(trip).guest) {
+    return $('<a href="/oauth2/authorization/kakao">').addClass(className).text('카카오로 로그인하고 ' + room + ' 열기')
+      .click(function () { rememberReturnPath(location.pathname); });
+  }
+  return $('<button type="button">').addClass(className).text(room + ' 열기').click(function () {
+    var button = this;
+    // 친구 모두에게 새 방이 생기는 일이라 한 번 묻는다. 혼자면 물을 것이 없다
+    if (trip.members.length < 2) return startNextTrip(trip, button);
+    askConfirm('같은 친구 ' + trip.members.length + '명으로 새 방을 열까요?', '열기')
+      .done(function () { startNextTrip(trip, button); });
+  });
+}
+
 // 방 화면 공통: 로그아웃 버튼, 앞 화면이 남긴 알림 한 줄
 $(function () {
   try {
@@ -1470,6 +1599,7 @@ $(function () {
     askTalk();
   });
   $('#talk-off').click(turnOffTalk);
+  $('#me-login').click(function () { rememberReturnPath(location.pathname); });
   showWhenReady();
   $('.help').each(function () { bindMenu($(this), $(this).next('.help-text')); });
   bindTabsTitle();

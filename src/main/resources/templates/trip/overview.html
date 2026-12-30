@@ -4,17 +4,6 @@
 <body th:data-trip-id="${tripId}" th:data-map-key="${mapKey}">
 <div class="page">
   <header th:replace="~{fragments/common :: tripHeader}"></header>
-  <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 닫으면 이 휴대폰에서는 다시 안 뜬다 -->
-  <div id="guest-band" class="nudge-row guest-band" hidden>
-    <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
-    <button type="button" id="guest-band-close" class="icon-btn" aria-label="닫기" title="닫기">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
-           stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </button>
-    <span class="nudge-actions">
-      <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small primary">카카오 로그인</a>
-    </span>
-  </div>
   <main class="stack ov-grid" aria-busy="true">
     <!-- 휴대폰은 위아래 한 줄(지금 할 일이 맨 위). 넓은 화면은 왼쪽 할 일 / 오른쪽 사람·규칙 두 기둥.
          칸 격자로 두면 왼쪽 날짜 달력 높이에 오른쪽이 끌려가 빈자리가 생겨서 기둥으로 묶는다 -->
@@ -35,6 +24,8 @@
         <button type="button" id="rename-cancel" class="btn" data-esc>취소</button>
         <button type="submit" class="btn primary">저장</button>
       </div>
+      <!-- 둘이 가는 방의 방장에게만. 셋째가 들어오면 저절로 켜져서 손으로 켤 일은 드물다 -->
+      <button type="button" id="later-roles" class="link small" hidden>설문·역할도 쓰기</button>
       <!-- 방 삭제(방장): 설문·역할·숙소·메모·정산까지 모두 지워져 되돌릴 수 없다. 확인 창 뒤에 -->
       <button type="button" id="btn-delete-trip" class="link small danger-link">방 삭제</button>
     </form>
@@ -49,6 +40,18 @@
       <div id="next-actions" class="row wrap action-row"></div>
       <ol id="my-steps" class="progress-list" aria-label="내가 할 일" hidden></ol>
     </section>
+    <!-- 손님에게만: 카카오로 이어 두면 다른 기기에서도 나로. 지금 할 일이 먼저라 그 아래에 둔다.
+         닫으면 이 휴대폰에서는 다시 안 뜨고, 이름 메뉴의 "카카오 로그인"은 남는다 -->
+    <div id="guest-band" class="nudge-row guest-band" hidden>
+      <span>카카오로 로그인해 두면 다른 기기에서도 나로 들어오고, 다음 여행 방도 만들 수 있어요.</span>
+      <button type="button" id="guest-band-close" class="icon-btn" aria-label="닫기" title="닫기">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <span class="nudge-actions">
+        <a id="guest-link" th:href="@{/oauth2/authorization/kakao}" class="btn small">카카오 로그인</a>
+      </span>
+    </div>
     <!-- 날짜 맞추기: 방에 날짜가 없을 때만. 되는 날을 누르면 바로 저장되고, 겹치는 날로 좋은 후보 셋을 보인다 -->
     <section id="dates-card" class="ov-dates box stack" hidden>
       <div class="between"><h2>날짜 맞추기</h2><span id="dates-count" class="muted small"></span></div>
@@ -70,16 +73,16 @@
     <!-- 미리 걷는 회비. 낼 사람이 누르는 일이라 왼쪽 "할 일" 기둥에 둔다(날짜가 정해진 방에서 왼쪽만 일찍 끝나 PC 아래가 비지 않게).
          정하면 모두에게 "1인 얼마 · 누구에게 · 몇 명 냈어요", 다녀오면 남은 돈은 정산이 나눈다(trip.js drawDues) -->
     <section id="dues-card" class="ov-dues box stack" hidden></section>
-    <!-- 방장·총무만: 안 해도 여행이 굴러가는 일은 상자를 따로 펴지 않고 단추로만 둔다. 누르면 그 상자가 열린다(trip.js) -->
+    <!-- 안 해도 여행이 굴러가는 일은 상자를 따로 펴지 않고 단추로만 둔다. 누르면 그 상자가 열린다(trip.js) -->
     <section class="ov-later box stack">
       <h2>필요할 때만</h2>
       <div class="row wrap action-row">
         <button type="button" id="later-dues" class="btn small" hidden>회비 걷기</button>
         <button type="button" id="later-course" class="btn small" hidden>여행 코스 추천받기</button>
         <button type="button" id="later-meet" class="btn small" hidden>모이는 곳 정하기</button>
+        <button type="button" id="later-draw" class="btn small" hidden>방·침대 뽑기</button>
         <button type="button" id="later-talk" class="btn small" hidden>자동 알림 켜기</button>
-        <button type="button" id="later-roles" class="btn small" hidden>설문·역할도 쓰기</button>
-        <button type="button" class="btn small ai-only group-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 공지 쓰기</button>
+        <button type="button" class="btn small ai-only group-only host-only" data-ask="단톡에 보낼 준비 현황 공지 써 줘" hidden>AI로 공지 쓰기</button>
       </div>
     </section>
     <!-- 처음 온 사람과, 전날·여행 중의 휴대폰에서만. 접은 상자를 다 편다(trip.js renderNewcomer) -->
@@ -114,19 +117,16 @@
       </div>
       <div class="bar"><div id="survey-bar" class="fill"></div></div>
       <ul id="members" class="grid4"></ul>
-      <div class="row">
-        <input type="text" id="invite-link" readonly aria-label="초대 링크">
-        <button type="button" id="btn-copy-invite" class="btn">복사</button>
-      </div>
       <button type="button" id="btn-invite" class="btn block">친구 초대하기</button>
-      <!-- 방장만(trip.js). 링크 없이 친구 추가: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
-           새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. "수정"를 켠 동안만 보인다 -->
+      <!-- 복사가 막힌 브라우저에서만 나온다. 주소를 길게 눌러 복사하게(trip.js copyInviteLink) -->
+      <input type="text" id="invite-link" readonly aria-label="초대 링크" hidden>
+      <!-- 뒤의 둘은 방장이 "수정"을 켠 동안만(trip.js). 링크 없이 친구 추가: 링크를 안 누를 사람(할머니·아이)도 1인 금액에 넣는다.
+           새 링크: 뺀 손님이 옛 링크로 다시 들어오는 것까지 막고 싶을 때. 방 나가기는 이름 메뉴에 있다 -->
       <div class="row wrap people-acts">
-        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>+ 링크 없이 친구 추가</button>
+        <button type="button" id="btn-copy-invite" class="link small">초대 링크 복사</button>
         <button type="button" id="my-days" class="link small" aria-expanded="false" hidden>오는 날·가는 날</button>
+        <button type="button" id="add-name-only" class="link small" data-esc aria-expanded="false" hidden>링크 없이 친구 추가</button>
         <button type="button" id="renew-invite" class="link small" hidden>초대 링크 새로 만들기</button>
-        <!-- 못 가게 됐으면 스스로 나간다. 남은 사람끼리 1인 금액이 다시 나뉜다 -->
-        <button type="button" id="leave-trip" class="link small muted" hidden>방 나가기</button>
       </div>
       <div id="my-days-panel" class="stack tight" hidden></div>
       <form id="name-only-form" class="stack tight" hidden>
@@ -140,9 +140,9 @@
     <!-- 방·침대 뽑기: 서버가 섞고(몰래 다시 뽑아도 몇 번째인지 보인다), 화면은 이름이 잠깐 돌다 멈춘다 -->
     <section id="draw-card" class="ov-draw box stack" hidden>
       <div id="room-draw" class="stack">
-      <div class="between"><div class="with-help"><h2>방·침대 뽑기</h2><button type="button" class="help" data-esc aria-expanded="false" aria-label="설명 보기">?</button>
-        <p class="help-text" hidden>누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p></div><span id="draw-meta" class="muted small"></span></div>
-      <div class="between draw-controls">
+      <div class="between"><h2>방·침대 뽑기</h2><span id="draw-meta" class="muted small"></span></div>
+      <p id="draw-guide" class="muted small">누가 어느 방에서, 누가 침대에서 잘지 공평하게 뽑아요. 다시 뽑으면 몇 번째인지 모두에게 보여요.</p>
+      <div id="draw-controls" class="between draw-controls">
         <div class="stepper" aria-label="방 수">
           <button type="button" class="btn" id="draw-less" aria-label="방 하나 줄이기">−</button>
           <b id="draw-count"></b>
@@ -151,7 +151,10 @@
         <button type="button" id="btn-draw" class="btn">뽑기!</button>
       </div>
       <ol id="draw-result" class="draw-result"></ol>
-      <button type="button" id="btn-draw-share" class="btn block" hidden>친구들에게 알리기</button>
+      <div id="draw-done" class="between" hidden>
+        <button type="button" id="btn-draw-share" class="btn">친구들에게 알리기</button>
+        <button type="button" id="btn-draw-again" class="link small">다시 뽑기</button>
+      </div>
       </div>
       <!-- 여행 중에만. 누르면 바로 한 명이 걸리고 모두의 화면에 뜬다(trip.js renderDuty) -->
       <div id="duty-draw" class="stack" hidden>

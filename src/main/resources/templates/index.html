@@ -28,10 +28,10 @@
          home.js 가 메시지를 하나씩 띄운다. 움직임 줄이기를 켠 사람과 스크립트가 없을 때는 결과 화면이 그대로 보인다 -->
     <div class="phone-wrap">
     <!-- PC 에서 휴대폰 양옆에 뜨는 결과 세 장: 휴대폰 안은 문제(단톡방), 밖은 결과. 휴대폰 화면에서는 숨긴다 -->
-    <p class="float-card float-1" aria-hidden="true"><b>운전</b> 재현 <span>차가 있어서</span></p>
-    <p class="float-card float-2" aria-hidden="true"><b>총무</b> 도윤 <span>하고 싶다고 해서</span></p>
-    <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 숲속 독채 <span>1인 8만원</span></p>
-    <div class="phone" aria-label="겨울 펜션 계획으로 단톡방이 시끄러운 장면">
+    <p class="float-card float-1" aria-hidden="true"><b>운전</b> 준호 <span>차가 있어서</span></p>
+    <p class="float-card float-2" aria-hidden="true"><b>총무</b> 서연 <span>하고 싶다고 해서</span></p>
+    <p class="float-card float-3" aria-hidden="true"><b>숙소</b> 사천진 오션뷰 <span>1인 7.8만원</span></p>
+    <div class="phone" aria-label="강릉 여행 계획으로 단톡방이 시끄러운 장면">
       <div class="phone-screen">
         <div class="scene chat-scene">
         <div class="status-bar" aria-hidden="true">
@@ -41,65 +41,65 @@
             <svg width="25" height="12" viewBox="0 0 25 12"><rect x="0.5" y="0.5" width="21" height="11" rx="3" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="16" height="8" rx="1.5"/><rect x="23" y="4" width="1.5" height="4" rx=".75" opacity=".4"/></svg>
           </span>
         </div>
-          <div class="room-head"><span class="back" aria-hidden="true">‹</span><b>겨울 펜션 2박 3일 🔥</b><span class="count">8</span></div>
+          <div class="room-head"><span class="back" aria-hidden="true">‹</span><b>강릉 동기모임</b><span class="count">6</span></div>
           <ul class="chat-demo">
-            <li class="day"><span>2026년 11월 20일 금요일</span></li>
+            <li class="day"><span id="chat-day">어제</span></li>
             <li class="msg" data-step>
               <span class="pf" style="background:#7fa7d9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">도윤</span><div class="line"><p class="bubble">그래서 운전 누가 함</p><span class="time">오후 8:41</span></div></div>
+              <div><span class="who">지원</span><div class="line"><p class="bubble">그래서 운전 누가 함</p><span class="time">오후 8:41</span></div></div>
             </li>
             <li class="msg" data-step>
-              <span class="pf" style="background:#c9b27a"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">시우</span><div class="line"><p class="bubble">나 장롱면허인 거 알지 ㅎㅎ</p><span class="time">오후 8:41</span></div></div>
+              <span class="pf" style="background:#d9a3b8"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
+              <div><span class="who">하은</span><div class="line"><p class="bubble">나 장롱면허인 거 알지 ㅎㅎ</p><span class="time">오후 8:41</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#e6a57e"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
               <div><span class="who">서연</span><div class="line"><p class="bubble">난 다 좋아~ 아무 데나 ㄱㄱ</p><span class="time">오후 8:42</span></div></div>
             </li>
             <li class="msg" data-step>
-              <span class="pf" style="background:#b79ad9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">재현</span><div class="line"><p class="bubble">그럼 여기 어때 8명 된대</p><span class="time">오후 8:44</span></div></div>
+              <span class="pf" style="background:#c9b27a"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
+              <div><span class="who">태윤</span><div class="line"><p class="bubble">그럼 여기 어때 6명 된대</p><span class="time">오후 8:44</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#e6a57e"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
               <div><span class="who">서연</span><div class="line"><p class="bubble">엥 거긴 좀…</p><span class="time">오후 8:44</span></div></div>
             </li>
             <li class="msg" data-step>
-              <span class="pf" style="background:#86c5b8"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">하준</span><div class="line"><p class="bubble">헐 나 15일 회식 잡힘 ㅠㅠ</p><span class="time">오후 8:46</span></div></div>
+              <span class="pf" style="background:#b79ad9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
+              <div><span class="who">준호</span><div class="line"><p class="bubble">헐 나 금요일 회식 잡힘 ㅠㅠ</p><span class="time">오후 8:46</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#d9a3b8"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">예린</span><div class="line"><p class="bubble">아니</p><span class="time">오후 8:47</span></div></div>
+              <div><span class="who">하은</span><div class="line"><p class="bubble">아니</p><span class="time">오후 8:47</span></div></div>
             </li>
             <li class="msg next" data-step>
-              <div class="line"><p class="bubble">투표 3일 전에 올렸는데 왜 아직 다섯 명이야</p><span class="time">오후 8:47</span></div>
+              <div class="line"><p class="bubble">투표 3일 전에 올렸는데 왜 아직 세 명이야</p><span class="time">오후 8:47</span></div>
             </li>
             <li class="msg" data-step>
-              <span class="pf" style="background:#c9b27a"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">시우</span><div class="line"><p class="bubble">헐 지금 봄 ㅋㅋㅋㅋㅋ</p><span class="time">오후 8:49</span></div></div>
+              <span class="pf" style="background:#7fa7d9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
+              <div><span class="who">지원</span><div class="line"><p class="bubble">헐 지금 봄 ㅋㅋㅋㅋㅋ</p><span class="time">오후 8:49</span></div></div>
             </li>
             <li class="msg mine" data-step>
-              <div class="line"><span class="time"><span class="unread">7</span>오후 8:52</span>
+              <div class="line"><span class="time"><span class="unread">5</span>오후 8:52</span>
                 <a class="link-card" tabindex="-1">
                   <!-- 카톡에 실제로 뜨는 초대 그림 그대로 -->
-                  <img th:src="@{/img/share/invite-gapyeong.jpg}" alt="" width="1200" height="630" loading="lazy" decoding="async">
-                  <span class="link-title">'겨울 펜션 2박 3일' 여행에 초대받았어요</span>
+                  <img th:src="@{/img/share/invite-gangneung.jpg}" alt="" width="1200" height="630" loading="lazy" decoding="async">
+                  <span class="link-title">'강릉 동기모임' 여행에 초대받았어요</span>
                   <span class="link-desc">앱 설치 없이 1분이면 운전·총무까지 정해져요</span>
                   <span class="link-domain">tripmate-kr.up.railway.app</span>
                 </a></div>
             </li>
             <li class="msg" data-step>
-              <span class="pf" style="background:#9ccf8f"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">민지</span><div class="line"><p class="bubble">오 1분 컷 ㅋㅋㅋ 운전하면 기름값 안 내도 된대</p><span class="time">오후 8:53</span></div></div>
+              <span class="pf" style="background:#e6a57e"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
+              <div><span class="who">서연</span><div class="line"><p class="bubble">오 1분 컷 ㅋㅋㅋ 운전하면 기름값 안 내도 된대</p><span class="time">오후 8:53</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#b79ad9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">재현</span><div class="line"><p class="bubble">? 그럼 내가 함</p><span class="time">오후 8:53</span></div></div>
+              <div><span class="who">준호</span><div class="line"><p class="bubble">? 그럼 내가 함</p><span class="time">오후 8:53</span></div></div>
             </li>
             <li class="msg" data-step>
               <span class="pf" style="background:#7fa7d9"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="14" r="6.5" fill="#fff" fill-opacity=".92"/><path d="M5.5 33c1.6-6.4 6.6-10 12.5-10s10.9 3.6 12.5 10" fill="#fff" fill-opacity=".92"/></svg></span>
-              <div><span class="who">도윤</span><div class="line"><p class="bubble">운전 해결 ㅋㅋㅋㅋㅋㅋ</p><span class="time">오후 8:54</span></div></div>
+              <div><span class="who">지원</span><div class="line"><p class="bubble">운전 해결 ㅋㅋㅋㅋㅋㅋ</p><span class="time">오후 8:54</span></div></div>
             </li>
           </ul>
           <div class="chat-input" aria-hidden="true"><span class="plus">+</span><span class="field">메시지 입력</span><span class="send">#</span></div>
@@ -142,16 +142,16 @@
         <h2>운전한 사람이 기름값까지 내요?</h2>
         <p class="muted">똑같이 나누면 꼭 손해 보는 친구가 있어요. 출발 전에 규칙을 정해 두면 정산할 때 그대로 계산해 줘요.</p>
       </div>
-      <!-- 아직 후기가 없어 대신 셈을 그대로 보인다. 체험 방 재현 차와 같은 숫자다(TravelService: 거리 ÷ 연비 × 휘발유값, 100원 올림).
-           화면에 들어오면 거리, 기름값, 내 몫이 차례로 나온다 -->
+      <!-- 아직 후기가 없어 대신 셈을 그대로 보인다. 체험 방 준호 차와 같은 숫자다(TravelService: 거리 ÷ 연비 × 휘발유값, 100원 올림).
+           화면에 들어오면 거리, 오가는 값, 내 몫이 차례로 나온다 -->
       <div class="why box" data-reveal>
-        <h3>재현이 차를 타면 왜 7,400원이에요?</h3>
+        <h3>준호 차를 타면 왜 46,200원이에요?</h3>
         <ol class="why-steps">
-          <li><b>77km</b><span>모이는 곳에서 가평 숙소까지</span></li>
-          <li><b>11,000원</b><span>77km ÷ 연비 12km × 휘발유 1,700원</span></li>
-          <li><b>7,400원</b><span>왕복 22,000원 ÷ 같이 탄 3명 (운전한 재현이는 0원)</span></li>
+          <li><b>229km</b><span>준호 동네에서 강릉까지</span></li>
+          <li><b>92,400원</b><span>기름 34,500원 + 통행료 11,700원, 왕복이라 두 번</span></li>
+          <li><b>46,200원</b><span>92,400원 ÷ 같이 탄 2명 (운전한 준호는 0원)</span></li>
         </ol>
-        <p class="muted small">실제 방에서는 카카오 길찾기 거리와 통행료, 오피넷 휘발유값으로 계산해요.</p>
+        <p class="muted small">거리와 통행료는 카카오 길찾기, 기름은 연비 12km와 오피넷 휘발유값 1,804원으로 계산한 값이에요.</p>
       </div>
     </div>
     <div class="rule-grid" data-reveal>
@@ -166,20 +166,20 @@
       </article>
       <article class="duel-card rule-card">
         <p class="rule-q">술 안 마셨는데 술값도?</p>
-        <p class="rule-ex">술 48,000원 · 8명 중 6명 마심</p>
+        <p class="rule-ex">술 48,000원 · 6명 중 4명 마심</p>
         <ul class="tm-result">
-          <li class="rule-old"><span>N빵이면 안 마신 사람도</span><em>6,000원</em></li>
+          <li class="rule-old"><span>N빵이면 안 마신 사람도</span><em>8,000원</em></li>
           <li><span>규칙대로면 안 마신 2명</span><em>0원</em></li>
-          <li><span>마신 6명</span><em>8,000원씩</em></li>
+          <li><span>마신 4명</span><em>12,000원씩</em></li>
         </ul>
       </article>
       <article class="duel-card rule-card">
         <p class="rule-q">전날 빠진 친구 숙소비는?</p>
-        <p class="rule-ex">숙소 560,000원 · 8명 중 1명 전날 불참</p>
+        <p class="rule-ex">숙소 468,000원 · 6명 중 1명 전날 불참</p>
         <ul class="tm-result">
-          <li><span>"예약금 안 돌려줘요"면 빠진 친구도</span><em>70,000원</em></li>
+          <li><span>"예약금 안 돌려줘요"면 빠진 친구도</span><em>78,000원</em></li>
           <li><span>"돌려줘요"면 빠진 친구</span><em>0원</em></li>
-          <li><span>대신 남은 7명</span><em>80,000원씩</em></li>
+          <li><span>대신 남은 5명</span><em>93,600원씩</em></li>
         </ul>
       </article>
     </div>
@@ -196,23 +196,23 @@
         <p class="duel-label">카톡 투표</p>
         <div class="kvote">
           <p class="kvote-title">운전 누가 할래? 🚗</p>
-          <div class="kvote-row"><span>재현</span><i style="--w:40%"></i><b>2</b></div>
-          <div class="kvote-row"><span>민지</span><i style="--w:20%"></i><b>1</b></div>
-          <div class="kvote-row"><span>아무나 ㅋㅋ</span><i style="--w:40%"></i><b>2</b></div>
-          <p class="kvote-foot">8명 중 3명 안 읽음 · 마감 없음</p>
+          <div class="kvote-row"><span>준호</span><i style="--w:50%"></i><b>2</b></div>
+          <div class="kvote-row"><span>태윤</span><i style="--w:25%"></i><b>1</b></div>
+          <div class="kvote-row"><span>아무나 ㅋㅋ</span><i style="--w:25%"></i><b>1</b></div>
+          <p class="kvote-foot">6명 중 2명 안 읽음 · 마감 없음</p>
         </div>
-        <p class="duel-verdict">표가 갈렸는데 <b>안 읽은 사람도 있어요.</b> 결국 "그냥 재현이 해"로 끝나요.</p>
+        <p class="duel-verdict">표가 갈렸는데 <b>안 읽은 사람도 있어요.</b> 결국 "그냥 준호가 해"로 끝나요.</p>
       </article>
       <span class="duel-vs" aria-hidden="true">VS</span>
       <article class="duel-card tm-side">
         <p class="duel-label">TripMate</p>
         <ul class="tm-result">
-          <li><span><b>운전</b> 재현·민지</span><em>차가 있어서</em></li>
-          <li><span><b>총무</b> 도윤</span><em>하고 싶다고 해서</em></li>
-          <li><span><b>숙소</b> 숲속 독채</span><em>1인 8만원</em></li>
-          <li class="tm-total"><span>하준이 낼 돈(예상)</span><strong>107,000원</strong></li>
+          <li><span><b>운전</b> 준호·태윤</span><em>차가 있어서</em></li>
+          <li><span><b>총무</b> 서연</span><em>하고 싶다고 해서</em></li>
+          <li><span><b>숙소</b> 사천진 오션뷰 독채</span><em>1인 7.8만원</em></li>
+          <li class="tm-total"><span>지원이 낼 돈(예상)</span><strong>124,200원</strong></li>
         </ul>
-        <p class="duel-verdict"><b>왜 나인지 적혀 있으니</b> 재현이도 할 말이 없어요. 그대로 단톡방에 올리면 공지도 끝.</p>
+        <p class="duel-verdict"><b>왜 나인지 적혀 있으니</b> 준호도 할 말이 없어요. 그대로 단톡방에 올리면 공지도 끝.</p>
       </article>
     </div>
   </section>
@@ -222,20 +222,20 @@
        PC 는 오른쪽 휴대폰이 화면에 붙어 있고 내리는 만큼 바뀐다. 휴대폰은 글과 화면이 한 카드라 어디를 밀어도 넘어간다 -->
   <section id="how" class="section tour">
     <h2>다 정하고 나서도 챙길&nbsp;게&nbsp;많잖아요</h2>
-    <p class="muted">8명이 가평 2박 3일 가는 방이에요. 휴대폰 화면은 그림이 아니니 직접 눌러 보세요.</p>
+    <p class="muted">6명이 강릉 2박 3일 가는 방이에요. 휴대폰 화면은 그림이 아니니 직접 눌러 보세요.</p>
     <div class="tour-grid">
       <ol class="tour-steps">
         <li class="tour-step" data-scene="shopping">
           <span class="tour-no">1</span>
-          <p class="tour-when">3주 전</p>
+          <p class="tour-when">떠나기 전</p>
           <h3>메모 하나를 다 같이 봐요</h3>
-          <p class="muted">8명이 고기 한 번 구우면 삼겹살 1.7kg. 양은 세어 주고 글은 AI가 써 줘요. 마트에서는 줄을 눌러 담고, 멀티탭은 &quot;내가 할게&quot; 한 번이면 두 번 안 들고 와요.</p>
+          <p class="muted">6명이 고기 한 번 구우면 삼겹살 1.3kg. 양은 세어 주고 글은 AI가 써 줘요. 마트에서는 줄을 눌러 담고, 멀티탭은 &quot;내가 할게&quot; 한 번이면 두 번 안 들고 와요.</p>
         </li>
         <li class="tour-step" data-scene="dues">
           <span class="tour-no">2</span>
-          <p class="tour-when">3주 전</p>
-          <h3>회비 안 낸 시우는 콕</h3>
-          <p class="muted">단톡방에서 이름 부르기 미안하잖아요. 콕 누르면 시우한테만 카톡이 가요.</p>
+          <p class="tour-when">떠나기 전</p>
+          <h3>회비 안 낸 태윤이는 콕</h3>
+          <p class="muted">단톡방에서 이름 부르기 미안하잖아요. 콕 누르면 태윤이한테만 카톡이 가요.</p>
         </li>
         <li class="tour-step" data-scene="eve">
           <span class="tour-no">3</span>
@@ -290,13 +290,13 @@
       <div class="ai-talk-window night">
         <p class="ai-talk-head"><b>물어보기</b><span class="muted small">예시 대화</span></p>
         <div class="assistant-log" id="ai-talk-log">
-          <div class="bubble me">모이는 건 8시, 아니 8시 반. 엄마도 같이 가시고 보드게임은 내가 챙길게. 아 맞다 기름값 5만 2천 원 내가 냈어</div>
+          <div class="bubble me">나 토요일 밤에 먼저 가야 돼. 보드게임은 내가 챙길게, 마시멜로도 사자. 아 맞다 휴게소에서 3만 2천 원 내가 냈어</div>
           <div class="bubble ai"><span class="bubble-who">AI 답</span><div class="bubble-text">네 가지 챙겼어요. 맞는지 보고 저장해 주세요.</div></div>
         </div>
       </div>
     </div>
     <!-- 맨 위 영상과 같은 어두운 무대, 다른 움직임. 식탁 위 영수증을 실제 방에서 찍어 올려 정산이 바뀌는 데까지다.
-         종이는 그린 예시(가게 이름은 OO 으로 가림)이고 금액을 읽는 것은 실제 앱이다 -->
+         가게 이름은 지어낸 것이고, 영수증 종이만 그렸다. 휴대폰 속은 실제 방 화면이다 -->
     <article class="photo-show">
       <video class="clip bg-video" muted loop playsinline preload="none"
              aria-label="식탁 위 영수증을 휴대폰으로 찍으면 금액이 칸에 채워지고, 저장을 누르면 받을 돈이 나오는 화면"
@@ -307,7 +307,7 @@
   </section>
 
   <!-- 쉬어 가는 재미(흐름 사이에 끼면 끊겨서 다 보여 준 뒤에 둔다). 30초 미리 보기: 질문 셋으로 "나는 무슨 역할형?"을 바로 보여 준다. 공유하고 싶은 결과 한 줄이 목적.
-       실제 추천(RoleScorer + 헝가리안)은 8명 설문으로 하고, 여기는 같은 점수 규칙 일부로 혼자 보는 미리 보기다 -->
+       실제 추천(RoleScorer + 헝가리안)은 친구들 설문으로 하고, 여기는 같은 점수 규칙 일부로 혼자 보는 미리 보기다 -->
   <section class="section" id="quiz" data-reveal>
     <h2>나는 여행 가면 무슨 역할형일까?</h2>
     <p class="muted">세 개만 골라 보세요. 10초면 돼요.</p>
@@ -350,7 +350,7 @@
         <details><summary>내 정보는 누가 보나요?</summary><p>출발 동네와 이동이 불편한 사정은 본인과 방장만 봐요. AI에도 보내지 않고, 비밀번호는 저장하지 않아요.</p></details>
         <details><summary>친구들이 설문을 안 하면요?</summary><p>답한 사람끼리 먼저 정해지고, 늦게 답하면 그때 끼워 넣어요. 안 한 친구는 "콕 찌르기"로 부르면 돼요. 끝까지 링크를 안 누르는 친구는 방장이 이름만 추가해 두면 1인 금액이랑 정산에 같이 들어가요.</p></details>
         <details><summary>둘이나 혼자 가도 써요?</summary><p>돼요. 혼자면 설문·역할·투표가 빠지고 날짜, 숙소, 내 짐, 쓴 돈만 남아요. 둘이면 설문 없이 날짜랑 숙소만 같이 고르고 쓴 돈은 반씩 나눠요. 나중에 친구를 부르면 그대로 같이 써요.</p></details>
-        <details><summary>정산도 되나요?</summary><p>먼저 낸 돈을 적으면 "도윤 → 재현 53,200원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
+        <details><summary>정산도 되나요?</summary><p>먼저 낸 돈을 적으면 "민지 → 서연 54,900원"처럼 누가 누구에게 얼마 보낼지 나와요. 보냈으면 "보냈어요"를 눌러 지우면 돼요. 송금은 토스나 카카오페이처럼 원래 쓰던 앱으로 해요.</p></details>
         <details><summary>알림이 안 오면 까먹지 않을까요?</summary><p>날짜나 숙소를 정하면 친구 방 화면에 저절로 떠요. 같은 소식이 카톡으로도 가는 건 아직 준비 중이에요. 그때까지는 "공유하기"를 눌러 단톡방에 올리면 돼요.</p></details>
       </div>
       <div>
@@ -360,7 +360,7 @@
         <details><summary>숙소 예약도 해 주나요?</summary><p>아니요. 단추 한 번이면 설문에 맞는 숙소를 지도에서 골라 줘요. 투표하고 추가 요금까지 더한 1인 금액도 보여 줘요. 빈방이랑 예약은 원래 보던 사이트에서 확인하면 돼요.</p></details>
         <details><summary>회비를 걷었는데 모자라면요?</summary><p>총무가 쓴 돈을 적으면 회비가 얼마 남았는지 떠요. 모자라면 "1인 얼마씩 더 걷기"를 눌러도 되고, 그냥 두면 다녀와서 모자란 만큼 나눠 줘요. 남은 돈도 똑같이 돌려받아요.</p></details>
         <details><summary>차를 빌리면 렌트비는요?</summary><p>차를 돌려주고 나온 금액을 "렌트비"로 적으면 그 차에 탄 사람끼리 나눠요. 나중에 하이패스나 과태료가 더 나오면 한 줄 더 적으면 돼요.</p></details>
-        <details><summary>영수증에 찍힌 예상 금액을 바로 보내나요?</summary><p>아니요. 떠나기 전에 얼마쯤 들지 미리 보는 금액이에요. 진짜 보낼 돈은 다녀와서 쓴 돈을 적으면 정산에 "나는 32,000원 보내면 돼요"처럼 나와요. 회비를 걷은 방은 총무하고만 주고받으면 돼요.</p></details>
+        <details><summary>영수증에 찍힌 예상 금액을 바로 보내나요?</summary><p>아니요. 떠나기 전에 얼마쯤 들지 미리 보는 금액이에요. 진짜 보낼 돈은 다녀와서 쓴 돈을 적으면 정산에 "나는 54,900원 보내면 돼요"처럼 나와요. 회비를 걷은 방은 총무하고만 주고받으면 돼요.</p></details>
         <details><summary>여행 가서도 쓸 일이 있어요?</summary><p>방장이 추천받아 정한 날짜별 코스를 지도에서 보고, 가는 길에 들를 마트도 골라 둬요. 숙소 비밀번호는 메모해 두고 다 같이 봐요. 근처 식당·카페를 지도로 찾고, 설거지나 고기 구울 사람을 뽑고, 먼저 낸 돈을 그 자리에서 적어요. 장 볼 때는 담은 걸 하나씩 눌러 표시해요.</p></details>
         <details><summary>다음에 또 가면 처음부터 다시 해요?</summary><p>아니요. 다녀온 방에서 "2탄 방 열기"를 누르면 친구들과 규칙, 지난번 설문 답까지 그대로 와요. 3탄, 4탄도 돼요.</p></details>
       </div>

@@ -131,12 +131,21 @@ function renderQuestion(question) {
   $('#q-count').text(counterText());
   $('#q-title').text(question.title);
   $('#q-note').text(question.note || '').prop('hidden', !question.note);
+  $('#btn-next').prop('hidden', true);
   // 고르기 단추만 두 칸 격자. 달력·입력칸·여러 개 고르기는 한 줄로(격자에 넣으면 PC 에서 달력이 좁은 칸에 낀다)
   var box = $('#q-options').empty().toggleClass('single', !!question.type);
   if (question.type === 'dates') renderDates(box);
   else if (question.type === 'departure') renderDeparture(box);
   else if (question.type === 'avoid') renderAvoid(box);
   else renderChoices(question, box);
+}
+
+// 달력·입력칸·여러 개 고르기 장의 "다음". 누르면 그 장의 답을 담고 넘어간다
+function nextButton(keepAnswers) {
+  return $('#btn-next').prop('hidden', false).off('click').click(function () {
+    keepAnswers();
+    goToStep(step + 1);
+  });
 }
 
 // 하나 고르면 바로 다음 장
@@ -163,10 +172,7 @@ function renderDeparture(box) {
       $(this).attr('aria-pressed', answers.separateDeparture);
       refresh();
     });
-  var next = $('<button type="button" class="btn primary block">').click(function () {
-    answers.departure = field.val().trim() || null;
-    goToStep(step + 1);
-  });
+  var next = nextButton(function () { answers.departure = field.val().trim() || null; });
   // 날짜 장("3일 골랐어요 · 다음")처럼 단추가 지금 무엇이 넘어가는지 말한다.
   // 따로 출발만 골라도 "다음"이다. "건너뛰기"라고 하면 방금 고른 것이 버려지는 줄 안다
   var refresh = function () {
@@ -179,24 +185,21 @@ function renderDeparture(box) {
     if (e.key === 'Enter' && !e.originalEvent.isComposing) next.click();
   });
   refresh();
-  box.append(field, $('<div class="toggles">').append(separate), next);
+  box.append(field, $('<div class="toggles">').append(separate));
   if (!answers.departure) field.trigger('focus');
 }
 
 // 되는 날 달력. 다음을 누르면 바로 저장한다
 function renderDates(box) {
-  var cal = $('<div>');
-  var next = $('<button type="button" class="btn primary block">');
-  var refresh = function () { next.text(myDates.size ? myDates.size + '일 골랐어요 · 다음' : '아직 몰라요 · 다음'); };
-  var available = dateBoard ? dateBoard.available : {};
-  box.append(cal, next);   // 달 고르기 줄이 자리를 재므로 그리기 전에 붙인다
-  availabilityCalendar(cal, { mine: myDates, available: available, total: appMembersOf(trip).length,
-    editable: true, onChange: refresh });
-  next.click(function () {
+  var cal = $('<div>').appendTo(box);   // 달 고르기 줄이 자리를 재므로 그리기 전에 붙인다
+  var next = nextButton(function () {
     if (myDates.size || hadDates) saveDates();   // 골랐던 날을 다 지운 것도 저장한다
     hadDates = myDates.size > 0;
-    goToStep(step + 1);
   });
+  var refresh = function () { next.text(myDates.size ? myDates.size + '일 골랐어요 · 다음' : '아직 몰라요 · 다음'); };
+  var available = dateBoard ? dateBoard.available : {};
+  availabilityCalendar(cal, { mine: myDates, available: available, total: appMembersOf(trip).length,
+    editable: true, onChange: refresh });
   refresh();
 }
 
@@ -214,7 +217,11 @@ function renderAvoid(box) {
   var mobility = answers.mobilityLimited;
   var wantChips = $('<div class="toggle-grid two">');
   var avoidChips = $('<div class="toggle-grid two">');
-  var next = $('<button type="button" class="btn primary block">');
+  var next = nextButton(function () {
+    answers.want = want;
+    answers.avoid = avoid;
+    answers.mobilityLimited = mobility;
+  });
   var paint = function () {
     wantChips.children().each(function () { $(this).attr('aria-pressed', want.indexOf($(this).data('chore')) >= 0); });
     avoidChips.children('[data-chore]').each(function () {
@@ -238,12 +245,6 @@ function renderAvoid(box) {
     $(this).attr('aria-pressed', mobility);
     paint();
   }).appendTo(avoidChips);
-  next.click(function () {
-    answers.want = want;
-    answers.avoid = avoid;
-    answers.mobilityLimited = mobility;
-    goToStep(step + 1);
-  });
   var avoidRow = $('<div class="chore-row">').append($('<p class="strong">').text('피하고 싶은 일'), avoidChips,
     $('<p class="muted small">').text('이동 사정은 본인과 방장만 봐요.'));
   var openAvoid = $('<button type="button" class="link">').text('피하고 싶은 일도 있어요').click(function () {
@@ -254,7 +255,7 @@ function renderAvoid(box) {
   avoidRow.prop('hidden', !hasAvoid);
   paint();
   box.append(
-    $('<div class="chore-row">').append(wantChips), openAvoid, avoidRow, next);
+    $('<div class="chore-row">').append(wantChips), openAvoid, avoidRow);
 }
 
 // 한 줄에서 켜고 끈다. 켜면 다른 줄의 같은 일은 끄고, 한도를 넘으면 먼저 고른 것부터 끈다
@@ -415,6 +416,7 @@ function showVoteButton() {
 // AI 가 쓰는 동안 몇 초 걸려서 카드 자리를 먼저 열어 둔다
 var travelType = null;
 function loadTravelType(again) {
+  var before = travelType;
   $('#travel-type').prop('hidden', false);
   $('#type-name').text('유형 짓는 중…');
   $('#type-line, #type-tags, #type-note').text('');
@@ -428,6 +430,10 @@ function loadTravelType(again) {
     $('#type-note').text(type.ai ? 'AI가 내 답과 하고 싶은 것을 읽고 지었어요. 마음에 안 들면 다시 지을 수 있어요.'
         : '쉬는 편인지 노는 편인지, 계획을 얼마나 짜는지 보고 9가지 중에서 골랐어요.');
     $('#btn-type-again').prop('hidden', !type.ai);
+    // 한도에 걸리면 서버가 전에 지은 이름을 그대로 준다. 누른 것이 안 먹은 줄 알지 않게 알린다
+    if (again === true && before && before.name === type.name) {
+      showToast('지금은 새로 짓지 못했어요. 나중에 다시 눌러 주세요.');
+    }
   }).fail(function () {
     $('#type-name').text('유형을 못 지었어요');
     $('#type-note').text('조금 뒤 "다른 이름으로 다시 짓기"를 눌러 주세요.');

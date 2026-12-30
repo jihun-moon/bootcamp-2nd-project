@@ -5,12 +5,6 @@
 var HEAT_LEVELS = 4; // 많이 겹친 날일수록 진하게, 4단계
 var MONTHS_SHOWN = 12; // 이번 달부터 열두 달. 되는 날은 서버도 1년 안만 받는다
 
-function addDays(key, days) {
-  var date = new Date(key + 'T00:00:00');
-  date.setDate(date.getDate() + days);
-  return isoDate(date);
-}
-
 // 달력 한 달: 머리(이전·다음 달 단추)와 달 고르기 줄(먼 달도 한 번에), 요일 줄을 그리고, 날짜 칸은 dayCell(date, todayKey) 가 만든다.
 // 지난 달로는 못 가고, 이번 달은 이번 주부터 그린다(월말에 못 누르는 회색 날만 넉 줄이 보였다). 되는 날 달력(아래)과 방 만들기 달력(trip-new.js)이 같이 쓴다
 // renderMonth($('#cal'), shown, function (month) { shown = month; draw(); }, dayCell)

@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.ShareText;
 import com.tripmate.dto.AssistantDto.Action;
 import com.tripmate.dto.CarDto;
 import com.tripmate.dto.NudgeDto;
@@ -173,9 +174,9 @@ public class AssistantActions {
             throw new NotPossible("남이 낸 돈은 방장이나 총무만 적는다. 낸 사람이 직접 적으면 된다");
         }
         var memo = request.memo() == null ? "" : " · " + request.memo();
-        var detail = request.kind().getLabel() + memo + " · " + names(tripId, me, List.of(payerId)) + " 님이 냄";
+        var detail = request.kind().getLabel() + memo + " · " + moneyNames(tripId, me, List.of(payerId)) + " 님이 냄";
         if (request.sharerIds() != null && !request.sharerIds().isEmpty()) {
-            detail += " · " + names(tripId, me, request.sharerIds()) + "만 나눔";
+            detail += " · " + moneyNames(tripId, me, request.sharerIds()) + "만 나눔";
         }
         var spentOn = request.spentOn() == null ? spentToday(request.kind(), tripId, me) : request.spentOn();
         if (spentOn != null) detail += " · " + KOREAN_DAY.format(spentOn);
@@ -363,9 +364,12 @@ public class AssistantActions {
                 .orElseThrow(() -> new NotPossible("숙소 후보에 없다"));
     }
 
+    // 이름은 AI 가 적은 것이라 다른 사이트로 가는 링크여도 그럴듯해 보인다. 어디로 가는 링크인지 같이 보인다
     private Action addStay(StayDto.CreateRequest request) {
         var title = Objects.requireNonNullElse(request.title(), "숙소 링크");
-        var detail = request.price() == null ? "후보에 추가해요" : won(request.price()) + " · 후보에 추가해요";
+        var price = request.price() == null ? "" : won(request.price()) + " · ";
+        var site = Objects.requireNonNullElse(StayService.hostOf(ShareText.of(request.url()).url()), "알 수 없는");
+        var detail = price + site + " 링크를 후보에 추가해요";
         return new Action(title, detail, "추가", "POST", "/stays", request);
     }
 
@@ -489,6 +493,7 @@ public class AssistantActions {
 
     // 그 사이 누가 내 카드를 옮겼으면 저장 API 가 409 를 주도록 지금 본 version 을 같이 넣는다
     private Action setRole(JsonNode input, Long tripId, Member me) {
+        roleService.requireHostAfterTrip(tripId, me);
         var memberId = idOrMine(input, "memberId", me);
         var name = nameOrMe(memberId, tripId, me);
         var board = roleService.board(tripId);
@@ -613,12 +618,15 @@ public class AssistantActions {
         if (!me.isHost() && !List.of(fromId, toId).contains(me.getId())) {
             throw new NotPossible("보낸 사람, 받은 사람, 방장만 적는다");
         }
-        var transfer = settleService.board(tripId).transfers().stream()
+        var board = settleService.board(tripId);
+        var transfer = board.transfers().stream()
                 .filter(each -> each.fromId().equals(fromId) && each.toId().equals(toId)).findFirst()
                 .orElseThrow(() -> new NotPossible("정산에 그 두 사람 사이 보낼 돈이 없다"));
-        var detail = nameOrMe(fromId, tripId, me) + " · 보냈다고 적어요";
+        var from = fromId.equals(me.getId()) ? "나" : transfer.fromName() + " 님";
+        var detail = from + " · 보냈다고 적어요";
         return new Action(transfer.toName() + " 님께 " + won(transfer.amount()), detail, "보냈어요", "POST",
-                "/payments", new SettleDto.PaymentRequest(fromId, toId, transfer.amount()));
+                "/payments", new SettleDto.PaymentRequest(fromId, toId, transfer.amount(),
+                board.payments().stream().mapToLong(SettleDto.Paid::id).max().orElse(0)));
     }
 
     private enum Screen {
@@ -664,6 +672,17 @@ public class AssistantActions {
     private String names(Long tripId, Member me, Collection<Long> memberIds) {
         var found = tripService.find(tripId, me).members().stream()
                 .filter(member -> memberIds.contains(member.id())).map(TripDto.MemberResponse::name).toList();
+        if (found.size() != memberIds.size()) throw new NotPossible("이 방에 없는 사람이다");
+        return String.join(", ", found);
+    }
+
+    // 쓴 돈에는 떠난 뒤에 나간 사람도 넣는다. 빼면 줄을 고칠 때 그 사람 몫이 남은 사람에게 옮겨진다
+    private String moneyNames(Long tripId, Member me, Collection<Long> memberIds) {
+        var members = tripService.find(tripId, me).members().stream()
+                .filter(member -> memberIds.contains(member.id())).map(TripDto.MemberResponse::name);
+        var left = settleService.board(tripId).leftMembers().stream()
+                .filter(member -> memberIds.contains(member.id())).map(SettleDto.LeftMember::name);
+        var found = Stream.concat(members, left).toList();
         if (found.size() != memberIds.size()) throw new NotPossible("이 방에 없는 사람이다");
         return String.join(", ", found);
     }

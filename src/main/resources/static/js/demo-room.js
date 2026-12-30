@@ -1,18 +1,19 @@
 // 체험 방 안의 단추. 체험 방(demo.js)과 소개 페이지 휴대폰(home.js)이 같은 화면(trip/demo.html 의 room 조각)을 쓴다.
-// 서버에 저장하지 않고 화면만 바꾼다. 나는 하준이고, 내가 누르면 친구도 뒤따라 움직여서 여럿이 쓰는 방처럼 보인다.
+// 서버에 저장하지 않고 화면만 바꾼다. 나는 지원이고, 내가 누르면 친구도 뒤따라 움직여서 여럿이 쓰는 방처럼 보인다.
 // 무엇을 했는지는 room 에 'demo:did' 로 알린다: room.on('demo:did', function (e, what, message) { ... })
-var TREASURER = '총무·일정'; // 방장이나 지금 총무만 넣고 뺀다. 하준은 둘 다 아니다
+var TREASURER = '총무·일정'; // 방장이나 지금 총무만 넣고 뺀다. 지원은 둘 다 아니다
 var NO_ROLE = '역할 없는 친구';
-var DEMO_ME = '하준';
-var DEMO_NAMES = ['재현', '민지', '도윤', '서연', '하준', '지우', '예린', '시우'];
+var DEMO_ME = '지원';
+var DEMO_NAMES = ['민지', '준호', '서연', '태윤', '지원', '하은'];
+var TRIP_START = exampleFriday();
 var DUTY_SPINS = 10;
 var dutyTimer = null;
-var PAID_MS = 1300;     // 시우가 "냈어요"를 누르고 화면이 닫히기까지
+var PAID_MS = 1300;     // 태윤이 "냈어요"를 누르고 화면이 닫히기까지
 var FRIEND_MS = 1400; // 내가 누른 뒤 친구가 따라 움직이기까지
 var MEMO_SAVED_MS = 1000;
 
 // 실제 방의 기본 목록(ShoppingItem, PackingService)과 같은 이름·차례
-var DEMO_BRING = [['블루투스 스피커', '1개', '지우'], ['멀티탭', '2개'], ['보드게임', '2개'], ['트럼프 카드', '1벌'],
+var DEMO_BRING = [['블루투스 스피커', '1개', '하은'], ['멀티탭', '2개'], ['보드게임', '1개'], ['트럼프 카드', '1벌'],
   ['소화제', '1통'], ['진통제', '1통'], ['밴드', '1통']];
 var NOBODY = '아직 아무도 안 챙겨요';
 var MINE = '내가 챙길 것';
@@ -25,13 +26,21 @@ function bindDemoRoom(room) {
   if (CAN_SHARE || room.closest('.live-room').length) {
     room.find('[data-phone]').text(function () { return this.dataset.phone; });
   }
+  fillTripDays();
   fillDemoLists(room);
+  foldList(room.find('.settle-list'), 1, '다른 친구 송금', '건');
+  foldList(room.find('.settle-paid'), 3, '송금', '건');
   room.on('click', '[data-vote]', function () { demoVote(room, $(this)); });
   room.on('click', '[data-claim]', function () { demoClaim(room, $(this).closest('.shop-row')); });
   room.on('click', '[data-release]', function () { moveBringRow(room, $(this).closest('.shop-row'), null); });
   room.on('click', '[data-remove]', function () { demoRemove(room, $(this).closest('.shop-row')); });
   room.on('click', '.list-view button', function () { showDemoList(room, this.dataset.view); });
   room.on('click', '[data-step]', function () { demoStep(room, $(this)); });
+  room.on('click', '.plan-edit', function () {
+    var plan = room.find('.shop-plan');
+    plan.prop('hidden', !plan.prop('hidden'));
+    editButton($(this), '살 양 기준', plan.prop('hidden') ? null : '완료');
+  });
   room.on('click', '.plan-choice button', function () {
     $(this).attr('aria-pressed', true).siblings().attr('aria-pressed', false);
     countDemoPlan(room);
@@ -58,7 +67,7 @@ function bindDemoRoom(room) {
   room.on('click', '[data-ride]', function () { demoRide(room, this.dataset.ride); });
   room.on('click', '#duty-kinds .toggle', function () { drawDemoDuty(room, $(this).text(), DUTY_SPINS); });
   // 가방에 넣은 줄 표시
-  room.on('click', '.basket', function () {
+  room.on('click', '.shop-check', function () {
     var inBasket = $(this).attr('aria-pressed') !== 'true';
     $(this).attr('aria-pressed', inBasket).closest('.shop-row').toggleClass('in-basket', inBasket);
     $(this).find('.progress-mark').text(inBasket ? '✓' : '');
@@ -78,11 +87,20 @@ function bindDemoRoom(room) {
     this.hidden = true;
     showFirst(grid.find('.ov-rules'));
   });
-  // 접어 둔 줄 펼치기("펼쳐 보기", "+3 더 보기")
-  room.on('click', '[data-demo-more]', function () {
-    var fold = $(this).closest('li');
-    fold.siblings().prop('hidden', false);
-    fold.remove();
+  room.on('click', '[data-other-days]', function () {
+    $(this).siblings('section').prop('hidden', false);
+    this.remove();
+  });
+}
+
+// 예시 여행의 날짜를 채운다. 체험 방 머리와 소개 페이지 단톡방에도 같은 여행이 나와서 화면 전체에서 찾는다
+function fillTripDays() {
+  var period = formatPeriod(TRIP_START, addDays(TRIP_START, 2));   // 1월 15일(금) ~ 17일(일) · 2박 3일
+  $('.trip-when').text('강릉 · ' + period + ' · ' + DEMO_NAMES.length + '명');
+  $('.dday').text(coverLine('강릉', TRIP_START));
+  $('[data-day]').text(function () {
+    var nth = Number(this.dataset.day);
+    return (nth ? nth + 1 + '일째 ' : '첫날 ') + dayLabel(addDays(TRIP_START, nth));
   });
 }
 
@@ -106,14 +124,15 @@ function demoVote(room, button) {
   room.find('[data-vote]').each(function () {
     var mine = this === button[0] && !wasMine;
     var voters = $(this).siblings('.voters');
-    // "4표 · 재현, 도윤, 서연, 예린" 에서 이름만
-    var names = voters.text().split(' · ').pop().split(', ').filter(function (name) { return name !== DEMO_ME; });
+    // "4표 · 민지, 준호, 서연, 하은" 에서 이름만. 아무도 안 눌렀으면 "아직 표 없음"
+    var names = DEMO_NAMES.filter(function (name) { return name !== DEMO_ME && voters.text().indexOf(name) >= 0; });
     if (mine) names.push(DEMO_ME);
-    voters.text(names.length + '표 · ' + names.join(', '));
-    $(this).toggleClass('primary', mine).attr('aria-pressed', mine).text(mine ? '내 표 ✓' : '투표하기');
+    voters.text(names.length ? names.length + '표 · ' + names.join(', ') : '아직 표 없음');
+    $(this).attr('aria-pressed', mine).text(mine ? '내 표 ✓' : '투표하기');
   });
-  room.find('.vote-count').text('3곳 · 표 ' + (wasMine ? 7 : 8) + '/8');
-  room.find('.my-vote').text('3곳 · 내 표 ' + (wasMine ? 0 : 1) + '/1');
+  var bestVotes = room.find('.stay.best .voters').text().split(' · ')[0];   // "5표 · 민지, 준호, …" 에서 5표
+  room.find('.vote-lead').text('지금 1등 사천진 오션뷰 독채 ' + bestVotes);
+  room.find('.vote-count').text('3곳 · 6명 중 ' + (wasMine ? 5 : 6) + '명 투표');
   drawNext(room, !wasMine);
   if (wasMine) return;
   delight(button);
@@ -161,13 +180,7 @@ function appendDemoRow(room, list, line) {
 function demoRow(list, line) {
   var row = $('<li class="shop-row">');
   var isMine = list === 'packing' || line[2] === DEMO_ME;
-  if (isMine) {
-    row.append($('<button type="button" class="basket" aria-pressed="false">').attr('aria-label', line[0] + ' 챙겼어요')
-      .append('<span class="progress-mark" aria-hidden="true"></span>'));
-  }
-  var name = $('<div class="shop-name">').append($('<span class="strong">').text(line[0]));
-  if (line[1]) name.append($('<b class="shop-qty">').text(line[1]));
-  row.append(name);
+  row.append(isMine ? shopCheck(line[0], line[1], false) : shopName(line[0], line[1]));
   if (list !== 'packing' && isMine) {
     return row.append('<button type="button" class="link small" data-release>취소</button>');
   }
@@ -304,6 +317,11 @@ function countDemoPlan(room) {
   add('일회용품', '나무젓가락', people * (bbqMeals + breakfasts), '벌');
   add('일회용품', '물티슈', 2, '팩');
   drawAmounts(room.find('.amounts'), items);
+  var basis = [people + '명', DEMO_NIGHTS + '박',
+    '고기 ' + bbqMeals + '번' + (bbqMeals ? '(1인 ' + room.find('.plan-meat').text() + ')' : '')];
+  if (breakfasts) basis.push('아침 ' + breakfasts + '번');
+  if (drinkers) basis.push('술 ' + drinkers + '명(' + room.find('.plan-drink [aria-pressed="true"]').text() + ')');
+  room.find('.plan-basis').text(basis.join(' · ') + '으로 셌어요.');
   room.find('.plan-meat, .plan-kind').closest('.shop-plan > .between').prop('hidden', !bbqMeals);
   room.find('.plan-drink').parent().prop('hidden', !drinkers);
 }
@@ -318,7 +336,7 @@ function rowName(row) {
 
 function demoClaim(room, row) {
   moveBringRow(room, row, DEMO_ME);
-  room.trigger('demo:did', ['claim', '내가 챙길 것에 추가했어요. 친구들에게는 "하준이 챙겨요"로 보여요.']);
+  room.trigger('demo:did', ['claim', '내가 챙길 것에 추가했어요. 친구들에게는 "지원이 챙겨요"로 보여요.']);
   if (room.data('friend-claimed')) return;
   room.data('friend-claimed', true);
   setTimeout(function () { friendClaims(room); }, FRIEND_MS);
@@ -331,13 +349,13 @@ function moveBringRow(room, row, who) {
   hideEmptyGroups(room);
 }
 
-// 내가 하나 맡으면 예린이가 다른 하나를 맡는다
+// 내가 하나 맡으면 하은이가 다른 하나를 맡는다
 function friendClaims(room) {
   var row = room.find('[data-group="' + NOBODY + '"] .shop-row:not([hidden])').first();
   if (!row.length) return;
-  moveBringRow(room, row, '예린');
+  moveBringRow(room, row, '하은');
   room.find('[data-group="' + FRIENDS + '"] .shop-row').last().addClass('just-changed');
-  room.trigger('demo:did', ['friend', '예린이가 방금 ' + rowName(row) + withObject(row) + ' 챙기기로 했어요.']);
+  room.trigger('demo:did', ['friend', '하은이가 방금 ' + rowName(row) + withObject(row) + ' 챙기기로 했어요.']);
 }
 
 function withObject(row) {
@@ -350,7 +368,7 @@ function withObject(row) {
 function demoRemove(room, row) {
   var name = rowName(row);
   var isPacking = row.closest('[data-list]').data('list') === 'packing';
-  var restored = $('<li class="shop-row">').append($('<div class="shop-name">').append($('<span>').text(name)));
+  var restored = $('<li class="shop-row">').append(shopName(name));
   var restore = function () {
     row.prop('hidden', false);
     restored.remove();
@@ -480,11 +498,17 @@ function moveDemoCard(room, card, role) {
 }
 
 // 카톡으로 가는 글. 말투와 값은 서버가 보내는 것과 같다(NudgeService, ReminderService)
-var DUES_TALK = { owner: '시우 휴대폰', date: '12월 25일 금요일', time: '9:12',
-  text: '[겨울 펜션 2박 3일] 하준 님이 콕! 회비 보내기 남았어요.' };
-var EVE_TALK = { owner: '내 휴대폰', date: '1월 14일 목요일', time: '7:00',
-  text: '[겨울 펜션 2박 3일] 내일 출발이에요.\n민지 차 · 오전 8시 · 수원역 4번 출구\n숙소: 숲속 독채 펜션{bring}'
-    + '\n첫날 코스: OO막국수 → OO수목원 → 가평 OO마트' };
+var DUES_TALK = { owner: '태윤 휴대폰', day: isoDate(today()), time: '9:12',
+  text: '[강릉 동기모임] 지원 님이 콕! 회비 보내기 남았어요.' };
+var EVE_TALK = { owner: '내 휴대폰', day: addDays(TRIP_START, -1), time: '7:00',
+  text: '[강릉 동기모임] 내일 출발이에요.\n준호 차 · 오전 8시 · 합정역 2번 출구\n숙소: 사천진 오션뷰 독채{bring}'
+    + '\n첫날 코스: 초당순두부마을 → 경포호 → 사천농협 하나로마트' };
+
+// "2027-01-14" -> "1월 14일 목요일"(휴대폰 잠금 화면)
+function longDay(iso) {
+  var day = new Date(iso + 'T00:00:00');
+  return day.getMonth() + 1 + '월 ' + day.getDate() + '일 ' + WEEKDAYS[day.getDay()] + '요일';
+}
 
 // 잠금 화면에 카톡이 온 모습. 알림을 누르면(잠금 화면 어디든) opened 를 부르고 닫힌다
 function showTalk(holder, talk, opened) {
@@ -494,28 +518,28 @@ function showTalk(holder, talk, opened) {
     $('<span class="push-text">').text(talk.text),
     $('<span class="push-open">').text('열어 보기'));
   var lock = $('<div class="lock-screen">').append($('<span class="lock-owner">').text(talk.owner),
-    $('<p class="lock-date">').text(talk.date), $('<p class="lock-time">').text(talk.time), push);
+    $('<p class="lock-date">').text(longDay(talk.day)), $('<p class="lock-time">').text(talk.time), push);
   holder.find('.lock-screen').remove();
   holder.append(lock);
   buzz(STAMP_BUZZ);
   lock.one('click', function () { opened(lock); });
 }
 
-// 시우를 콕 찌르면 시우 휴대폰에 카톡이 울리고, 그걸 열면 회비를 낸다
+// 태윤을 콕 찌르면 태윤 휴대폰에 카톡이 울리고, 그걸 열면 회비를 낸다
 function demoPoke(room, button) {
   button.prop('disabled', true).text('찔렀어요');
-  room.trigger('demo:did', ['poke', '콕 찔렀어요. 시우한테 카톡이 가요.']);
+  room.trigger('demo:did', ['poke', '콕 찔렀어요. 태윤이한테 카톡이 가요.']);
   room.trigger('demo:talk', [DUES_TALK, function (lock) {
     lock.addClass('paid').append($('<p class="lock-paid">').append($('<b>').text('✓ 100,000원'), ' 회비 냈어요'));
     setTimeout(function () {
       lock.remove();
       room.trigger('demo:talk-closed');
       button.closest('.nudge').addClass('just-changed').empty()
-        .append($('<span class="strong small">').text('✓ 시우가 방금 회비를 냈어요'));
-      room.find('.dues-count').text('7/7명 냈어요');
-      room.find('.dues-pot').text('회비 800,000원이 다 모였어요 (총무 몫 포함)');
+        .append($('<span class="strong small">').text('✓ 태윤이가 방금 회비를 냈어요'));
+      room.find('.dues-count').text('5/5명 냈어요');
+      room.find('.dues-pot').text('회비 600,000원이 다 모였어요 (총무 몫 포함)');
       room.find('.dues-bar').css('width', '100%');
-      room.trigger('demo:did', ['friend', '시우가 방금 회비를 냈어요.']);
+      room.trigger('demo:did', ['friend', '태윤이가 방금 회비를 냈어요.']);
     }, PAID_MS);
   }]);
 }
@@ -528,20 +552,20 @@ function demoEve(room) {
     lock.remove();
     room.trigger('demo:talk-closed');
     restartAnimation(room.find('.car.mine')[0], 'just-changed');
-    room.trigger('demo:did', ['eve', '내일은 민지 차예요. 오전 8시, 수원역!']);
+    room.trigger('demo:did', ['eve', '내일은 준호 차예요. 오전 8시, 합정역!']);
   }]);
 }
 
 function demoReceive(room, button) {
   var done = button.attr('aria-pressed') !== 'true';
   button.attr('aria-pressed', done).text(done ? '✓ 받음' : '받았어요').closest('.settle-row').toggleClass('done', done);
-  room.find('.settle-head').text(done ? '정산 끝! 더 주고받을 돈이 없어요' : '나는 10,600원 받아요');
+  room.find('.settle-head').text(done ? '정산 끝! 더 주고받을 돈이 없어요' : '나는 30,200원 받아요');
   if (!done) return;
   delight(button);
   room.trigger('demo:did', ['received', '정산 끝! 내 몫은 다 맞췄어요.']);
 }
 
-// 재현 차(jaehyun), 민지 차(minji), 따로 가기(alone)
+// 준호 차(junho), 태윤 차(taeyun), 따로 가기(alone)
 function demoRide(room, car) {
   room.find('.my-seat').remove();
   room.find('.car[data-car]').each(function () {
@@ -552,7 +576,7 @@ function demoRide(room, car) {
     room.find('.demo-lines [data-car="' + this.dataset.car + '"]').toggleClass('mine', mine);
   });
   room.find('[data-ride="alone"]').prop('hidden', car === 'alone');
-  var where = { jaehyun: '재현 차에 탔어요. 모이는 곳은 합정역이에요.', minji: '민지 차에 탔어요. 모이는 곳은 수원역이에요.',
+  var where = { junho: '준호 차에 탔어요. 모이는 곳은 합정역이에요.', taeyun: '태윤 차에 탔어요. 모이는 곳은 야탑역이에요.',
     alone: '따로 가기로 했어요. 기름값은 안 나눠요.' };
   room.trigger('demo:did', ['ride', where[car]]);
 }

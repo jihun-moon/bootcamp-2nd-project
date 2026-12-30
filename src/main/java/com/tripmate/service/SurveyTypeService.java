@@ -84,19 +84,21 @@ public class SurveyTypeService {
     }
 
     // 설문을 한 본인만 부른다(컨트롤러가 막는다). 지어 둔 유형이 있으면 AI 를 부르지 않고 그대로 준다.
-    // again 이면("다른 이름으로 다시 짓기") 새로 짓는다. AI 가 실패해도 기본 유형으로 답한다
+    // again 이면("다른 이름으로 다시 짓기") 새로 짓는다. AI 가 실패하면 지어 둔 유형, 그것도 없으면 기본 유형으로 답한다
     public SurveyDto.TravelType type(Long tripId, Member me, boolean again) {
         var memberId = me.getId();
         var read = readOnly.execute(status -> read(tripId, memberId));
         if (read.saved() != null && !again) return read.saved();
-        if (!claude.enabled()) return read.base();
+        var before = read.saved() != null ? read.saved() : read.base();
+        if (!claude.enabled()) return before;
         try {
             var type = askAi(me, read);
-            if (type.ai()) keep(memberId, type);
+            if (!type.ai()) return before;
+            keep(memberId, type);
             return type;
         } catch (RestClientException | JacksonException | ResponseStatusException e) {
-            // AI 가 못 답하거나 한도(429)에 걸려도 카드는 설문 규칙 유형으로 나온다
-            return read.base();
+            // 한도(429)에 걸렸다고 마음에 들던 이름이 화면에서 사라지면 안 된다
+            return before;
         }
     }
 

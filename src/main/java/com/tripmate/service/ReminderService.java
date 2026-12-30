@@ -1,6 +1,7 @@
 package com.tripmate.service;
 
 import com.tripmate.component.KakaoTalkClient;
+import com.tripmate.component.ShareText;
 import com.tripmate.dto.CarDto;
 import com.tripmate.dto.TripDto;
 import com.tripmate.entity.CourseStop;
@@ -144,8 +145,9 @@ public class ReminderService {
             // 서버를 다시 켜서 동의가 사라졌으면 읽을 것도 없다. 방장 화면에 "카톡 다시 켜기"가 떠 있다
             if (!host.isAutoTalk() || !kakaoTalk.isConnected(senderLoginId)) return null;
             var title = "[" + trip.getTitle() + "] ";
-            var letters = writeLetters.apply(trip).stream()
-                    .map(letter -> new Letter(letter.receiverLoginId(), title + letter.text(), letter.path())).toList();
+            // 모이는 곳·숙소·살 것은 방 사람 누구나 적는다. 거기 적힌 링크를 방장이 보낸 것처럼 싣지 않는다
+            var letters = writeLetters.apply(trip).stream().map(letter -> new Letter(letter.receiverLoginId(),
+                    ShareText.withoutLinks(title + letter.text()), letter.path())).toList();
             return new Letters(senderLoginId, letters);
         });
         if (toSend == null) return;

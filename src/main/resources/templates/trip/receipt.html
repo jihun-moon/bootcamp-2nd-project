@@ -14,7 +14,9 @@
       <div id="settle-kinds" class="stack tight" hidden></div>
       <ol id="settle-transfers" class="settle-list" aria-live="polite"></ol>
       <p id="owed-nudge" class="nudge" hidden></p>
-      <button type="button" id="btn-settle-share" class="btn primary block" hidden>친구들에게 알리기</button>
+      <button type="button" id="btn-settle-share" class="btn block" hidden>친구들에게 알리기</button>
+      <!-- 다 주고받은 방에서만. 적는 칸과 쓴 돈을 접어 두었다가 편다(settle.js foldSpent) -->
+      <div class="settle-fold"><button type="button" id="btn-spent" class="link small" hidden></button></div>
       <form id="settle-form" class="stack settle-form">
         <p class="strong">쓴 돈 적기</p>
         <!-- 적는 길 셋. 칸은 접어 두고 "직접 적기"를 누르거나 사진을 읽었을 때만 편다(처음부터 다섯 칸이면 길고 어려워 보인다).
@@ -83,14 +85,14 @@
         </div>
       </div>
       <div class="stack">
-        <button type="button" id="btn-receipt-share" class="btn primary big block" disabled>영수증 공유하기</button>
+        <button type="button" id="btn-receipt-share" class="btn big block" disabled>영수증 공유하기</button>
       </div>
     </div>
     <!-- 다녀온 뒤에는 2탄. 같은 사람·규칙으로 새 방을 연다(이미 있으면 그 방으로). receipt.js 가 여행이 끝났을 때만 보인다 -->
     <section class="again box stack center" hidden>
       <h2>이 멤버로 2탄 갈까요?</h2>
       <p class="muted small">친구들도 방 규칙도 그대로예요. 날짜만 다시 맞추면 돼요.</p>
-      <div><button type="button" id="btn-next-trip" class="btn">2탄 방 열기</button></div>
+      <div id="next-trip"></div>
     </section>
   </main>
 </div>

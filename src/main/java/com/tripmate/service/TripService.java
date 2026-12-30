@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.ShareText;
 import com.tripmate.dto.TripDto;
 import com.tripmate.entity.AppUser;
 import com.tripmate.entity.Member;
@@ -39,9 +40,9 @@ public class TripService {
     private static final int MAX_OPEN_TRIPS = 20;
     private static final String INVITE_PITCH = " · 앱 설치 없이 1분이면 운전·총무까지 정해져요";
     private static final String DUO_INVITE = "둘이 가는 여행 · 앱 설치 없이 링크만 누르면 들어와요";
-    // 카톡 초대 미리보기 그림. 방 머리 사진과 같은 여행지 사진이라 받은 친구가 "우리 가평 여행"을 바로 알아본다.
-    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 그림은 static/img/share/invite-지역.jpg(1200x630)
-    private static final Map<String, String> INVITE_IMAGE_BY_REGION = Map.ofEntries(
+    // 초대 화면과 카톡 미리보기에 쓰는 여행지 사진 이름. 방 머리 사진과 같아서 받은 친구가 "우리 강릉 여행"을 바로 알아본다.
+    // 지역 목록은 화면 common.js 의 REGION_PHOTO 와 같다. 사진은 static/img/region, 카톡 그림은 static/img/share/invite-지역.jpg
+    private static final Map<String, String> PHOTO_BY_REGION = Map.ofEntries(
             Map.entry("가평", "gapyeong"), Map.entry("강릉", "gangneung"), Map.entry("양양", "yangyang"),
             Map.entry("속초", "sokcho"), Map.entry("춘천", "chuncheon"), Map.entry("태안", "taean"),
             Map.entry("부산", "busan"), Map.entry("경주", "gyeongju"), Map.entry("여수", "yeosu"),
@@ -264,7 +265,8 @@ public class TripService {
     }
 
     // 나가기(본인)·빼기(방장). 그 사람의 설문·역할·숙소 표·장보기 맡은 것은 각 기능이 지우고(MemberLeaving), 올린 숙소는 남긴다.
-    // 그래야 숙소·교통비·장보기 1인 금액이 남은 사람 수로 다시 나뉜다. 혼자 남은 방은 나갈 수 없다
+    // 그래야 숙소·교통비·장보기 1인 금액이 남은 사람 수로 다시 나뉜다. 여행을 떠난 뒤면 그때까지 쓴 돈의 몫은 남는다
+    // (SettleService.keepSharers). 혼자 남은 방은 나갈 수 없다
     @Transactional
     public void leave(Long tripId, Long memberId, boolean byHost) {
         // 같은 방 나가기를 한 줄로 세운다(TripRepository.lockById)
@@ -274,11 +276,10 @@ public class TripService {
         if (!member.isNameOnly() && trip.getAppMembers().size() == 1) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "혼자 남은 방은 나갈 수 없어요");
         }
+        // 나가기 전에 표시한다. 몫을 남길지가 이것으로 갈린다(Member.isShareKept)
+        if (byHost) member.markKicked();
         departAndTell(trip, member);
-        if (byHost) {
-            member.markKicked();
-            events.publishEvent(new MemberKicked(tripId));
-        }
+        if (byHost) events.publishEvent(new MemberKicked(tripId));
     }
 
     // 나가기와 탈퇴가 같이 쓴다. 방장이 나가면 Trip.departMember 가 남은 사람에게 방장을 넘긴다
@@ -353,9 +354,10 @@ public class TripService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "합칠 수 없는 자리예요");
         }
         var account = copy.getUser();
+        events.publishEvent(new MembersMerging(tripId, copy, original));
+        copy.markMerged();
         events.publishEvent(new MemberLeaving(tripId, copyId));
         trip.departMember(copy);
-        copy.markMerged();
         // (방, 계정)이 한 행이라 새 자리에서 계정을 먼저 떼고 DB 에 내린 뒤 원래 자리에 붙인다
         copy.reassign(null);
         memberRepository.flush();
@@ -377,32 +379,38 @@ public class TripService {
             var joinedLine = done > 0
                     ? members.size() + "명 중 " + done + "명이 벌써 설문했어요" + INVITE_PITCH
                     : "지금 " + members.size() + "명 들어와 있어요" + INVITE_PITCH;
-            return new TripDto.InvitePreview("'" + trip.getTitle() + "' 여행에 초대받았어요",
-                    surveyNeeded ? joinedLine : DUO_INVITE,
-                    inviteImage(trip.getDestination(), trip.getStartDate()), surveyNeeded);
+            var title = "'" + ShareText.cardTitle(trip.getTitle()) + "' 여행에 초대받았어요";
+            var description = surveyNeeded ? joinedLine : DUO_INVITE;
+            var photo = photoName(trip.getDestination(), trip.getStartDate());
+            if (photo == null) {
+                return new TripDto.InvitePreview(title, description, "/img/share/invite.jpg", "/img/photo/sea.jpg",
+                        surveyNeeded);
+            }
+            return new TripDto.InvitePreview(title, description, "/img/share/invite-" + photo + ".jpg",
+                    "/img/region/" + photo + ".jpg", surveyNeeded);
         });
     }
 
-    // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진(여름·날짜 없음은 바다 사진). 방 머리 사진 고르는 차례와 같다
-    private String inviteImage(String destination, LocalDate startDate) {
-        var region = INVITE_IMAGE_BY_REGION.get(destination);
-        if (region != null) return "/img/share/invite-" + region + ".jpg";
-        if (startDate == null) return "/img/share/invite.jpg";
+    // 지역 사진이 있으면 그것, 없으면 출발 달의 철 사진. 여름이거나 날짜가 없으면 null(바다). 방 머리 사진 고르는 차례와 같다
+    private String photoName(String destination, LocalDate startDate) {
+        var region = PHOTO_BY_REGION.get(destination);
+        if (region != null || startDate == null) return region;
         int month = startDate.getMonthValue();
-        if (month == 12 || month <= 2) return "/img/share/invite-winter.jpg";
-        if (month <= 5) return "/img/share/invite-spring.jpg";
-        if (month >= 9) return "/img/share/invite-autumn.jpg";
-        return "/img/share/invite.jpg";
+        if (month == 12 || month <= 2) return "winter";
+        if (month <= 5) return "spring";
+        return month >= 9 ? "autumn" : null;
     }
 
-    // 손님 참여 전에 방이 있는지, 손님 상한을 넘지 않는지 먼저 본다. 계정을 만든 뒤에 막히면 빈 손님 계정이 남는다
+    // 손님 참여 전에 방이 있는지, 손님 상한을 넘지 않는지 먼저 본다. 계정을 만든 뒤에 막히면 빈 손님 계정이 남는다.
+    // 방장의 계정 번호를 돌려준다(GuestService 가 방장마다 손님 수를 센다)
     @Transactional(readOnly = true)
-    public void checkGuestRoom(String inviteCode) {
+    public Long checkGuestRoom(String inviteCode) {
         var trip = tripRepository.findByInviteCode(inviteCode)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (trip.getMembers().stream().filter(Member::isGuest).count() >= MAX_GUESTS) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "이 방은 손님이 너무 많아요. 카카오로 들어와 주세요");
         }
+        return trip.getMembers().stream().filter(Member::isHost).findFirst().orElseThrow().getUser().getId();
     }
 
     // 손님이던 브라우저가 카카오로 로그인했다: 손님 참여 자리를 카카오 계정으로 옮긴다.
@@ -422,8 +430,9 @@ public class TripService {
                 events.publishEvent(new TripChanged(trip.getId(), TripChanged.MEMBERS));
             } else if (!guestMember.isDeparted()) {
                 if (existing.isDeparted() && !existing.isKicked()) existing.rejoin();
-                departAndTell(trip, guestMember);
+                events.publishEvent(new MembersMerging(trip.getId(), guestMember, existing));
                 guestMember.markMerged();
+                departAndTell(trip, guestMember);
             }
         }
     }
@@ -507,7 +516,7 @@ public class TripService {
         if (trip.getMembers().stream().filter(Member::isNameOnly).count() >= MAX_NAME_ONLY) {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "이름만 넣은 사람이 너무 많아요");
         }
-        trip.addMember(null, uniqueName(trip, plain), false);
+        trip.addMember(null, uniqueName(trip, Member.cleanName(plain)), false);
         memberRepository.flush();
         events.publishEvent(new TripChanged(tripId, TripChanged.MEMBERS));
         return TripDto.Response.of(trip, me);
@@ -516,15 +525,13 @@ public class TripService {
     // 같은 이름이 이미 있으면 "민재(2)"처럼 붙인다. 손님이 남의 이름을 골라 그 사람인 척할 수 없게(새 자리로만 들어온다)
     // 띄어쓰기·괄호만 다른 "준호 (2)" 도 같은 이름으로 본다. 안 보면 남이 "준호(2)" 인 척 들어와 송금 줄에서 헷갈린다
     private static String uniqueName(Trip trip, String name) {
-        var taken = trip.getMembers().stream().map(member -> plainName(member.getName())).collect(Collectors.toSet());
-        if (!taken.contains(plainName(name))) return name;
+        var taken = trip.getMembers().stream()
+                .map(each -> Member.plainName(each.getName()))
+                .collect(Collectors.toSet());
+        if (!taken.contains(Member.plainName(name))) return name;
         var number = 2;
-        while (taken.contains(plainName(name + number))) number++;
+        while (taken.contains(Member.plainName(name + number))) number++;
         return name + "(" + number + ")";
-    }
-
-    private static String plainName(String name) {
-        return name.replaceAll("[\\s()\\[\\]]", "");
     }
 
     private Trip findTrip(Long tripId) {

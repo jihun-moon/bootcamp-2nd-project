@@ -141,7 +141,9 @@ function refreshMarts(trip) {
   api('GET', '/api/trips/' + trip.id + '/cars').done(function (board) { paintMarts(trip, board); });
 }
 
-// 떠나기 전이고 차가 있으면 마트마다 "들르기". 하나를 고르면 그 줄에 들를 차가 뜨고 나머지 단추는 사라진다
+// 떠나기 전이고 차가 있으면 마트마다 "들르기". 하나를 고르면 그 줄에 들를 차가 뜨고 나머지 단추는 사라진다.
+// 덜 돌아가는 순이라 대개 앞의 둘에서 고른다. 고른 마트가 뒤에 있으면 거기까지는 편다
+var MARTS_SHOWN = 2;
 function paintMarts(trip, board) {
   if (!nearbyMarts) return;
   var canStop = board.cars.length > 0 && (!trip.startDate || trip.startDate >= isoDate(new Date()));
@@ -165,6 +167,8 @@ function paintMarts(trip, board) {
       $('<span class="chip on">').text(memberName(trip, board.mart.driverId) + ' 차가 들러요'),
       $('<button type="button" class="link small">').text('취소').click(function () { change('DELETE'); }));
   });
+  var list = $('#nearby-list');
+  foldList(list, Math.max(MARTS_SHOWN, list.find('.mart-on').closest('li').index() + 1), '마트', '곳');
 }
 
 // 찾은 곳을 번호 붙인 목록과 지도로. box 는 "#nearby"·"#found", center 가 있으면 그 자리도 찍는다
@@ -178,11 +182,16 @@ function showPlaceRows(box, places, action) {
   places.forEach(function (place, i) {
     var name = $('<a class="strong" target="_blank" rel="noopener">').attr('href', place.url)
       .text(place.name + PAGE_ARROW);
-    var facts = [place.why || placeFar(place), place.address].filter(Boolean).join(' · ');
+    var facts = [place.why || placeFar(place), shortAddress(place.address)].filter(Boolean).join(' · ');
     var words = $('<div>').append(name, $('<p class="muted small">').text(facts));
     var number = $('<span class="place-no" aria-hidden="true">').text(i + 1);
     list.append($('<li>').append(number, words, action ? action(place) : null));
   });
+}
+
+// "강원특별자치도 강릉시 사천면 미노리 360-2" -> "강릉시 사천면 미노리 360-2". 도 이름은 다 아는 것이라 줄만 길어진다
+function shortAddress(address) {
+  return (address || '').replace(/^\S+ (?=\S+[시군] )/, '');
 }
 
 function showPlaceMap(box, places, center) {

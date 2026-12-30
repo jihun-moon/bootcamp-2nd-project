@@ -2,6 +2,7 @@ package com.tripmate.controller;
 
 import com.tripmate.TestLogin;
 import com.tripmate.component.LinkPreview;
+import com.tripmate.entity.Trip;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,19 @@ class DeleteTripTest {
             default -> put(url);
         };
         return mvc.perform(req.session(session).contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void 다녀와서_보낼_돈이_남은_방장은_방을_못_지운다() throws Exception {
+        em.find(Trip.class, 1L).updatePeriod(LocalDate.now().minusDays(3), LocalDate.now().minusDays(1));
+        var host = TestLogin.as(mvc, "재현");
+        send(TestLogin.as(mvc, "민지"), "POST", "/api/trips/1/expenses", "{ \"kind\": \"FOOD\", \"amount\": 80000 }")
+                .andExpect(status().isCreated());
+        mvc.perform(delete("/api/trips/1").session(host)).andExpect(status().isConflict());
+
+        send(host, "POST", "/api/trips/1/payments", "{ \"fromId\": 1, \"toId\": 2, \"amount\": 10000 }")
+                .andExpect(status().isCreated());
+        mvc.perform(delete("/api/trips/1").session(host)).andExpect(status().isNoContent());
     }
 
     @Test

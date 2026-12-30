@@ -16,7 +16,7 @@ var dragging = null;
 var picking = null; // 역할 고르기 창을 연 사람
 var justMoved = null;
 var editing = null; // 고치는 중인 역할. null 이면 새로 추가
-var travel = null; // 마지막으로 센 이동·회비 근거. 역할이 바뀌면 운전하는 차가 달라지니 "다시 계산"으로 새로 센다
+var travel = null; // 마지막으로 센 이동·회비 근거. 역할이 바뀌면 운전하는 차가 달라지니 새로 센다
 var travelTimer = null;
 
 // 미배정까지 넣은 칸 목록. 칸마다 그 칸에 있는 카드를 같이 담는다
@@ -43,22 +43,26 @@ function render() {
   var isHost = findMe(trip).host;
   renderWait(isHost);
   renderMine();
-  $('#btn-card, #btn-copy, #travel-box').prop('hidden', !board.assignments.length);
+  $('#btn-card, #travel-box').prop('hidden', !board.assignments.length);
+  // 누를 때마다 친구 모두에게 알림이 간다. 방장만
+  $('#btn-copy').prop('hidden', !isHost || !board.assignments.length);
   var sections = columns().map(function (col) { return columnSection(col, isHost); });
   var unassigned = sections.pop().addClass('unassigned'); // 역할 칸들 아래에 한 줄로 넓게
   box.append(sections);
-  // 역할 추가는 머리 줄 대신 보드 끝 빈 칸에. 머리 줄에 단추가 다섯이라 휴대폰에서 두세 줄로 꺾인다
-  if (isHost) {
-    var add = $('<button type="button" class="link">').text('+ 역할 추가').click(function () { openEditor(null); });
-    box.append($('<section class="column dashed add-role">').append(add));
-  }
+  if (isHost) box.append(rareButtons());
   box.append(unassigned);
-  // 정해진 뒤에는 "결과 카드"가 주인공. 다시 추천은 손으로 옮긴 것까지 갈아엎으니 눈에 덜 띄게
-  // 두 명이 답하기 전에는 눌러도 나눌 것이 없어 숨긴다
+  // 아직 아무도 역할이 없을 때만. 두 명이 답하기 전에는 눌러도 나눌 것이 없어 숨긴다
   var answered = trip.members.filter(function (m) { return m.surveyDone; }).length;
-  var canRecommend = isHost && (answered >= MIN_ANSWERS || board.assignments.length > 0);
-  $('#btn-recommend').prop('hidden', !canRecommend).toggleClass('primary', !board.assignments.length)
-    .text(board.assignments.length ? '다시 추천받기' : '설문으로 추천받기');
+  $('#btn-recommend').prop('hidden', !isHost || board.assignments.length > 0 || answered < MIN_ANSWERS);
+}
+
+// 역할 추가와 다시 추천받기는 가끔 하는 일이라 보드 끝 빈 칸에 글자로 둔다.
+// 다시 추천은 손으로 옮긴 것까지 갈아엎으니 "결과 카드" 옆에 나란히 두지 않는다
+function rareButtons() {
+  var again = $('<button type="button" class="link">').text('다시 추천받기').click(askRecommend);
+  return $('<section class="column dashed add-role">').append(
+    $('<button type="button" class="link">').text('+ 역할 추가').click(function () { openEditor(null); }),
+    board.assignments.length ? again : null);
 }
 
 // 예) 나는 여행 DJ · 플레이리스트
@@ -82,13 +86,17 @@ function renderWait(isHost) {
   var text = '';
   if (board.assignments.length) {
     if (left.length) {
-      text = '설문 ' + answered + '/' + people.length + '명으로 나눈 거예요. ' + names + ' 님이 답하면 저절로 다시 맞춰요.';
+      text = '설문 ' + answered + '/' + people.length + '명으로 나눈 거예요.';
+      // 다녀온 뒤에 온 답으로는 다시 나누지 않는다
+      if (!isTripOver(trip)) text += ' ' + names + ' 님이 답하면 저절로 다시 맞춰요.';
     }
   } else if (answered < MIN_ANSWERS) {
-    text = '설문 ' + answered + '/' + people.length + '명. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
+    text = '설문 ' + answered + '/' + people.length + '명';
+    text += isTripOver(trip) ? '이라 역할을 안 나눴어요.' : '. ' + MIN_ANSWERS + '명만 답하면 역할이 저절로 나뉘어요.';
+  } else if (isHost) {
+    text = '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.';
   } else {
-    text = isHost ? '아직 아무도 역할이 없어요. 위 "설문으로 추천받기"를 누르거나 카드를 눌러 정해요.'
-      : '아직 아무도 역할이 없어요. 카드를 눌러 옮길 수 있어요.';
+    text = '아직 아무도 역할이 없어요. ' + (isClosed() ? AFTER_TRIP_HOST_ONLY : '카드를 눌러 옮길 수 있어요.');
   }
   $('#board-wait').text(text).prop('hidden', !text).toggleClass('strong', !board.assignments.length);
 }
@@ -121,6 +129,8 @@ function columnSection(col, isHost) {
   if (!col.cards.length && role.id !== UNASSIGNED) {
     var emptyText = role.required ? '꼭 한 명은 있어야 해요' : '비어 있어요';
     if (role.required && everyoneBusy()) emptyText = '사람이 모자라요. 다 같이 해요';
+    // 총무는 맡길 만한 사람이 손님뿐이면 저절로 안 채운다. 누가 채우는지 알려 준다
+    if (role.hostOnly) emptyText = isHost ? '친구 카드를 눌러 맡겨 주세요' : '방장이 맡길 사람을 골라요';
     // 배정 전에는 맨 위 안내 한 줄로 충분하다. 칸마다 같은 말을 되풀이하지 않는다
     if (board.assignments.length) list.append($('<li class="muted small">').text(emptyText));
   }
@@ -146,7 +156,7 @@ function columnSection(col, isHost) {
 function takeButton(col) {
   var role = col.role;
   var mine = col.cards.some(function (card) { return card.member.id === trip.meId; });
-  if (isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
+  if (isClosed() || isHostOnly(role.id) || !mine && col.cards.length >= role.capacity) return $();
   var button = $('<button type="button" class="btn small take-role">');
   if (mine) return button.text('취소').click(function () { moveTo(trip.meId, UNASSIGNED); });
   return button.text('내가 할게').click(function () { moveTo(trip.meId, role.id); });
@@ -217,8 +227,15 @@ function isHostOnly(roleId) {
   return !!role && role.hostOnly && !findMe(trip).host;
 }
 
+// 다녀온 뒤에는 방장만 바꾼다. 운전이 바뀌면 끝난 기름값 정산이 달라진다. 서버도 막는다(403)
+var AFTER_TRIP_HOST_ONLY = '다녀온 뒤에는 방장만 역할을 바꿔요.';
+function isClosed() {
+  return isTripOver(trip) && !findMe(trip).host;
+}
+
 // 역할 고르기 창. 정원이 찬 칸도 고를 수 있게 둔다(서버도 막지 않는다). 손으로 한 명 더 넣는 건 사람 판단이다
 function openPicker(memberId) {
+  if (isClosed()) return showToast(AFTER_TRIP_HOST_ONLY);
   var now = currentRoleOf(memberId);
   if (isHostOnly(now)) {
     return showToast(memberId === trip.meId ? '넘겨줄 친구 카드를 누르면 총무를 넘길 수 있어요.' : TREASURER_HOST_ONLY);
@@ -350,6 +367,7 @@ function loadBoard() {
 function moveTo(memberId, roleId) {
   var before = currentRoleOf(memberId);
   if (memberId === null || before === roleId) return;
+  if (isClosed()) return showToast(AFTER_TRIP_HOST_ONLY);
   if (isHostOnly(before) || isHostOnly(roleId)) return showToast(TREASURER_HOST_ONLY);
   var prev = board.assignments.find(function (a) { return a.memberId === memberId; });
 
@@ -389,38 +407,44 @@ function movedMessage(memberId, roleId) {
 }
 
 function askRecommend() {
+  var button = $(this);
   // 추천한 카드에는 늘 까닭이 붙는다. 까닭이 없는 카드는 손으로 옮긴 것이라 삭제 전에 묻는다
   var movedByHand = board.assignments.some(function (card) { return !card.reasons.length; });
-  if (!movedByHand) return recommend();
-  askConfirm('손으로 옮긴 역할까지 지우고 설문대로 다시 추천받을까요?', '다시 추천받기').done(recommend);
+  if (!movedByHand) return recommend(button);
+  askConfirm('손으로 옮긴 역할까지 지우고 설문대로 다시 추천받을까요?', '다시 추천받기')
+    .done(function () { recommend(button); });
 }
 
 // POST: /api/trips/1/roles/recommend   방장만. 손으로 옮긴 것까지 지우고 설문으로 다시 짠다
-function recommend() {
-  var button = $('#btn-recommend');
+function recommend(button) {
   var label = button.text();
   button.prop('disabled', true).text('계산 중…');
   return api('POST', '/api/trips/' + tripId + '/roles/recommend')
     .done(function (res) {
       board = res;
       render();
+      // 차가 없고 돈 관리는 다들 쉬겠다는 방은 눌러도 빈 칸 그대로다. 고장 난 줄 알지 않게 다음에 할 일을 말한다
+      if (!res.assignments.length) showToast('저절로 맡길 사람을 못 찾았어요. 친구 카드를 눌러 정해 주세요.');
     })
-    // 되면 render 가 단추 글을 새로 쓴다. 안 되면 '계산 중…'이 남지 않게 누르기 전 글로 돌린다
-    .fail(function () { button.text(label); })
-    .always(function () { button.prop('disabled', false); });
+    .always(function () { button.prop('disabled', false).text(label); });
 }
 
 // GET: /api/trips/1/roles/travel
 // -> { "message": null, "goal": "숲속 독채 펜션", "legs": [{ "name", "driver", "km", "minutes", "toll", "fuel", "note" }],
 //      "perPerson": 6000, "fuelPrice": 1700, "fuelSource": "어림값", "kmPerLiter": 12, "tips": [] }
 function loadTravel() {
-  $('#btn-travel').prop('disabled', true).text('계산 중…');
+  if (!travel) $('#travel').text('계산 중이에요…');
+  $('#btn-travel').prop('hidden', true);
   return api('GET', '/api/trips/' + tripId + '/roles/travel')
     .done(function (res) {
       travel = res;
       renderTravel();
     })
-    .always(function () { $('#btn-travel').prop('disabled', false).text('다시 계산'); });
+    // 역할이 바뀔 때마다 저절로 다시 계산하니 단추는 못 불러왔을 때만 있으면 된다
+    .fail(function () {
+      if (!travel) $('#travel').text('계산하지 못했어요.');
+      $('#btn-travel').prop('hidden', false);
+    });
 }
 
 // 카드를 연달아 옮길 때마다 길찾기를 부르지 않게 멈춘 뒤 한 번만 센다
@@ -476,11 +500,12 @@ function legItem(leg) {
 
 // 이 차에 탄 사람끼리 나눈 값. 방 규칙이 "운전한 사람은 빼고"면 운전자 뺀 값 하나만
 function perRiderText(leg) {
-  var head = '이 차 ' + (leg.riderIds.length + 1) + '명 · 1인 ';
+  var head = '이 차 ' + (leg.riderIds.length + 1) + '명 · 왕복 1인 ';
   var exempt = trip.rules.driverPaysFuel === false && leg.perPassenger !== null;
   if (exempt) return head + won(leg.perPassenger) + ' (운전자 빼고)';
-  if (leg.perPassenger !== null) return head + won(leg.perRider) + ' · 운전자 빼면 ' + won(leg.perPassenger);
-  return head + won(leg.perRider);
+  if (leg.perPassenger === null) return head + won(leg.perRider);
+  // 줄이 바뀌면 괄호째 넘어가게 안쪽은 끊기지 않는 빈칸(\u00a0)으로 잇는다
+  return head + won(leg.perRider) + ' (운전자\u00a0빼면\u00a0' + won(leg.perPassenger) + ')';
 }
 
 // "운전한 사람도 기름값 내?"를 단톡방에서 따지지 않게 두 기준을 나란히 둔다. 고르는 건 그룹 몫.
@@ -696,10 +721,7 @@ $(function () {
   $('#btn-recommend').click(askRecommend);
   $('#btn-card').text(shareLabel('결과 카드 공유하기', '결과 카드 저장하기')).click(shareRoleCard);
   $('#btn-copy').click(sendResult);
-  // 숫자가 그대로일 때가 많아 말로 알려 준다
-  $('#btn-travel').click(function () {
-    loadTravel().done(function () { showToast('지금 길과 기름값으로 다시 계산했어요.'); });
-  });
+  $('#btn-travel').click(loadTravel);
   $('#role-form').on('submit', saveRole);
   $('#btn-role-delete').click(deleteRole);
   $('#btn-role-cancel').click(function () { closeDialog($('#role-editor')[0]); });

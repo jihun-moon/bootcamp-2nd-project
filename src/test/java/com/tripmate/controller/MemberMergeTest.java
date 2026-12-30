@@ -102,4 +102,26 @@ class MemberMergeTest {
         assertThat(transfers.size()).isEqualTo(8);
         for (var transfer : transfers) assertThat(transfer.get("amount").asInt()).isEqualTo(10_000);
     }
+
+    @Test
+    void 합치면_새_자리로_낸_돈과_회비가_원래_자리로_간다() throws Exception {
+        var host = TestLogin.as(mvc, "재현");
+        var originalId = read(guest("민재"), "/api/trips/1").get("meId").asLong();
+        var newBrowser = guest("민재");
+        var copyId = read(newBrowser, "/api/trips/1").get("meId").asLong();
+        mvc.perform(put("/api/trips/1/dues").session(host).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"amount\": 50000, \"collectorId\": 1 }")).andExpect(status().isOk());
+        mvc.perform(put("/api/trips/1/dues/paid/" + copyId).session(newBrowser)).andExpect(status().isOk());
+        mvc.perform(post("/api/trips/1/expenses").session(newBrowser).contentType(MediaType.APPLICATION_JSON)
+                .content("{ \"kind\": \"FOOD\", \"amount\": 30000, \"sharerIds\": [2, " + copyId + "] }"))
+                .andExpect(status().isCreated());
+
+        merge(host, copyId, originalId).andExpect(status().isOk());
+
+        var board = read(host, "/api/trips/1/settlement");
+        assertThat(board.get("dues").get("paidIds").get(0).asLong()).isEqualTo(originalId);
+        var line = board.get("lines").get(0);
+        assertThat(line.get("payerId").asLong()).isEqualTo(originalId);
+        assertThat(line.get("sharerIds").valueStream().map(JsonNode::asLong)).containsExactlyInAnyOrder(2L, originalId);
+    }
 }

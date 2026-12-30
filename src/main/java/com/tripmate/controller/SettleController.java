@@ -96,6 +96,14 @@ public class SettleController {
         return ResponseEntity.status(HttpStatus.CREATED).body(settleService.markPaid(tripId, me, req));
     }
 
+    // POST: /api/trips/1/payments/all  { "sending": true, "total": 1673500 }   내가 보낼 줄 모두(false 면 받을 줄 모두)
+    @PostMapping("/payments/all")
+    public ResponseEntity<SettleDto.Board> markAllPaid(@PathVariable Long tripId,
+            @Valid @RequestBody SettleDto.AllPaidRequest req) {
+        var me = tripAccess.requireMember(tripId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(settleService.markAllPaid(tripId, me, req));
+    }
+
     // DELETE: /api/trips/1/payments/4   잘못 누른 것 되돌리기
     @DeleteMapping("/payments/{paymentId}")
     public ResponseEntity<SettleDto.Board> unmarkPaid(@PathVariable Long tripId, @PathVariable Long paymentId) {

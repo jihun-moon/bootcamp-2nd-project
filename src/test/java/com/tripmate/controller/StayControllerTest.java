@@ -1,5 +1,6 @@
 package com.tripmate.controller;
 
+import com.tripmate.TestApi;
 import com.tripmate.TestLogin;
 import com.tripmate.component.ClaudeClient;
 import com.tripmate.component.KakaoMapClient;
@@ -320,7 +321,7 @@ class StayControllerTest {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/trips/1/stays").session(minji))
                 .andExpect(jsonPath("$.stays[0].memo").value("문 비밀번호 1234*"));
-        assertThat(stayService.board(1L).withoutMemo().stays().get(0).memo()).isNull();
+        assertThat(stayService.board(1L).forAi().stays().get(0).memo()).isNull();
     }
 
     @Test
@@ -595,6 +596,26 @@ class StayControllerTest {
         preview().andExpect(status().isOk())
                 .andExpect(jsonPath("$.title").value("숲속집"))
                 .andExpect(jsonPath("$.aiFilled").value(false));
+    }
+
+    @Test
+    void 방을_새로_만들어도_한_사람이_링크를_읽는_횟수는_이어서_센다() throws Exception {
+        when(linkPreview.fetch(anyString())).thenReturn(LinkPreview.Result.EMPTY);
+        var api = new TestApi(mvc);
+        var someone = TestLogin.as(mvc, "링크만 읽는 사람");
+        var link = "{ \"url\": \"https://stay.example.com/1\" }";
+
+        var firstRoom = "/api/trips/" + newRoom(api, someone);
+        for (int i = 0; i < 30; i++) api.call(post(firstRoom + "/stays/preview").session(someone), link, 200);
+        api.call(delete(firstRoom).session(someone), null, 204);
+
+        var secondRoom = "/api/trips/" + newRoom(api, someone);
+        for (int i = 0; i < 30; i++) api.call(post(secondRoom + "/stays/preview").session(someone), link, 200);
+        api.call(post(secondRoom + "/stays/preview").session(someone), link, 429);
+    }
+
+    private static long newRoom(TestApi api, MockHttpSession host) throws Exception {
+        return api.call(post("/api/trips").session(host), "{ \"title\": \"새 방\" }", 201).get("id").asLong();
     }
 
     @Test

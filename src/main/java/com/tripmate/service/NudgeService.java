@@ -1,5 +1,6 @@
 package com.tripmate.service;
 
+import com.tripmate.component.HourlyLimit;
 import com.tripmate.component.KakaoTalkClient;
 import com.tripmate.dto.NudgeDto;
 import com.tripmate.entity.Member;
@@ -7,6 +8,7 @@ import com.tripmate.entity.Nudge;
 import com.tripmate.repository.MemberRepository;
 import com.tripmate.repository.NudgeRepository;
 import com.tripmate.repository.TripRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
@@ -14,7 +16,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
-import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -32,6 +33,8 @@ public class NudgeService {
     private static final Duration AGAIN_AFTER = Duration.ofHours(1);
     // 사흘 지난 콕은 안 보인다. 그사이 한 일이면 지난 말이다
     private static final Duration SHOW_FOR = Duration.ofDays(3);
+    // 소식은 몇 번이고 다시 보낼 수 있어 친구 휴대폰이 끝없이 울릴 수 있다. 한 사람이 한 시간에 누르는 수를 묶는다
+    private static final int SENDS_PER_HOUR = 60;
 
     private final NudgeRepository nudgeRepository;
     private final MemberRepository memberRepository;
@@ -39,6 +42,8 @@ public class NudgeService {
     private final ApplicationEventPublisher events;
     private final KakaoTalkClient kakaoTalk;
     private final TransactionTemplate transaction;
+    private final String siteUrl;
+    private final HourlyLimit sends = new HourlyLimit();
 
     // 저장한 콕. waiting 은 아직 카톡으로 안 간 것: 받을 사람 loginId → 콕 id
     private record Saved(int sent, int skipped, String tripTitle, Map<String, Long> waiting) {
@@ -46,17 +51,21 @@ public class NudgeService {
 
     public NudgeService(NudgeRepository nudgeRepository, MemberRepository memberRepository,
                         TripRepository tripRepository, ApplicationEventPublisher events,
-                        KakaoTalkClient kakaoTalk, TransactionTemplate transaction) {
+                        KakaoTalkClient kakaoTalk, TransactionTemplate transaction,
+                        @Value("${tripmate.site-url}") String siteUrl) {
         this.nudgeRepository = nudgeRepository;
         this.memberRepository = memberRepository;
         this.tripRepository = tripRepository;
         this.events = events;
         this.kakaoTalk = kakaoTalk;
         this.transaction = transaction;
+        this.siteUrl = siteUrl;
     }
 
     // 카카오 답을 기다리는 동안 DB 연결을 붙잡지 않게 저장을 먼저 끝내고 보낸다
     public NudgeDto.SendResult send(Long tripId, Member me, NudgeDto.SendRequest req, Instant now) {
+        // 방 자리가 아니라 계정으로 센다. 방을 여럿 만들어 같은 친구에게 끝없이 보내지 못하게
+        sends.count("user:" + me.getUser().getId(), SENDS_PER_HOUR, "알림을 너무 자주 보냈어요");
         var saved = transaction.execute(status -> save(tripId, me, req, now));
         var talk = kakaoTalk.isAvailable() ? talk(tripId, me, req, saved) : null;
         return new NudgeDto.SendResult(saved.sent(), saved.skipped(), talk);
@@ -94,9 +103,8 @@ public class NudgeService {
 
     // 앱 안의 콕은 이미 저장됐다. 카톡이 안 가도(친구가 아님, 한도) 콕은 그대로 남는다
     private NudgeDto.TalkResult talk(Long tripId, Member me, NudgeDto.SendRequest req, Saved saved) {
-        var kind = req.kind();
-        var url = ServletUriComponentsBuilder.fromCurrentContextPath()
-                .path("/trips/{id}" + kind.getPath()).buildAndExpand(tripId).toUriString();
+        // 요청에 적힌 주소(Host)로 짓지 않는다. 꾸며 보낸 주소가 친구 카톡의 단추에 실릴 수 있다
+        var url = siteUrl + "/trips/" + tripId + req.kind().getPath();
         var delivered = kakaoTalk.send(saved.waiting().keySet(), talkText(me, req, saved), url).orElse(null);
         if (delivered == null) return new NudgeDto.TalkResult(false, 0);
 

@@ -8,6 +8,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -15,6 +16,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -150,6 +152,16 @@ class SurveyTypeTest {
         type(minji, 2).andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("즉흥 모험가"))
                 .andExpect(jsonPath("$.ai").value(false));
+    }
+
+    @Test
+    void 다시_짓다가_한도에_걸리면_전에_지은_이름이_남는다() throws Exception {
+        aiNames("새벽 산책러");
+        type(minji, 2);
+        when(claude.send(any(), any())).thenThrow(new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS));
+
+        mvc.perform(post("/api/trips/1/members/2/survey/type?again=true").session(minji))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("새벽 산책러"));
     }
 
     @Test
